@@ -70,5 +70,7 @@ describe("AI memory deletion authorization", () => {
     expect(canClearAiMemory(MEMBER, MEMBER)).toBe(true);
     expect(canClearAiMemory(MEMBER, OWNER)).toBe(false);
     expect(canClearAiMemory("invalid", "invalid")).toBe(false);
+    expect(canClearAiMemory(MEMBER, " ")).toBe(false);
+    expect(canClearAiMemory(OWNER, MEMBER)).toBe(false);
   });
 });
