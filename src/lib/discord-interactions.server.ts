@@ -1,3 +1,4 @@
+import { isAllowedDiscordGuild } from "./discord-guild-access.js";
 // Server-only logic for Discord interactions (slash commands).
 // Called from src/routes/api/public/discord-interactions.ts only.
 import nacl from "tweetnacl";
@@ -25,12 +26,6 @@ type Interaction = {
 const MANAGE_MESSAGES = 1n << 13n;
 const EPHEMERAL = 64;
 
-/** HTTP interactions are limited to explicitly configured FWU guilds (fail closed). */
-export function isAllowedDiscordGuild(guildId: unknown, configured = process.env["FWU_ALLOWED_GUILD_IDS"] ?? process.env["V4_ALLOWED_GUILD_IDS"]): boolean {
-  if (typeof guildId !== "string" || !/^\\d{5,25}$/.test(guildId) || typeof configured !== "string") return false;
-  const allowed = configured.split(/[\\s,;]+/).map((id) => id.trim()).filter((id) => /^\\d{5,25}$/.test(id));
-  return allowed.includes(guildId);
-}
 
 let verifyKeyCache: { key: string; exp: number } | null = null;
 let receiptCleanupCounter = 0;
