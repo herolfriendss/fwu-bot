@@ -233,9 +233,9 @@ async function advance(state) {
     },
     notify: async (event, track) => {
       if (event === "track_started") {
-        await state.textChannel?.send(`▶️ Lecture : **${track.title}**`).catch(() => {});
+        await state.textChannel?.send({ content: `▶️ Lecture : **${track.title}**`, allowedMentions: { parse: [] } }).catch(() => {});
       } else if (event === "track_failed") {
-        await state.textChannel?.send(`⚠️ Impossible de lire **${track.title}**. Je passe au suivant.`).catch(() => {});
+        await state.textChannel?.send({ content: `⚠️ Impossible de lire **${track.title}**. Je passe au suivant.`, allowedMentions: { parse: [] } }).catch(() => {});
       } else {
         await state.textChannel?.send("⚠️ Radio en pause : impossible de rouvrir le flux audio. Nouvelle tentative dans 30 secondes.").catch(() => {});
       }
