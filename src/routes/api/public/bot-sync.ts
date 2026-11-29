@@ -5,8 +5,16 @@ import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
 import { canConfigureGuildModuleSettings, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
+import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+async function requireAiRequestSlot(task: BotAiRateLimitTask, guildId: string, userId: string, limit: number): Promise<Response | null> {
+  const decision = await consumeDistributedBotAiRequestSlot({ task, guildId, userId, limit });
+  if (decision.unavailable) return json({ error: "ai_rate_limit_unavailable" }, 503);
+  if (!decision.allowed) return json({ error: "rate_limited" }, 429);
+  return null;
+}
 
 async function verifyGuildModuleSettingsActor(guildId: string, actorId: string): Promise<boolean> {
   // BOT_SYNC_SECRET authenticates the bot process, not the human actor. Resolve
@@ -253,6 +261,8 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             || text.length < 2) {
             return json({ error: "invalid translation input" }, 400);
           }
+          const rateLimit = await requireAiRequestSlot("translate", guildId, userId, 6);
+          if (rateLimit) return rateLimit;
           const { botAiTranslate } = await import("@/lib/bot-ai.server");
           const result = await botAiTranslate({ guildId, userId, language, text });
           return json(result.translation !== undefined ? { translation: result.translation } : { error: result.error ?? "translation failed" }, result.status);
@@ -267,6 +277,8 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             || !guildName || transcript.length < 50) {
             return json({ error: "invalid summary input" }, 400);
           }
+          const rateLimit = await requireAiRequestSlot("summary", guildId, userId, 3);
+          if (rateLimit) return rateLimit;
           const { botAiSummarise } = await import("@/lib/bot-ai.server");
           const result = await botAiSummarise({ guildId, userId, guildName, channelId, transcript });
           return json(result.summary !== undefined ? { summary: result.summary } : { error: result.error ?? "summary failed" }, result.status);
@@ -282,6 +294,8 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             return json({ error: "invalid rules generation input" }, 400);
           }
           if (!(await verifyGuildModuleSettingsActor(guildId, userId))) return json({ error: "forbidden" }, 403);
+          const rateLimit = await requireAiRequestSlot("rules", guildId, userId, 2);
+          if (rateLimit) return rateLimit;
           const { botAiGenerateRules } = await import("@/lib/bot-ai.server");
           const result = await botAiGenerateRules({ guildId, userId, guildName, instructions, count });
           return json(result.rules !== undefined ? { rules: result.rules } : { error: result.error ?? "rules generation failed" }, result.status);
@@ -289,8 +303,9 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (body.action === "ai-help-answer") {
           const helpPrompt = String(body.prompt ?? "").trim().slice(0, 1000);
           const helpGuildId = String(body.guildId ?? "");
+          const helpUserId = String(body.userId ?? "");
           if (!helpPrompt) return json({ error: "empty question" }, 400);
-          if (!isDiscordSnowflake(helpGuildId)) return json({ error: "invalid help guild" }, 400);
+          if (!isDiscordSnowflake(helpGuildId) || !isDiscordSnowflake(helpUserId)) return json({ error: "invalid help identifiers" }, 400);
           if (!Array.isArray(body.commands) || body.commands.length > 250 || !Array.isArray(body.knowledge) || body.knowledge.length > 6) {
             return json({ error: "invalid help context" }, 400);
           }
@@ -333,10 +348,9 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             "Contexte de commandes et de connaissance :",
             JSON.stringify({ commands, knowledge }),
           ].join("\n");
-          const { botAiReply, consumeBotAiRequestSlot } = await import("@/lib/bot-ai.server");
-          if (!consumeBotAiRequestSlot("help", helpGuildId, String(body.userId ?? "guild"), 6)) {
-            return json({ error: "rate_limited" }, 429);
-          }
+          const rateLimit = await requireAiRequestSlot("help", helpGuildId, helpUserId, 6);
+          if (rateLimit) return rateLimit;
+          const { botAiReply } = await import("@/lib/bot-ai.server");
           const result = await botAiReply(helpPrompt, instructions, "", []);
           return json(result.reply !== undefined ? { reply: result.reply } : { error: result.error ?? "help assistant failed" }, result.status);
         }
@@ -348,10 +362,9 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           const planUserId = String(body.userId ?? "");
           if (!planPrompt) return json({ error: "empty prompt" }, 400);
           if (!isDiscordSnowflake(planGuildId) || !isDiscordSnowflake(planUserId)) return json({ error: "invalid AI action identifiers" }, 400);
-          const { botAiActionPlan, consumeBotAiRequestSlot } = await import("@/lib/bot-ai.server");
-          if (!consumeBotAiRequestSlot("action", planGuildId, planUserId, 3)) {
-            return json({ error: "rate_limited" }, 429);
-          }
+          const rateLimit = await requireAiRequestSlot("action", planGuildId, planUserId, 3);
+          if (rateLimit) return rateLimit;
+          const { botAiActionPlan } = await import("@/lib/bot-ai.server");
           const plan = await botAiActionPlan(planPrompt, planInstructions, planAuthor);
           return json(plan.action ? { action: plan.action } : { error: plan.error ?? "action planning failed" }, plan.status);
         }
@@ -408,10 +421,9 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           }
         }
 
-        const { botAiReply, consumeBotAiRequestSlot } = await import("@/lib/bot-ai.server");
-        if (!consumeBotAiRequestSlot("reply", guildId, userId, 8)) {
-          return json({ error: "rate_limited" }, 429);
-        }
+        const rateLimit = await requireAiRequestSlot("reply", guildId, userId, 8);
+        if (rateLimit) return rateLimit;
+        const { botAiReply } = await import("@/lib/bot-ai.server");
         const r = await botAiReply(prompt, instructions, author, history);
         if (r.reply !== undefined && memoryEnabled && memoryStore) {
           // Typed roles match the table check constraint; empty contents are skipped
