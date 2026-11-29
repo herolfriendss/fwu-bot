@@ -26,7 +26,7 @@ export type BotCommand = {
 };
 
 /** Ce que le bot reçoit : le strict nécessaire, rien d'autre. */
-export type DeliveredCommand = { id: string; action: typeof RESTART_ACTION; issuedAt: string };
+export type DeliveredCommand = { id: string; profile: BotProfileId; action: typeof RESTART_ACTION; issuedAt: string };
 
 export type RestartPhase = "idle" | "waiting" | "sent" | "restarted" | "stalled" | "expired";
 
