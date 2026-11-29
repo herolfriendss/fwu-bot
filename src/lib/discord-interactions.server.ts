@@ -25,6 +25,13 @@ type Interaction = {
 const MANAGE_MESSAGES = 1n << 13n;
 const EPHEMERAL = 64;
 
+/** HTTP interactions are limited to explicitly configured FWU guilds (fail closed). */
+export function isAllowedDiscordGuild(guildId: unknown, configured = process.env["FWU_ALLOWED_GUILD_IDS"] ?? process.env["V4_ALLOWED_GUILD_IDS"]): boolean {
+  if (typeof guildId !== "string" || !/^\\d{5,25}$/.test(guildId) || typeof configured !== "string") return false;
+  const allowed = configured.split(/[\\s,;]+/).map((id) => id.trim()).filter((id) => /^\\d{5,25}$/.test(id));
+  return allowed.includes(guildId);
+}
+
 let verifyKeyCache: { key: string; exp: number } | null = null;
 let receiptCleanupCounter = 0;
 
@@ -83,6 +90,7 @@ export async function handleInteraction(raw: unknown): Promise<InteractionRespon
   const i = (raw ?? {}) as Interaction;
   if (i.type === 1) return { type: 1 }; // Discord endpoint verification PING
   if (i.type !== 2 || typeof i.data?.name !== "string") return ephemeral("Interaction non gérée.");
+  if (!isAllowedDiscordGuild(i.guild_id)) return ephemeral("FWU n’est pas autorisé sur ce serveur.");
   try {
     return await runCommand(i);
   } catch (e) {
