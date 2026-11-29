@@ -217,9 +217,13 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (body.action === "ai-memory-clear") {
           const guildId = String(body.guildId ?? "");
           const userId = String(body.userId ?? "");
-          if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId)) {
+          const actorId = String(body.actorId ?? "");
+          if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId) || !isDiscordSnowflake(actorId)) {
             return json({ error: "invalid AI conversation identifiers" }, 400);
           }
+          // Memory deletion is self-service only: never accept a bot-supplied
+          // target member different from the member who initiated the command.
+          if (actorId !== userId) return json({ error: "forbidden" }, 403);
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { error } = await supabaseAdmin.from("bot_ai_memory").delete().eq("guild_id", guildId).eq("user_id", userId);
           if (error) return json({ error: "ai memory clear failed" }, 503);
