@@ -48,6 +48,53 @@ jobs:
       - name: Install bot dependencies
         run: npm ci --prefix bot
 
+      - name: Validate distributed AI quota migration and grants
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$SHARED_DATABASE_URL_TEST" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            CREATE ROLE anon;
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END $;
+          DO $
+          BEGIN
+            CREATE ROLE authenticated;
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END $;
+          DO $
+          BEGIN
+            CREATE ROLE service_role;
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END $;
+          SQL
+          psql "$SHARED_DATABASE_URL_TEST" -v ON_ERROR_STOP=1 -f supabase/migrations/202611290001_bot_ai_distributed_rate_limits.sql
+          psql "$SHARED_DATABASE_URL_TEST" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            IF NOT public.consume_bot_ai_request_slot('reply', '123456789012345678', '234567890123456789', 2) THEN
+              RAISE EXCEPTION 'first AI slot should be allowed';
+            END IF;
+            IF NOT public.consume_bot_ai_request_slot('reply', '123456789012345678', '234567890123456789', 2) THEN
+              RAISE EXCEPTION 'second AI slot should be allowed';
+            END IF;
+            IF public.consume_bot_ai_request_slot('reply', '123456789012345678', '234567890123456789', 2) THEN
+              RAISE EXCEPTION 'third AI slot should be denied';
+            END IF;
+            IF NOT public.consume_bot_ai_request_slot('help-guild', '123456789012345678', '123456789012345678', 20) THEN
+              RAISE EXCEPTION 'independent guild quota should be allowed';
+            END IF;
+          END $;
+          SET ROLE service_role;
+          SELECT public.consume_bot_ai_request_slot('action', '123456789012345678', '234567890123456789', 3);
+          RESET ROLE;
+          SQL
+          if psql "$SHARED_DATABASE_URL_TEST" -v ON_ERROR_STOP=1 -c "SET ROLE anon; SELECT public.consume_bot_ai_request_slot('reply', '123456789012345678', '234567890123456789', 2);"; then
+            echo "anon unexpectedly executed the AI quota RPC" >&2
+            exit 1
+          fi
+
       - name: Run bot test suite
         run: npm --prefix bot test
 
