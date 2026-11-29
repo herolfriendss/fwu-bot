@@ -107,7 +107,7 @@ umask 077
   printf '\n# --- Réglages communs recopiés depuis FWU ---\n'
   # Explicit allowlist only: never copy dashboard OAuth, Supabase service-role,
   # session, primary bot, or AI-provider secrets into a specialised bot.
-  grep -E '^({{COMMON_ENV_REGEX}})=' "$FWU_ENV" || true
+  grep -E '^({common_env_regex})=' "$FWU_ENV" || true
 }} > "$ENV_FILE.new"
 mv "$ENV_FILE.new" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
