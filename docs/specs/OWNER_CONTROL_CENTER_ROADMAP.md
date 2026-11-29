@@ -41,6 +41,11 @@ Le site existant développé avec Claude est le point de départ. Il doit être 
 - Revue des secrets, rotation, moindre privilège, RLS Supabase, OAuth/PKCE, signatures Discord, sessions, CSRF, rate limits et politiques de rétention.
 
 ### E. Gestion du serveur Discord
+- **FWU MEMBER CARD** : fiche membre consolidant ancienneté, activité, rôles, sanctions et dossiers accessibles au staff selon ses permissions ; aucune donnée privée non nécessaire.
+- **FWU CASES** : dossiers de modération avec preuves, motif, responsable, statut, historique et procédure d'appel.
+- **FWU STAFF CENTER / STAFF WATCH** : candidatures, disponibilités, absences, décisions du staff, détection d'abus et alertes d'élévation de privilèges.
+- **FWU WELCOME** : parcours d'accueil, vérification, rôles initiaux et messages adaptés, avec règles anti-raid.
+- **FWU EVENTS / POLLS / SUGGESTIONS** : calendrier, inscriptions, rappels, sondages vérifiés et suggestions avec suivi des décisions.
 - Vue agrégée des membres, arrivées/départs, salons, rôles, permissions, sanctions, tickets, signalements, événements et activité vocale selon les scopes disponibles.
 - Dossiers membres : sanctions actives et passées, WET/UNWET, appels, notes staff autorisées et historique des interventions.
 - Outils de modération depuis le site avec aperçu, vérification de hiérarchie et confirmation renforcée.
@@ -48,11 +53,17 @@ Le site existant développé avec Claude est le point de départ. Il doit être 
 - Les actions WET/UNWET restent soumises aux règles dédiées, preuves, audit et garde-fous de réversibilité.
 
 ### F. Automations Studio
+- **FWU COMMAND CENTER** : catalogue unifié des commandes, bot propriétaire, préfixe, permissions, état réel, version et historique des erreurs.
+- **FWU SAFE MODE** : isoler un profil ou module en mode dégradé après anomalie grave, sans couper les autres bots ; sortie du mode sécurisé contrôlée.
 - Tâches planifiées, annonces, rappels, rapports, nettoyages et routines d'administration.
 - Prévisualisation, fuseau horaire explicite, limites de fréquence, historique d'exécution, bouton pause et reprise.
 - Approbation OWNER obligatoire pour toute automatisation destructive, de masse ou touchant aux permissions.
 
 ### G. Économie et communauté
+- **PND Missions / Achievements / Seasons** : objectifs quotidiens et hebdomadaires, succès, classements saisonniers et récompenses configurables.
+- **PND Marketplace / Transfers** : boutique virtuelle, transferts avec limites, journal immuable et détection de transactions inhabituelles.
+- **PND Wrapped** : bilans périodiques de l'activité communautaire, avec données agrégées et respect de la vie privée.
+- **Vocal intelligent** : salons temporaires, invitations, limites, propriété, anti-intrusion, statistiques de fréquentation et reprise après panne.
 - Vue de l'économie PND, transactions, soldes agrégés, boutique, investissements et anomalies.
 - Détection des transferts inhabituels et journal d'ajustements.
 - Aucun crédit/débit ou changement économique de masse sans motif, aperçu et confirmation explicite.
@@ -91,7 +102,7 @@ Livrable : rapport écran par écran (fonction, source, statut, défaut, risque,
 ## 6. Plan de réalisation
 
 ### Phase 0 — Inventaire et sécurité
-Audit complet du site existant, des APIs, migrations, secrets, permissions et flux de données. Aucun déploiement ni migration distante.
+Audit complet du site existant, des APIs, migrations, secrets, permissions et flux de données. CodeQL, audits de dépendances, analyse des secrets et revue manuelle des surfaces critiques. Aucun déploiement ni migration distante.
 
 ### Phase 1 — Fiabilisation du socle
 Corriger les bugs existants, harmoniser les contrats de synchronisation, les statuts de santé, les événements et la gestion des erreurs. Ajouter tests d'intégration et non-régression.
