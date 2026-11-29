@@ -105,7 +105,9 @@ umask 077
   printf '# Ne modifie que la ligne %s. Le reste est recopié depuis FWU à chaque installation.\n\n' "$TOKEN_ENV"
   printf '%s\n' "$own" | grep -vE '^$'
   printf '\n# --- Réglages communs recopiés depuis FWU ---\n'
-  grep -vE '^(DISCORD_TOKEN|PND_[A-Z]+_TOKEN|PND_FWU_DELEGATED|PND_BOT_PROFILE|ANTHROPIC_API_KEY)=' "$FWU_ENV" | grep -E '^[A-Z0-9_]+=' || true
+  # Explicit allowlist only: never copy dashboard OAuth, Supabase service-role,
+  # session, primary bot, or AI-provider secrets into a specialised bot.
+  grep -E '^({{COMMON_ENV_REGEX}})=' "$FWU_ENV" || true
 }} > "$ENV_FILE.new"
 mv "$ENV_FILE.new" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
@@ -222,6 +224,25 @@ Dézippe la nouvelle version au même endroit (`unzip -o`), puis relance `instal
 - Arrêt d'urgence : `pm2 stop fwu-{profile}`. FWU reprend son travail en moins d'une minute.
 """
 
+COMMON_ENV_KEYS = (
+    "SITE_URL", "BOT_SYNC_SECRET", "V4_ALLOWED_GUILD_IDS", "PND_OWNER_DISCORD_ID",
+    "WEBHOOK_ENCRYPTION_KEY", "PND_MZ_ENABLED", "PND_COFOUNDER_DISCORD_IDS",
+    "PND_TICKET_TRANSCRIPT_DAYS",
+    "PND_TRANSFER_MIN_ACCOUNT_DAYS", "PND_TRANSFER_MIN_MEMBER_DAYS", "PND_TRANSFER_DAILY_CAP",
+    "PND_TRANSFER_DAILY_COUNT", "PND_TRANSFER_FUNNEL_SENDERS", "PND_TRANSFER_YOUNG_MEMBER_DAYS",
+    "PND_REP_MIN_ACCOUNT_DAYS", "PND_REP_MIN_MEMBER_DAYS", "PND_REP_DAILY_LIMIT",
+    "PND_RANKALL_MAX_MEMBERS", "PND_RANKALL_STEP_DELAY_MS",
+    "PND_WAKEUP_STEP_DELAY_MS", "PND_WAKEUP_COOLDOWN_MS",
+    "MARKETPLACE_ENABLED", "PND_FFMPEG_PATH", "HER_THEME_IMAGE_URL",
+    "PND_DMALL_MAX_MEMBERS", "PND_DMALL_STEP_DELAY_MS", "PND_DMALL_COOLDOWN_MS",
+    "PND_PREFIX_COMMANDS", "PND_DATA_DIR", "SHARED_DATABASE_URL", "SHARED_DATABASE_SSL",
+    "SHARED_DATABASE_POOL_MAX",
+    "PND_FWU_COLOR", "PND_FWU_FOOTER", "PND_GUARD_COLOR", "PND_GUARD_FOOTER",
+    "PND_FDPDLAVOC_COLOR", "PND_FDPDLAVOC_FOOTER", "PND_SUCKME_COLOR", "PND_SUCKME_FOOTER",
+    "PND_FISC_COLOR", "PND_FISC_FOOTER", "PND_INVESTPLUS_COLOR", "PND_INVESTPLUS_FOOTER",
+)
+COMMON_ENV_REGEX = "|".join(re.escape(key) for key in COMMON_ENV_KEYS)
+
 MEMORY = {"fdpdlavoc": "600M"}
 
 
@@ -297,7 +318,7 @@ def main():
         token_name = "_".join(plain).upper()
         top = f"fwu-{profile}"
         target = OUT / f"FWU-{zipname}.zip"
-        values = dict(profile=profile, label=label, token_env=token_env, token_name=token_name, summary=summary, zipname=zipname, memory=MEMORY.get(profile, "600M"))
+        values = dict(profile=profile, label=label, token_env=token_env, token_name=token_name, summary=summary, zipname=zipname, memory=MEMORY.get(profile, "600M"), common_env_regex=COMMON_ENV_REGEX)
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
             for source, name in sources:
                 archive.write(source, f"{top}/{name}")
