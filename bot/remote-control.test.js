@@ -4,7 +4,7 @@ import { COMMAND_MAX_AGE_MS, decideRemoteCommand } from "./remote-control.js";
 
 const NOW = Date.parse("2026-11-27T10:00:00Z");
 const ID = "123e4567-e89b-12d3-a456-426614174000";
-const order = (over = {}) => ({ ok: true, command: { id: ID, action: "restart", issuedAt: "2026-11-27T09:59:30Z", ...over } });
+const order = (over = {}) => ({ ok: true, command: { id: ID, profile: "guard", action: "restart", issuedAt: "2026-11-27T09:59:30Z", ...over } });
 
 test("aucun ordre : rien à faire", () => {
   assert.equal(decideRemoteCommand({ ok: true, command: null }, { now: NOW }), null);
@@ -14,10 +14,10 @@ test("aucun ordre : rien à faire", () => {
 });
 
 test("un ordre de redémarrage valide et récent est exécuté", () => {
-  assert.deepEqual(decideRemoteCommand(order(), { now: NOW }), { action: "restart", id: ID });
+  assert.deepEqual(decideRemoteCommand(order(), { now: NOW, profile: "guard" }), { action: "restart", id: ID });
 });
 
-test("un ordre déjà traité par ce processus n'est jamais rejoué", () => {
+test("un ordre ciblant un autre bot ne redémarre jamais ce processus", () => {\n  assert.deepEqual(decideRemoteCommand(order({ profile: "fisc" }), { now: NOW, profile: "guard" }), { action: "ignore", reason: "wrong-profile" });\n});\n\ntest("un ordre déjà traité par ce processus n'est jamais rejoué", () => {
   assert.deepEqual(decideRemoteCommand(order(), { now: NOW, seen: new Set([ID]) }), { action: "ignore", reason: "already-handled" });
 });
 
