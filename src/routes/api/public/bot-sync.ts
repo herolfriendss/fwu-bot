@@ -3,7 +3,7 @@ import { readBoundedText } from "@/lib/http-body";
 import { BOT_MODULE_SETTINGS_KEYS, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
-import { canConfigureGuildModuleSettings, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
 
@@ -223,7 +223,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           }
           // Memory deletion is self-service only: never accept a bot-supplied
           // target member different from the member who initiated the command.
-          if (actorId !== userId) return json({ error: "forbidden" }, 403);
+          if (!canClearAiMemory(actorId, userId)) return json({ error: "forbidden" }, 403);
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { error } = await supabaseAdmin.from("bot_ai_memory").delete().eq("guild_id", guildId).eq("user_id", userId);
           if (error) return json({ error: "ai memory clear failed" }, 503);
