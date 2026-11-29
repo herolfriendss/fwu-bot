@@ -1,7 +1,5 @@
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 
-const SNOWFLAKE = /^\d{5,25}$/;
-
 /**
  * Validate the OWNER-related environment before the bot connects to Discord.
  *
