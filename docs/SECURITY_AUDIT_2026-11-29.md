@@ -11,6 +11,11 @@ Périmètre : code de la PR #138, console web, endpoints serveur, permissions OW
 - OWNER : le code n'accorde l'autorité technique qu'à `PND_OWNER_DISCORD_ID`. Toute configuration non vide de `PND_COFOUNDER_DISCORD_IDS` est désormais rejetée au démarrage ; aucune liste de cofondateurs n'est autorisée.
 - WET : écriture OWNER uniquement, consultation SYS+ ; les opérations UNWET vérifient le motif exact du ban, préservent les bans indépendants, la blacklist locale et les propriétaires de serveur.
 
+## Analyse statique automatisée complémentaire
+
+- Un workflow GitHub CodeQL (`security-extended`) couvre JavaScript/TypeScript sur les PR, les pushes vers `main` et chaque semaine. Son premier résultat doit être examiné avant de considérer l'analyse statique complète ; il est ajouté aux contrôles requis par le script de protection de `main`.
+- Le résultat CodeQL n'est pas encore disponible au moment de cette modification : aucun résultat vert n'est revendiqué.
+
 ## Points à terminer avant production
 
 1. **Configuration du site** : définir `FWU_ALLOWED_GUILD_IDS` sur l'hébergement web avec exactement la même allowlist que `V4_ALLOWED_GUILD_IDS` du bot. Sans cette variable, l'endpoint HTTP Discord refuse les commandes, volontairement.
