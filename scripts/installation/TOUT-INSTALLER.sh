@@ -98,6 +98,8 @@ step "1/6 — Mise à jour de FWU ($(basename "$FWU_ZIP"))"
 if ask "Mettre FWU à jour maintenant (environ 10 min, à faire au premier lancement) ?"; then
   python3 -c "import sys,zipfile;open(sys.argv[2],'wb').write(zipfile.ZipFile(sys.argv[1]).read('FWU/scripts/update-1942.sh'))" "$FWU_ZIP" "$HERE/update-1942.sh" \
     || fail "Impossible d'extraire update-1942.sh de $FWU_ZIP."
+  ask "Confirme que toutes les migrations Supabase requises pour cette version ont été appliquées ?" \
+    || fail "Confirmation Supabase refusée : aucune mise à jour exécutée."
   PND_SUPABASE_MIGRATIONS_APPLIED=YES bash "$HERE/update-1942.sh" "$FWU_ZIP" \
     || fail "La mise à jour de FWU a échoué (l'ancienne version a été remise). Rien d'autre n'a été modifié."
 else
