@@ -316,7 +316,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      consume_bot_ai_request_slot: {
+        Args: {
+          p_task: string
+          p_guild_id: string
+          p_user_id: string
+          p_limit: number
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
