@@ -348,8 +348,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             "Contexte de commandes et de connaissance :",
             JSON.stringify({ commands, knowledge }),
           ].join("\n");
-          const rateLimit = await requireAiRequestSlot("help", helpGuildId, helpUserId, 6);
-          if (rateLimit) return rateLimit;
+          const memberRateLimit = await requireAiRequestSlot("help", helpGuildId, helpUserId, 3);
+          if (memberRateLimit) return memberRateLimit;
+          const guildRateLimit = await requireAiRequestSlot("help-guild", helpGuildId, helpGuildId, 20);
+          if (guildRateLimit) return guildRateLimit;
           const { botAiReply } = await import("@/lib/bot-ai.server");
           const result = await botAiReply(helpPrompt, instructions, "", []);
           return json(result.reply !== undefined ? { reply: result.reply } : { error: result.error ?? "help assistant failed" }, result.status);
