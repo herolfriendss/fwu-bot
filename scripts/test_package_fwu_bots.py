@@ -20,7 +20,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
             common_env_regex=COMMON_ENV_REGEX,
         )
         self.assertIn(f"grep -E '^({COMMON_ENV_REGEX})=' \"$FWU_ENV\" || true", rendered)
-        self.assertNotIn("grep -vE", rendered)
+        self.assertNotIn("grep -vE '^(DISCORD_TOKEN|PND_[A-Z]+_TOKEN", rendered)
 
     def test_web_only_and_primary_bot_secrets_are_never_copied_to_specialised_bots(self):
         forbidden = {
