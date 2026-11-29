@@ -331,7 +331,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             "Contexte de commandes et de connaissance :",
             JSON.stringify({ commands, knowledge }),
           ].join("\n");
-          const { botAiReply } = await import("@/lib/bot-ai.server");
+          const { botAiReply, consumeBotAiRequestSlot } = await import("@/lib/bot-ai.server");
+          if (!consumeBotAiRequestSlot("help", helpGuildId, String(body.userId ?? "guild"), 6)) {
+            return json({ error: "rate_limited" }, 429);
+          }
           const result = await botAiReply(helpPrompt, instructions, "", []);
           return json(result.reply !== undefined ? { reply: result.reply } : { error: result.error ?? "help assistant failed" }, result.status);
         }
@@ -343,7 +346,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           const planUserId = String(body.userId ?? "");
           if (!planPrompt) return json({ error: "empty prompt" }, 400);
           if (!isDiscordSnowflake(planGuildId) || !isDiscordSnowflake(planUserId)) return json({ error: "invalid AI action identifiers" }, 400);
-          const { botAiActionPlan } = await import("@/lib/bot-ai.server");
+          const { botAiActionPlan, consumeBotAiRequestSlot } = await import("@/lib/bot-ai.server");
+          if (!consumeBotAiRequestSlot("action", planGuildId, planUserId, 3)) {
+            return json({ error: "rate_limited" }, 429);
+          }
           const plan = await botAiActionPlan(planPrompt, planInstructions, planAuthor);
           return json(plan.action ? { action: plan.action } : { error: plan.error ?? "action planning failed" }, plan.status);
         }
@@ -400,7 +406,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           }
         }
 
-        const { botAiReply } = await import("@/lib/bot-ai.server");
+        const { botAiReply, consumeBotAiRequestSlot } = await import("@/lib/bot-ai.server");
+        if (!consumeBotAiRequestSlot("reply", guildId, userId, 8)) {
+          return json({ error: "rate_limited" }, 429);
+        }
         const r = await botAiReply(prompt, instructions, author, history);
         if (r.reply !== undefined && memoryEnabled && memoryStore) {
           // Typed roles match the table check constraint; empty contents are skipped
