@@ -130,6 +130,31 @@ export async function botAiActionPlan(
 }
 
 
+const botAiRequestBuckets = new Map<string, number[]>();
+
+/** Per-process guard for bot-triggered AI calls; durable quotas can be layered on Supabase later. */
+export function consumeBotAiRequestSlot(
+  task: "help" | "action" | "reply",
+  guildId: string,
+  userId: string,
+  limit: number,
+  now = Date.now(),
+): boolean {
+  const key = `${task}:${guildId}:${userId}`;
+  const recent = (botAiRequestBuckets.get(key) ?? []).filter((timestamp) => now - timestamp < 60_000);
+  if (recent.length >= limit) return false;
+  recent.push(now);
+  botAiRequestBuckets.set(key, recent);
+  if (botAiRequestBuckets.size > 5_000) {
+    for (const [entry, timestamps] of botAiRequestBuckets) {
+      const latest = timestamps.at(-1);
+      if (latest === undefined || now - latest > 60_000) botAiRequestBuckets.delete(entry);
+      if (botAiRequestBuckets.size <= 4_000) break;
+    }
+  }
+  return true;
+}
+
 const ruleGenerationBuckets = new Map<string, number[]>();
 
 function consumeRuleGenerationSlot(guildId: string, userId: string): boolean {
