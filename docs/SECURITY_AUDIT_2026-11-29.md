@@ -1,0 +1,25 @@
+# Audit de sécurité FWU — 29 novembre 2026
+
+Périmètre : code de la PR #138, console web, endpoints serveur, permissions OWNER, interaction Discord, WET/UNWET et configuration GitHub. Cet audit statique ne remplace pas une recette staging réelle.
+
+## Contrôles observés
+
+- Console web : session serveur chiffrée, cookie `HttpOnly`, `Secure`, `SameSite=Lax`, durée limitée ; authentification Discord OAuth avec PKCE S256, état aléatoire expirant et consommation unique ; seul `PND_OWNER_DISCORD_ID` peut ouvrir une session OWNER.
+- Interactions Discord HTTP : vérification Ed25519 de la signature, fraîcheur de l'horodatage, limite de corps à 100 Ko et déduplication persistante des interactions. L'accès est maintenant limité à `FWU_ALLOWED_GUILD_IDS` (ou `V4_ALLOWED_GUILD_IDS`) et refuse par défaut les serveurs non listés.
+- API bot-sync : bearer secret comparé en temps constant, corps JSON limité à 256 Ko, identifiants Discord validés ; les réglages de modules sont autorisés à partir des permissions Discord réelles (propriétaire du serveur, Manage Server ou Administrator).
+- IA : les appels de génération de règles, résumé et traduction disposent déjà de quotas. Les routes d'aide, de plan d'action et de conversation ont maintenant une limitation par tâche, serveur et utilisateur.
+- OWNER : le code n'accorde l'autorité technique qu'à `PND_OWNER_DISCORD_ID`. Toute configuration non vide de `PND_COFOUNDER_DISCORD_IDS` est désormais rejetée au démarrage ; aucune liste de cofondateurs n'est autorisée.
+- WET : écriture OWNER uniquement, consultation SYS+ ; les opérations UNWET vérifient le motif exact du ban, préservent les bans indépendants, la blacklist locale et les propriétaires de serveur.
+
+## Points à terminer avant production
+
+1. **Configuration du site** : définir `FWU_ALLOWED_GUILD_IDS` sur l'hébergement web avec exactement la même allowlist que `V4_ALLOWED_GUILD_IDS` du bot. Sans cette variable, l'endpoint HTTP Discord refuse les commandes, volontairement.
+2. **Configuration du VPS** : vérifier que `PND_COFOUNDER_DISCORD_IDS` est absent ou vide avant le prochain redémarrage. Le code refuse désormais toute liste non vide. Aucun fichier VPS n'a été modifié.
+3. **Secret partagé de la flotte** : la conception actuelle utilise un même `BOT_SYNC_SECRET` pour les profils spécialisés. Cela simplifie l'exploitation mais réduit l'isolation entre bots : une compromission d'un processus détenant ce secret donne accès à l'API interne commune. Prévoir des secrets par profil et une autorisation par action avant d'élargir la flotte. Cette rotation exige une configuration coordonnée côté site et côté chaque bot ; elle n'est pas faite à l'aveugle.
+4. **Quotas IA distribués** : les nouvelles limites aide/action/chat sont en mémoire de processus. Elles protègent un serveur Node unique, mais ne constituent pas un quota global si le site tourne sur plusieurs instances. Un quota Supabase atomique est à prévoir avant le passage à plusieurs instances.
+5. **Staging réel** : tester OAuth, interactions Discord, permissions OWNER/SYS+, WET/UNWET, synchronisation des paramètres, musique et reprise après panne avec des applications et un serveur de test. Aucune migration distante ni action Discord/VPS n'a été exécutée.
+6. **Protection GitHub** : appliquer le ruleset avec `bash scripts/protect-main-ruleset.sh`. L'intégration connectée ne possède pas `Administration: write` ; l'API de protection répond 403. Le script réserve le bypass au compte GitHub OWNER et uniquement depuis une PR.
+
+## Conclusion
+
+Les contrôles de code cités ci-dessus sont des garde-fous ajoutés ou vérifiés, pas une certification de production. La mise en production reste bloquée jusqu'à la configuration des allowlists et de l'environnement, la protection réelle de `main`, la revue du risque de secret partagé et la recette staging.
