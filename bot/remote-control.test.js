@@ -17,7 +17,11 @@ test("un ordre de redémarrage valide et récent est exécuté", () => {
   assert.deepEqual(decideRemoteCommand(order(), { now: NOW, profile: "guard" }), { action: "restart", id: ID });
 });
 
-test("un ordre ciblant un autre bot ne redémarre jamais ce processus", () => {\n  assert.deepEqual(decideRemoteCommand(order({ profile: "fisc" }), { now: NOW, profile: "guard" }), { action: "ignore", reason: "wrong-profile" });\n});\n\ntest("un ordre déjà traité par ce processus n'est jamais rejoué", () => {
+test("un ordre ciblant un autre bot ne redémarre jamais ce processus", () => {
+  assert.deepEqual(decideRemoteCommand(order({ profile: "fisc" }), { now: NOW, profile: "guard" }), { action: "ignore", reason: "wrong-profile" });
+});
+
+test("un ordre déjà traité par ce processus n'est jamais rejoué", () => {
   assert.deepEqual(decideRemoteCommand(order(), { now: NOW, seen: new Set([ID]) }), { action: "ignore", reason: "already-handled" });
 });
 
