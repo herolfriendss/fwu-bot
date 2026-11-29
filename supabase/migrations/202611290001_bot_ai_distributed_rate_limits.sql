@@ -28,12 +28,27 @@ set search_path = public, pg_temp
 as $$
 declare
   v_count integer;
+  v_max_limit integer;
   v_now timestamptz := clock_timestamp();
 begin
   if p_task is null or p_task not in ('help', 'help-guild', 'action', 'reply', 'rules', 'summary', 'translate')
     or p_guild_id is null or p_guild_id !~ '^\d{5,25}$'
-    or p_user_id is null or p_user_id !~ '^\d{5,25}$'
-    or p_limit is null or p_limit < 1 or p_limit > 100 then
+    or p_user_id is null or p_user_id !~ '^\d{5,25}$' then
+    return false;
+  end if;
+
+  -- The database is the upper bound: application code may tighten a quota, never loosen it.
+  v_max_limit := case p_task
+    when 'help' then 3
+    when 'help-guild' then 20
+    when 'action' then 3
+    when 'reply' then 8
+    when 'rules' then 2
+    when 'summary' then 3
+    when 'translate' then 6
+    else 0
+  end;
+  if p_limit is null or p_limit < 1 or p_limit > v_max_limit then
     return false;
   end if;
 
