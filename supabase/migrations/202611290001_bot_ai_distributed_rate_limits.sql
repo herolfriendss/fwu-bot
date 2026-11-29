@@ -2,7 +2,7 @@
 -- Only the server-side service_role may execute the SECURITY DEFINER function.
 create table if not exists public.bot_ai_request_slots (
   id bigint generated always as identity primary key,
-  task text not null check (task in ('help', 'action', 'reply', 'rules', 'summary', 'translate')),
+  task text not null check (task in ('help', 'help-guild', 'action', 'reply', 'rules', 'summary', 'translate')),
   guild_id text not null check (guild_id ~ '^\d{5,25}$'),
   user_id text not null check (user_id ~ '^\d{5,25}$'),
   requested_at timestamptz not null default now()
