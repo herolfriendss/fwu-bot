@@ -14,7 +14,7 @@ Périmètre : code de la PR #138, console web, endpoints serveur, permissions OW
 
 ## Analyse statique automatisée complémentaire
 
-- Un workflow GitHub CodeQL (`security-extended`) couvre JavaScript/TypeScript sur les PR, les pushes vers `main` et chaque semaine. Son premier résultat doit être examiné avant de considérer l'analyse statique complète ; il est ajouté aux contrôles requis par le script de protection de `main`.
+- Un workflow GitHub CodeQL (`security-extended`) couvre JavaScript/TypeScript et Python (packaging) sur les PR, les pushes vers `main` et chaque semaine. Son premier résultat doit être examiné avant de considérer l'analyse statique complète ; il est ajouté aux contrôles requis par le script de protection de `main`.
 - Le résultat CodeQL n'est pas encore disponible au moment de cette modification : aucun résultat vert n'est revendiqué.
 
 ## Points à terminer avant production
