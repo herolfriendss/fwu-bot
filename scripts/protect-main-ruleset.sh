@@ -60,7 +60,8 @@ gh api --method "${method}" "${endpoint}" --input - <<JSON
           { "context": "Shell and packaging checks" },
           { "context": "Build and verify installable FWU packages" },
           { "context": "npm audit (bot)" },
-          { "context": "npm audit (dashboard)" }
+          { "context": "npm audit (dashboard)" },
+          { "context": "CodeQL (JavaScript and TypeScript)" }
         ]
       }
     }
