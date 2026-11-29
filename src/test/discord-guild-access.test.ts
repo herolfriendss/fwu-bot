@@ -18,3 +18,17 @@ describe("Discord HTTP interaction guild allowlist", () => {
     expect(isAllowedDiscordGuild("123456789012345678", "not-a-snowflake,123456789012345678")).toBe(true);
   });
 });
+
+
+describe("Discord module authorization cache", () => {
+  it("invalidates guild, actor membership and role resources before checking permissions", async () => {
+    const { invalidateGuildModuleAuthorizationCache } = await import("@/lib/discord-guild-access");
+    const invalidated: string[] = [];
+    invalidateGuildModuleAuthorizationCache("123456789012345678", "234567890123456789", (path) => invalidated.push(path));
+    expect(invalidated).toEqual([
+      "guilds/123456789012345678",
+      "guilds/123456789012345678/members/234567890123456789",
+      "guilds/123456789012345678/roles",
+    ]);
+  });
+});
