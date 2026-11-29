@@ -270,3 +270,6 @@ jobs:
             scripts/package-fwu-archive.py \
             scripts/package-fwu-bots.py \
             scripts/package-fwu-installation.py
+
+      - name: Test specialised bot environment allowlist
+        run: python -m unittest scripts/test_package_fwu_bots.py
