@@ -17,6 +17,7 @@ import {
   revokeWetCase,
   unbanWetAccountsAcrossNetwork,
   processPendingWetUnbans,
+  processPendingWetBans,
 } from "./wet.js";
 
 const OWNER = "100000000000000001";
@@ -30,7 +31,7 @@ const EVIDENCE = "https://discord.com/channels/300000000000000001/40000000000000
 process.env.PND_OWNER_DISCORD_ID = OWNER;
 
 beforeEach(() => {
-  db.exec("DELETE FROM wet_unban_jobs; DELETE FROM wet_audit_events; DELETE FROM wet_case_accounts; DELETE FROM wet_cases;");
+  db.exec("DELETE FROM wet_unban_jobs; DELETE FROM wet_ban_jobs; DELETE FROM wet_audit_events; DELETE FROM wet_case_accounts; DELETE FROM wet_cases;");
 });
 
 function user(id, extra = {}) {
