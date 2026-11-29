@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canConfigureGuildModuleSettings, isConfiguredPndOwner } from "../lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, isConfiguredPndOwner } from "../lib/bot-sync-authorization";
 
 const GUILD = "100000000000000001";
 const OWNER = "200000000000000002";
@@ -62,5 +62,13 @@ describe("bot-sync actor authorization", () => {
       memberRoleIds: ["manager-role"],
       roles: [{ id: "manager-role", permissions: String(1n << 5n) }],
     })).toBe(false);
+  });
+});
+
+describe("AI memory deletion authorization", () => {
+  it("allows a member to erase only their own memory", () => {
+    expect(canClearAiMemory(MEMBER, MEMBER)).toBe(true);
+    expect(canClearAiMemory(MEMBER, OWNER)).toBe(false);
+    expect(canClearAiMemory("invalid", "invalid")).toBe(false);
   });
 });
