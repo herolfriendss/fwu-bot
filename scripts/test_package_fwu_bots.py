@@ -1,0 +1,49 @@
+import runpy
+import unittest
+from pathlib import Path
+
+MODULE = Path(__file__).with_name("package-fwu-bots.py")
+PACKAGER = runpy.run_path(str(MODULE))
+INSTALLER = PACKAGER["INSTALLER"]
+COMMON_ENV_KEYS = set(PACKAGER["COMMON_ENV_KEYS"])
+COMMON_ENV_REGEX = PACKAGER["COMMON_ENV_REGEX"]
+
+
+class SpecialisedBotEnvironmentTests(unittest.TestCase):
+    def test_installer_uses_only_the_explicit_shared_environment_allowlist(self):
+        rendered = INSTALLER.format(
+            profile="guard",
+            token_env="PND_GUARD_TOKEN",
+            token_name="GUARD",
+            label="GUARD",
+            memory="600M",
+            common_env_regex=COMMON_ENV_REGEX,
+        )
+        self.assertIn(f"grep -E '^({COMMON_ENV_REGEX})=' \"$FWU_ENV\" || true", rendered)
+        self.assertNotIn("grep -vE", rendered)
+
+    def test_web_only_and_primary_bot_secrets_are_never_copied_to_specialised_bots(self):
+        forbidden = {
+            "SUPABASE_SERVICE_ROLE_KEY",
+            "SUPABASE_URL",
+            "SUPABASE_PUBLISHABLE_KEY",
+            "VITE_SUPABASE_URL",
+            "VITE_SUPABASE_PUBLISHABLE_KEY",
+            "DISCORD_CLIENT_SECRET",
+            "DISCORD_CLIENT_ID",
+            "DISCORD_OAUTH_REDIRECT_URI",
+            "DISCORD_BOT_TOKEN",
+            "DISCORD_INTERACTIONS_PUBLIC_KEY",
+            "SESSION_SECRET",
+            "LOVABLE_API_KEY",
+            "AI_GATEWAY_API_KEY",
+            "ANTHROPIC_API_KEY",
+            "DATABASE_URL",
+        }
+        self.assertTrue(forbidden.isdisjoint(COMMON_ENV_KEYS))
+        self.assertTrue({"SITE_URL", "BOT_SYNC_SECRET", "PND_OWNER_DISCORD_ID", "SHARED_DATABASE_URL"}.issubset(COMMON_ENV_KEYS))
+        self.assertIn("WEBHOOK_ENCRYPTION_KEY", COMMON_ENV_KEYS)
+
+
+if __name__ == "__main__":
+    unittest.main()
