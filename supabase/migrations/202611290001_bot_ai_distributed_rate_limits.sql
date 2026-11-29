@@ -31,9 +31,9 @@ declare
   v_count integer;
   v_now timestamptz := clock_timestamp();
 begin
-  if p_task not in ('help', 'action', 'reply', 'rules', 'summary', 'translate')
-    or p_guild_id !~ '^\d{5,25}$'
-    or p_user_id !~ '^\d{5,25}$'
+  if p_task is null or p_task not in ('help', 'help-guild', 'action', 'reply', 'rules', 'summary', 'translate')
+    or p_guild_id is null or p_guild_id !~ '^\d{5,25}$'
+    or p_user_id is null or p_user_id !~ '^\d{5,25}$'
     or p_limit is null or p_limit < 1 or p_limit > 100 then
     return false;
   end if;
