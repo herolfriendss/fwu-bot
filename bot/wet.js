@@ -73,6 +73,20 @@ db.exec(`
     PRIMARY KEY(case_id, guild_id, user_id)
   );
   CREATE INDEX IF NOT EXISTS wet_unban_jobs_due_idx ON wet_unban_jobs(status, next_attempt_at);
+  CREATE TABLE IF NOT EXISTS wet_ban_jobs (
+    case_id TEXT NOT NULL,
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    expected_reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed','preserved')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(case_id, guild_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS wet_ban_jobs_due_idx ON wet_ban_jobs(status, next_attempt_at);
 `);
 
 export const WET_DENIED = "⛔ La gestion WET est réservée à l'OWNER technique. La consultation est réservée à l'OWNER et aux SYS+.";
@@ -289,6 +303,15 @@ export async function banWetAccountsAcrossNetwork(client, accounts, entry, netwo
         results.banned++;
       } catch (error) {
         results.failed.push({ guildId: guild.id, userId: account.user_id, code: Number(error?.code) || null });
+        const now = Date.now();
+        db.prepare(`
+          INSERT INTO wet_ban_jobs(case_id,guild_id,user_id,expected_reason,status,attempts,next_attempt_at,last_error,created_at,updated_at)
+          VALUES(?,?,?,?,'pending',0,?,?,?,?)
+          ON CONFLICT(case_id,guild_id,user_id) DO UPDATE SET
+            status='pending', next_attempt_at=excluded.next_attempt_at,
+            last_error=excluded.last_error, updated_at=excluded.updated_at
+        `).run(entry.id, guild.id, account.user_id, banReason(entry), now + 30_000,
+          String(error?.code ?? "discord_error").slice(0,120), now, now);
       }
     }
   }
@@ -419,6 +442,65 @@ export async function processPendingWetUnbans(client, { now = Date.now(), limit 
         result.notBanned++;
       } else defer(error?.code ?? "ban_remove_failed");
     }
+  }
+  return result;
+}
+
+/** Retry immediate WET bans durably after transient Discord/API failures. */
+export async function processPendingWetBans(client, { now = Date.now(), limit = 100, record = () => {} } = {}) {
+  const jobs = db.prepare(`
+    SELECT case_id,guild_id,user_id,expected_reason,attempts
+    FROM wet_ban_jobs WHERE status='pending' AND next_attempt_at<=?
+    ORDER BY created_at ASC LIMIT ?
+  `).all(now, Math.min(500, Math.max(1, Number(limit) || 100)));
+  const result = { banned: 0, alreadyBanned: 0, stale: 0, deferred: 0, failed: [] };
+  const update = db.prepare(`
+    UPDATE wet_ban_jobs SET status=?,attempts=?,next_attempt_at=?,last_error=?,updated_at=?
+    WHERE case_id=? AND guild_id=? AND user_id=? AND status='pending'
+  `);
+  for (const job of jobs) {
+    const guild = client?.guilds?.cache?.get?.(job.guild_id);
+    if (!guild) { result.deferred++; continue; }
+    const active = getActiveWetCase(job.user_id);
+    if (!active || active.id !== job.case_id) {
+      update.run("preserved", Number(job.attempts)||0, now, "case_no_longer_active", now, job.case_id, job.guild_id, job.user_id);
+      result.stale++;
+      continue;
+    }
+    if (guild.ownerId === job.user_id) {
+      update.run("preserved", Number(job.attempts)||0, now, "guild_owner", now, job.case_id, job.guild_id, job.user_id);
+      result.stale++;
+      continue;
+    }
+    const attempts=Number(job.attempts)||0;
+    const defer=(error)=>{
+      const next=now+Math.min(6*60*60_000,30_000*(2**Math.min(attempts,10)));
+      update.run("pending",attempts+1,next,String(error?.code??"discord_error").slice(0,120),now,job.case_id,job.guild_id,job.user_id);
+      result.failed.push({guildId:job.guild_id,userId:job.user_id,code:Number(error?.code)||null});
+      record("wet_ban_retry_failed");
+    };
+    try {
+      const existing=await guild.bans.fetch(job.user_id).catch((error)=>{
+        if(Number(error?.code)===10026)return null;
+        throw error;
+      });
+      if(existing) {
+        update.run("preserved",attempts,now,"independent_or_existing_ban",now,job.case_id,job.guild_id,job.user_id);
+        result.alreadyBanned++;
+        continue;
+      }
+      // Recheck immediately before the external side effect. A revoke after this
+      // point is compensated by the join-path post-ban check and UNWET worker.
+      const latest=getActiveWetCase(job.user_id);
+      if(!latest||latest.id!==job.case_id) {
+        update.run("preserved",attempts,now,"case_revoked_before_retry",now,job.case_id,job.guild_id,job.user_id);
+        result.stale++;
+        continue;
+      }
+      await guild.bans.create(job.user_id,{reason:job.expected_reason});
+      update.run("completed",attempts,now,"",now,job.case_id,job.guild_id,job.user_id);
+      result.banned++;
+    } catch(error) { defer(error); }
   }
   return result;
 }
