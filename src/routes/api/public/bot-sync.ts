@@ -11,7 +11,11 @@ async function verifyGuildModuleSettingsActor(guildId: string, actorId: string):
   // BOT_SYNC_SECRET authenticates the bot process, not the human actor. Resolve
   // the actor's actual guild ownership/role permissions independently at the API boundary.
   const { discord, invalidateCache } = await import("@/lib/discord.server");
+  // Authorization must reflect the current guild owner, membership and role
+  // grants. Clear all three cached Discord resources, not only the guild object.
   invalidateCache(`guilds/${guildId}`);
+  invalidateCache(`guilds/${guildId}/members/${actorId}`);
+  invalidateCache(`guilds/${guildId}/roles`);
   const [guild, member, roles] = await Promise.all([
     discord<{ id: string; owner_id: string }>(`guilds/${guildId}`),
     discord<{ roles?: string[] }>(`guilds/${guildId}/members/${actorId}`),
