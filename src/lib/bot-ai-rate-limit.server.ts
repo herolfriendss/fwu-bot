@@ -1,4 +1,4 @@
-export type BotAiRateLimitTask = "help" | "action" | "reply" | "rules" | "summary" | "translate";
+export type BotAiRateLimitTask = "help" | "help-guild" | "action" | "reply" | "rules" | "summary" | "translate";
 
 type RpcResult = { data: unknown; error: { message?: string } | null };
 type RpcClient = {
