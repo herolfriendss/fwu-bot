@@ -85,6 +85,8 @@ export async function handleInteraction(raw: unknown): Promise<InteractionRespon
   const i = (raw ?? {}) as Interaction;
   if (i.type === 1) return { type: 1 }; // Discord endpoint verification PING
   if (i.type !== 2 || typeof i.data?.name !== "string") return ephemeral("Interaction non gérée.");
+  // Preserve the specific DM guidance for this server-only command before the guild allowlist check.
+  if (!i.guild_id && i.data.name === "info-serveur") return serverInfo(i);
   if (!isAllowedDiscordGuild(i.guild_id)) return ephemeral("FWU n’est pas autorisé sur ce serveur.");
   try {
     return await runCommand(i);
