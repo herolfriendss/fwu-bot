@@ -441,3 +441,33 @@ test("the /unwet interaction passes the revoked case to exact-reason unban", asy
   assert.deepEqual(removed, [MEMBER]);
   assert.ok(replies.at(-1).content.includes("Débannissements WET : **1**"));
 });
+
+
+test("WET compensates a ban that completes after the case is revoked", async () => {
+  createWetCase({
+    guildId: GUILD, actorId: OWNER, user: user(MEMBER),
+    reason: "Contournement documenté des sanctions répétées", evidence: EVIDENCE,
+  });
+  let currentBan = null;
+  const memberToBan = {
+    id: MEMBER,
+    guild: {
+      id: GUILD,
+      bans: {
+        fetch: async () => currentBan,
+        remove: async (userId) => { assert.equal(userId, MEMBER); currentBan = null; },
+      },
+    },
+    ban: async ({ reason }) => {
+      currentBan = { reason };
+      revokeWetCase(MEMBER, {
+        guildId: GUILD, actorId: OWNER,
+        reason: "Réexamen complet et décision de levée",
+      });
+    },
+  };
+  const events = [];
+  assert.equal(await enforceWetOnJoin(memberToBan, (event) => events.push(event)), true);
+  assert.equal(currentBan, null);
+  assert.ok(events.includes("wet_reban_compensated"));
+});
