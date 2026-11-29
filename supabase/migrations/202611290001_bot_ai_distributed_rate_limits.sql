@@ -24,7 +24,7 @@ create or replace function public.consume_bot_ai_request_slot(
 returns boolean
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_count integer;
