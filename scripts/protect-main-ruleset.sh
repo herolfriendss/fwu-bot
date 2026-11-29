@@ -61,7 +61,7 @@ gh api --method "${method}" "${endpoint}" --input - <<JSON
           { "context": "Build and verify installable FWU packages" },
           { "context": "npm audit (bot)" },
           { "context": "npm audit (dashboard)" },
-          { "context": "CodeQL (JavaScript and TypeScript)" }
+          { "context": "CodeQL (JavaScript, TypeScript and Python)" }
         ]
       }
     }
