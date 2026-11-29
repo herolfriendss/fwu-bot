@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { readBoundedText } from "@/lib/http-body";
 import { BOT_MODULE_SETTINGS_KEYS, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
+import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
 import { canConfigureGuildModuleSettings, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
 
@@ -11,11 +12,8 @@ async function verifyGuildModuleSettingsActor(guildId: string, actorId: string):
   // BOT_SYNC_SECRET authenticates the bot process, not the human actor. Resolve
   // the actor's actual guild ownership/role permissions independently at the API boundary.
   const { discord, invalidateCache } = await import("@/lib/discord.server");
-  // Authorization must reflect the current guild owner, membership and role
-  // grants. Clear all three cached Discord resources, not only the guild object.
-  invalidateCache(`guilds/${guildId}`);
-  invalidateCache(`guilds/${guildId}/members/${actorId}`);
-  invalidateCache(`guilds/${guildId}/roles`);
+  // Authorization must reflect the current guild owner, membership and role grants.
+  invalidateGuildModuleAuthorizationCache(guildId, actorId, invalidateCache);
   const [guild, member, roles] = await Promise.all([
     discord<{ id: string; owner_id: string }>(`guilds/${guildId}`),
     discord<{ roles?: string[] }>(`guilds/${guildId}/members/${actorId}`),
