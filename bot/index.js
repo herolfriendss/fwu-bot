@@ -464,7 +464,7 @@ async function reportStatus() {
 const handledRemoteCommands = new Set();
 let remoteRestartScheduled = false;
 function handleRemoteCommand(body) {
-  const decision = decideRemoteCommand(body, { now: Date.now(), seen: handledRemoteCommands, enabled: process.env.PND_REMOTE_RESTART !== "off" });
+  const decision = decideRemoteCommand(body, { now: Date.now(), seen: handledRemoteCommands, enabled: process.env.PND_REMOTE_RESTART !== "off", profile: RUNTIME.profile });
   if (!decision) return;
   if (decision.action === "ignore") { record("remote_command_ignored"); return; }
   if (remoteRestartScheduled) return;
