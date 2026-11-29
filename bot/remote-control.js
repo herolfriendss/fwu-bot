@@ -9,7 +9,7 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 /**
  * @param {unknown} body corps JSON de la réponse du site
- * @param {{ now?: number, seen?: Set<string>, enabled?: boolean }} options
+ * @param {{ now?: number, seen?: Set<string>, enabled?: boolean, profile?: string }} options
  * @returns {null | { action: "restart", id: string } | { action: "ignore", reason: string }}
  *   null = aucun ordre. « ignore » = un ordre est arrivé mais ne doit pas être exécuté (il est signalé).
  */
