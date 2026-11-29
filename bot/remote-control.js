@@ -13,13 +13,14 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * @returns {null | { action: "restart", id: string } | { action: "ignore", reason: string }}
  *   null = aucun ordre. « ignore » = un ordre est arrivé mais ne doit pas être exécuté (il est signalé).
  */
-export function decideRemoteCommand(body, { now = Date.now(), seen = new Set(), enabled = true } = {}) {
+export function decideRemoteCommand(body, { now = Date.now(), seen = new Set(), enabled = true, profile = null } = {}) {
   if (!body || typeof body !== "object") return null;
   const command = /** @type {{ command?: unknown }} */ (body).command;
   if (command === null || command === undefined) return null;
   if (!enabled) return { action: "ignore", reason: "disabled" };
   if (typeof command !== "object" || Array.isArray(command)) return { action: "ignore", reason: "invalid" };
-  const { id, action, issuedAt } = /** @type {Record<string, unknown>} */ (command);
+  const { id, action, issuedAt, profile: targetProfile } = /** @type {Record<string, unknown>} */ (command);
+  if (profile && targetProfile !== profile) return { action: "ignore", reason: "wrong-profile" };
   if (typeof id !== "string" || !ID_PATTERN.test(id)) return { action: "ignore", reason: "invalid" };
   if (action !== "restart") return { action: "ignore", reason: "unknown-action" };
   if (seen.has(id)) return { action: "ignore", reason: "already-handled" };
