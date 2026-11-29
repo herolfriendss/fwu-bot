@@ -639,7 +639,7 @@ async function clearAiMemory(guildId, userId) {
     method: "POST",
     headers: { ...AUTH, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({ action: "ai-memory-clear", guildId, userId }),
+    body: JSON.stringify({ action: "ai-memory-clear", guildId, userId, actorId: userId }),
   });
   if (!res.ok) throw new Error(`AI memory clear failed (${res.status})`);
   return true;
