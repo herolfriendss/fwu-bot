@@ -53,25 +53,25 @@ jobs:
         run: |
           set -euo pipefail
           psql "$SHARED_DATABASE_URL_TEST" -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $body$
           BEGIN
             CREATE ROLE anon;
           EXCEPTION WHEN duplicate_object THEN NULL;
-          END $;
-          DO $
+          END $body$;
+          DO $body$
           BEGIN
             CREATE ROLE authenticated;
           EXCEPTION WHEN duplicate_object THEN NULL;
-          END $;
-          DO $
+          END $body$;
+          DO $body$
           BEGIN
             CREATE ROLE service_role;
           EXCEPTION WHEN duplicate_object THEN NULL;
-          END $;
+          END $body$;
           SQL
           psql "$SHARED_DATABASE_URL_TEST" -v ON_ERROR_STOP=1 -f supabase/migrations/202611290001_bot_ai_distributed_rate_limits.sql
           psql "$SHARED_DATABASE_URL_TEST" -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $body$
           BEGIN
             IF NOT public.consume_bot_ai_request_slot('reply', '123456789012345678', '234567890123456789', 2) THEN
               RAISE EXCEPTION 'first AI slot should be allowed';
@@ -85,7 +85,7 @@ jobs:
             IF NOT public.consume_bot_ai_request_slot('help-guild', '123456789012345678', '123456789012345678', 20) THEN
               RAISE EXCEPTION 'independent guild quota should be allowed';
             END IF;
-          END $;
+          END $body$;
           SET ROLE service_role;
           SELECT public.consume_bot_ai_request_slot('action', '123456789012345678', '234567890123456789', 3);
           RESET ROLE;
