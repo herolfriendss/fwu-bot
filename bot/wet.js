@@ -430,9 +430,23 @@ export async function enforceWetOnJoin(member, record = () => {}) {
   // check that blocks a member after the case has already been revoked.
   const entry = getActiveWetCase(member.id);
   if (!entry) return false;
+  const expectedReason = banReason(entry);
   try {
-    await member.ban({ reason: banReason(entry) });
+    await member.ban({ reason: expectedReason });
     record("wet_rebanned");
+    // /unwet may revoke the case while Discord's ban request is in flight.
+    // Re-read durable state after the await and compensate only an exact WET ban.
+    if (!getActiveWetCase(member.id)) {
+      try {
+        const existing = await member.guild.bans.fetch(member.id);
+        if (String(existing?.reason ?? "") === expectedReason) {
+          await member.guild.bans.remove(member.id, "WET révoqué pendant le bannissement");
+          record("wet_reban_compensated");
+        }
+      } catch {
+        record("wet_reban_compensation_deferred");
+      }
+    }
   } catch {
     record("wet_reban_error");
   }
