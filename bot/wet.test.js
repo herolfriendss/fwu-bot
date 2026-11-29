@@ -471,3 +471,29 @@ test("WET compensates a ban that completes after the case is revoked", async () 
   assert.equal(currentBan, null);
   assert.ok(events.includes("wet_reban_compensated"));
 });
+
+
+test("failed WET bans are durably retried and stop retrying after revocation", async () => {
+  const caseId = createWetCase({
+    guildId: GUILD, actorId: OWNER, user: user(MEMBER),
+    reason: "Contournement documenté des sanctions répétées", evidence: EVIDENCE,
+  });
+  let failFirst = true;
+  let bansCreated = 0;
+  const guild = {
+    id: GUILD, ownerId: "300000000000000009",
+    bans: {
+      fetch: async () => { if (failFirst) throw Object.assign(new Error("temporary"), { code: 50013 }); return null; },
+      create: async () => { bansCreated++; },
+    },
+  };
+  const client = { guilds: { cache: new Map([[GUILD,guild]]) } };
+  const first = await banWetAccountsAcrossNetwork(client,[{user_id:MEMBER}],{id:caseId,reason:"Contournement documenté des sanctions répétées"});
+  assert.equal(first.failed.length,1);
+  assert.equal(db.prepare("SELECT status FROM wet_ban_jobs WHERE case_id=?").get(caseId).status,"pending");
+  failFirst=false;
+  const retry = await processPendingWetBans(client,{now:Date.now()+60_000});
+  assert.equal(retry.banned,1);
+  assert.equal(bansCreated,1);
+  assert.equal(db.prepare("SELECT status FROM wet_ban_jobs WHERE case_id=?").get(caseId).status,"completed");
+});
