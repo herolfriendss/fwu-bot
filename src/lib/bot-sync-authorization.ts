@@ -42,3 +42,10 @@ export function canConfigureGuildModuleSettings(input: GuildModuleSettingsActor)
   }
   return (permissions & (ADMINISTRATOR | MANAGE_GUILD)) !== 0n;
 }
+
+/** A member may erase only their own AI conversation memory. */
+export function canClearAiMemory(actorId: unknown, targetUserId: unknown): boolean {
+  return typeof actorId === "string" && typeof targetUserId === "string"
+    && SNOWFLAKE.test(actorId) && SNOWFLAKE.test(targetUserId)
+    && actorId === targetUserId;
+}
