@@ -12,9 +12,8 @@ create index if not exists bot_ai_request_slots_window_idx
   on public.bot_ai_request_slots (task, guild_id, user_id, requested_at desc);
 
 alter table public.bot_ai_request_slots enable row level security;
-revoke all on public.bot_ai_request_slots from anon, authenticated;
-grant select, insert, delete on public.bot_ai_request_slots to service_role;
-grant usage, select on sequence public.bot_ai_request_slots_id_seq to service_role;
+revoke all on public.bot_ai_request_slots from public, anon, authenticated, service_role;
+revoke all on sequence public.bot_ai_request_slots_id_seq from public, anon, authenticated, service_role;
 
 create or replace function public.consume_bot_ai_request_slot(
   p_task text,
