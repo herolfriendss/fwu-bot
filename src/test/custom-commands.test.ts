@@ -5,7 +5,7 @@ vi.mock("@/lib/custom-commands.server", () => ({ findCustomCommand: mocks.find }
 vi.mock("@/lib/discord.server", () => ({ discord: vi.fn(), discordWrite: vi.fn(), invalidateCache: vi.fn() }));
 import { handleInteraction } from "@/lib/discord-interactions.server";
 
-process.env.FWU_ALLOWED_GUILD_IDS = "123456789012345678";
+process.env["FWU_ALLOWED_GUILD_IDS"] = "123456789012345678";
 
 describe("custom command management", () => {
   const input = { name: "reglement", description: "Lire les règles", response: "Respectez les membres.", ephemeral: false, permission: "0" };
