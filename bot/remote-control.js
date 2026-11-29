@@ -20,7 +20,8 @@ export function decideRemoteCommand(body, { now = Date.now(), seen = new Set(), 
   if (!enabled) return { action: "ignore", reason: "disabled" };
   if (typeof command !== "object" || Array.isArray(command)) return { action: "ignore", reason: "invalid" };
   const { id, action, issuedAt, profile: targetProfile } = /** @type {Record<string, unknown>} */ (command);
-  if (profile && targetProfile !== profile) return { action: "ignore", reason: "wrong-profile" };
+  if (typeof profile !== "string" || !profile) return { action: "ignore", reason: "missing-profile-context" };
+  if (targetProfile !== profile) return { action: "ignore", reason: "wrong-profile" };
   if (typeof id !== "string" || !ID_PATTERN.test(id)) return { action: "ignore", reason: "invalid" };
   if (action !== "restart") return { action: "ignore", reason: "unknown-action" };
   if (seen.has(id)) return { action: "ignore", reason: "already-handled" };
