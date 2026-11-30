@@ -339,8 +339,11 @@ export const BOT_PROFILE_SETTINGS_KEYS: Readonly<Record<BotProfileId, readonly (
  * and SUCK ME receive SYS+ Intelligence's enabled flag and channel configuration.
  */
 export function scopeBotSettingsForProfile(profile: BotProfileId, settings: BotSettings): BotSettings {
+  const allowed = BOT_PROFILE_SETTINGS_KEYS[profile];
+  if (allowed.length === 0) return sanitizeSettings(DEFAULT_SETTINGS);
+
   const projected: Record<string, unknown> = {};
-  for (const key of BOT_PROFILE_SETTINGS_KEYS[profile]) projected[key] = settings[key];
+  for (const key of allowed) projected[key] = settings[key];
 
   if (profile === "fisc") {
     // LE FISC only needs the whitelist role to apply its economy exemption.

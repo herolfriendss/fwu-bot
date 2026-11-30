@@ -66,7 +66,8 @@ export function buildPublicPage(input: {
     online: guild.online,
     boosts: guild.boosts,
     boostTier: guild.boostTier,
-    bots: BOT_PROFILE_IDS.map((id) => {
+    // Reserved applications are not presented as installed or offline bots.
+    bots: BOT_PROFILE_IDS.filter((id) => !BOT_PROFILES[id].planned).map((id) => {
       const state = bots[id];
       return { id, label: BOT_PROFILES[id].label, summary: BOT_PROFILES[id].summary, online: Boolean(state?.connected && now - Date.parse(state.lastSeen) <= ONLINE_MS) };
     }),
