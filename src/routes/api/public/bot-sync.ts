@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readBoundedText } from "@/lib/http-body";
-import { BOT_MODULE_SETTINGS_KEYS, type BotModuleKey } from "@/lib/bot-settings";
+import { BOT_MODULE_SETTINGS_KEYS, scopeBotSettingsForProfile, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
 import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
@@ -48,7 +48,13 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         const allowedGuilds = profileGuildAllowlist(profile);
         if (!allowedGuilds.length) return json({ error: "profile_guild_allowlist_missing" }, 503);
         const { readBotSettingsForGuilds } = await import("@/lib/bot-settings.server");
-        const guilds = await readBotSettingsForGuilds(allowedGuilds);
+        const storedGuilds = await readBotSettingsForGuilds(allowedGuilds);
+        const guilds = Object.fromEntries(
+          Object.entries(storedGuilds).map(([guildId, settings]) => [
+            guildId,
+            scopeBotSettingsForProfile(profile, settings),
+          ]),
+        );
         return json({ guilds, profile });
       },
       POST: async ({ request }) => {

@@ -168,3 +168,11 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Les identifiants absents restent tolérés pour les applications futures qui n'ont pas encore été créées ; aucune application Discord n'est créée ni présumée existante par ce changement.
 - Tests négatifs ajoutés pour un identifiant partagé entre PRIME et GUARD et pour un identifiant configuré malformé ; test positif pour une flotte partiellement configurée.
 - Changement limité à l'authentification des lectures custom-command. Aucun secret, token, réglage distant, serveur Discord, migration, VPS ou branche principale n'a été modifié.
+
+
+## 2026-11-30 — Réponse bot-sync limitée aux réglages du profil
+
+- Constat : l'allowlist bot-sync limitait déjà les serveurs, mais le GET renvoyait toutes les sections de réglages de chaque serveur à chaque profil autorisé. Un processus spécialisé recevait donc des paramètres hors de son domaine, même s'il ne pouvait pas les modifier.
+- Correction : la réponse conserve une forme BotSettings compatible, mais les sections non détenues par le profil sont remplacées par les valeurs par défaut. GUARD reçoit sécurité/modération/vérification ; FDPDLAVOC reçoit vocal/temporaire ; SUCK ME reçoit membre/staff, tickets, automatisation, DOG/WAKEUP et IA ; LE FISC reçoit les références de journal et de whitelist nécessaires à l'économie ; Invest+ reste minimal. Les références SYS+/ADMIN+ nécessaires aux contrôles locaux sont conservées sans transmettre les réglages SYS+ Intelligence aux profils qui ne les utilisent pas.
+- FWU PRIME conserve volontairement le réglage complet du serveur : c'est le mécanisme de reprise documenté lorsque le lease d'un bot spécialisé expire. Les allowlists de serveurs restent appliquées avant la lecture et la projection.
+- Tests unitaires ajoutés pour chaque profil, les sections exclues, les références de rôle partagées et le maintien du mode de secours PRIME. Aucun schéma ni migration n'est modifié ; aucune application Discord, configuration distante, secret, base de production, VPS ou branche principale n'est touché.
