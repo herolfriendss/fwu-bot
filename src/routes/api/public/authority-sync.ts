@@ -19,6 +19,9 @@ export const Route = createFileRoute("/api/public/authority-sync")({ server: { h
     if (parsed.data.snapshots.some((snapshot) => !profileCanAccessGuild(profile, snapshot.guildId))) {
       return Response.json({ error: "guild_forbidden_for_profile" }, { status: 403, headers });
     }
+    if (parsed.data.results.some((result) => result.guildId && !profileCanAccessGuild(profile, result.guildId))) {
+      return Response.json({ error: "result_guild_forbidden_for_profile" }, { status: 403, headers });
+    }
     try {
       const { syncAuthority } = await import("@/lib/authority-console.server");
       return Response.json({ ok: true, decisions: await syncAuthority(parsed.data) }, { headers });
