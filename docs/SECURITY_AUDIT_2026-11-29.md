@@ -104,3 +104,11 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Expérience DM : le handler répond explicitement que les commandes personnalisées ne sont disponibles que dans un serveur autorisé.
 - Tests négatifs ajoutés pour une guilde autorisée, une guilde étrangère, un `guildId` absent et un identifiant d'application appartenant à une autre application.
 - Correctif présent uniquement sur la branche de la PR. Aucun secret, allowlist distante, application Discord, serveur Discord, base de production ou VPS n'a été modifié.
+
+
+## 2026-11-30 — Migrations PostgreSQL réservées à PRIME
+
+- Le runtime transmet maintenant le profil résolu par `resolveBotRuntime` à la couche PostgreSQL partagée.
+- Seul le profil `fwu` appelle le moteur de migrations versionnées ; les profils spécialisés enregistrent un événement de diagnostic et n'exécutent pas de DDL au démarrage ni lors d'une reconnexion.
+- Un test pur couvre les six profils enregistrés, les cinq profils prévus, les profils inconnus et les valeurs absentes.
+- Portée exacte : ce garde-fou empêche l'exécution accidentelle des migrations par les processus spécialisés. Il ne constitue PAS une frontière de sécurité contre un processus compromis : `SHARED_DATABASE_URL` reste partagé et donne encore un accès SQL direct. La création de rôles PostgreSQL minimaux et de secrets de connexion séparés reste bloquante avant production.

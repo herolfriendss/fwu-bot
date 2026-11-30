@@ -17,7 +17,7 @@ import { effectiveQuotaLimit, quotaStatusForUser, formatQuotaStatus, consumeQuot
 import { resolveTier, setRoleTier, loadRoleTiers, canUseModeration } from "./tiers.js";
 import { listSanctionTypes, addSanctionType, updateSanctionType, deleteSanctionType, listMemberSanctions, parseDurationToSeconds } from "./sanctions.js";
 import { flushOutbox, logCommandUsage, pendingOutboxEntries, recordSanction, setOutboxPathForTests } from "./audit.js";
-import { SHARED_DB_ALERTS, createSharedDbAlerter, formatSharedDbLine } from "./index.js";
+import { SHARED_DB_ALERTS, canRunSharedMigrations, createSharedDbAlerter, formatSharedDbLine } from "./index.js";
 
 const TEST_URL = process.env.SHARED_DATABASE_URL_TEST;
 const pgTest = TEST_URL ? test : test.skip;
@@ -25,6 +25,13 @@ const schema = `fwu_test_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 const OWNER = "100000000000000001";
 const G = "200000000000000001";
 const outboxDir = mkdtempSync(join(tmpdir(), "fwu-outbox-"));
+
+test("seul le profil central FWU PRIME peut appliquer les migrations PostgreSQL partagées", () => {
+  assert.equal(canRunSharedMigrations("fwu"), true);
+  for (const profile of ["guard", "fdpdlavoc", "suckme", "fisc", "investplus", "social", "event", "dispatch", "arcade", "authority", "unknown", null, undefined]) {
+    assert.equal(canRunSharedMigrations(profile), false, `profil refusé : ${String(profile)}`);
+  }
+});
 
 before(async () => {
   setOutboxPathForTests(join(outboxDir, "outbox.jsonl"));

@@ -7,6 +7,11 @@ let started = false;
 let downSince = null;
 
 export const SHARED_DB_DOWN_GRACE_MS = 2 * 60_000;
+
+/** Only the resolved central FWU PRIME runtime may apply shared PostgreSQL migrations. */
+export function canRunSharedMigrations(profile) {
+  return profile === "fwu";
+}
 const BLOCKED = "`/tempmute`, `/warn`, `+ban`, `+kick`, `;mv`… sont refusés à tout le monde sauf l'owner";
 
 /** Texte d'alerte (Logs Hub + MP owner) pour chaque changement d'état de la base centrale. */
@@ -62,10 +67,12 @@ export function createSharedDbAlerter({ notify, graceMs = SHARED_DB_DOWN_GRACE_M
  * log outbox flusher. Never throws: without a database, quota-bound moderation
  * commands are refused and the bot keeps running everything else.
  */
-export async function startSharedLayer({ record = () => {}, env = process.env, notify = null } = {}) {
+export async function startSharedLayer({ record = () => {}, env = process.env, notify = null, profile = null } = {}) {
   if (started) return sharedDbStatus();
   started = true;
   const alerter = notify ? createSharedDbAlerter({ notify }) : null;
+  const migrationOwner = canRunSharedMigrations(profile);
+  if (!migrationOwner) record("shared_db_migration_skipped_non_owner");
   if (!sharedDbConfigured(env)) {
     record("shared_db_not_configured");
     alerter?.notConfigured();
@@ -74,7 +81,8 @@ export async function startSharedLayer({ record = () => {}, env = process.env, n
   let migrated = false;
   let running = null;
   const migrate = () => {
-    if (migrated) return Promise.resolve();
+    if (!migrationOwner) return Promise.resolve([]);
+    if (migrated) return Promise.resolve([]);
     running ??= runSharedMigrations()
       .then((applied) => { migrated = true; if (applied.length) record("shared_db_migrated"); })
       .catch(() => record("shared_db_migration_error"))

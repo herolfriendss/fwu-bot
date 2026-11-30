@@ -2602,7 +2602,7 @@ async function notifySharedDb(kind) {
     await owner?.send(`${alert.title}\n${alert.description}`).catch(() => {});
   }
 }
-await startSharedLayer({ record, notify: IS_FWU ? notifySharedDb : null });
+await startSharedLayer({ record, notify: IS_FWU ? notifySharedDb : null, profile: RUNTIME.profile });
 if (IS_FWU) startUsageRetention({ record });
 startFreezeRefresh(() => ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)));
 if (IS_FWU) startFreezeExpiry({ client, bot: RUNTIME.profile, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description, 0x38bdf8) });
