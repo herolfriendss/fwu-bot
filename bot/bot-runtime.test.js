@@ -282,6 +282,8 @@ test("bots diagnostic shows who handles each domain", () => {
   assert.match(text, /⚪ \*\*LE FISC\*\* — non démarré ou arrêté : \*\*le bot principal reprend les événements de ce domaine\*\*/);
   assert.doesNotMatch(text, /FWU/, "aucun nom de produit dans Discord");
   assert.match(text, /⚪ \*\*Invest \+\*\* \(facultatif\) — non démarré : aucun domaine Invest \+ actif/);
+  assert.match(text, /⚪ \*\*SOCIAL\*\* — profil réservé, application Discord non créée et commandes non activées/);
+  assert.match(text, /⚪ \*\*AUTHORITY\*\* — profil réservé, application Discord non créée et commandes non activées/);
   assert.match(text, /Logs relayés en attente : 0/);
   assert.match(formatBotsDiagnostic(2_000_000), /⚪ \*\*GUARD\*\*.*dernier signe/);
   db.exec("DELETE FROM bot_domain_leases");
