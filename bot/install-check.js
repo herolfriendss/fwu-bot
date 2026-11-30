@@ -49,7 +49,9 @@ export function formatInstallationReport({ bots, extraLines = [] }) {
   let permissionProblems = 0;
   for (const bot of bots) {
     if (!bot.present) {
-      if (bot.optional) {
+      if (bot.planned) {
+        lines.push(`⚪ **${bot.label}** : profil réservé, application Discord non créée et commandes non activées.`);
+      } else if (bot.optional) {
         lines.push(`⚪ **${bot.label}** : facultatif, non installé sur ce serveur.`);
       } else {
         missingBots += 1;
@@ -113,8 +115,9 @@ export async function buildInstallationReport(guild, {
   for (const profile of BOT_PROFILE_IDS) {
     const label = BOT_PROFILES[profile]?.label ?? profile;
     const optional = Boolean(BOT_PROFILES[profile]?.optional);
+    const planned = Boolean(BOT_PROFILES[profile]?.planned);
     const member = ids[profile] ? await guild.members.fetch(ids[profile]).catch(() => null) : null;
-    if (!member) { bots.push({ profile, label, optional, present: false, missing: [], placement: [] }); continue; }
+    if (!member) { bots.push({ profile, label, optional, planned, present: false, missing: [], placement: [] }); continue; }
     const perms = member.permissions;
     const admin = perms?.has?.(P.Administrator);
     const required = REQUIRED_PERMISSIONS[profile] ?? [];
