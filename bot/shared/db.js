@@ -113,8 +113,22 @@ export function sharedDbInitialized() {
   return initialized;
 }
 
-export function sharedDbStatus() {
-  return { configured: sharedDbConfigured(), available, lastError };
+/**
+ * Non-secret connection diagnostics. Never expose the URL, username or password:
+ * only the selected profile, credential source and the variable to migrate to.
+ */
+export function sharedDbStatus(env = process.env) {
+  const resolved = resolveSharedDatabaseConfig(env);
+  return {
+    configured: Boolean(resolved.connectionString),
+    available,
+    lastError,
+    profile: resolved.profile,
+    credentialScope: resolved.credentialScope,
+    credentialEnv: resolved.envName,
+    recommendedEnv: "SHARED_DATABASE_URL_" + String(resolved.profile).toUpperCase(),
+    strictProfileUrlsRequired: String(env.FWU_REQUIRE_PROFILE_DATABASE_URLS ?? "").trim() === "1",
+  };
 }
 
 function buildPoolConfig(env) {

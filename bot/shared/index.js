@@ -36,8 +36,20 @@ export const SHARED_DB_ALERTS = Object.freeze({
 /** Ligne de /sysp diagnostic bots. */
 export function formatSharedDbLine(status = sharedDbStatus(), since = downSince) {
   if (!status?.configured) return `🔴 Base centrale : **non installée** — ${BLOCKED}.`;
-  if (status.available) return "🟢 Base centrale : joignable.";
-  return `🔴 Base centrale : **injoignable**${since ? ` depuis <t:${Math.floor(since / 1000)}:R>` : ""} — ${BLOCKED}.`;
+
+  // Surface the migration gap without ever exposing a credential value.
+  const credentialWarning = status.credentialScope === "legacy-shared"
+    ? `Credential PostgreSQL partagé encore actif pour ${status.profile}. Configure ${status.recommendedEnv} avec un rôle SQL dédié, puis active FWU_REQUIRE_PROFILE_DATABASE_URLS=1 après validation.`
+    : status.credentialScope === "legacy-primary"
+      ? `PRIME utilise encore le fallback historique. Préparer ${status.recommendedEnv} avant de retirer SHARED_DATABASE_URL.`
+      : "";
+
+  if (status.available) {
+    if (status.credentialScope === "legacy-shared") return `🟠 Base centrale : joignable, mais isolation PostgreSQL incomplète. ${credentialWarning}`;
+    if (status.credentialScope === "legacy-primary") return `🟡 Base centrale : joignable. ${credentialWarning}`;
+    return "🟢 Base centrale : joignable avec credential propre au profil.";
+  }
+  return `🔴 Base centrale : **injoignable**${since ? ` depuis <t:${Math.floor(since / 1000)}:R>` : ""} — ${BLOCKED}.${credentialWarning ? `\\n🟠 ${credentialWarning}` : ""}`;
 }
 
 /**
