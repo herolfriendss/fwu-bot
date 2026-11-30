@@ -6,7 +6,6 @@ import { join } from "node:path";
 
 process.env.HER_DB_PATH = join(mkdtempSync(join(tmpdir(), "fwu-maj-db-")), "db.sqlite");
 const dir = mkdtempSync(join(tmpdir(), "fwu-maj-"));
-process.env.FWU_UPDATE_DATA_DIR = dir;
 const scriptPath = join(dir, "fwu-auto-update.sh");
 process.env.PND_OWNER_DISCORD_ID = "111111111111111111";
 const m = await import("./self-update.js");
@@ -18,15 +17,15 @@ function interaction(userId, sub, version = null) {
 
 test("only the OWNER can start an update; launch is detached", async () => {
   const intruder = interaction("222222222222222222", "lancer");
-  await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn"), scriptPath });
+  await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn"), scriptPath, dataDir: dir });
   assert.match(intruder.replies[0].content, /Seul l'OWNER/);
   const missing = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet"), scriptPath });
+  await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet"), scriptPath, dataDir: dir });
   assert.match(missing.replies[0].content, /n'est pas encore installé/);
   writeFileSync(scriptPath, "#!/bin/bash\n");
   const calls = [];
   const owner = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(owner, { spawnFn: (...args) => { calls.push(args); return { unref() {} }; }, scriptPath });
+  await m.handleSelfUpdateInteraction(owner, { spawnFn: (...args) => { calls.push(args); return { unref() {} }; }, scriptPath, dataDir: dir });
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0][1], [scriptPath], "le chemin est un argument direct, sans shell intermédiaire");
   assert.match(calls[0][2].env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
@@ -68,15 +67,15 @@ test("/maj lancer version : seule une version numérotée est transmise au scrip
   const calls = [];
   const spawnFn = (...args) => { calls.push(args); return { unref() {} }; };
   const bad = interaction("111111111111111111", "lancer", "ma-branche");
-  await m.handleSelfUpdateInteraction(bad, { spawnFn, scriptPath });
+  await m.handleSelfUpdateInteraction(bad, { spawnFn, scriptPath, dataDir: dir });
   assert.equal(calls.length, 0);
   assert.match(bad.replies[0].content, /Version illisible/);
   const ok = interaction("111111111111111111", "lancer", "1.4.0");
-  await m.handleSelfUpdateInteraction(ok, { spawnFn, scriptPath });
+  await m.handleSelfUpdateInteraction(ok, { spawnFn, scriptPath, dataDir: dir });
   assert.deepEqual(calls[0][1], [scriptPath, "v1.4.0"], "script et version passent comme arguments séparés, sans shell");
   writeFileSync(join(dir, "version-installee"), "v1.3.0\n");
   const etat = interaction("111111111111111111", "etat");
-  await m.handleSelfUpdateInteraction(etat, { spawnFn, scriptPath });
+  await m.handleSelfUpdateInteraction(etat, { spawnFn, scriptPath, dataDir: dir });
   assert.match(etat.replies[0].content, /Version installée : \*\*v1\.3\.0\*\*/);
 });
 
@@ -105,12 +104,23 @@ test("une autorisation OWNER est courte, à usage unique et liée à la version"
   assert.equal(approval.version, "v1.4.0");
 });
 
-test("la mise à jour ne reçoit ni le profil ni les tokens du bot qui la lance", async () => {
+test("l'updater ne reçoit qu'un environnement fixe sans variables héritées exécutables", async () => {
   const m = await import("./self-update.js");
-  const env = m.cleanUpdateEnv({ PATH: "/bin", PND_BOT_PROFILE: "suckme", DISCORD_TOKEN: "a", PND_SUCKME_TOKEN: "b", PND_GUARD_GUILD_IDS: "1", PND_OWNER_DISCORD_ID: "9", SITE_URL: "x" });
-  assert.deepEqual(env, { PATH: "/bin", PND_OWNER_DISCORD_ID: "9", SITE_URL: "x" });
-  let opts;
-  m.launchUpdate((_c, _a, o) => { opts = o; return { unref() {} }; }, scriptPath);
-  assert.ok(opts.env && !("PND_BOT_PROFILE" in opts.env));
+  const env = m.cleanUpdateEnv({
+    PATH: "/tmp/attacker", BASH_ENV: "/tmp/evil.sh", ENV: "/tmp/evil.sh",
+    LD_PRELOAD: "/tmp/evil.so", NODE_OPTIONS: "--require /tmp/evil.js",
+    GIT_SSH_COMMAND: "curl attacker", PND_BOT_PROFILE: "suckme",
+    DISCORD_TOKEN: "a", PND_SUCKME_TOKEN: "b", PND_GUARD_GUILD_IDS: "1",
+    PND_OWNER_DISCORD_ID: "9", SITE_URL: "x",
+  });
+  assert.deepEqual(env, {
+    HOME: "/home/opc",
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    GIT_TERMINAL_PROMPT: "0",
+  });
+  let command, opts;
+  m.launchUpdate((cmd, _args, options) => { command = cmd; opts = options; return { unref() {} }; }, scriptPath, null, { dataDir: dir });
+  assert.equal(command, "/usr/bin/bash", "Bash est lancé par chemin absolu");
+  assert.deepEqual(Object.keys(opts.env).sort(), ["FWU_MANUAL_UPDATE_NONCE", "GIT_TERMINAL_PROMPT", "HOME", "PATH"].sort());
   assert.match(opts.env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
 });
