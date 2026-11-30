@@ -56,7 +56,12 @@ db.exec(
   "rank INTEGER NOT NULL CHECK(rank BETWEEN 1 AND 3), awarded_at INTEGER NOT NULL, " +
   "PRIMARY KEY(guild_id,user_id,week_key,category));" +
   "CREATE INDEX IF NOT EXISTS community_weekly_badges_member_idx " +
-  "ON community_weekly_badges(guild_id,user_id,week_key DESC);"
+  "ON community_weekly_badges(guild_id,user_id,week_key DESC);" +
+  "CREATE TABLE IF NOT EXISTS community_weekly_badge_finalizations (" +
+  "guild_id TEXT NOT NULL, week_key TEXT NOT NULL, finalized_at INTEGER NOT NULL, " +
+  "PRIMARY KEY(guild_id,week_key));" +
+  "CREATE INDEX IF NOT EXISTS community_weekly_badge_finalizations_retention_idx " +
+  "ON community_weekly_badge_finalizations(week_key);"
 );
 
 function validNow(now) {
@@ -251,7 +256,10 @@ export function finalizeWeeklyCosmeticAwards(guildId, now = Date.now(), graceMs 
   return transaction(() => {
     const weeks = db.prepare(
       "SELECT DISTINCT week_key FROM community_weekly_activity " +
-      "WHERE guild_id=? AND week_key<? ORDER BY week_key DESC LIMIT 24"
+      "WHERE guild_id=? AND week_key<? AND NOT EXISTS (" +
+      "SELECT 1 FROM community_weekly_badge_finalizations f " +
+      "WHERE f.guild_id=community_weekly_activity.guild_id AND f.week_key=community_weekly_activity.week_key) " +
+      "ORDER BY week_key DESC LIMIT 24"
     ).all(guildId, currentWeek);
     let awarded = 0;
 
@@ -274,7 +282,13 @@ export function finalizeWeeklyCosmeticAwards(guildId, now = Date.now(), graceMs 
           awarded += Number(result.changes ?? 0);
         }
       }
+      db.prepare(
+        "INSERT OR IGNORE INTO community_weekly_badge_finalizations(guild_id,week_key,finalized_at) VALUES(?,?,?)"
+      ).run(guildId, weekKey, now);
     }
+    const oldWeek = weeklyPeriodKey(Math.max(0, now - AGGREGATE_RETENTION_MS));
+    db.prepare("DELETE FROM community_weekly_badges WHERE guild_id=? AND week_key<?").run(guildId, oldWeek);
+    db.prepare("DELETE FROM community_weekly_badge_finalizations WHERE guild_id=? AND week_key<?").run(guildId, oldWeek);
     return awarded;
   });
 }
