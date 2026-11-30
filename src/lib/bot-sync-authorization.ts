@@ -19,6 +19,7 @@ const BOT_SYNC_ACTIONS: ReadonlySet<string> = new Set([
   ...OWNER_BOT_SYNC_ACTIONS,
   "module-settings",
   "ai-memory-clear",
+  "ai-reply",
   "custom-command",
   "ai-translate",
   "ai-summary",
@@ -38,6 +39,7 @@ export function canProfileInvokeBotSyncAction(profile: unknown, action: unknown)
     return profile === "fwu";
   }
   if (action === "ai-memory-clear") return profile === "suckme";
+  if (action === "ai-reply") return profile === "fwu";
   return true;
 }
 
