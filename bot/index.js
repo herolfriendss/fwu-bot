@@ -1102,6 +1102,7 @@ async function handleMessageCreate(msg) {
           headers: { ...AUTH, "Content-Type": "application/json" },
           signal: AbortSignal.timeout(30_000),
           body: JSON.stringify({
+            action: "ai-reply",
             prompt,
             instructions: s.ai.instructions ?? "",
             author: msg.member?.displayName ?? msg.author.username,
