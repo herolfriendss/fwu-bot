@@ -93,28 +93,29 @@ command -v pm2 >/dev/null 2>&1 || fail "PM2 est introuvable."
 SHARED="$(grep -E '^PND_DATA_DIR=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '"'"'"'[:space:]' || true)"
 [[ -n "$SHARED" ]] || fail "FWU n'utilise pas encore le dossier partagé. Lance d'abord : bash $FWU_ROOT/scripts/fwu-donnees-partagees.sh"
 
-# .env : ses propres lignes (profil + token) gardées, réglages communs recopiés depuis FWU
-# (tout sauf les tokens et les réglages propres à FWU). Aucune valeur n'est affichée.
+# .env: preserve the app token; inject only this profile credential and its guild scope.
 [[ -f "$ENV_FILE" ]] || cp "$HERE/.env.example" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
+[[ -f "$FWU_WEB_ENV" ]] || fail "Configuration web FWU introuvable ($FWU_WEB_ENV)."
 SYNC_SECRET_ENV="BOT_SYNC_SECRET_${{PROFILE^^}}"
 GUILD_ENV="PND_${{PROFILE^^}}_GUILD_IDS"
 PROFILE_SYNC_SECRET="$(grep -E "^${{SYNC_SECRET_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
 PROFILE_GUILDS="$(grep -E "^${{GUILD_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
 [[ "$PROFILE_SYNC_SECRET" =~ ^[A-Za-z0-9_-]{{32,256}}$ ]] || fail "Secret central absent ou invalide : $SYNC_SECRET_ENV."
 [[ -n "$PROFILE_GUILDS" ]] || fail "Allowlist centrale absente : $GUILD_ENV."
-for guild_id in ${{PROFILE_GUILDS//,/ }}; do [[ "$guild_id" =~ ^[0-9]{{5,25}}$ ]] || fail "Identifiant invalide dans $GUILD_ENV."; done
-own="$(grep -E "^(PND_BOT_PROFILE|${{TOKEN_ENV}})=" "$ENV_FILE" || true)"
-grep -qE '^PND_BOT_PROFILE=' <<<"$own" || own="PND_BOT_PROFILE=$PROFILE"$'\n'"$own"
-grep -qE "^${{TOKEN_ENV}}=" <<<"$own" || own="$own"
+for guild_id in ${{PROFILE_GUILDS//[,;]/ }}; do [[ "$guild_id" =~ ^[0-9]{{5,25}}$ ]] || fail "Identifiant invalide dans $GUILD_ENV."; done
+TOKEN_VALUE_OWN="$(grep -E "^${{TOKEN_ENV}}=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- || true)"
+[[ -n "$TOKEN_VALUE_OWN" ]] || TOKEN_VALUE_OWN="COLLER_ICI_LE_TOKEN_DE_{token_name}"
+own="PND_BOT_PROFILE=$PROFILE"$'\n'"${{TOKEN_ENV}}=$TOKEN_VALUE_OWN"$'\n'"BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET"$'\n'"$GUILD_ENV=$PROFILE_GUILDS"
+unset TOKEN_VALUE_OWN PROFILE_SYNC_SECRET PROFILE_GUILDS
 umask 077
 {{
   printf '# FWU — {label} : configuration (secrets). Ne jamais partager ce fichier.\n'
-  printf '# Ne modifie que la ligne %s. Le reste est recopié depuis FWU à chaque installation.\n\n' "$TOKEN_ENV"
+  printf '# Le token est propre à ce bot ; secret et serveurs sont propres à ce profil.\n\n'
   printf '%s\n' "$own" | grep -vE '^$'
-  printf '\n# --- Réglages communs recopiés depuis FWU ---\n'
+  printf '\n# --- Réglages communs non secrets recopiés depuis FWU ---\n'
   # Explicit allowlist only: never copy dashboard OAuth, Supabase service-role,
-  # session, primary bot, or AI-provider secrets into a specialised bot.
+  # session, bot-sync profile secrets, or AI-provider secrets into a specialised bot.
   grep -E '^({common_env_regex})=' "$FWU_ENV" || true
 }} > "$ENV_FILE.new"
 mv "$ENV_FILE.new" "$ENV_FILE"
