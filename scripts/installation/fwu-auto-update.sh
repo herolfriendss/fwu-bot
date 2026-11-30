@@ -162,7 +162,6 @@ INSTALLED="$(tr -d '[:space:]' < "$INSTALLED_FILE" 2>/dev/null || true)"
 TARGET_COMMIT="$(gh_api "https://api.github.com/repos/$REPO_SLUG/commits/$REF" 2>/dev/null | python3 -I -c 'import json,sys
 try: print(json.load(sys.stdin).get("sha","")[:40])
 except Exception: print("")' || true)"
-INSTALLED_COMMIT="$(tr -d '[:space:]' < "$COMMIT_FILE" 2>/dev/null || true)"
 echo "Installée : ${INSTALLED:-inconnue} · visée : $REF"
 if [[ -z "$WANTED" && "$REF" != "main" && "$REF" == "$INSTALLED" ]]; then
   echo "✅ Déjà à jour ($REF)."
