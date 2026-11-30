@@ -60,6 +60,13 @@ test("panneau public : ne montre que les commandes de découverte et utilise des
   const payload = publicHelpPayload(ctx);
   assert.match(payload.embeds[0].title, /Aide/);
   assert.equal(payload.components[0].components[0].data.custom_id, `${PUBLIC_HELP_PREFIX}menu`);
+  const publicOptions = payload.components[0].components[0].data.options.map((option) => option.value);
+  assert.ok(publicOptions.includes("fwu"));
+  assert.ok(!publicOptions.includes("guard"), "un bot sans commande de découverte n'est pas exposé");
+  assert.ok(!publicOptions.includes("permissions"), "le panneau public ne liste pas les permissions du staff");
+  const publicTutorials = tutorialPayload({ tutorialId: null, page: -1, userId: "123456789012345678" }, { ...ctx, publicMode: true }, PUBLIC_HELP_PREFIX);
+  const tutorialOptions = publicTutorials.components[1].components[0].data.options.map((option) => option.value);
+  assert.deepEqual(tutorialOptions.sort(), ["start", "support", "troubleshoot"]);
   const parsed = helpViewFromInteraction({ customId: `${PUBLIC_HELP_PREFIX}menu`, values: ["guard"] });
   assert.deepEqual(parsed, { section: "guard", page: 0, public: true });
   assert.equal(helpViewFromInteraction({ customId: "aide:menu", values: ["guard"] }).public, undefined);
