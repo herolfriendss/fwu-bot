@@ -78,7 +78,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Clé webhook centrale absente ou invalide", result.stderr)
 
-    def test_installer_injects_only_the_matching_profile_database_credential_and_strict_mode_fails_closed(self):
+    def test_installer_requires_the_matching_profile_database_credential_and_rejects_all_legacy_fallback_modes(self):
         with tempfile.TemporaryDirectory(prefix="fwu-profile-db-") as directory:
             root = Path(directory)
             web_env = root / "web.env"
@@ -101,7 +101,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
                 memory="600M",
                 common_env_regex=COMMON_ENV_REGEX,
             )
-            start = rendered.index("# Prefer a profile-specific PostgreSQL credential")
+            start = rendered.index("# Every specialised process requires its own least-privilege PostgreSQL credential")
             end = rendered.index("# Only SUCK ME owns /webhook")
             block = rendered[start:end]
 
