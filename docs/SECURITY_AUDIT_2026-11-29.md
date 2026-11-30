@@ -16,6 +16,15 @@ Périmètre : code de la PR #138, console web, endpoints serveur, permissions OW
 
 ## Analyse statique automatisée complémentaire
 
+## Workflow de remédiation des dépendances — 30 novembre 2026
+
+- `.github/workflows/one-time-dashboard-dependency-remediation.yml` est déclenché uniquement par un push sur la branche de la PR avec le marqueur `[npm-audit-fix]`. Il ne possède aucun déclencheur horaire et ne déploie rien.
+- Le contrôle npm autorise uniquement l'avis modéré `GHSA-67mh-4wv8-2f99` sur esbuild et sa chaîne transitive exacte via `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` et `drizzle-kit`. Toute autre vulnérabilité, tout niveau élevé/critique ou toute rupture de cette chaîne fait échouer le contrôle.
+- L'exécution initiale a révélé un défaut du vérificateur : il traitait les trois dépendances transitives comme des avis indépendants. Le contrôle est maintenant isolé dans un module Node testable.
+- Les installations, tests et builds s'exécutent avec un jeton en lecture seule. Le seul job disposant de `contents: write` repart d'un checkout propre, ne copie que `package.json` et `package-lock.json`, puis pousse uniquement sur la branche de la PR. Aucun script d'installation ou test ne s'exécute dans ce job d'écriture.
+- Cette automatisation de dépendances n'appelle ni SSH, ni VPS, ni PM2/systemd, ni Supabase et ne constitue pas un déploiement.
+
+
 - Un workflow GitHub CodeQL (`security-extended`) couvre JavaScript/TypeScript et Python (packaging) sur les PR, les pushes vers `main` et chaque semaine. Sur le commit `0a74def05e175404e1c7f2b9d4d968f651cbb95c`, le job CodeQL s'est terminé avec succès. Cela confirme l'exécution de l'analyse, mais ne remplace pas l'examen des alertes dans l'onglet Security de GitHub.
 
 ## Points à terminer avant production
