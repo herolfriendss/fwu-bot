@@ -227,3 +227,12 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - La seule autorité OWNER reste `PND_OWNER_DISCORD_ID`. Toute configuration non vide de `PND_COFOUNDER_DISCORD_IDS` est rejetée au démarrage ; `getPndPrivilegedIds()` ne renvoie que le propriétaire configuré.
 - `PND_MZ_ENABLED` est un opt-in de périmètre pour le serveur source de logs réservé MZ dans `filterInactiveSourceGuilds()` ; il ne crée ni rôle utilisateur ni privilège OWNER. Il reste à `false` par défaut et n'est pas transmis aux bots spécialisés, afin que seule une configuration explicite du bot principal puisse inclure cette source secondaire.
 - Les tests OWNER couvrent séparément le refus des IDs de cofondateurs et le fait que l'opt-in de source MZ ne change pas l'identité OWNER. Le packaging continue de refuser la propagation des identifiants de cofondateurs et des listes OWNER plurielles.
+
+
+## 2026-11-30 — Profils futurs déclarés en mode dormant
+
+- SOCIAL, EVENT, DISPATCH, ARCADE et AUTHORITY sont ajoutés au registre partagé avec des préfixes réservés (c, e, d, a, h). Ils sont explicitement planned et optional ; aucun handler ni package spécialisé n'est déclaré prêt.
+- resolveBotRuntime() refuse le démarrage de tout profil planifié. L'authentification /api/public/bot-sync refuse également ces profils même si une variable de secret est renseignée par erreur. Les identifiants d'applications, allowlists et secrets disposent de noms de variables réservés pour éviter les collisions lors d'une future activation.
+- Le diagnostic d'installation indique qu'il s'agit de profils réservés, sans signaler une panne d'installation. Le packageur et l'accès PostgreSQL restent limités aux six profils historiques.
+- Tests ajoutés pour l'ordre du catalogue, les préfixes, le refus de démarrage, le refus d'authentification et l'affichage du diagnostic. La CI du nouveau commit doit confirmer l'ensemble avant de considérer ce lot validé.
+- Aucune application Discord, aucun token, aucun secret réel, aucune migration, aucun réglage distant et aucun déploiement n'ont été créés ou modifiés.
