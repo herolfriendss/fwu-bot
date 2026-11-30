@@ -211,7 +211,16 @@ function scheduleReconnect() {
 /** Open the pool (idempotent). Never throws on a network error: it retries in the background. */
 export async function initSharedDb(env = process.env) {
   if (pool) return pool;
-  pool = new Pool(buildPoolConfig(env));
+  let config;
+  try {
+    config = buildPoolConfig(env);
+  } catch (error) {
+    // A bad TLS policy disables PostgreSQL features without crashing the Discord bot.
+    initialized = false;
+    setAvailable(false, error);
+    return null;
+  }
+  pool = new Pool(config);
   initialized = true;
   // An idle client losing its socket must not crash the process.
   pool.on("error", (error) => {
