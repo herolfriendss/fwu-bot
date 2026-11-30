@@ -1,0 +1,67 @@
+name: Refresh FWU command documentation (PR branch only)
+
+on:
+  push:
+    branches:
+      - work/fwu-ultimate-autonomous-2026-11-28
+    paths:
+      - bot/scripts/generate-command-docs.mjs
+      - src/lib/slash-commands.ts
+      - src/lib/bot-profiles.ts
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: fwu-command-docs-pr-branch
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/work/fwu-ultimate-autonomous-2026-11-28'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the FWU work branch only
+        uses: actions/checkout@v7
+        with:
+          ref: work/fwu-ultimate-autonomous-2026-11-28
+          persist-credentials: true
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Generate the command catalogue
+        run: node --experimental-strip-types bot/scripts/generate-command-docs.mjs
+
+      - name: Commit generated documentation to the same work branch
+        id: docs
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="work/fwu-ultimate-autonomous-2026-11-28"
+          [[ "$GITHUB_REF" == "refs/heads/$BRANCH" ]] || { echo "Unexpected ref; refusing to write."; exit 1; }
+          if git diff --quiet -- docs/COMMANDES.md; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/COMMANDES.md
+            git commit -m "docs(commands): regenerate command catalogue"
+            git push origin "HEAD:$BRANCH"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Re-run quality gates and dependency audit for this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="work/fwu-ultimate-autonomous-2026-11-28"
+          [[ "$GITHUB_REF" == "refs/heads/$BRANCH" ]] || { echo "Unexpected ref; refusing to dispatch."; exit 1; }
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run dependency-audit.yml --ref "$BRANCH"
