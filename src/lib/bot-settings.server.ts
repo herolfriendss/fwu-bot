@@ -13,7 +13,7 @@ export async function readBotSettings(guildId: string): Promise<BotSettings> {
 }
 
 export async function readBotSettingsForGuilds(guildIds: readonly string[]): Promise<Record<string, BotSettings>> {
-  const ids = [...new Set(guildIds.filter((id) => /^\\d{5,25}$/.test(id)))];
+  const ids = [...new Set(guildIds.filter((id) => /^\d{5,25}$/.test(id)))];
   if (!ids.length) return {};
   const { data, error } = await supabaseAdmin.from("bot_settings")
     .select("guild_id, settings")
