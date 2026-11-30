@@ -30,3 +30,11 @@ Périmètre : code de la PR #138, console web, endpoints serveur, permissions OW
 ## Conclusion
 
 Les contrôles de code cités ci-dessus sont des garde-fous ajoutés ou vérifiés, pas une certification de production. La mise en production reste bloquée jusqu'à la configuration des allowlists et de l'environnement, la protection réelle de `main`, la revue du risque de secret partagé et la recette staging.
+
+
+## 2026-11-30 — Protection de la branche et revue OWNER
+
+- Ajout de `.github/CODEOWNERS` avec `@herolfriendss` comme propriétaire de code unique.
+- Le script `scripts/protect-main-ruleset.sh` exige désormais à la fois une approbation et une approbation du propriétaire de code (`require_code_owner_review: true`).
+- Cette modification prépare la règle mais ne l'applique pas : le ruleset `FWU main protection` doit encore être créé par un compte GitHub administrateur via le script. Aucun changement de protection distante n'a été effectué depuis l'intégration.
+- La règle ne dispense pas l'OWNER de vérifier l'identité du compte GitHub connecté avant d'exécuter le script.
