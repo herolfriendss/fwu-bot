@@ -49,6 +49,14 @@ export function validateOwnerConfig(env = process.env) {
     );
   }
 
+  // Legacy MZ switch must never restore the former cofounder permission path.
+  const legacyMzFlag = String(env.PND_MZ_ENABLED ?? "").trim().toLowerCase();
+  if (legacyMzFlag && !["false", "0"].includes(legacyMzFlag)) {
+    errors.push(
+      "PND_MZ_ENABLED est désactivé : aucune permission historique MZ ou cofondateur n'est autorisée.",
+    );
+  }
+
   return { ok: errors.length === 0, errors, warnings };
 }
 

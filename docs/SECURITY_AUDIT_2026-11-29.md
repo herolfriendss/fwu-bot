@@ -218,3 +218,9 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Validation sur `d0539de6cd9c053e6bced3e4f588293a21698ed6` : 1 478 tests bot réussis ; tests dashboard, TypeScript, ESLint, build, ShellCheck, packaging, cinq paquets bots, bundle installateur, npm audit et CodeQL terminés avec succès. L'audit npm reste au seuil CI « high » : un succès de workflow ne signifie pas l'absence de vulnérabilités modérées dans l'arbre dashboard.
 - Aucun secret, réglage distant, rôle ou salon Discord, migration, VPS ou branche principale n'a été modifié.
 
+
+
+## 2026-11-30 — Désactivation du réglage historique MZ
+
+- Le démarrage refuse désormais toute valeur de `PND_MZ_ENABLED` autre que `false` ou `0`. La variable ne peut donc plus réactiver un chemin d'accès historique MZ/cofondateur.
+- Les installateurs des bots spécialisés ne transmettent plus cette variable. Les tests OWNER et packaging couvrent explicitement le refus des valeurs actives et l'absence de propagation.
