@@ -203,8 +203,8 @@ import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filter
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
 installDiscordCompat();
 const { SITE_URL, BOT_SYNC_SECRET } = process.env;
-// FWU multi-bot: PND_BOT_PROFILE selects the application (fwu by default, the
-// historical one). See src/lib/bot-profiles.ts and bot-runtime.js.
+// FWU multi-bot: PND_BOT_PROFILE selects the application (fwu by default).
+// FWU PRIME is the new central profile; the OWNER must supply its replacement Discord token.
 let RUNTIME;
 try { RUNTIME = resolveBotRuntime(process.env); } catch (error) {
   console.error(`❌ ${error.message}`);
@@ -216,9 +216,9 @@ if (!DISCORD_TOKEN || !SITE_URL || !BOT_SYNC_SECRET) {
   process.exit(1);
 }
 const IS_FWU = RUNTIME.profile === "fwu";
-// Owner decision (24/11/2026, replaces the slash-only decision of 23/11): every
-// bot has its own prefix (bot/config/bots.json); FWU stays slash only. A command
-// exists on its owning bot only: no other bot answers it, even as a fallback.
+// Chaque application possède un préfixe minuscule d'une lettre (bot/config/bots.json).
+// Le préfixe p du profil PRIME sert aux raccourcis d'aide ; les commandes d'administration
+// restent slash-only. Une commande métier n'est traitée que par son propriétaire.
 let BOT_PREFIXES;
 try { BOT_PREFIXES = loadBotPrefixes(process.env); } catch (error) {
   console.error(`❌ ${error.message}`);
