@@ -26,6 +26,14 @@ const PUBLIC_HELP_COMMANDS = new Set([
   "cards", "card", "pack", "trade", "blindtest", "voice", "voc", "pv", "unpv",
 ]);
 const BOT_EMOJI = Object.freeze({ fwu: "🛡️", guard: "🚨", fdpdlavoc: "🎧", suckme: "✨", fisc: "💰", investplus: "📈" });
+const PUBLIC_PROFILE_SUMMARIES = Object.freeze({
+  fwu: "Centre d’aide et services du serveur",
+  guard: "Sécurité du serveur",
+  fdpdlavoc: "Musique et espaces vocaux",
+  suckme: "Services membres et communauté",
+  fisc: "Économie et jeux",
+  investplus: "Services d’abonnement",
+});
 
 /** Quotas par défaut (migration 001), affichés si la base partagée n'en donne pas d'autres. */
 export const DEFAULT_QUOTAS = Object.freeze({
@@ -59,6 +67,21 @@ export function commandsByBot(catalog, ownerOf) {
   return out;
 }
 
+/** Build one safe public view for both the published panel and every follow-up interaction. */
+function publicHelpContext(ctx) {
+  const commands = Object.fromEntries(Object.entries(ctx.commands).map(([botId, list]) => [
+    botId,
+    list.filter((command) => PUBLIC_HELP_COMMANDS.has(command.name) && !command.permission),
+  ]));
+  const profiles = Object.fromEntries(Object.entries(ctx.profiles)
+    .filter(([botId]) => (commands[botId] ?? []).length > 0)
+    .map(([botId, profile]) => [
+      botId,
+      { ...profile, summary: PUBLIC_PROFILE_SUMMARIES[botId] ?? "Services accessibles aux membres" },
+    ]));
+  return { ...ctx, profiles, commands, publicMode: true };
+}
+
 const invocation = (name, botId, prefixes) => (botId === "fwu" && !SHARED.has(name) || !prefixes[botId] ? `/${name}` : `${prefixes[botId]}${name}`);
 
 function line(command, botId, prefixes) {
@@ -71,7 +94,7 @@ function line(command, botId, prefixes) {
 export function overviewEmbed({ profiles, prefixes, commands, publicMode = false }) {
   const fields = Object.values(profiles).map((profile) => ({
     name: `${BOT_EMOJI[profile.id] ?? "🤖"} ${profile.label} · ${prefixes[profile.id] ? `préfixe \`${prefixes[profile.id]}\` ou /` : "commandes /"}`,
-    value: `${profile.summary}\n${(commands[profile.id] ?? []).length} commande(s)`.slice(0, 1024),
+    value: `${publicMode ? (PUBLIC_PROFILE_SUMMARIES[profile.id] ?? "Services accessibles aux membres") : profile.summary}\n${(commands[profile.id] ?? []).length} commande(s)`.slice(0, 1024),
   }));
   return {
     title: "📖 Aide · toutes les commandes",
@@ -79,12 +102,12 @@ export function overviewEmbed({ profiles, prefixes, commands, publicMode = false
       ? "Choisis un service dans le menu pour découvrir les commandes accessibles aux membres. Tes accès et quotas personnels sont consultables avec **/aide-perm**."
       : "Choisis un bot dans le menu pour voir ses commandes, ou **Permissions** pour savoir qui peut faire quoi.\nChaque commande existe sur **un seul** bot : avec son préfixe, ou en / partout.",
     fields: fields.slice(0, 25),
-    footer: { text: "⏳ commande à quota · 🔒 permission Discord requise" },
+    footer: { text: publicMode ? "Commandes accessibles aux membres · consulte /aide-perm pour tes accès" : "⏳ commande à quota · 🔒 permission Discord requise" },
   };
 }
 
 /** Page des commandes d'un bot. */
-export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands }) {
+export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands, publicMode = false }) {
   const list = commands[botId] ?? [];
   const pages = Math.max(1, Math.ceil(list.length / HELP_PAGE_SIZE));
   const current = Math.min(Math.max(0, page), pages - 1);
@@ -94,7 +117,7 @@ export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands }) 
     embed: {
       title: `${BOT_EMOJI[botId] ?? "🤖"} ${profile?.label ?? botId}${pages > 1 ? ` · page ${current + 1}/${pages}` : ""}`,
       description: (slice.length ? slice.map((c) => line(c, botId, prefixes)).join("\n") : "Aucune commande.").slice(0, 4096),
-      footer: { text: `${prefixes[botId] ? `Préfixe ${prefixes[botId]} ou /` : "Slash uniquement"} · ⏳ quota · 🔒 permission Discord` },
+      footer: { text: `${prefixes[botId] ? `Préfixe ${prefixes[botId]} ou /` : "Slash uniquement"} · ⏳ quota${publicMode ? "" : " · 🔒 permission Discord"}` },
     },
     page: current,
     pages,
@@ -290,11 +313,7 @@ export function helpViewFromInteraction(interaction) {
 
 /** Génère une aide publique limitée aux commandes de découverte, sans catalogue staff. */
 export function publicHelpPayload(ctx) {
-  const commands = Object.fromEntries(Object.entries(ctx.commands).map(([botId, list]) => [
-    botId, list.filter((command) => PUBLIC_HELP_COMMANDS.has(command.name)),
-  ]));
-  const profiles = Object.fromEntries(Object.entries(ctx.profiles).filter(([botId]) => (commands[botId] ?? []).length > 0));
-  return helpPayload({ section: "accueil" }, { ...ctx, profiles, commands, publicMode: true }, PUBLIC_HELP_PREFIX);
+  return helpPayload({ section: "accueil" }, publicHelpContext(ctx), PUBLIC_HELP_PREFIX);
 }
 
 /** Publie ou actualise un panneau public par serveur, sans dupliquer le message. */
@@ -328,7 +347,7 @@ export async function handleHelpComponent(interaction, ctx) {
   else if (view.action === "start" || view.action === "restart") nextView = { section: "tutorials", tutorialId: view.tutorialId, page: 0, userId: view.ownerId };
   else if (view.action === "back" || view.action === "next") nextView = { section: "tutorials", tutorialId: view.tutorialId, page: view.page, userId: view.ownerId };
   else if (view.section === "tutorials") nextView = { ...view, userId: interaction.user?.id };
-  const publicCtx = view.public ? { ...ctx, commands: Object.fromEntries(Object.entries(ctx.commands).map(([id, list]) => [id, list.filter((command) => PUBLIC_HELP_COMMANDS.has(command.name))])), publicMode: true } : ctx;
+  const publicCtx = view.public ? publicHelpContext(ctx) : ctx;
   const payload = helpPayload(nextView, publicCtx, view.public ? PUBLIC_HELP_PREFIX : HELP_PREFIX);
   if (view.public) await interaction.reply({ ...payload, ephemeral: true }).catch(() => {});
   else await interaction.update(payload).catch(() => {});

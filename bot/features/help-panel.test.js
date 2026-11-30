@@ -72,6 +72,44 @@ test("panneau public : ne montre que les commandes de découverte et utilise des
   assert.equal(helpViewFromInteraction({ customId: "aide:menu", values: ["guard"] }).public, undefined);
 });
 
+
+test("panneau public : masque les profils internes et les commandes soumises à une permission sensible, y compris après un clic", async () => {
+  const sensitiveCtx = {
+    ...ctx,
+    profiles: {
+      ...profiles,
+      fwu: { ...profiles.fwu, summary: "OWNER · SYS+ · permissions staff" },
+      guard: { ...profiles.guard, summary: "Outils internes du staff" },
+    },
+    commands: {
+      ...commands,
+      fwu: [...commands.fwu, { name: "ui", description: "Outils internes", permission: "Gérer le serveur", quota: false }],
+    },
+  };
+
+  const published = publicHelpPayload(sensitiveCtx);
+  const publishedText = JSON.stringify(published);
+  assert.doesNotMatch(publishedText, /OWNER|SYS\\+|staff|Gérer le serveur|🔒/i);
+  const publishedOptions = published.components[0].components[0].toJSON().options.map((option) => option.value);
+  assert.deepEqual(publishedOptions, ["accueil", "fwu"]);
+
+  const calls = [];
+  const interaction = {
+    customId: `${PUBLIC_HELP_PREFIX}menu`,
+    values: ["accueil"],
+    user: { id: "123456789012345678" },
+    reply: async (payload) => calls.push(payload),
+    update: async () => assert.fail("le panneau public ne doit jamais être modifié par un membre"),
+  };
+  assert.equal(await handleHelpComponent(interaction, sensitiveCtx), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].ephemeral, true);
+  const followUpText = JSON.stringify(calls[0]);
+  assert.doesNotMatch(followUpText, /OWNER|SYS\\+|staff|Gérer le serveur|🔒/i);
+  const followUpOptions = calls[0].components[0].components[0].toJSON().options.map((option) => option.value);
+  assert.deepEqual(followUpOptions, ["accueil", "fwu"]);
+});
+
 test("un clic sur le panneau public ouvre une aide privée et ne modifie pas le message commun", async () => {
   const calls = [];
   const interaction = {
