@@ -21,7 +21,7 @@ describe("AUTHORITY console shapes", () => {
     expect(authoritySyncSchema.safeParse({ snapshots: [], results: [legacy] }).success).toBe(true);
     expect(authoritySyncSchema.safeParse({ snapshots: [], results: [scoped] }).success).toBe(true);
     expect(authoritySyncSchema.safeParse({ snapshots: [], results: [{ ...scoped, guildId: "invalid" }] }).success).toBe(false);
-    expect(isAuthorityResultInSyncScope(legacy, [guildId])).toBe(false);
+    expect(isAuthorityResultInSyncScope({ guildId: undefined }, [guildId])).toBe(false);
     expect(isAuthorityResultInSyncScope(scoped, [guildId])).toBe(true);
     expect(isAuthorityResultInSyncScope(scoped, ["222222222222222222"])).toBe(false);
   });

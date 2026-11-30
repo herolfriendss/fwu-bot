@@ -35,9 +35,9 @@ export const authorityResultSchema = z.object({
 }).strict();
 
 export function isAuthorityResultInSyncScope(
-  result: { guildId?: string },
+  result: { guildId?: string | undefined },
   snapshotGuildIds: readonly string[],
-): boolean {
+): result is { guildId: string } {
   return typeof result.guildId === "string" && snapshotGuildIds.includes(result.guildId);
 }
 
