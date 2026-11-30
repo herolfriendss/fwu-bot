@@ -1,8 +1,10 @@
-# Classements hebdomadaires FWU — fondation de collecte
+# Classements hebdomadaires FWU — panneau public
 
 ## Périmètre livré
 
-Cette tranche ajoute un registre SQLite local et additif pour quatre catégories :
+La commande publique `/niveau classement` conserve le classement historique des niveaux et affiche cinq boutons pour basculer entre les niveaux et les quatre classements hebdomadaires. Les résultats sont affichés en top 10, sans rôle, privilège d'accès ni avantage d'autorisation.
+
+Le registre SQLite local et additif suit quatre catégories :
 - `written` : messages humains utiles ;
 - `voice` : minutes de présence vocale éligible ;
 - `events` : participation à un événement confirmée ;
@@ -24,6 +26,6 @@ La période est une semaine UTC, du lundi 00:00 au lundi suivant. `getWeeklyLead
 
 ## Compatibilité et étapes suivantes
 
-Les tables sont créées avec `CREATE TABLE IF NOT EXISTS` au chargement du module. Aucune migration Supabase ou distante n'est requise. Les données XP existantes, `/niveau classement`, les commandes et les récompenses de niveau restent inchangés.
+Les tables sont créées avec `CREATE TABLE IF NOT EXISTS` au chargement du module. Aucune migration Supabase ou distante n'est requise. Le premier écran de `/niveau classement` conserve les niveaux historiques et les récompenses existantes ; les boutons ouvrent les nouveaux classements hebdomadaires en lecture seule.
 
-Cette tranche ne publie pas encore de commande publique et n'attribue aucun rôle. La prochaine étape est un affichage top 10 en lecture seule, puis des badges cosmétiques persistants (sans permission, accès, rôle staff ou avantage d'autorisation). L'intégration des événements et contributions attend des sources de présence/validation réellement fiables.
+Les événements et contributions disposent de fonctions de collecte qui exigent respectivement une présence confirmée et une validation approuvée, mais aucun handler EVENT/STAFF fiable n'est encore raccordé. Ils resteront donc vides jusqu'à cette intégration. La prochaine étape est de brancher ces sources de validation, puis d'ajouter des badges cosmétiques persistants (sans permission, accès, rôle staff ou avantage d'autorisation).

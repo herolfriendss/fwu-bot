@@ -7,7 +7,7 @@ import { filterGrantableRoleIds, roleGrantRefusal } from "../role-grant-guard.js
 import { achievementsText, announceAchievements, checkAchievements } from "./achievements.js";
 import { publishEventSafe } from "../event-bus.js";
 import { boostedXp, perkActive } from "./perks.js";
-import { recordWeeklyMessageActivity, recordWeeklyVoiceMinute } from "../weekly-leaderboard.js";
+import { getWeeklyLeaderboard, recordWeeklyMessageActivity, recordWeeklyVoiceMinute, weeklyPeriodKey } from "../weekly-leaderboard.js";
 
 export const COMMUNITY_COMMANDS = new Set(["niveau", "suggestion", "anniversaire", "rappel", "stats"]);
 
@@ -179,6 +179,83 @@ function progressBar(into, needed, size = 14) {
   return `${"█".repeat(filled)}${"░".repeat(size - filled)}`;
 }
 
+
+const WEEKLY_LEADERBOARD_CATEGORIES = Object.freeze({
+  levels: { label: "Niveaux", title: "🏆 Classement des niveaux", unit: "XP" },
+  written: { label: "Écrit", title: "✍️ Activité écrite cette semaine", unit: "message(s)" },
+  voice: { label: "Vocal", title: "🎙️ Temps vocal éligible", unit: "minute(s)" },
+  events: { label: "Événements", title: "🎟️ Participations confirmées", unit: "participation(s)" },
+  contribution: { label: "Contributions", title: "🤝 Contributions validées", unit: "contribution(s)" },
+});
+
+function weeklyLeaderboardComponents(activeCategory) {
+  return [new ActionRowBuilder().addComponents(
+    ...Object.entries(WEEKLY_LEADERBOARD_CATEGORIES).map(([category, definition]) =>
+      new ButtonBuilder()
+        .setCustomId(`weekly-board:${category}`)
+        .setLabel(definition.label)
+        .setStyle(activeCategory === category ? ButtonStyle.Primary : ButtonStyle.Secondary),
+    ),
+  )];
+}
+
+/** Public read-only leaderboard view; weekly boards never grant roles or access. */
+function weeklyLeaderboardView(guildId, category, now = Date.now()) {
+  if (typeof guildId !== "string" || !/^\d{5,25}$/.test(guildId)) {
+    throw new Error("Serveur invalide.");
+  }
+  const definition = WEEKLY_LEADERBOARD_CATEGORIES[category];
+  if (!definition) throw new Error("Catégorie de classement invalide.");
+
+  const medal = (index) => ["🥇", "🥈", "🥉"][index] ?? `**${index + 1}.**`;
+  let description;
+  if (category === "levels") {
+    const rows = db.prepare(
+      "SELECT user_id, xp FROM community_levels WHERE guild_id=? ORDER BY xp DESC,user_id ASC LIMIT 10",
+    ).all(guildId);
+    description = rows.map((row, index) =>
+      `${medal(index)} <@${row.user_id}> — niveau **${levelFromXp(row.xp).level}** (${row.xp} XP)`,
+    ).join("\n") || "Personne n'a encore d'XP.";
+  } else {
+    const rows = getWeeklyLeaderboard(guildId, category, now, 10);
+    description = rows.map((row, index) =>
+      `${medal(index)} <@${row.userId}> — **${row.score}** ${definition.unit}`,
+    ).join("\n") || "Aucune activité enregistrée cette semaine.";
+  }
+
+  const footer = category === "levels"
+    ? "XP cumulée · classement historique"
+    : `Semaine UTC du ${weeklyPeriodKey(now)} · Top 10 · aucun privilège d'accès`;
+  return {
+    embeds: [new EmbedBuilder().setColor(0xe21d2f).setTitle(definition.title).setDescription(description).setFooter({ text: footer })],
+    components: weeklyLeaderboardComponents(category),
+  };
+}
+
+async function handleWeeklyLeaderboardButton(interaction) {
+  if (!interaction.isButton?.() || !String(interaction.customId ?? "").startsWith("weekly-board:")) return false;
+  const category = String(interaction.customId).slice("weekly-board:".length);
+  if (!Object.hasOwn(WEEKLY_LEADERBOARD_CATEGORIES, category)) {
+    await interaction.reply({ content: "Catégorie de classement invalide.", ephemeral: true });
+    return true;
+  }
+  if (!interaction.guildId) {
+    await interaction.reply({ content: "Ce classement est disponible uniquement sur un serveur.", ephemeral: true });
+    return true;
+  }
+  try {
+    await interaction.update({
+      ...weeklyLeaderboardView(interaction.guildId, category),
+      allowedMentions: { parse: [] },
+    });
+  } catch (error) {
+    const content = `❌ ${error instanceof Error ? error.message : "Impossible d'afficher ce classement."}`;
+    if (interaction.deferred || interaction.replied) await interaction.followUp({ content, ephemeral: true }).catch(() => {});
+    else await interaction.reply({ content, ephemeral: true }).catch(() => {});
+  }
+  return true;
+}
+
 async function niveau(interaction, settings) {
   const sub = interaction.options.getSubcommand();
   const guild = interaction.guild;
@@ -196,13 +273,8 @@ async function niveau(interaction, settings) {
     const t = achievementsText(guild.id, user.id, user.username);
     return { public: true, embeds: [new EmbedBuilder().setColor(0xf59e0b).setTitle(t.title).setDescription(t.description).setFooter({ text: t.footer })] };
   }
-  if (sub === "classement") {
-    const rows = db.prepare("SELECT user_id, xp FROM community_levels WHERE guild_id=? ORDER BY xp DESC LIMIT 10").all(guild.id);
-    const medal = (i) => ["🥇", "🥈", "🥉"][i] ?? `**${i + 1}.**`;
-    return { public: true, embeds: [new EmbedBuilder().setColor(0xe21d2f).setTitle("🏆 Classement des niveaux")
-      .setDescription(rows.map((r, i) => `${medal(i)} <@${r.user_id}> — niveau **${levelFromXp(r.xp).level}** (${r.xp} XP)`).join("\n") || "Personne n'a encore d'XP.")] };
-  }
-  if (!isStaff(interaction.member, settings)) return "⛔ Réglage réservé au staff (Gérer le serveur), aux SYS+ et à l'OWNER.";
+  if (sub === "classement") return { public: true, ...weeklyLeaderboardView(guild.id, "levels") };
+    if (!isStaff(interaction.member, settings)) return "⛔ Réglage réservé au staff (Gérer le serveur), aux SYS+ et à l'OWNER.";
   const config = getLevelConfig(guild.id);
   if (sub === "activer" || sub === "desactiver") { saveLevelConfig(guild.id, { ...config, enabled: sub === "activer" }); return sub === "activer" ? "✅ Niveaux activés." : "🛑 Niveaux désactivés (l'XP est conservée)."; }
   if (sub === "salon") {
@@ -456,6 +528,7 @@ async function stats(interaction) {
 }
 
 export async function handleCommunityInteraction(interaction, settings = {}) {
+  if (await handleWeeklyLeaderboardButton(interaction)) return true;
   if (await handleSuggestionVote(interaction)) return true;
   if (!interaction.isChatInputCommand?.() || !COMMUNITY_COMMANDS.has(interaction.commandName)) return false;
   if (!interaction.guild) {
