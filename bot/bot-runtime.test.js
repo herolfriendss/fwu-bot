@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   BOT_PROFILE_IDS,
   BOT_PROFILES,
+  BOT_PROFILES,
   SHARED_SLASH_COMMANDS,
   claimDomainLease,
   createDomainGate,
@@ -302,7 +303,7 @@ test("every dedicated profile, including optional Invest+, can claim only its ow
   const fwu = createDomainGate({ profile: "fwu", holder: "fwu:matrix", now, cacheMs: 0 });
   fwu.tick();
 
-  for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu")) {
+  for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu" && !BOT_PROFILES[id].planned)) {
     const gate = createDomainGate({
       profile,
       holder: `${profile}:matrix`,
@@ -353,7 +354,7 @@ test("every dedicated application resolves its own unique token, including optio
 
 test("préfixes : une lettre minuscule unique pour chaque application", async () => {
   const { DEFAULT_PREFIXES, validatePrefixes, BOT_PROFILE_IDS } = await import("./bot-runtime.js");
-  assert.deepEqual(DEFAULT_PREFIXES, { fwu: "p", guard: "g", fdpdlavoc: "v", suckme: "s", fisc: "f", investplus: "i" });
+  assert.deepEqual(DEFAULT_PREFIXES, { fwu: "p", guard: "g", fdpdlavoc: "v", suckme: "s", fisc: "f", investplus: "i", social: "c", event: "e", dispatch: "d", arcade: "a", authority: "h" });
   assert.equal(new Set(Object.values(DEFAULT_PREFIXES)).size, BOT_PROFILE_IDS.length);
   assert.deepEqual(validatePrefixes(DEFAULT_PREFIXES), DEFAULT_PREFIXES);
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "+" }), /une seule lettre/);
