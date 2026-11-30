@@ -154,6 +154,23 @@ test("the installed updater refuses a symlinked OWNER approval file", () => {
   assert.equal(lstatSync(target).isFile(), true, "the target of the rejected symlink remains untouched");
 });
 
+test("the installed updater rejects the legacy --auto mode even with a matching nonce", () => {
+  const home = mkdtempSync(join(tmpdir(), "fwu-updater-auto-"));
+  const data = join(home, "fwu-data");
+  mkdirSync(data, { mode: 0o700 });
+  const nonce = "d".repeat(64);
+  writeFileSync(join(data, "maj-manual-approval.json"), JSON.stringify({
+    nonce, expiresAt: Date.now() + 60_000, version: "--auto",
+  }), { mode: 0o600 });
+  const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
+  const result = spawnSync("/usr/bin/bash", [script, "--auto"], {
+    encoding: "utf8",
+    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Mode --auto supprimé/);
+});
+
 test("l'updater ne reçoit qu'un environnement fixe sans variables héritées exécutables", async () => {
   const m = await import("./self-update.js");
   const env = m.cleanUpdateEnv({
