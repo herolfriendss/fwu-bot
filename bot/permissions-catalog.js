@@ -110,7 +110,7 @@ const critical = {
   guard: ["BanMembers", "KickMembers", "ManageMessages", "ModerateMembers", "ViewAuditLog"],
   fdpdlavoc: ["Connect", "Speak", "MoveMembers", "ManageChannels"],
   suckme: ["ManageRoles", "MoveMembers", "ManageNicknames", "ModerateMembers", "ManageChannels"],
-  fisc: ["ManageRoles", "SendMessages", "ManageChannels"],
+  fisc: ["ManageRoles", "SendMessages", "ManageGuild", "EmbedLinks"],
   investplus: ["ManageRoles", "ManageChannels", "SendMessages", "EmbedLinks"],
 };
 
