@@ -1,0 +1,63 @@
+import { timingSafeEqual } from "node:crypto";
+import { BOT_PROFILE_IDS, type BotProfileId } from "./bot-profiles";
+
+type Env = Record<string, string | undefined>;
+
+const PROFILE_SECRET_ENV: Record<BotProfileId, string> = {
+  fwu: "BOT_SYNC_SECRET_FWU",
+  guard: "BOT_SYNC_SECRET_GUARD",
+  fdpdlavoc: "BOT_SYNC_SECRET_FDPDLAVOC",
+  suckme: "BOT_SYNC_SECRET_SUCKME",
+  fisc: "BOT_SYNC_SECRET_FISC",
+  investplus: "BOT_SYNC_SECRET_INVESTPLUS",
+};
+
+const PROFILE_GUILD_ENV: Partial<Record<BotProfileId, string>> = {
+  guard: "PND_GUARD_GUILD_IDS",
+  fdpdlavoc: "PND_FDPDLAVOC_GUILD_IDS",
+  suckme: "PND_SUCKME_GUILD_IDS",
+  fisc: "PND_FISC_GUILD_IDS",
+  investplus: "PND_INVESTPLUS_GUILD_IDS",
+};
+
+const SNOWFLAKE = /^\\d{5,25}$/;
+
+/** Returns the profile-specific server secret variable; no shared-secret fallback exists. */
+export function botSyncSecretEnv(profile: BotProfileId): string {
+  return PROFILE_SECRET_ENV[profile];
+}
+
+/** Parse one profile-scoped bearer credential and compare its key in constant time. */
+export function authenticateBotProfile(request: Request, env: Env = process.env): BotProfileId | null {
+  const header = request.headers.get("authorization") ?? "";
+  const match = /^Bearer\\s+(fwu|guard|fdpdlavoc|suckme|fisc|investplus)\\.([A-Za-z0-9_-]{32,256})$/i.exec(header);
+  if (!match) return null;
+  const profile = match[1].toLowerCase() as BotProfileId;
+  if (!BOT_PROFILE_IDS.includes(profile)) return null;
+  const expected = String(env[PROFILE_SECRET_ENV[profile]] ?? "");
+  if (expected.length < 32 || expected.length > 256) return null;
+  const received = Buffer.from(match[2], "utf8");
+  const wanted = Buffer.from(expected, "utf8");
+  if (received.length !== wanted.length || !timingSafeEqual(received, wanted)) return null;
+  return profile;
+}
+
+/** A missing or malformed allowlist is a hard denial, never an allow-all default. */
+export function profileGuildAllowlist(profile: BotProfileId, env: Env = process.env): string[] {
+  const specific = PROFILE_GUILD_ENV[profile];
+  const raw = profile === "fwu"
+    ? (env["FWU_ALLOWED_GUILD_IDS"] ?? env["V4_ALLOWED_GUILD_IDS"] ?? "")
+    : (specific ? env[specific] ?? "" : "");
+  const ids = [...new Set(String(raw).split(/[\\s,;]+/).map((value) => value.trim()).filter(Boolean))];
+  return ids.length && ids.every((id) => SNOWFLAKE.test(id)) ? ids : [];
+}
+
+export function profileCanAccessGuild(profile: BotProfileId, guildId: unknown, env: Env = process.env): boolean {
+  const id = typeof guildId === "string" ? guildId.trim() : "";
+  return SNOWFLAKE.test(id) && profileGuildAllowlist(profile, env).includes(id);
+}
+
+export function requireProfile(request: Request, allowed: readonly BotProfileId[], env: Env = process.env): BotProfileId | null {
+  const profile = authenticateBotProfile(request, env);
+  return profile && allowed.includes(profile) ? profile : null;
+}
