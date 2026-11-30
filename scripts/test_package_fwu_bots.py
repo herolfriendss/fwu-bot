@@ -158,7 +158,15 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
             "WEBHOOK_ENCRYPTION_KEY",
         }
         self.assertTrue(forbidden.isdisjoint(COMMON_ENV_KEYS))
-        self.assertTrue({"SITE_URL", "PND_OWNER_DISCORD_ID", "SHARED_DATABASE_URL"}.issubset(COMMON_ENV_KEYS))
+        self.assertTrue({"SITE_URL", "PND_OWNER_DISCORD_ID", "FWU_REQUIRE_PROFILE_DATABASE_URLS"}.issubset(COMMON_ENV_KEYS))
+        self.assertNotIn("SHARED_DATABASE_URL", COMMON_ENV_KEYS)
+        self.assertTrue({
+            "SHARED_DATABASE_URL_FWU", "SHARED_DATABASE_URL_GUARD", "SHARED_DATABASE_URL_FDPDLAVOC",
+            "SHARED_DATABASE_URL_SUCKME", "SHARED_DATABASE_URL_FISC", "SHARED_DATABASE_URL_INVESTPLUS",
+        }.isdisjoint(COMMON_ENV_KEYS))
+        self.assertIn('PROFILE_DB_ENV="SHARED_DATABASE_URL_${{PROFILE^^}}"', INSTALLER)
+        self.assertIn("FWU_REQUIRE_PROFILE_DATABASE_URLS", INSTALLER)
+        self.assertIn('elif [[ "$REQUIRE_PROFILE_DB_URLS" == "1" ]]', INSTALLER)
         self.assertNotIn("BOT_SYNC_SECRET", COMMON_ENV_KEYS)
         self.assertNotIn("V4_ALLOWED_GUILD_IDS", COMMON_ENV_KEYS)
         self.assertTrue({
