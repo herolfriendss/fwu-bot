@@ -29,7 +29,7 @@ test("commandes rangées par bot, aide partagée exclue, quota et permission rep
 test("pages : préfixe du bot, 20 par page, descriptions coupées, sous les limites Discord", () => {
   const first = botPageEmbed({ ...ctx, botId: "guard", page: 0 });
   assert.equal(first.pages, 2);
-  assert.match(first.embed.description, /`\+ban` ⏳🔒 Bannit/);
+  assert.match(first.embed.description, /`gban` ⏳🔒 Bannit/);
   assert.equal(first.embed.description.split("\n").length, HELP_PAGE_SIZE);
   assert.ok(first.embed.description.length < 4096);
   assert.match(botPageEmbed({ ...ctx, botId: "fwu" }).embed.description, /`\/tempmute` ⏳ Rend muet/);
@@ -38,7 +38,7 @@ test("pages : préfixe du bot, 20 par page, descriptions coupées, sous les limi
 
 test("vue d'ensemble et permissions : préfixes, paliers, tempmute expliqué", () => {
   const overview = overviewEmbed(ctx);
-  assert.match(overview.fields[1].name, /GUARD · préfixe `\+`/);
+  assert.match(overview.fields[1].name, /GUARD · préfixe `g`/);
   const perms = permissionsEmbed({ prefixes: { suckme: "s" } });
   assert.match(perms.description, /Modérateur test.*tempmute 2\/30 min/);
   assert.match(perms.description, /ban ⛔/);
