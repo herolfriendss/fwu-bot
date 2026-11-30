@@ -21,7 +21,7 @@ const ctx = { profiles, prefixes, commands };
 
 test("commandes rangées par bot, aide partagée exclue, quota et permission repérés", () => {
   assert.deepEqual(commands.fwu.map((c) => c.name), ["niveau", "profil", "tempmute"]);
-  assert.equal(commands.fwu[0].quota, true);
+  assert.equal(commands.fwu.find((command) => command.name === "tempmute")?.quota, true);
   assert.equal(commands.guard.find((c) => c.name === "ban").permission, "Bannir");
   assert.equal(commands.guard.length, 26);
 });
