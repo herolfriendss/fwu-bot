@@ -39,8 +39,11 @@ export function canProfileInvokeBotSyncAction(profile: unknown, action: unknown)
     return profile === "fwu";
   }
   if (action === "ai-memory-clear") return profile === "suckme";
-  if (action === "ai-reply") return profile === "fwu";
-  return true;
+  if (action === "ai-reply" || action === "ai-summary" || action === "ai-rules") return profile === "fwu";
+  if (action === "ai-translate" || action === "ai-help-answer" || action === "ai-action-plan") return profile === "suckme";
+  // Custom commands are profile-scoped again by application ID and guild allowlist.
+  if (action === "custom-command") return true;
+  return false;
 }
 
 export function isConfiguredPndOwner(actorId: unknown, configuredOwner: unknown): boolean {
