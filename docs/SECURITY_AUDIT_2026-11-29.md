@@ -79,3 +79,12 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 
 
 - Correctif de la liaison application/profil : les lectures `custom-command` ne peuvent plus choisir librement un `applicationId` arbitraire. Le backend exige désormais que l'identifiant corresponde à l'application Discord configurée pour le profil authentifié ; les tests négatifs couvrent les identifiants croisés, absents et invalides. Variables d'environnement ajoutées à `.env.example` ; elles doivent être renseignées dans le staging avant recette.
+
+## 2026-11-30 — Durcissement du fichier d'approbation OWNER de l'updater
+
+- Le bot crée désormais le répertoire de données d'approbation en mode privé 0700, vérifie qu'il s'agit d'un répertoire réel appartenant à l'utilisateur du processus, puis crée le fichier temporaire avec O_EXCL et O_NOFOLLOW en mode 0600 avant un renommage atomique.
+- Le script shell vérifie que le répertoire d'approbation n'est pas un lien symbolique, qu'il appartient à l'utilisateur qui exécute l'updater et le ramène en mode 0700 avant toute lecture.
+- Le validateur Python ouvre le fichier réclamé avec O_NOFOLLOW, vérifie qu'il s'agit d'un fichier régulier appartenant au même utilisateur et qu'aucun droit groupe/autres n'est accordé, puis contrôle toujours le nonce, son expiration et la version liée.
+- Le mode historique --auto est explicitement rejeté ; les anciens appels cron sans nonce restent refusés avant toute opération de téléchargement ou de déploiement. La seule voie autorisée demeure /maj après vérification OWNER.
+- Les tests couvrent le mode privé du répertoire/fichier, le refus des répertoires symboliques, le refus d'un appel planifié sans nonce et le refus d'un fichier d'approbation symbolique. Les résultats de CI du nouveau commit doivent être vérifiés séparément.
+- Ces protections ne sont présentes que dans la branche de la PR tant qu'une mise à jour manuelle contrôlée n'a pas installé le script sur le VPS. Aucun cron, timer systemd ou processus PM2 du VPS n'a été inspecté ou modifié.
