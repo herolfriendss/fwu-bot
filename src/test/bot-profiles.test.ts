@@ -26,6 +26,7 @@ describe("FWU bot profiles", () => {
 
     for (const id of ["social", "event", "dispatch", "arcade", "authority"] as const) {
       expect(BOT_PROFILES[id].optional).toBe(true);
+      expect(BOT_PROFILES[id].planned).toBe(true);
       expect(SLASH_COMMAND_OWNERS[id]).toEqual([]);
       expect(PREFIX_COMMAND_OWNERS[id]).toEqual([]);
     }
