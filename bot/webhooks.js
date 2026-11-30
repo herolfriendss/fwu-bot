@@ -5,7 +5,7 @@ import { EmbedBuilder, PermissionFlagsBits, WebhookClient } from "discord.js";
 import { db } from "./database.js";
 import { isSysPlus } from "./systems/sysplus/permissions.js";
 import { sendCentralLog, systemLogEmbed } from "./logs.js";
-import { encryptWebhookTokenWithHexKey, decryptWebhookTokenWithHexKey, webhookEncryptionKeyForProfile } from "./webhooks-crypto.js";
+import { encryptWebhookTokenWithHexKey, decryptWebhookTokenWithHexKey, webhookEncryptionKeyForProfile, canManageWebhooksForProfile } from "./webhooks-crypto.js";
 import { HER_THEME_FOOTER, herBotAvatar, themePanelEmbed } from "./theme.js";
 
 const PROFILE = process.env.PND_BOT_PROFILE ?? "fwu";
@@ -26,7 +26,7 @@ function webhookClient(row) {
 }
 
 export async function handleWebhookInteraction(interaction, settings = {}, record = () => {}) {
-  if (PROFILE !== "suckme") return false;
+  if (!canManageWebhooksForProfile(PROFILE)) return false;
   if (!interaction.isChatInputCommand() || interaction.commandName !== "webhook") return false;
   const guild = interaction.guild;
   if (!guild) { await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true }); return true; }
