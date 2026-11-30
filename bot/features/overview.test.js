@@ -144,14 +144,25 @@ test("les badges hebdomadaires sont visibles sur le profil public sans révéler
     content: "Une participation écrite utile pour la communauté.",
     now: weekStart + 2 * 86_400_000,
   });
+  weekly.recordWeeklyEventParticipation({
+    guildId: GUILD,
+    userId: USER,
+    eventId: "event-profile-badge",
+    confirmed: true,
+    now: weekStart + 2 * 86_400_000,
+  });
 
   const overview = memberOverview(GUILD, USER, {
     now: Date.parse("2026-12-01T00:00:00.000Z"),
     includePrivate: false,
   });
-  assert.equal(overview.weeklyBadges.length, 1);
-  assert.equal(overview.weeklyBadges[0].category, "written");
-  const publicJson = JSON.stringify(overviewEmbed(overview, { username: "Ryan" }).toJSON());
+  assert.equal(overview.weeklyBadges.length, 2);
+  assert.ok(overview.weeklyBadges.some((badge) => badge.category === "written"));
+  assert.ok(overview.weeklyBadges.some((badge) => badge.category === "events"));
+  const profile = overviewEmbed(overview, { username: "Ryan" }).toJSON();
+  const badgeField = profile.fields.find((field) => field.name === "🏆 Distinctions hebdomadaires");
+  assert.ok(badgeField?.value.includes("\n"), "les distinctions doivent être séparées sur plusieurs lignes");
+  const publicJson = JSON.stringify(profile);
   assert.match(publicJson, /Distinctions hebdomadaires/);
   assert.match(publicJson, /Plume de la semaine/);
   assert.doesNotMatch(publicJson, /Confiance|Détail du score|Casier|Accès suspendus|Casino/);

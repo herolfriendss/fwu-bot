@@ -133,7 +133,7 @@ export function overviewEmbed(overview, { username, avatarUrl = null, showPrivat
       const place = badge.rank === 1 ? "1re" : `${badge.rank}e`;
       return `${badge.icon} **${badge.label}** · ${place} place · semaine du ${badge.weekKey}`;
     });
-    embed.addFields({ name: "🏆 Distinctions hebdomadaires", value: lines.join("\\n").slice(0, 1000) });
+    embed.addFields({ name: "🏆 Distinctions hebdomadaires", value: lines.join("\n").slice(0, 1000) });
   }
 
   if (showPrivate && economy) {
