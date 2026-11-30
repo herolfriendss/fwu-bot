@@ -78,6 +78,19 @@ export function onSharedDbAvailability(listener) {
 
 const SHARED_DB_PROFILES = new Set(["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus"]);
 
+/** Return the other profile variable that reuses the exact same connection string. */
+function findProfileCredentialConflict(profile, connectionString, env) {
+  const otherProfile = [...SHARED_DB_PROFILES].find((candidate) => {
+    if (candidate === profile) return false;
+    return String(env[`SHARED_DATABASE_URL_${candidate.toUpperCase()}`] ?? "").trim() === connectionString;
+  });
+  if (otherProfile) return `SHARED_DATABASE_URL_${otherProfile.toUpperCase()}`;
+  if (profile !== "fwu" && String(env.SHARED_DATABASE_URL ?? "").trim() === connectionString) {
+    return "SHARED_DATABASE_URL";
+  }
+  return null;
+}
+
 /**
  * Resolve the least-privileged configured connection for this process.
  * Specialised profiles always require their own PostgreSQL credential.
@@ -92,6 +105,10 @@ export function resolveSharedDatabaseConfig(env = process.env) {
   const profileEnv = `SHARED_DATABASE_URL_${profile.toUpperCase()}`;
   const profileUrl = String(env[profileEnv] ?? "").trim();
   if (profileUrl) {
+    const conflictWith = findProfileCredentialConflict(profile, profileUrl, env);
+    if (conflictWith) {
+      return { profile, connectionString: "", credentialScope: "duplicate-profile", envName: profileEnv, conflictWith };
+    }
     return { profile, connectionString: profileUrl, credentialScope: "profile", envName: profileEnv };
   }
 
@@ -102,6 +119,10 @@ export function resolveSharedDatabaseConfig(env = process.env) {
 
   const legacyUrl = String(env.SHARED_DATABASE_URL ?? "").trim();
   if (legacyUrl) {
+    const conflictWith = findProfileCredentialConflict(profile, legacyUrl, env);
+    if (conflictWith) {
+      return { profile, connectionString: "", credentialScope: "duplicate-profile", envName: "SHARED_DATABASE_URL", conflictWith };
+    }
     return {
       profile,
       connectionString: legacyUrl,
@@ -144,6 +165,7 @@ export function sharedDbStatus(env = process.env) {
     profile: resolved.profile,
     credentialScope: resolved.credentialScope,
     credentialEnv: resolved.envName,
+    credentialConflictWith: resolved.conflictWith ?? null,
     recommendedEnv: "SHARED_DATABASE_URL_" + String(resolved.profile).toUpperCase(),
     strictProfileUrlsRequired: resolved.profile !== "fwu" && SHARED_DB_PROFILES.has(resolved.profile),
     tlsMode: sharedDbTlsMode(env),
@@ -172,7 +194,9 @@ function buildPoolConfig(env) {
     const variable = database.envName ?? "SHARED_DATABASE_URL";
     const detail = database.credentialScope === "missing-profile"
       ? `${variable} est obligatoire pour le profil ${database.profile} : aucun fallback vers SHARED_DATABASE_URL n'est autorisé.`
-      : `${variable} n'est pas configurée pour le profil ${database.profile}.`;
+      : database.credentialScope === "duplicate-profile"
+        ? `${variable} réutilise le même credential que ${database.conflictWith} ; chaque profil doit utiliser une URL PostgreSQL distincte.`
+        : `${variable} n'est pas configurée pour le profil ${database.profile}.`;
     throw new SharedDbUnavailableError(detail);
   }
   const schema = String(env.SHARED_DATABASE_SCHEMA ?? "").trim();

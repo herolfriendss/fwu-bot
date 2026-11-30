@@ -38,7 +38,9 @@ export function formatSharedDbLine(status = sharedDbStatus(), since = downSince)
   if (!status?.configured) {
     const credentialWarning = status?.credentialScope === "missing-profile"
       ? ` Configure ${status.recommendedEnv} avec un rôle SQL dédié ; aucun fallback vers SHARED_DATABASE_URL n'est autorisé pour ${status.profile}.`
-      : "";
+      : status?.credentialScope === "duplicate-profile"
+        ? ` ${status.recommendedEnv} utilise le même credential que ${status.credentialConflictWith} ; chaque profil doit avoir sa propre URL PostgreSQL.`
+        : "";
     return `🔴 Base centrale : **non installée** — ${BLOCKED}${credentialWarning ? " — " + credentialWarning : ""}.`;
   }
 

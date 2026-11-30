@@ -111,6 +111,15 @@ own="PND_BOT_PROFILE=$PROFILE"$'\n'"${{TOKEN_ENV}}=$TOKEN_VALUE_OWN"$'\n'"BOT_SY
 PROFILE_DB_ENV="SHARED_DATABASE_URL_${{PROFILE^^}}"
 PROFILE_DB_URL="$(grep -E "^${{PROFILE_DB_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
 [[ "$PROFILE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "Credential PostgreSQL dédié absent ou invalide : configure $PROFILE_DB_ENV dans $FWU_WEB_ENV avant d'installer $PROFILE. Aucun fallback partagé n'est autorisé."
+# Refuse exact URL reuse across PRIME and the other specialised profiles.
+for OTHER_DB_ENV in SHARED_DATABASE_URL SHARED_DATABASE_URL_FWU SHARED_DATABASE_URL_GUARD SHARED_DATABASE_URL_FDPDLAVOC SHARED_DATABASE_URL_SUCKME SHARED_DATABASE_URL_FISC SHARED_DATABASE_URL_INVESTPLUS; do
+  [[ "$OTHER_DB_ENV" == "$PROFILE_DB_ENV" ]] && continue
+  OTHER_DB_URL="$(grep -E "^$OTHER_DB_ENV=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+  if [[ -n "$OTHER_DB_URL" && "$OTHER_DB_URL" == "$PROFILE_DB_URL" ]]; then
+    fail "Credential PostgreSQL $PROFILE_DB_ENV est identique à $OTHER_DB_ENV. Chaque profil doit utiliser un rôle et une URL distincts."
+  fi
+done
+unset OTHER_DB_ENV OTHER_DB_URL
 own+=$'\n'"$PROFILE_DB_ENV=$PROFILE_DB_URL"
 unset PROFILE_DB_URL
 # Only SUCK ME owns /webhook. Keep the encryption key out of every other bot package.

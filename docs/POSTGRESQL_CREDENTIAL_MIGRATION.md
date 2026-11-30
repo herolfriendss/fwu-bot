@@ -10,7 +10,7 @@ La couche bot/shared/db.js expose maintenant dans sharedDbStatus() uniquement de
 métadonnées non sensibles :
 
 - profile : profil runtime résolu ;
-- credentialScope : profile, legacy-primary, missing-profile, missing ou invalid-profile ;
+- credentialScope : profile, legacy-primary, duplicate-profile, missing-profile, missing ou invalid-profile ;
 - credentialEnv : nom de la variable effectivement sélectionnée ;
 - recommendedEnv : variable dédiée attendue pour ce profil ;
 - strictProfileUrlsRequired : vrai pour tous les profils spécialisés enregistrés ; le champ est informatif et n'est plus piloté par une variable d'environnement.
@@ -47,7 +47,10 @@ Le démarrage refuse désormais une valeur `SHARED_DATABASE_SSL` non reconnue au
 `SHARED_DATABASE_URL` est désormais réservé au processus FWU PRIME pendant sa transition.
 Chaque profil spécialisé exige toujours `SHARED_DATABASE_URL_<PROFILE>` ; l'absence de cette URL
 est un refus fermé, même si un ancien environnement contient `FWU_REQUIRE_PROFILE_DATABASE_URLS=0`.
-Ce réglage historique est obsolète et n'a plus aucun effet sur la politique d'accès.
+Le runtime et le packager refusent également une URL exactement identique à celle d'un autre profil
+ou à la variable historique commune. Ce contrôle bloque les copier-coller de chaînes, mais ne prouve
+pas que deux URLs différentes correspondent à des rôles SQL distincts. Ce réglage historique est
+obsolète et n'a plus aucun effet sur la politique d'accès.
 
 ## Séquence de migration requise avant activation des bots spécialisés
 

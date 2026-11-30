@@ -45,6 +45,33 @@ test("la connexion PostgreSQL accepte le fallback historique uniquement pour FWU
   assert.equal(scoped.credentialScope, "profile");
   assert.equal(scoped.envName, "SHARED_DATABASE_URL_GUARD");
 
+  const duplicateSpecialised = resolveSharedDatabaseConfig({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: guard,
+    SHARED_DATABASE_URL_FISC: guard,
+  });
+  assert.equal(duplicateSpecialised.connectionString, "");
+  assert.equal(duplicateSpecialised.credentialScope, "duplicate-profile");
+  assert.equal(duplicateSpecialised.conflictWith, "SHARED_DATABASE_URL_FISC");
+
+  const duplicateLegacy = resolveSharedDatabaseConfig({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: guard,
+    SHARED_DATABASE_URL: guard,
+  });
+  assert.equal(duplicateLegacy.connectionString, "");
+  assert.equal(duplicateLegacy.credentialScope, "duplicate-profile");
+  assert.equal(duplicateLegacy.conflictWith, "SHARED_DATABASE_URL");
+
+  const duplicatePrimary = resolveSharedDatabaseConfig({
+    PND_BOT_PROFILE: "fwu",
+    SHARED_DATABASE_URL: legacy,
+    SHARED_DATABASE_URL_GUARD: legacy,
+  });
+  assert.equal(duplicatePrimary.connectionString, "");
+  assert.equal(duplicatePrimary.credentialScope, "duplicate-profile");
+  assert.equal(duplicatePrimary.conflictWith, "SHARED_DATABASE_URL_GUARD");
+
   for (const flag of [undefined, "0", "1"]) {
     const legacyFallback = resolveSharedDatabaseConfig({
       SHARED_DATABASE_URL: legacy,
@@ -160,6 +187,19 @@ test("le diagnostic PostgreSQL refuse le credential partagé pour les profils sp
   const healthy = formatSharedDbLine({ ...scoped, available: true });
   assert.match(healthy, /🟢 Base centrale : joignable/);
   assert.doesNotMatch(healthy, /credential partagé|another-secret|postgres:\/\//);
+
+  const duplicate = sharedDbStatus({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: dedicated,
+    SHARED_DATABASE_URL_FISC: dedicated,
+  });
+  assert.equal(duplicate.configured, false);
+  assert.equal(duplicate.credentialScope, "duplicate-profile");
+  assert.equal(duplicate.credentialConflictWith, "SHARED_DATABASE_URL_FISC");
+  assert.doesNotMatch(JSON.stringify(duplicate), /another-secret|postgres:\/\//);
+  const duplicateLine = formatSharedDbLine(duplicate);
+  assert.match(duplicateLine, /même credential que SHARED_DATABASE_URL_FISC/);
+  assert.doesNotMatch(duplicateLine, /another-secret|postgres:\/\//);
 
   const primaryLegacy = sharedDbStatus({ PND_BOT_PROFILE: "fwu", SHARED_DATABASE_URL: legacy });
   assert.equal(primaryLegacy.credentialScope, "legacy-primary");

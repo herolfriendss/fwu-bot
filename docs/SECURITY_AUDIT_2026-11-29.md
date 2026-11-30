@@ -36,7 +36,7 @@ Les contrôles de code cités ci-dessus sont des garde-fous ajoutés ou vérifi�
 ## 2026-11-30 — Protection de la branche et revue OWNER
 
 - Ajout de `.github/CODEOWNERS` avec `@herolfriendss` comme propriétaire de code unique.
-- Le script `scripts/protect-main-ruleset.sh` exige désormais à la fois une approbation et une approbation du propriétaire de code (`require_code_owner_review: true`).
+- Le script `scripts/protect-main-ruleset.sh` est adapté à un OWNER unique : zéro approbation obligatoire et pas de revue CODEOWNERS imposée, car l'auteur ne peut pas approuver sa propre PR. Il garde la PR obligatoire, la résolution des conversations, l'historique linéaire et les contrôles CI ; le bypass OWNER est limité aux PR et peut contourner les règles, donc reste réservé aux urgences.
 - Cette modification prépare la règle mais ne l'applique pas : le ruleset `FWU main protection` doit encore être créé par un compte GitHub administrateur via le script. Aucun changement de protection distante n'a été effectué depuis l'intégration.
 - La règle ne dispense pas l'OWNER de vérifier l'identité du compte GitHub connecté avant d'exécuter le script.
 
@@ -182,3 +182,9 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Résultat CI sur `93159cdddb980eade0c175c4d0f4599f2483ed4d` : audit npm bot sans vulnérabilité connue ; audit npm dashboard avec 11 avis modérés. La trace d'audit identifie `esbuild@0.18.20` sous le chargeur déprécié `@esbuild-kit` et `minimatch@10.2.6` sous `@typescript-eslint/typescript-estree@8.72.1`.
 - Le correctif esbuild est disponible à partir de `0.25.0`. L'avis minimatch `GHSA-g3hv-75wg-m249` est corrigé dans `11.0.1`, mais cette version majeure n'est pas admise par les plages actuelles des dépendances installées. Le paquet amont `@typescript-eslint/typescript-estree@8.74.0` déclare désormais `minimatch ^11.0.1` ; la voie de correction retenue est une mise à jour cohérente du toolchain et du lockfile suivie de tests, pas un override majeur forcé non vérifié.
 - Ces avis concernent l'arbre de développement/build, pas les dépendances runtime du bot : l'audit npm bot est à zéro. Tant que l'arbre dashboard n'est pas mis à jour et audité à nouveau, l'audit global du dashboard ne doit pas être annoncé comme propre.
+
+## 2026-11-30 — Détection des credentials PostgreSQL dupliqués
+
+- Le runtime compare l'URL de connexion sélectionnée avec celles des autres profils. Une égalité exacte entraîne `duplicate-profile`, l'absence de connexion et un diagnostic limité aux noms de variables en conflit ; aucune URL ni mot de passe n'est exposé.
+- L'installateur spécialisé refuse aussi une URL exactement identique à `SHARED_DATABASE_URL` ou à celle d'un autre profil. Les tests couvrent GUARD/FISC, un doublon avec PRIME et l'absence de fuite de l'URL dans l'erreur.
+- Cette vérification bloque les copier-coller accidentels ; elle ne certifie pas que deux URLs différentes correspondent à des rôles SQL différents. La matrice des rôles et privilèges reste à tester en staging.

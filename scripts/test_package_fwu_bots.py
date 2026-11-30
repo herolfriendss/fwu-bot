@@ -124,6 +124,25 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
             self.assertNotIn("postgres://fisc:secret@", scoped.stdout)
             self.assertNotIn("postgres://legacy:secret@", scoped.stdout)
 
+            web_env.write_text(
+                "SHARED_DATABASE_URL_GUARD=postgres://guard:secret@127.0.0.1:5432/fwu\n"
+                "SHARED_DATABASE_URL_FISC=postgres://guard:secret@127.0.0.1:5432/fwu\n",
+                encoding="utf-8",
+            )
+            duplicate_profile = run_block()
+            self.assertNotEqual(duplicate_profile.returncode, 0)
+            self.assertIn("identique à SHARED_DATABASE_URL_FISC", duplicate_profile.stderr)
+            self.assertNotIn("postgres://guard:secret@", duplicate_profile.stderr)
+
+            web_env.write_text(
+                "SHARED_DATABASE_URL_GUARD=postgres://guard:secret@127.0.0.1:5432/fwu\n"
+                "SHARED_DATABASE_URL=postgres://guard:secret@127.0.0.1:5432/fwu\n",
+                encoding="utf-8",
+            )
+            duplicate_primary = run_block()
+            self.assertNotEqual(duplicate_primary.returncode, 0)
+            self.assertIn("identique à SHARED_DATABASE_URL", duplicate_primary.stderr)
+
             web_env.write_text("SHARED_DATABASE_URL_FISC=postgres://fisc:secret@127.0.0.1:5432/fwu\n", encoding="utf-8")
             fallback = run_block()
             self.assertNotEqual(fallback.returncode, 0)
@@ -169,6 +188,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
         }.isdisjoint(COMMON_ENV_KEYS))
         self.assertIn('PROFILE_DB_ENV="SHARED_DATABASE_URL_${{PROFILE^^}}"', INSTALLER)
         self.assertIn("Credential PostgreSQL dédié absent ou invalide", INSTALLER)
+        self.assertIn("Chaque profil doit utiliser un rôle et une URL distincts", INSTALLER)
         self.assertNotIn("LEGACY_DB_URL", INSTALLER)
         self.assertNotIn("FWU_REQUIRE_PROFILE_DATABASE_URLS", INSTALLER)
         self.assertNotIn("BOT_SYNC_SECRET", COMMON_ENV_KEYS)
