@@ -31,6 +31,8 @@ Le statut non secret expose aussi `tlsMode` :
 
 Le mode `no-verify` n'est pas une solution durable à un certificat mal configuré. Après validation de la chaîne de confiance, utiliser `require`. Les tests couvrent les quatre états et vérifient que les diagnostics ne divulguent aucune partie de l'URL.
 
+Le démarrage refuse désormais une valeur `SHARED_DATABASE_SSL` non reconnue au lieu de continuer avec les options TLS par défaut. Le mode `no-verify` exige aussi le garde-fou explicite `FWU_ALLOW_INSECURE_DATABASE_TLS=1` ; ne l'activer que temporairement pour diagnostiquer un certificat, jamais comme configuration de production. Le mode recommandé reste `require`, qui active la vérification du certificat. Une valeur vide conserve les paramètres éventuels de l'URL/du pilote et reste donc à vérifier séparément.
+
 ## État de transition
 
 | Profil | Variable dédiée attendue |
