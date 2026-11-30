@@ -1,4 +1,6 @@
 import runpy
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -21,6 +23,59 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
         )
         self.assertIn(f"grep -E '^({COMMON_ENV_REGEX})=' \"$FWU_ENV\" || true", rendered)
         self.assertNotIn("grep -vE '^(DISCORD_TOKEN|PND_[A-Z]+_TOKEN", rendered)
+
+    def test_webhook_key_is_injected_only_into_suckme_package(self):
+        with tempfile.TemporaryDirectory(prefix="fwu-webhook-key-") as directory:
+            source_env = Path(directory) / "bot.env"
+            key = "ab" * 32
+            source_env.write_text(f"WEBHOOK_ENCRYPTION_KEY={key}\\n", encoding="utf-8")
+
+            for profile in ("guard", "suckme"):
+                rendered = INSTALLER.format(
+                    profile=profile,
+                    token_env=f"PND_{profile.upper()}_TOKEN",
+                    token_name=profile.upper(),
+                    label=profile.upper(),
+                    memory="600M",
+                    common_env_regex=COMMON_ENV_REGEX,
+                )
+                marker = "# Only SUCK ME owns /webhook."
+                self.assertIn(marker, rendered)
+                block = rendered.split(marker, 1)[1].split("unset TOKEN_VALUE_OWN", 1)[0]
+                script = "\\n".join([
+                    "set -euo pipefail",
+                    f'PROFILE="{profile}"',
+                    f'FWU_ENV="{source_env}"',
+                    'own="base"',
+                    'fail() { echo "$*" >&2; exit 1; }',
+                    block,
+                    'printf "%s" "$own"',
+                ])
+                result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("WEBHOOK_ENCRYPTION_KEY=" in result.stdout, profile == "suckme")
+
+            source_env.write_text("WEBHOOK_ENCRYPTION_KEY=invalid\\n", encoding="utf-8")
+            rendered = INSTALLER.format(
+                profile="suckme",
+                token_env="PND_SUCKME_TOKEN",
+                token_name="SUCKME",
+                label="SUCK ME",
+                memory="600M",
+                common_env_regex=COMMON_ENV_REGEX,
+            )
+            block = rendered.split("# Only SUCK ME owns /webhook.", 1)[1].split("unset TOKEN_VALUE_OWN", 1)[0]
+            script = "\\n".join([
+                "set -euo pipefail",
+                'PROFILE="suckme"',
+                f'FWU_ENV="{source_env}"',
+                'own="base"',
+                'fail() { echo "$*" >&2; exit 1; }',
+                block,
+            ])
+            result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Clé webhook centrale absente ou invalide", result.stderr)
 
     def test_web_only_and_primary_bot_secrets_are_never_copied_to_specialised_bots(self):
         forbidden = {
