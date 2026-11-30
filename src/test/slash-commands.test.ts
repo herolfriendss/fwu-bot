@@ -116,6 +116,20 @@ describe("V4 slash commands", () => {
     expect([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].some((command) => command.name === "whois")).toBe(false);
   });
 
+  it("exposes member help and public panel publishing only on FWU PRIME", () => {
+    const publish = SLASH_COMMANDS.find((command) => command.name === "aide-publier");
+    const personal = SLASH_COMMANDS.find((command) => command.name === "aide-perm");
+    expect(publish).toMatchObject({ requiresBotProcess: true, dmPermission: false });
+    expect(publish?.options?.map((option) => option.name)).toEqual(["salon"]);
+    expect(publish?.options?.[0]).toMatchObject({ type: 7, required: true, channel_types: [0, 5] });
+    expect(personal).toMatchObject({ requiresBotProcess: true, dmPermission: false });
+    expect(slashCommandNamesForProfile("fwu")).toEqual(expect.arrayContaining(["aide-publier", "aide-perm"]));
+    for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu")) {
+      expect(slashCommandNamesForProfile(profile)).not.toContain("aide-publier");
+      expect(slashCommandNamesForProfile(profile)).not.toContain("aide-perm");
+    }
+  });
+
   it("registers WHITELIST commands and limits them to the live bot process", () => {
     const sysp = SLASH_COMMANDS.find((command) => command.name === "sysp");
     const names = leafNames(sysp?.options as SlashOptionLike[] | undefined);
