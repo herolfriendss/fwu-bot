@@ -16,6 +16,17 @@ DATA="${FWU_UPDATE_DATA_DIR:-$H/fwu-data}"
 TOKEN_FILE="$DATA/.github-token"
 LOG="$DATA/maj.log"
 STATUS="$DATA/maj-status.json"
+# The approval store must be a private directory owned by the updater account.
+# Refuse symlinked, foreign-owned, or non-directory paths before touching approval files.
+if [[ -L "$DATA" || ! -d "$DATA" ]]; then
+  printf "Répertoire d'autorisation OWNER absent ou non fiable : aucune mise à jour exécutée.\\n"
+  exit 0
+fi
+DATA_OWNER="$(stat -c '%u' -- "$DATA" 2>/dev/null || true)"
+if [[ "$DATA_OWNER" != "$EUID" ]] || ! chmod 700 -- "$DATA"; then
+  printf "Répertoire d'autorisation OWNER non privé : aucune mise à jour exécutée.\\n"
+  exit 0
+fi
 # Fail closed: no cron, legacy --auto call, or direct unauthenticated invocation may deploy.
 # Only /maj, after the OWNER check, supplies a short-lived one-use nonce in the process environment.
 MANUAL_NONCE="${FWU_MANUAL_UPDATE_NONCE:-}"
@@ -28,9 +39,19 @@ if [[ ! "$MANUAL_NONCE" =~ ^[a-f0-9]{64}$ ]] || ! mv "$APPROVAL_FILE" "$CLAIMED_
 fi
 WANTED="${1:-}"
 if ! python3 -I - "$CLAIMED_APPROVAL" "$MANUAL_NONCE" "$WANTED" <<'PY'
-import hmac, json, sys, time
+import hmac, json, os, stat, sys, time
+descriptor = None
 try:
-    with open(sys.argv[1], encoding="utf-8") as source:
+    descriptor = os.open(sys.argv[1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    metadata = os.fstat(descriptor)
+    if (
+        not stat.S_ISREG(metadata.st_mode)
+        or metadata.st_uid != os.geteuid()
+        or (stat.S_IMODE(metadata.st_mode) & 0o077) != 0
+    ):
+        raise ValueError("approval file is not private")
+    with os.fdopen(descriptor, encoding="utf-8") as source:
+        descriptor = None
         approval = json.load(source)
     nonce, wanted = sys.argv[2], sys.argv[3] or None
     now = int(time.time() * 1000)
@@ -44,6 +65,9 @@ try:
     )
 except Exception:
     valid = False
+finally:
+    if descriptor is not None:
+        os.close(descriptor)
 sys.exit(0 if valid else 1)
 PY
 then
