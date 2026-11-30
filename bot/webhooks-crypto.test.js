@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseWebhookEncryptionKey, encryptWebhookToken, decryptWebhookToken, encryptWebhookTokenWithHexKey, decryptWebhookTokenWithHexKey, webhookEncryptionKeyForProfile } from "./webhooks-crypto.js";
+import { parseWebhookEncryptionKey, encryptWebhookToken, decryptWebhookToken, encryptWebhookTokenWithHexKey, decryptWebhookTokenWithHexKey, webhookEncryptionKeyForProfile, canManageWebhooksForProfile } from "./webhooks-crypto.js";
 
 test("webhook tokens are encrypted and can be decrypted with the same key", () => {
   const key = parseWebhookEncryptionKey("ab".repeat(32));
@@ -35,7 +35,9 @@ test("configured hexadecimal key is used for webhook token storage and retrieval
 test("only SUCK ME receives the webhook encryption key", () => {
   const env = { WEBHOOK_ENCRYPTION_KEY: "ab".repeat(32) };
   assert.equal(webhookEncryptionKeyForProfile("suckme", env), env.WEBHOOK_ENCRYPTION_KEY);
+  assert.equal(canManageWebhooksForProfile("suckme"), true);
   for (const profile of ["fwu", "guard", "fdpdlavoc", "fisc", "investplus", "unknown"]) {
     assert.equal(webhookEncryptionKeyForProfile(profile, env), "", profile);
+    assert.equal(canManageWebhooksForProfile(profile), false, profile);
   }
 });
