@@ -91,7 +91,7 @@ const guildScopes = [
   web.FWU_ALLOWED_GUILD_IDS, web.PND_GUARD_GUILD_IDS, web.PND_FDPDLAVOC_GUILD_IDS,
   web.PND_SUCKME_GUILD_IDS, web.PND_FISC_GUILD_IDS, web.PND_INVESTPLUS_GUILD_IDS,
 ];
-const validScope = (value) => /^\\d{5,25}(?:[,;\\s]+\\d{5,25})*$/.test(String(value ?? ""));
+const validScope = (value) => /^\d{5,25}(?:[,;\s]+\d{5,25})*$/.test(String(value ?? ""));
 if (guildScopes.some((scope) => !validScope(scope))) {
   console.error('Chaque bot doit avoir une allowlist de serveurs explicite et composée uniquement de Snowflakes.');
   process.exit(2);
