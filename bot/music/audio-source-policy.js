@@ -25,7 +25,7 @@ export function sanitizeMediaProcessEnv(input = process.env) {
   const safe = {};
   for (const key of MEDIA_PROCESS_ENV_KEYS) {
     const value = input?.[key];
-    if (typeof value !== "string" || value.length > 4096 || /[\\u0000\\r\\n]/u.test(value)) continue;
+    if (typeof value !== "string" || value.length > 4096 || value.includes("\0") || value.includes("\r") || value.includes("\n")) continue;
     safe[key] = value;
   }
   return safe;

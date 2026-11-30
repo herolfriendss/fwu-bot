@@ -97,6 +97,8 @@ test("media subprocesses inherit only safe runtime paths and certificate setting
     SSL_CERT_FILE: "/etc/ssl/certs/ca-certificates.crt",
   });
   assert.deepEqual(sanitizeMediaProcessEnv({ DISCORD_TOKEN: "secret" }), {});
+  assert.deepEqual(sanitizeMediaProcessEnv({ PATH: "/usr/bin", HOME: "bad\\r\\nHOME=/tmp" }), { PATH: "/usr/bin" });
+  assert.deepEqual(sanitizeMediaProcessEnv({ HOME: "bad\\0path" }), {});
 });
 
 test("extractor headers are reduced to a small non-sensitive allowlist", () => {
