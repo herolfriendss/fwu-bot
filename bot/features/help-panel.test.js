@@ -20,7 +20,7 @@ const commands = commandsByBot(catalog, owners);
 const ctx = { profiles, prefixes, commands };
 
 test("commandes rangées par bot, aide partagée exclue, quota et permission repérés", () => {
-  assert.deepEqual(commands.fwu.map((c) => c.name), ["tempmute"]);
+  assert.deepEqual(commands.fwu.map((c) => c.name), ["niveau", "profil", "tempmute"]);
   assert.equal(commands.fwu[0].quota, true);
   assert.equal(commands.guard.find((c) => c.name === "ban").permission, "Bannir");
   assert.equal(commands.guard.length, 26);
@@ -68,7 +68,7 @@ test("panneau public : ne montre que les commandes de découverte et utilise des
 test("un clic sur le panneau public ouvre une aide privée et ne modifie pas le message commun", async () => {
   const calls = [];
   const interaction = {
-    customId: `${PUBLIC_HELP_PREFIX}guard:0`,
+    customId: `${PUBLIC_HELP_PREFIX}fwu:0`,
     user: { id: "123456789012345678" },
     reply: async (payload) => calls.push(payload),
     update: async () => assert.fail("le panneau public ne doit pas être modifié par un membre"),
