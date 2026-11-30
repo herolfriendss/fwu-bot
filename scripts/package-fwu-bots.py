@@ -78,6 +78,7 @@ set -Eeuo pipefail
 HERE="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
 FWU_ROOT="${{PND_EXPECTED_ROOT:-/home/opc/her-v5-production}}"
 FWU_ENV="$FWU_ROOT/bot/.env"
+FWU_WEB_ENV="$FWU_ROOT/.env"
 ENV_FILE="$HERE/.env"
 PROFILE="{profile}"
 TOKEN_ENV="{token_env}"
@@ -98,8 +99,8 @@ SHARED="$(grep -E '^PND_DATA_DIR=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d
 chmod 600 "$ENV_FILE"
 SYNC_SECRET_ENV="BOT_SYNC_SECRET_${{PROFILE^^}}"
 GUILD_ENV="PND_${{PROFILE^^}}_GUILD_IDS"
-PROFILE_SYNC_SECRET="$(grep -E "^${{SYNC_SECRET_ENV}}=" "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
-PROFILE_GUILDS="$(grep -E "^${{GUILD_ENV}}=" "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+PROFILE_SYNC_SECRET="$(grep -E "^${{SYNC_SECRET_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+PROFILE_GUILDS="$(grep -E "^${{GUILD_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
 [[ "$PROFILE_SYNC_SECRET" =~ ^[A-Za-z0-9_-]{{32,256}}$ ]] || fail "Secret central absent ou invalide : $SYNC_SECRET_ENV."
 [[ -n "$PROFILE_GUILDS" ]] || fail "Allowlist centrale absente : $GUILD_ENV."
 for guild_id in ${{PROFILE_GUILDS//,/ }}; do [[ "$guild_id" =~ ^[0-9]{{5,25}}$ ]] || fail "Identifiant invalide dans $GUILD_ENV."; done
