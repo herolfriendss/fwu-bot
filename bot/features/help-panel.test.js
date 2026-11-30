@@ -92,7 +92,7 @@ test("panneau public : masque les profils internes et les commandes soumises à 
   const publishedText = JSON.stringify(published);
   assert.doesNotMatch(publishedText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
   const publishedOptions = published.components[0].components[0].toJSON().options.map((option) => option.value);
-  assert.deepEqual(publishedOptions, ["accueil", "fwu"]);
+  assert.deepEqual(publishedOptions, ["accueil", "fwu", "tutorials"]);
 
   const calls = [];
   const interaction = {
@@ -108,7 +108,7 @@ test("panneau public : masque les profils internes et les commandes soumises à 
   const followUpText = JSON.stringify(calls[0]);
   assert.doesNotMatch(followUpText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
   const followUpOptions = calls[0].components[0].components[0].toJSON().options.map((option) => option.value);
-  assert.deepEqual(followUpOptions, ["accueil", "fwu"]);
+  assert.deepEqual(followUpOptions, ["accueil", "fwu", "tutorials"]);
 
   const pageCalls = [];
   const pageInteraction = {
