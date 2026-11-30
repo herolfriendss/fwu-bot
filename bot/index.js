@@ -2256,6 +2256,14 @@ async function handleCoreSlashInteraction(interaction) {
 /** Dashboard-created slash commands are answered from the shared server table. */
 async function handleSavedSlashCommand(interaction) {
   if (!interaction.isChatInputCommand() || interaction.replied || interaction.deferred) return false;
+  if (!interaction.guildId) {
+    await interaction.reply({
+      content: "Les commandes personnalisées sont disponibles uniquement dans un serveur autorisé.",
+      ephemeral: true,
+      allowedMentions: { parse: [] },
+    }).catch(() => {});
+    return true;
+  }
   let data;
   try {
     const res = await fetch(API, {
