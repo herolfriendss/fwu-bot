@@ -63,19 +63,6 @@ is_configured() {
   [[ -n "$1" && "$1" != *REPLACE* ]]
 }
 
-sync_specialized_bot_env() {
-  local bot="$1" env_file="$BOTS_DIR/fwu-$1/.env" key value
-  [[ -f "$env_file" ]] || return 0
-  for key in PND_DATA_DIR SITE_URL BOT_SYNC_SECRET PND_OWNER_DISCORD_ID SHARED_DATABASE_URL; do
-    value="$(read_env_value "$ROOT/bot/.env" "$key")" || return 1
-    [[ -n "$value" ]] || return 1
-    write_env_value "$env_file" "$key" "$value" || return 1
-  done
-  if pm2 describe "fwu-$bot" >/dev/null 2>&1; then
-    pm2 restart "fwu-$bot" --update-env >/dev/null || return 1
-  fi
-}
-
 FWU_ZIP="$(ls -1t "$HERE"/FWU_[0-9]*.zip 2>/dev/null | head -n 1)"
 [[ -n "$FWU_ZIP" ]] || fail "FWU_<date>.zip introuvable à côté de ce script ($HERE)."
 for z in GUARD FDPDLAVOC SUCK-ME LE-FISC INVEST-PLUS; do [[ -f "$HERE/FWU-$z.zip" ]] || fail "FWU-$z.zip introuvable dans $HERE."; done
@@ -128,21 +115,28 @@ SITE_URL="$(read_env_value "$ROOT/bot/.env" SITE_URL)"
 [[ "$SITE_URL" == https://* && "$SITE_URL" != *REPLACE* ]] || fail "Configure SITE_URL en HTTPS dans bot/.env avant l'installation."
 OWNER_ID="$(read_env_value "$ROOT/bot/.env" PND_OWNER_DISCORD_ID)"
 [[ "$OWNER_ID" =~ ^[0-9]{17,20}$ ]] || fail "Configure ton unique PND_OWNER_DISCORD_ID dans bot/.env."
-WEB_SECRET="$(read_env_value "$ROOT/.env" BOT_SYNC_SECRET)"
+# PRIME possède son credential bot-sync dédié. Les bots spécialisés reçoivent
+# leur propre BOT_SYNC_SECRET depuis BOT_SYNC_SECRET_<PROFILE> via leur installateur.
+WEB_SECRET="$(read_env_value "$ROOT/.env" BOT_SYNC_SECRET_FWU)"
+LEGACY_WEB_SECRET="$(read_env_value "$ROOT/.env" BOT_SYNC_SECRET)"
 BOT_SECRET="$(read_env_value "$ROOT/bot/.env" BOT_SYNC_SECRET)"
-if is_configured "$WEB_SECRET" && is_configured "$BOT_SECRET" && [[ "$WEB_SECRET" != "$BOT_SECRET" ]]; then
-  fail "BOT_SYNC_SECRET diffère entre .env et bot/.env ; corrige la valeur commune avant de continuer."
-elif is_configured "$WEB_SECRET"; then
+if is_configured "$WEB_SECRET"; then
+  if is_configured "$BOT_SECRET" && [[ "$WEB_SECRET" != "$BOT_SECRET" ]]; then
+    fail "BOT_SYNC_SECRET_FWU diffère du BOT_SYNC_SECRET de PRIME ; corrige les deux valeurs avant de continuer."
+  fi
   BOT_SECRET="$WEB_SECRET"
 elif is_configured "$BOT_SECRET"; then
   WEB_SECRET="$BOT_SECRET"
+elif is_configured "$LEGACY_WEB_SECRET"; then
+  WEB_SECRET="$LEGACY_WEB_SECRET"
+  BOT_SECRET="$LEGACY_WEB_SECRET"
 else
-  command -v openssl >/dev/null 2>&1 || fail "openssl est requis pour générer BOT_SYNC_SECRET."
-  BOT_SECRET="$(openssl rand -hex 32)" || fail "Génération de BOT_SYNC_SECRET impossible."
+  command -v openssl >/dev/null 2>&1 || fail "openssl est requis pour générer BOT_SYNC_SECRET_FWU."
+  BOT_SECRET="$(openssl rand -hex 32)" || fail "Génération de BOT_SYNC_SECRET_FWU impossible."
   WEB_SECRET="$BOT_SECRET"
 fi
-(( ${#BOT_SECRET} >= 32 )) || fail "BOT_SYNC_SECRET doit contenir au moins 32 caractères."
-write_env_value "$ROOT/.env" BOT_SYNC_SECRET "$BOT_SECRET" || fail "Impossible d'écrire BOT_SYNC_SECRET dans .env."
+[[ "$BOT_SECRET" =~ ^[A-Za-z0-9_-]{32,256}$ ]] || fail "BOT_SYNC_SECRET de PRIME doit contenir 32 à 256 caractères sûrs."
+write_env_value "$ROOT/.env" BOT_SYNC_SECRET_FWU "$WEB_SECRET" || fail "Impossible d'écrire BOT_SYNC_SECRET_FWU dans .env."
 write_env_value "$ROOT/bot/.env" BOT_SYNC_SECRET "$BOT_SECRET" || fail "Impossible d'écrire BOT_SYNC_SECRET dans bot/.env."
 write_env_value "$ROOT/.env" PND_OWNER_DISCORD_ID "$OWNER_ID" || fail "Impossible de synchroniser PND_OWNER_DISCORD_ID dans .env."
 AI_PROVIDER_KEY="$(read_env_value "$ROOT/.env" LOVABLE_API_KEY)"
@@ -160,8 +154,6 @@ step "4/6 — Installation des 5 bots spécialisés"
 mkdir -p "$BOTS_DIR"
 for z in GUARD FDPDLAVOC SUCK-ME LE-FISC INVEST-PLUS; do unzip -oq "$HERE/FWU-$z.zip" -d "$BOTS_DIR" || fail "Décompression de FWU-$z.zip impossible."; done
 declare -A RESULT
-SHARED_DATABASE_URL="$(read_env_value "$ROOT/bot/.env" SHARED_DATABASE_URL)"
-[[ -n "$SHARED_DATABASE_URL" ]] || fail "SHARED_DATABASE_URL absent du bot principal après l'installation PostgreSQL."
 for bot in guard fdpdlavoc suckme fisc investplus; do
   printf '\n\033[1m▶ %s\033[0m\n' "$bot"
   if bash "$BOTS_DIR/fwu-$bot/installer.sh"; then BOT_INSTALL_RC=0; else BOT_INSTALL_RC=$?; fi
@@ -170,12 +162,8 @@ for bot in guard fdpdlavoc suckme fisc investplus; do
     2) RESULT[$bot]="⚪ passé (pas de token) — plus tard : bash $BOTS_DIR/fwu-$bot/installer.sh" ;;
     *) RESULT[$bot]="🔴 échec — voir le message ci-dessus, puis : bash $BOTS_DIR/fwu-$bot/installer.sh" ;;
   esac
-  if [[ -f "$BOTS_DIR/fwu-$bot/.env" ]]; then
-    sync_specialized_bot_env "$bot" || fail "Impossible de synchroniser l'environnement partagé de $bot."
-    if pm2 describe "fwu-$bot" >/dev/null 2>&1; then RESULT[$bot]="🟢 en ligne, données et secrets partagés"; fi
-  fi
 done
-unset SHARED_DATABASE_URL SITE_URL OWNER_ID
+unset SITE_URL OWNER_ID
 
 step "5/6 — Préparation de /maj (mise à jour autonome)"
 if [[ -f "$HERE/fwu-auto-update.sh" ]]; then
