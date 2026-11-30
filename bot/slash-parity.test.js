@@ -54,7 +54,8 @@ test("each bot reads its own one-letter prefix and commands answer only on their
   assert.deepEqual(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "q" }).guard, "q");
   const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
   assert.match(source, /const runCmd = \(\.\.\.domains\) => ownCommand && domains\.includes\(RUNTIME\.profile\);/);
-  assert.match(source, /if \\(owner && owner !== RUNTIME\\.profile\\)/, "une commande slash n'est traitée que par son bot");
+  assert.match(source, /const owner = slashCommandOwner\\(command\\.name\\);/);
+  assert.match(source, /slashRegistrationPlan\\(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS\\)/);
   assert.doesNotMatch(source, /PND_PREFIX_COMMANDS/);
 });
 test("the 5 bots read one shared prefix file (PND_DATA_DIR/bots.json)", () => {

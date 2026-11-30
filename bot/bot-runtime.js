@@ -349,7 +349,7 @@ export function formatBotsDiagnostic(now = Date.now()) {
   for (const id of BOT_PROFILE_IDS) {
     const profile = BOT_PROFILES[id];
     if (id === "fwu") {
-      lines.push(`🟢 **${profile.label}** — ${profile.summary}`);
+      lines.push(`🟢 **Bot principal** — ${profile.summary}`);
       continue;
     }
     const lease = leases.get(id);

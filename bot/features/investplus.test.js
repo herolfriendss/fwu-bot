@@ -32,7 +32,10 @@ test("Invest + est un bot à part entière : profil, commandes slash et préfixe
   }
   assert.equal(SLASH_COMMANDS.find((c) => c.name === "investadmin").defaultMemberPermissions, "32", "caché aux membres par défaut (Gérer le serveur)");
   assert.equal(slashCommandOwner("invest"), "fisc", "l'/invest de l'économie reste au FISC");
-  assert.equal(parsePrefixedMessage("iabonnement", DEFAULT_PREFIXES).canonical, "iabonnement");
+  const prefixed = parsePrefixedMessage("iabonnement", DEFAULT_PREFIXES);
+  assert.equal(prefixed.owner, "investplus");
+  assert.equal(prefixed.prefix, "i");
+  assert.equal(prefixed.canonical, "=abonnement");
 });
 
 test("formules : création, unicité, validation, archivage", () => {
