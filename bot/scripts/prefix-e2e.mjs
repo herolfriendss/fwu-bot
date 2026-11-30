@@ -28,7 +28,7 @@ export async function runBotCommands(profile, commands, { settings = SETTINGS, t
   const dir = mkdtempSync(join(tmpdir(), "fwu-e2e-"));
   const env = { ...process.env, PND_BOT_PROFILE: profile === "fwu" ? "" : profile, DISCORD_TOKEN: "fwu-token", [TOKENS[profile] ?? "UNUSED_TOKEN"]: "other-token",
     SITE_URL: `http://127.0.0.1:${server.address().port}`, BOT_SYNC_SECRET: "e".repeat(64), HER_DB_PATH: join(dir, "db.sqlite"), PND_DATA_DIR: dir,
-    PND_BOTS_CONFIG: join(dir, "absent-bots.json"), V4_ALLOWED_GUILD_IDS: GUILD, [profile === "fwu" ? "V4_ALLOWED_GUILD_IDS" : `PND_${profile.toUpperCase()}_GUILD_IDS`]: GUILD, PND_OWNER_DISCORD_ID: "900000000000000001", E2E_GUILD: GUILD,
+    PND_BOTS_CONFIG: join(dir, "absent-bots.json"), [profile === "fwu" ? "V4_ALLOWED_GUILD_IDS" : `PND_${profile.toUpperCase()}_GUILD_IDS`]: GUILD, PND_OWNER_DISCORD_ID: "900000000000000001", E2E_GUILD: GUILD,
     E2E_COMMANDS: JSON.stringify(commands), E2E_AS: as, E2E_WAIT_MS: String(waitMs), SHARED_DATABASE_URL: "", NODE_TEST_CONTEXT: "" };
   for (const key of Object.keys(TOKENS)) if (key !== profile) delete env[TOKENS[key]];
   const preload = fileURLToPath(new URL("./prefix-e2e-preload.mjs", import.meta.url));
