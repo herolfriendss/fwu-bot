@@ -16,7 +16,7 @@ métadonnées non sensibles :
 - recommendedEnv : variable dédiée attendue pour ce profil ;
 - strictProfileUrlsRequired : état du garde-fou strict.
 
-Le statut ne retourne jamais l'URL, le nom d'utilisateur ni le mot de passe.
+Le statut ne retourne jamais l'URL, le nom d'utilisateur ni le mot de passe. Le champ lastError est limité à un code PostgreSQL/réseau connu ou à SHARED_DB_ERROR ; les messages du driver, qui peuvent contenir des détails de connexion, ne sont pas conservés.
 formatSharedDbLine() affiche un avertissement orange lorsqu'un profil spécialisé
 utilise encore SHARED_DATABASE_URL et indique la variable dédiée à configurer.
 

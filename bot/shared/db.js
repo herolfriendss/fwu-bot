@@ -44,10 +44,17 @@ let reconnectTimer = null;
 let reconnectDelayMs = 1_000;
 const listeners = new Set();
 
+export function sharedDbErrorLabel(error) {
+  if (!error) return "inconnu";
+  const code = typeof error.code === "string" ? error.code.trim() : "";
+  // Driver messages may contain connection details. Keep only a bounded error code.
+  return /^[A-Z0-9_]{1,32}$/.test(code) ? code : "SHARED_DB_ERROR";
+}
+
 function setAvailable(value, error = null) {
   const changed = available !== value;
   available = value;
-  lastError = value ? null : (error?.code ?? error?.message ?? "inconnu");
+  lastError = value ? null : sharedDbErrorLabel(error);
   if (changed) for (const listener of listeners) { try { listener(value); } catch { /* listener errors never break the DB layer */ } }
 }
 

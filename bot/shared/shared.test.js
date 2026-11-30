@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 
-import { closeSharedDb, initSharedDb, resolveSharedDatabaseConfig, sharedDbAvailable, sharedDbStatus, sharedQuery } from "./db.js";
+import { closeSharedDb, initSharedDb, resolveSharedDatabaseConfig, sharedDbAvailable, sharedDbErrorLabel, sharedDbStatus, sharedQuery } from "./db.js";
 import { runSharedMigrations } from "./migrate.js";
 import { effectiveQuotaLimit, quotaStatusForUser, formatQuotaStatus, consumeQuota, formatDurationFr, formatQuotaRefusal, refundQuota, setQuota, resetQuota, addExemption, removeExemption, addWhitelistedBot, removeWhitelistedBot, listQuotas } from "./quotas.js";
 import { resolveTier, setRoleTier, loadRoleTiers, canUseModeration } from "./tiers.js";
@@ -69,6 +69,13 @@ test("la connexion PostgreSQL préfère le credential propre au profil et refuse
   const unknown = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "authority" });
   assert.equal(unknown.connectionString, "");
   assert.equal(unknown.credentialScope, "invalid-profile");
+});
+
+test("les erreurs PostgreSQL ne conservent jamais les messages de connexion", () => {
+  assert.equal(sharedDbErrorLabel({ code: "ECONNRESET", message: "postgres://user:password@db.example/fwu" }), "ECONNRESET");
+  assert.equal(sharedDbErrorLabel({ message: "postgres://user:password@db.example/fwu" }), "SHARED_DB_ERROR");
+  assert.equal(sharedDbErrorLabel({ code: "password-in-error", message: "secret" }), "SHARED_DB_ERROR");
+  assert.equal(sharedDbErrorLabel(null), "inconnu");
 });
 
 test("le diagnostic PostgreSQL signale les credentials hérités sans révéler l'URL", () => {
