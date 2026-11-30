@@ -88,3 +88,10 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Le mode historique --auto est explicitement rejeté ; les anciens appels cron sans nonce restent refusés avant toute opération de téléchargement ou de déploiement. La seule voie autorisée demeure /maj après vérification OWNER.
 - Les tests couvrent le mode privé du répertoire/fichier, le refus des répertoires symboliques, le refus d'un appel planifié sans nonce et le refus d'un fichier d'approbation symbolique. Les résultats de CI du nouveau commit doivent être vérifiés séparément.
 - Ces protections ne sont présentes que dans la branche de la PR tant qu'une mise à jour manuelle contrôlée n'a pas installé le script sur le VPS. Aucun cron, timer systemd ou processus PM2 du VPS n'a été inspecté ou modifié.
+
+## 2026-11-30 — Matrice d'actions bot-sync en refus par défaut
+
+- Les actions POST de bot-sync sont maintenant recensées dans une liste explicite. Une action inconnue ou un profil non enregistré est refusé avant d'atteindre un handler.
+- Les mutations OWNER, la configuration des modules et la génération de règlement sont réservées à FWU PRIME ; la suppression de mémoire reste réservée à SUCK ME et doit encore vérifier que l'auteur et la cible sont la même personne. Les actions membres IA et la lecture de commandes personnalisées restent disponibles aux profils enregistrés, sous réserve des quotas, allowlists et contrôles d'identifiant d'application existants.
+- La route applique cette matrice unique au lieu de conditions dispersées. Les tests couvrent chaque profil enregistré, les actions restreintes, les actions publiques connues, les profils inconnus et les actions non répertoriées.
+- Cette matrice limite les erreurs de configuration, mais ne résout pas l'absence de preuve indépendante de l'identité humaine lorsque PRIME est compromis, ni l'accès direct PostgreSQL partagé documenté plus haut.
