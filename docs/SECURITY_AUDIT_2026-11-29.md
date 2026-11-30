@@ -222,7 +222,8 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 
 
 
-## 2026-11-30 — Désactivation du réglage historique MZ
+## 2026-11-30 — Séparation entre source de logs MZ et privilèges OWNER
 
-- Le démarrage refuse désormais toute valeur de `PND_MZ_ENABLED` autre que `false` ou `0`. La variable ne peut donc plus réactiver un chemin d'accès historique MZ/cofondateur.
-- Les installateurs des bots spécialisés ne transmettent plus cette variable. Les tests OWNER et packaging couvrent explicitement le refus des valeurs actives et l'absence de propagation.
+- La seule autorité OWNER reste `PND_OWNER_DISCORD_ID`. Toute configuration non vide de `PND_COFOUNDER_DISCORD_IDS` est rejetée au démarrage ; `getPndPrivilegedIds()` ne renvoie que le propriétaire configuré.
+- `PND_MZ_ENABLED` est un opt-in de périmètre pour le serveur source de logs réservé MZ dans `filterInactiveSourceGuilds()` ; il ne crée ni rôle utilisateur ni privilège OWNER. Il reste à `false` par défaut et n'est pas transmis aux bots spécialisés, afin que seule une configuration explicite du bot principal puisse inclure cette source secondaire.
+- Les tests OWNER couvrent séparément le refus des IDs de cofondateurs et le fait que l'opt-in de source MZ ne change pas l'identité OWNER. Le packaging continue de refuser la propagation des identifiants de cofondateurs et des listes OWNER plurielles.

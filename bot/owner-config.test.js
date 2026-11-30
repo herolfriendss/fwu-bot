@@ -17,15 +17,12 @@ test("cofounder privileges are disabled and any configured cofounder list is rej
   assert.equal(validateOwnerConfig({ PND_OWNER_DISCORD_ID: OWNER, PND_COFOUNDER_DISCORD_IDS: "" }).ok, true);
 });
 
-test("legacy MZ access flag remains disabled and fails closed when enabled", () => {
-  for (const value of ["true", "1", "yes", "on", "enabled"]) {
+test("MZ source opt-in does not change the configured OWNER identity", () => {
+  for (const value of ["true", "1"]) {
     const result = validateOwnerConfig({ PND_OWNER_DISCORD_ID: OWNER, PND_MZ_ENABLED: value });
-    assert.equal(result.ok, false, value);
-    assert.match(result.errors.join(" "), /PND_MZ_ENABLED est désactivé/);
+    assert.equal(result.ok, true, value);
+    assert.equal(result.errors.length, 0);
   }
-  assert.equal(validateOwnerConfig({ PND_OWNER_DISCORD_ID: OWNER, PND_MZ_ENABLED: "false" }).ok, true);
-  assert.equal(validateOwnerConfig({ PND_OWNER_DISCORD_ID: OWNER, PND_MZ_ENABLED: "0" }).ok, true);
-  assert.equal(validateOwnerConfig({ PND_OWNER_DISCORD_ID: OWNER }).ok, true);
 });
 
 test("a missing owner is only a warning: owner commands stay denied", () => {
