@@ -92,6 +92,18 @@ test("rapport : bots principaux absents signalés, Invest + facultatif sans alar
   assert.ok(REQUIRED_PERMISSIONS.suckme.includes("MuteMembers"), "rôle 0 % intouchable : rendre muet requis");
 });
 
+test("les profils futurs sont signalés comme réservés, sans alarme d'installation", () => {
+  const text = formatInstallationReport({
+    bots: [
+      { label: "SOCIAL", present: false, optional: true, planned: true, missing: [], placement: [] },
+      { label: "EVENT", present: false, optional: true, planned: true, missing: [], placement: [] },
+    ],
+  });
+  assert.match(text, /SOCIAL.*profil réservé/);
+  assert.match(text, /EVENT.*profil réservé/);
+  assert.doesNotMatch(text, /application principale absente/);
+});
+
 test("une application principale absente demande une réinvitation, pas une correction de rôles", () => {
   const text = formatInstallationReport({
     bots: [
