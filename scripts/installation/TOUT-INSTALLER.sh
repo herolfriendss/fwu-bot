@@ -146,7 +146,7 @@ if ! is_configured "$AI_PROVIDER_KEY"; then
 else
   printf '%s\n' "Passerelle IA : clé fournisseur présente côté site (jamais copiée dans les bots)."
 fi
-unset WEB_SECRET BOT_SECRET AI_PROVIDER_KEY
+unset WEB_SECRET LEGACY_WEB_SECRET BOT_SECRET AI_PROVIDER_KEY
 pm2 restart her-v5-bot --update-env >/dev/null || fail "Redémarrage de FWU impossible."
 printf 'FWU redémarré avec la base centrale.\n'
 
