@@ -341,17 +341,27 @@ test("every dedicated application resolves its own unique token, including optio
   }), /PND_INVESTPLUS_TOKEN/);
 });
 
+test("préfixes : une lettre minuscule unique pour chaque application", async () => {
+  const { DEFAULT_PREFIXES, validatePrefixes, BOT_PROFILE_IDS } = await import("./bot-runtime.js");
+  assert.deepEqual(DEFAULT_PREFIXES, { fwu: "p", guard: "g", fdpdlavoc: "v", suckme: "s", fisc: "f", investplus: "i" });
+  assert.equal(new Set(Object.values(DEFAULT_PREFIXES)).size, BOT_PROFILE_IDS.length);
+  assert.deepEqual(validatePrefixes(DEFAULT_PREFIXES), DEFAULT_PREFIXES);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "+" }), /une seule lettre/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "vv" }), /une seule lettre/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "p" }), /Préfixes en conflit/);
+});
+
 test("mauvais préfixe : le bot propriétaire est trouvé, la commande n'est pas exécutée", async () => {
   const { misprefixedCommand, parsePrefixedMessage, DEFAULT_PREFIXES } = await import("./bot-runtime.js");
-  assert.deepEqual(misprefixedCommand("=pv", DEFAULT_PREFIXES), { owner: "fdpdlavoc", typedPrefix: "=", word: "pv", correct: ";pv" });
-  assert.equal(misprefixedCommand("+dog @x", DEFAULT_PREFIXES).correct, "=dog");
-  assert.equal(misprefixedCommand(";pv", DEFAULT_PREFIXES), null, "bonne forme : pas d'indication");
-  assert.equal(misprefixedCommand("=bonjour", DEFAULT_PREFIXES), null, "mot inconnu : silence");
-  assert.equal(misprefixedCommand("- liste de courses", DEFAULT_PREFIXES), null);
-  for (const [text, owner] of [["+aide", "guard"], [";help", "fdpdlavoc"], ["=commandes", "suckme"], ["-aide", "fisc"], ["$aide", "investplus"]]) {
+  assert.deepEqual(misprefixedCommand("spv", DEFAULT_PREFIXES), { owner: "fdpdlavoc", typedPrefix: "s", word: "pv", correct: "vpv" });
+  assert.equal(misprefixedCommand("gdog @x", DEFAULT_PREFIXES).correct, "sdog");
+  assert.equal(misprefixedCommand("vpv", DEFAULT_PREFIXES), null, "bonne forme : pas d'indication");
+  assert.equal(misprefixedCommand("sbonjour", DEFAULT_PREFIXES), null, "mot inconnu : silence");
+  assert.equal(misprefixedCommand("f liste de courses", DEFAULT_PREFIXES), null);
+  for (const [text, owner] of [["gaide", "guard"], ["vaide", "fdpdlavoc"], ["saide", "suckme"], ["faide", "fisc"], ["iaide", "investplus"], ["paide", "fwu"]]) {
     assert.equal(parsePrefixedMessage(text, DEFAULT_PREFIXES)?.owner, owner, text);
   }
-  assert.equal(parsePrefixedMessage(";moveall #a", DEFAULT_PREFIXES)?.owner, "fdpdlavoc");
+  assert.equal(parsePrefixedMessage("vmoveall #a", DEFAULT_PREFIXES)?.owner, "fdpdlavoc");
 });
 
 test("chain relay: SUCK ME covers GUARD only when GUARD and FWU are both gone, and the reverse", () => {
