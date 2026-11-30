@@ -5,7 +5,7 @@ import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
 import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
-import { authenticateBotProfile, profileCanAccessApplication, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
+import { authenticateBotProfile, profileCanAccessCustomCommand, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (scopedGuildId && !profileCanAccessGuild(profile, scopedGuildId)) {
           return json({ error: "guild_forbidden_for_profile" }, 403);
         }
-        if (!scopedGuildId && action !== "custom-command") {
+        if (!scopedGuildId) {
           return json({ error: "guild_required" }, 400);
         }
         // Default-deny action matrix: only registered actions and explicitly
@@ -259,7 +259,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (!isDiscordSnowflake(applicationId) || !/^[a-z0-9_-]{1,32}$/.test(name)) {
             return json({ error: "invalid command" }, 400);
           }
-          if (!profileCanAccessApplication(profile, applicationId)) {
+          if (!profileCanAccessCustomCommand(profile, applicationId, scopedGuildId)) {
             return json({ error: "application_forbidden_for_profile" }, 403);
           }
           const { findCustomCommandByName } = await import("@/lib/custom-commands.server");
