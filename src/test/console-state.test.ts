@@ -33,7 +33,7 @@ describe("état de la console", () => {
   it("expose les vraies commandes de chaque bot, tirées du fichier de profils", () => {
     const state = buildConsoleState({ rows: [], activity: [], commands: [], now });
     for (const bot of state.bots) expect(bot.commands.slash).toEqual([...SLASH_COMMAND_OWNERS[bot.id]]);
-    expect(state.bots.find((b) => b.id === "fwu")?.commands.prefix).toEqual([]);
+    expect(state.bots.find((b) => b.id === "fwu")?.commands.prefix).toEqual(["sysp"]);
     expect(state.bots.find((b) => b.id === "investplus")?.prefix).toBe("i");
     expect(state.bots.find((b) => b.id === "fdpdlavoc")?.commands.prefix).toEqual(expect.arrayContaining(["mv", "accessall", "mvall"]));
   });
