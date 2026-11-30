@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 
-import { closeSharedDb, initSharedDb, resolveSharedDatabaseConfig, sharedDbAvailable, sharedDbErrorLabel, sharedDbStatus, sharedDbTlsMode, sharedQuery } from "./db.js";
+import { closeSharedDb, initSharedDb, resolveSharedDatabaseConfig, sharedDbAvailable, sharedDbErrorLabel, sharedDbStatus, sharedDbTlsConfig, sharedDbTlsMode, sharedQuery } from "./db.js";
 import { runSharedMigrations } from "./migrate.js";
 import { effectiveQuotaLimit, quotaStatusForUser, formatQuotaStatus, consumeQuota, formatDurationFr, formatQuotaRefusal, refundQuota, setQuota, resetQuota, addExemption, removeExemption, addWhitelistedBot, removeWhitelistedBot, listQuotas } from "./quotas.js";
 import { resolveTier, setRoleTier, loadRoleTiers, canUseModeration } from "./tiers.js";
@@ -69,6 +69,23 @@ test("la connexion PostgreSQL préfère le credential propre au profil et refuse
   const unknown = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "authority" });
   assert.equal(unknown.connectionString, "");
   assert.equal(unknown.credentialScope, "invalid-profile");
+});
+
+test("la configuration TLS refuse les valeurs invalides et exige une autorisation explicite pour no-verify", () => {
+  assert.deepEqual(sharedDbTlsConfig({ SHARED_DATABASE_SSL: "require" }), { rejectUnauthorized: true });
+  assert.equal(sharedDbTlsConfig({}), null);
+  assert.throws(
+    () => sharedDbTlsConfig({ SHARED_DATABASE_SSL: "no-verify" }),
+    /FWU_ALLOW_INSECURE_DATABASE_TLS=1/,
+  );
+  assert.deepEqual(
+    sharedDbTlsConfig({ SHARED_DATABASE_SSL: "no-verify", FWU_ALLOW_INSECURE_DATABASE_TLS: "1" }),
+    { rejectUnauthorized: false },
+  );
+  assert.throws(
+    () => sharedDbTlsConfig({ SHARED_DATABASE_SSL: "requrie" }),
+    /SHARED_DATABASE_SSL invalide/,
+  );
 });
 
 test("le diagnostic TLS distingue le certificat vérifié, le mode non vérifié et les valeurs invalides sans exposer l'URL", () => {
