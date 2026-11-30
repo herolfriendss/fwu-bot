@@ -38,3 +38,11 @@ Les contrôles de code cités ci-dessus sont des garde-fous ajoutés ou vérifi�
 - Le script `scripts/protect-main-ruleset.sh` exige désormais à la fois une approbation et une approbation du propriétaire de code (`require_code_owner_review: true`).
 - Cette modification prépare la règle mais ne l'applique pas : le ruleset `FWU main protection` doit encore être créé par un compte GitHub administrateur via le script. Aucun changement de protection distante n'a été effectué depuis l'intégration.
 - La règle ne dispense pas l'OWNER de vérifier l'identité du compte GitHub connecté avant d'exécuter le script.
+
+## 2026-11-30 — Mises à jour automatiques neutralisées dans le code
+
+- Le planificateur historique de `bot/features/self-update.js` est désormais inerte, même si l'ancien environnement contient `FWU_AUTO_UPDATE=on`. Le runtime ne démarrait déjà plus ce planificateur.
+- `scripts/installation/fwu-auto-update.sh` refuse désormais toute exécution sans nonce OWNER à usage unique, valable cinq minutes, consommé par renommage atomique et lié à la version demandée. Un ancien cron qui appelle le script sans nonce (avec aucun argument ou avec `--auto`) ne peut donc plus déclencher de déploiement après installation de cette version.
+- `/maj` reste la voie manuelle : après contrôle de l'identifiant OWNER, le bot crée le nonce et le transmet uniquement au processus détaché. Le script manuel `scripts/update-1942.sh` n'est pas modifié.
+- Les workflows GitHub ne déploient rien : `ci.yml` vérifie les PR/push vers `main`, `codeql.yml` lance l'analyse hebdomadaire, et `dependency-audit.yml` exécute uniquement `npm audit` chaque jour à 08:17 UTC. Ce dernier contrôle de sécurité est conservé.
+- **Limite VPS** : aucun accès au VPS n'est disponible. Le cron/systemd/PM2 actuellement installé ne peut pas être inspecté ni neutralisé à distance dans ce chantier. Le garde-fou ci-dessus prendra effet lorsque ce script sera installé par une mise à jour manuelle ; l'OWNER devra encore vérifier les tâches externes avec `crontab -l` et `systemctl list-timers --all`. Ne pas confondre le contrôle quotidien des dépendances GitHub avec un déploiement.

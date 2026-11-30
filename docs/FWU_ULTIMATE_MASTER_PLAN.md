@@ -172,7 +172,7 @@ Ordre de réalisation :
 
 Décision : les mises à jour automatiques quotidiennes sont désactivées dans le runtime de la branche de travail. La commande manuelle `/maj` reste disponible et réservée à l'OWNER.
 
-Attention : le code déjà en cours d'exécution sur le VPS ne peut pas être modifié par un commit sur une branche GitHub. L'environnement actif doit recevoir `FWU_AUTO_UPDATE=off` et le processus concerné doit être redémarré/actualisé avant le prochain créneau pour neutraliser l'ancienne instance. Cette action VPS n'a pas été exécutée et reste un blocage OWNER tant qu'aucun accès VPS n'est disponible.
+Le planificateur applicatif est désormais inerte même si `FWU_AUTO_UPDATE=on`, et le script `fwu-auto-update.sh` exige un nonce OWNER à usage unique de cinq minutes, lié à la version et consommé atomiquement. `/maj` crée ce nonce après contrôle OWNER ; les appels cron sans nonce ne déploient rien. Le script manuel `update-1942.sh` reste inchangé. Attention : le code déjà en cours d'exécution sur le VPS ne peut pas être modifié par un commit sur une branche GitHub. Aucun accès VPS n'est disponible pour vérifier/neutraliser un ancien cron ou timer externe ; cette vérification reste un blocage OWNER jusqu'à accès réel (`crontab -l`, `systemctl list-timers --all`).
 
 ## 10. Limites d'exécution et validation OWNER
 

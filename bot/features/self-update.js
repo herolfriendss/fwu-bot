@@ -1,6 +1,7 @@
 // SUCK ME — /maj : the VPS updates itself from GitHub (OWNER only), so no computer is needed.
+import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { parsePndOwnerId } from "../pnd-owner-policy.js";
 
 export const SELF_UPDATE_COMMANDS = new Set(["maj"]);
@@ -45,17 +46,31 @@ export function readInstalledVersion(dir = DATA()) {
 export function cleanUpdateEnv(env = process.env) {
   const out = { ...env };
   for (const key of Object.keys(out)) {
-    if (key === "DISCORD_TOKEN" || key === "PND_BOT_PROFILE" || key === "PND_FWU_DELEGATED" || /^PND_[A-Z]+_(TOKEN|GUILD_IDS)$/.test(key)) delete out[key];
+    if (key === "DISCORD_TOKEN" || key === "PND_BOT_PROFILE" || key === "PND_FWU_DELEGATED" || key === "FWU_MANUAL_UPDATE_NONCE" || /^PND_[A-Z]+_(TOKEN|GUILD_IDS)$/.test(key)) delete out[key];
   }
   return out;
 }
 
 /** Detached launch: the script survives the PM2 restarts it triggers (reparented to init). */
+export const MANUAL_UPDATE_APPROVAL_TTL_MS = 5 * 60_000;
+
+export function writeManualUpdateApproval({ dir = DATA(), version = null, now = Date.now(), nonce = randomBytes(32).toString("hex") } = {}) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = `${dir}/maj-manual-approval.json`;
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, JSON.stringify({ nonce, expiresAt: now + MANUAL_UPDATE_APPROVAL_TTL_MS, version }), { mode: 0o600 });
+  renameSync(temporary, file);
+  return nonce;
+}
+
+/** Detached launch. A short-lived, one-use OWNER nonce is required by the VPS script. */
 export function launchUpdate(spawnFn = spawn, script = SCRIPT(), version = null) {
+  const nonce = writeManualUpdateApproval({ version });
   const args = version
     ? ["-c", 'setsid nohup bash "$0" "$1" >/dev/null 2>&1 < /dev/null &', script, version]
     : ["-c", 'setsid nohup bash "$0" >/dev/null 2>&1 < /dev/null &', script];
-  const child = spawnFn("bash", args, { detached: true, stdio: "ignore", env: cleanUpdateEnv() });
+  const env = { ...cleanUpdateEnv(), FWU_MANUAL_UPDATE_NONCE: nonce };
+  const child = spawnFn("bash", args, { detached: true, stdio: "ignore", env });
   child.unref?.();
 }
 
@@ -81,7 +96,7 @@ export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn
     return true;
   }
   if (!existsSync(SCRIPT())) {
-    await interaction.reply({ content: "❌ La mise à jour automatique n'est pas encore installée sur le VPS. Fais une dernière mise à jour depuis un ordinateur (script de mise à jour complète) et colle le jeton GitHub quand il est demandé.", ephemeral: true });
+    await interaction.reply({ content: "❌ Le script de mise à jour n'est pas encore installé sur le VPS. Fais une dernière mise à jour depuis un ordinateur (script de mise à jour complète) et colle le jeton GitHub quand il est demandé.", ephemeral: true });
     return true;
   }
   if (!canStartUpdate(status)) {
@@ -135,50 +150,12 @@ function parisParts(date) {
   return { day: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")) };
 }
 
-export function autoUpdateDue({ now = new Date(), lastRunDay = null, env = process.env, status = null } = {}) {
-  if (String(env.FWU_AUTO_UPDATE ?? "off").trim().toLowerCase() !== "on") return false;
-  if (!canStartUpdate(status, now.getTime())) return false;
-  const hour = parseAutoUpdateHour(env.FWU_AUTO_UPDATE_HOUR);
-  const { day, hour: current } = parisParts(now);
-  const statusTimestamp = Number(status?.at);
-  const statusDay = Number.isFinite(statusTimestamp) && statusTimestamp > 0 ? parisParts(new Date(statusTimestamp * 1000)).day : null;
-  if (day === lastRunDay || (statusDay === day && status?.state !== "running")) return false;
-  return current >= hour && current < hour + AUTO_UPDATE_CATCH_UP_HOURS ? day : false;
+/** Automatic deployments are disabled. Only an explicit OWNER /maj action may launch an update. */
+export function autoUpdateDue() {
+  return false;
 }
 
-const LAST_DAY_FILE = (dir) => `${dir}/auto-update-jour`;
-export function readAutoUpdateDay(dir = DATA()) {
-  try {
-    const text = readFileSync(LAST_DAY_FILE(dir), "utf8").trim();
-    return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
-  } catch { return null; }
-}
-function writeAutoUpdateDay(day, dir = DATA()) {
-  try { writeFileSync(`${LAST_DAY_FILE(dir)}.tmp`, `${day}\n`); renameSync(`${LAST_DAY_FILE(dir)}.tmp`, LAST_DAY_FILE(dir)); return true; } catch { return false; }
-}
-
-export function startAutoUpdate({ spawnFn = spawn, record = () => {}, env = process.env, intervalMs = 15 * 60_000, dir = DATA(), now = () => new Date(), scriptExists = existsSync } = {}) {
-  let lastRunDay = readAutoUpdateDay(dir);
-  const tick = () => {
-    try {
-      const day = autoUpdateDue({ now: now(), lastRunDay, env, status: readUpdateStatus(dir) });
-      if (!day) return false;
-      lastRunDay = day;
-      // Noté avant le lancement : le script redémarre SUCK ME, qui ne doit pas relancer un contrôle.
-      // Si le marqueur ne peut pas être persisté, ne lance pas une mise à jour qui pourrait repartir en boucle après redémarrage.
-      if (!writeAutoUpdateDay(day, dir)) { record("auto_update_error"); return false; }
-      if (!scriptExists(SCRIPT())) { record("auto_update_error"); return false; }
-      launchUpdate(spawnFn, SCRIPT(), "--auto");
-      record("auto_update_check");
-      return true;
-    } catch {
-      record("auto_update_error");
-      return false;
-    }
-  };
-  // Évalue immédiatement au démarrage : sinon un démarrage à 11 h 50 pourrait manquer la fin du rattrapage à midi.
-  tick();
-  const timer = setInterval(tick, intervalMs);
-  timer.unref?.();
-  return { tick, stop: () => clearInterval(timer) };
+/** Legacy compatibility shim: the scheduler is deliberately inert, even if FWU_AUTO_UPDATE=on. */
+export function startAutoUpdate() {
+  return { tick: () => false, stop: () => {} };
 }

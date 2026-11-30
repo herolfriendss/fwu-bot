@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FWU — mise à jour faite par le VPS lui-même (déclenchée par /maj lancer sur Discord, ou à la main).
+# FWU — mise à jour manuelle uniquement, déclenchée par /maj après validation OWNER.
 # Télécharge la dernière version du dépôt GitHub privé avec le jeton en lecture seule
 # rangé dans /home/opc/fwu-data/.github-token (chmod 600), puis met à jour FWU, le site et les 4 bots.
 # Journal : /home/opc/fwu-data/maj.log · état : /home/opc/fwu-data/maj-status.json
@@ -12,10 +12,48 @@
 # La version installée est notée dans /home/opc/fwu-data/version-installee.
 set -uo pipefail
 H="${FWU_HOME:-/home/opc}"
-DATA="$H/fwu-data"
+DATA="${FWU_UPDATE_DATA_DIR:-$H/fwu-data}"
 TOKEN_FILE="$DATA/.github-token"
 LOG="$DATA/maj.log"
 STATUS="$DATA/maj-status.json"
+# Fail closed: no cron, legacy --auto call, or direct unauthenticated invocation may deploy.
+# Only /maj, after the OWNER check, supplies a short-lived one-use nonce in the process environment.
+MANUAL_NONCE="${FWU_MANUAL_UPDATE_NONCE:-}"
+unset FWU_MANUAL_UPDATE_NONCE
+APPROVAL_FILE="$DATA/maj-manual-approval.json"
+CLAIMED_APPROVAL="${APPROVAL_FILE}.claim.${BASHPID}"
+if [[ ! "$MANUAL_NONCE" =~ ^[a-f0-9]{64}$ ]] || ! mv "$APPROVAL_FILE" "$CLAIMED_APPROVAL" 2>/dev/null; then
+  printf 'Mise à jour automatique désactivée : seule une commande /maj lancée par l’OWNER peut autoriser une mise à jour.\n'
+  exit 0
+fi
+WANTED="${1:-}"
+if ! python3 -I - "$CLAIMED_APPROVAL" "$MANUAL_NONCE" "$WANTED" <<'PY'
+import hmac, json, sys, time
+try:
+    with open(sys.argv[1], encoding="utf-8") as source:
+        approval = json.load(source)
+    nonce, wanted = sys.argv[2], sys.argv[3] or None
+    now = int(time.time() * 1000)
+    expires = int(approval.get("expiresAt", 0))
+    valid = (
+        isinstance(approval, dict)
+        and hmac.compare_digest(str(approval.get("nonce", "")), nonce)
+        and expires >= now
+        and expires <= now + 10 * 60_000
+        and approval.get("version") == wanted
+    )
+except Exception:
+    valid = False
+sys.exit(0 if valid else 1)
+PY
+then
+  rm -f "$CLAIMED_APPROVAL"
+  printf 'Autorisation OWNER absente, expirée ou déjà consommée : aucune mise à jour exécutée.\n'
+  exit 0
+fi
+rm -f "$CLAIMED_APPROVAL"
+unset MANUAL_NONCE
+
 # Dépôt : herolfriendss/fwu-bot (ancien nom : her-v3-). Si FWU_REPO_SLUG n'est pas fixé, le premier
 # nom accessible avec le jeton est retenu plus bas (le jeton peut viser l'ancien ou le nouveau nom).
 REPO_SLUG="${FWU_REPO_SLUG:-}"

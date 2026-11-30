@@ -1,0 +1,36 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UPDATER = ROOT / "scripts" / "installation" / "fwu-auto-update.sh"
+SELF_UPDATE = ROOT / "bot" / "features" / "self-update.js"
+BOT_INDEX = ROOT / "bot" / "index.js"
+
+
+class ManualUpdateGateTests(unittest.TestCase):
+    def test_vps_updater_requires_a_one_time_owner_nonce_before_any_network_action(self):
+        source = UPDATER.read_text(encoding="utf-8")
+        gate = source.index('MANUAL_NONCE="${FWU_MANUAL_UPDATE_NONCE:-}"')
+        consume = source.index('mv "$APPROVAL_FILE" "$CLAIMED_APPROVAL"', gate)
+        network = source.index("gh_api()")
+        self.assertLess(gate, consume)
+        self.assertLess(consume, network)
+        self.assertIn("hmac.compare_digest", source)
+        self.assertIn("expires >= now", source)
+        self.assertIn('approval.get("version") == wanted', source)
+
+    def test_legacy_scheduler_cannot_start_even_when_old_env_flag_is_on(self):
+        source = SELF_UPDATE.read_text(encoding="utf-8")
+        self.assertRegex(source, r"export function autoUpdateDue\(\)\s*\{\s*return false;")
+        self.assertRegex(source, r"export function startAutoUpdate\(\)\s*\{\s*return \{ tick: \(\) => false, stop: \(\) => \{\} \};")
+        self.assertNotIn("startAutoUpdate(", BOT_INDEX.read_text(encoding="utf-8"))
+
+    def test_manual_owner_path_generates_nonce_and_does_not_reuse_inherited_nonce(self):
+        source = SELF_UPDATE.read_text(encoding="utf-8")
+        self.assertIn('randomBytes(32).toString("hex")', source)
+        self.assertIn("FWU_MANUAL_UPDATE_NONCE: nonce", source)
+        self.assertIn('key === "FWU_MANUAL_UPDATE_NONCE"', source)
+
+
+if __name__ == "__main__":
+    unittest.main()
