@@ -131,3 +131,10 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Suppression du prérequis global `SHARED_DATABASE_URL` à l'étape d'installation des profils spécialisés : un déploiement préparé en mode strict peut donc s'appuyer uniquement sur les URL dédiées, tandis que PRIME conserve son fallback historique dans son propre environnement.
 - Ajout d'un test de régression au packager pour empêcher le retour de la fonction de copie et vérifier que le script complet écrit le secret web FWU dédié.
 - Ce correctif ne crée pas les rôles PostgreSQL, ne vérifie pas les grants SQL, ne change aucun `.env` distant et ne fait tourner aucun secret. Les anciens processus et fichiers `.env` du VPS ne sont pas affectés avant une installation manuelle contrôlée. Le mode strict ne doit être activé qu'après création et tests des rôles/grants par l'OWNER.
+
+## 2026-11-30 — Durcissement de la matrice bot-sync et confidentialité mémoire IA
+
+- La matrice bot-sync n'accorde plus les actions IA non privilégiées indistinctement à tous les profils : traduction et aide/plan d'action sont réservés à SUCK ME ; résumé de salon, règles et réponse IA sont réservés à PRIME ; effacement de mémoire reste réservé à SUCK ME. La lecture des commandes personnalisées reste possible par chaque profil uniquement pour son propre identifiant d'application et ses guildes allowlistées.
+- Les actions non reconnues ou sans propriétaire explicite sont désormais refusées par défaut, y compris si elles figurent par erreur dans le catalogue d'actions.
+- La préférence de mémoire IA est maintenant relue côté API depuis les réglages canoniques de la guilde. Le booléen fourni par le processus bot n'est plus une autorité. Si les réglages sont indisponibles, la réponse IA reste stateless et l'API ne purge pas l'historique sur la base d'une préférence inconnue.
+- Tests négatifs/positifs actualisés pour vérifier la matrice par profil. Les changements sont sur la branche de la PR uniquement ; les workflows du nouveau commit doivent encore être observés. Aucun secret, réglage distant, compte Supabase, bot Discord ou VPS n'a été modifié.
