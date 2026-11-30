@@ -22,10 +22,10 @@ Principes non négociables :
 
 | Profil | Nom | Préfixe réservé | Responsabilité |
 |---|---|---:|---|
-| `fwu` | FWU PRIME | `p` | Supervision, commandes OWNER, aide, configuration globale, rapports |
+| `fwu` | FWU PRIME | `p` | Supervision, commandes OWNER, gestion SYS+/permissions, aide, configuration globale, rapports |
 | `guard` | GUARD | `g` | Sécurité, anti-raid, sanctions, WET/UNWET, protection |
 | `fdpdlavoc` | FDPDLAVOC | `v` | Musique, radio, salons temporaires et outils vocaux |
-| `suckme` | SUCK ME | `s` | SYS/SYS+, DOG, MENOTTE, WAKEUP, automatisations historiques |
+| `suckme` | SUCK ME | `s` | DOG, MENOTTE, WAKEUP, rôles et outils communautaires/staff soumis aux permissions centrales |
 | `fisc` | LE FISC | `f` | Banque virtuelle, PND, boutique, récompenses et transactions |
 | `investplus` | INVEST PLUS | `i` | Portefeuilles, investissements simulés et patrimoine |
 | `social` | SOCIAL | `c` | Profils sociaux, relations, réputation, groupes et disponibilité |
