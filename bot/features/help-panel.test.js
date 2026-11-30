@@ -89,7 +89,7 @@ test("panneau public : masque les profils internes et les commandes soumises à 
 
   const published = publicHelpPayload(sensitiveCtx);
   const publishedText = JSON.stringify(published);
-  assert.doesNotMatch(publishedText, /OWNER|SYS\\+|staff|Gérer le serveur|🔒/i);
+  assert.doesNotMatch(publishedText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
   const publishedOptions = published.components[0].components[0].toJSON().options.map((option) => option.value);
   assert.deepEqual(publishedOptions, ["accueil", "fwu"]);
 
@@ -105,9 +105,23 @@ test("panneau public : masque les profils internes et les commandes soumises à 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].ephemeral, true);
   const followUpText = JSON.stringify(calls[0]);
-  assert.doesNotMatch(followUpText, /OWNER|SYS\\+|staff|Gérer le serveur|🔒/i);
+  assert.doesNotMatch(followUpText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
   const followUpOptions = calls[0].components[0].components[0].toJSON().options.map((option) => option.value);
   assert.deepEqual(followUpOptions, ["accueil", "fwu"]);
+
+  const pageCalls = [];
+  const pageInteraction = {
+    customId: `${PUBLIC_HELP_PREFIX}fwu:0`,
+    user: { id: "123456789012345678" },
+    reply: async (payload) => pageCalls.push(payload),
+    update: async () => assert.fail("une page ouverte depuis le panneau public doit rester privée"),
+  };
+  assert.equal(await handleHelpComponent(pageInteraction, sensitiveCtx), true);
+  assert.equal(pageCalls.length, 1);
+  assert.equal(pageCalls[0].ephemeral, true);
+  const pageText = JSON.stringify(pageCalls[0]);
+  assert.doesNotMatch(pageText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
+  assert.doesNotMatch(pageCalls[0].embeds[0].description, /Outils internes|\`ui\`/i);
 });
 
 test("un clic sur le panneau public ouvre une aide privée et ne modifie pas le message commun", async () => {
