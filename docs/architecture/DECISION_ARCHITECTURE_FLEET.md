@@ -11,10 +11,10 @@ Ce n’est pas un ensemble de bots indépendants : le site FWU reste le centre d
 
 ## Répartition
 
-- **FWU** : identité historique et profil principal. L’application actuelle étant en quarantaine, son transfert est reporté. Aucun déploiement ne doit dépendre de sa disponibilité immédiate.
+- **FWU PRIME** : nouveau profil central destiné à remplacer l'application historique en quarantaine. Il porte l'autorité OWNER, la gestion SYS+/permissions, le dashboard, l'aide et la coordination. La nouvelle application/token sera créée par l'OWNER ; aucun déploiement ne doit dépendre de l'application en quarantaine.
 - **GUARD** : sécurité, modération lourde, Guild Guard, WET/UNWET.
 - **FDPDLAVOC** : musique, radio et fonctionnalités vocales.
-- **SUCK ME** : SYS+, communauté, tickets, automatisation et fonctions sociales.
+- **SUCK ME** : DOG, MENOTTE, WAKEUP, rôles, tickets, automatisations et fonctions communautaires. Les autorisations SYS+ sont définies et administrées centralement par PRIME ; SUCK ME ne peut pas s'accorder de privilèges.
 - **LE FISC** : économie, casino, jeux et cartes.
 - **Invest +** : abonnements et espace membre ; profil optionnel.
 
