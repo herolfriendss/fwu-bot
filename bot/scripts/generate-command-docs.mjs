@@ -48,6 +48,8 @@ export function renderCommandDocs() {
   ];
   for (const id of BOT_PROFILE_IDS) {
     const profile = BOT_PROFILES[id];
+    // Reserved applications are documented in BOT_FLEET_PROFILES.md, not as installed bots.
+    if (profile.planned) continue;
     const prefix = DEFAULT_PREFIXES[id] ?? null;
     const names = slashCommandNamesForProfile(id).filter((n) => !SHARED_SLASH_COMMANDS.includes(n)).sort();
     lines.push(`## ${profile.label}${prefix ? ` (préfixe \`${prefix}\`)` : ""}`, "", clean(profile.summary ?? ""), "", `${names.length} commandes.`, "");
