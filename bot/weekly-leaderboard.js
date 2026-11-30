@@ -12,7 +12,7 @@ export const WEEKLY_ACTIVITY_DAILY_LIMITS = Object.freeze({
 });
 
 const CATEGORY_SET = new Set(WEEKLY_ACTIVITY_CATEGORIES);
-const SNOWFLAKE = /^\\d{5,25}$/;
+const SNOWFLAKE = /^\d{5,25}$/;
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,119}$/;
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -132,12 +132,12 @@ export function recordWeeklyMessageActivity({ guildId, userId, messageId, conten
   const text = content.trim();
   if (text.length < 8 || text.length > 4_000) return false;
   const meaningful = text
-    .replace(/<@!?&?\\d{5,25}>/g, " ")
+    .replace(/<@!?&?\d{5,25}>/g, " ")
     .replace(/<#[0-9]{5,25}>/g, " ")
     .replace(/<a?:[A-Za-z0-9_]+:[0-9]{5,25}>/g, " ")
-    .replace(/https?:\\/\\/[^\\s]+/gi, " ")
+    .replace(/https?:\/\/[^\s]+/gi, " ")
     .trim();
-  if ([...meaningful.matchAll(/[\\p{L}\\p{N}]/gu)].length < 3) return false;
+  if ([...meaningful.matchAll(/[\p{L}\p{N}]/gu)].length < 3) return false;
   return recordActivity({
     guildId, userId, category: "written", eventKey: "message:" + messageId,
     units: 1, now, cooldownMs: WEEKLY_MESSAGE_COOLDOWN_MS,
