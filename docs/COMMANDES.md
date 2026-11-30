@@ -10,7 +10,7 @@ Commandes communes à tous les bots : `/aide`, `/status`.
 
 Centre général, commandes OWNER, supervision et outils staff — slash en priorité
 
-22 commandes.
+24 commandes.
 
 ### /aide-perm
 
@@ -153,6 +153,11 @@ Catégorie : Embeds & règlement · Utilisation : `/screening configurer salon r
 - `/screening synchroniser` — Copie le règlement validé dans le Membership Screening natif de Discord
 - `/screening etat` — Affiche la configuration de l'écran d'adhésion
 
+### /setup
+
+Configure les modules du serveur avec aperçu avant application  
+Catégorie : Général · Utilisation : `/setup`
+
 ### /snipe
 
 Staff : dernier message supprimé ou modifié d'un salon (10 dernières minutes)  
@@ -160,6 +165,66 @@ Catégorie : Modération · Utilisation : `/snipe [type] [salon]`
 
 - `type` (texte, facultatif, choix : Supprimé, Modifié) — Supprimé (par défaut) ou modifié
 - `salon` (salon, facultatif) — Salon (par défaut : celui-ci)
+
+### /sysp
+
+Gestion du système SYS+  
+Catégorie : SYS+ · Utilisation : `/sysp panel|audit|role|add|remove|permissions|whitelist-*|supervisor-*|diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation`
+
+- `/sysp panel` — Ouvre le centre de contrôle SYS+
+- `/sysp audit` — Affiche les dernières actions staff (filtre par membre ou action)<br>`membre` (membre, facultatif) — Actions faites par ce membre ou le visant<br>`action` (texte, facultatif, 60 caractères max) — Début du nom d’action, ex. whitelist, adminplus
+- `/sysp add` — Attribue le rôle SYS+ à un membre (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné<br>`duree` (texte, facultatif, 20 caractères max) — Durée du SYS+ : 12h, 7j… (retrait automatique)<br>`essai` (oui/non, facultatif) — Période d'essai de 14 jours (confirmation de l'owner requise)<br>`simuler` (oui/non, facultatif) — Simuler : vérifie la demande sans rien modifier
+- `/sysp annuler` — Annule ta dernière attribution de SYS+ (dans l'heure)
+- `/sysp remove` — Retire le rôle SYS+ à un membre (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné
+- `/sysp permissions` — Consulte les scopes ADMIN+
+- `/sysp permissions-edit` — Modifie un scope ADMIN+<br>`module` (texte, obligatoire, choix : Gestion des rôles, Administration vocale et MENOTTE, LOCKNAME, Gestion du support) — Module à configurer<br>`autorise` (oui/non, obligatoire) — Autoriser ADMIN+ sur ce module
+- `/sysp incident` — Centre de gestion des incidents SYS+<br>`action` (texte, obligatoire, choix : Créer, Lister, Consulter, Assigner, Résoudre, Changer le statut, Rapport (Markdown)) — Opération<br>`titre` (texte, facultatif, 100 caractères max) — Titre (création)<br>`resume` (texte, facultatif, 1500 caractères max) — Résumé (création)<br>`gravite` (texte, facultatif, choix : Faible, Moyenne, Élevée, Critique) — Gravité (création)<br>`id` (texte, facultatif, 36 caractères max) — Identifiant incident (action)<br>`membre` (membre, facultatif) — Responsable (assignation)<br>`resolution` (texte, facultatif, 1500 caractères max) — Résolution (fermeture)<br>`statut` (texte, facultatif, choix : Ouvert, En cours) — Statut
+- `/sysp config role` — Configure le rôle Perm SYS+<br>`role` (rôle, obligatoire) — Rôle à attribuer comme Perm SYS+
+- `/sysp config admin-role` — Configure le rôle ADMIN+ (permissions administratives limitées)<br>`role` (rôle, obligatoire) — Rôle à attribuer comme ADMIN+
+- `/sysp config whitelist-role` — Configure le rôle exact WHITELIST (propriétaire uniquement)<br>`role` (rôle, obligatoire) — Rôle nommé WHITELIST
+- `/sysp config intelligence-channel` — Configure le salon réservé à PND Intelligence<br>`salon` (salon, obligatoire) — Salon texte réservé à PND Intelligence
+- `/sysp config intelligence-toggle` — Active ou désactive PND Intelligence<br>`etat` (oui/non, obligatoire) — Vrai = actif, faux = désactivé
+- `/sysp staff supervisor-set` — Assigne un responsable direct à un membre du staff<br>`membre` (membre, obligatoire) — Modérateur ou membre du staff<br>`responsable` (membre, obligatoire) — Chef ou superviseur en charge
+- `/sysp staff supervisor-remove` — Retire le responsable direct d'un membre du staff<br>`membre` (membre, obligatoire) — Modérateur ou membre du staff
+- `/sysp staff supervisor-list` — Affiche la hiérarchie des responsables configurés
+- `/sysp whitelist whitelist-add` — Attribue WHITELIST (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné
+- `/sysp whitelist whitelist-remove` — Retire WHITELIST (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné
+- `/sysp whitelist whitelist-list` — Liste les membres WHITELIST (propriétaire)
+- `/sysp outils ghost` — Ghost Mode : consultation staff privée et non intrusive
+- `/sysp outils composer` — Command Composer : gérer les procédures staff réutilisables<br>`action` (texte, obligatoire, choix : Créer, Lister, Consulter, Supprimer) — Opération<br>`nom` (texte, facultatif, 40 caractères max) — Nom du runbook<br>`description` (texte, facultatif, 180 caractères max) — Description<br>`contenu` (texte, facultatif, 6000 caractères max) — Procédure documentée
+- `/sysp outils search` — Smart Search : recherche dans les données SYS+ du serveur<br>`requete` (texte, obligatoire, 120 caractères max) — Termes à rechercher
+- `/sysp outils blueprint` — Time Machine : sauvegarde ou compare la structure du serveur<br>`action` (texte, obligatoire, choix : Créer une sauvegarde, Lister les sauvegardes, Comparer avec le serveur actuel, Exporter en JSON) — Opération<br>`nom` (texte, facultatif, 80 caractères max) — Nom de la sauvegarde (pour créer)<br>`id` (texte, facultatif, 36 caractères max) — Identifiant de sauvegarde (pour comparer)
+- `/sysp outils clone` — Server Clone : aperçu ou restauration additive d'un blueprint<br>`action` (texte, obligatoire, choix : Aperçu (plan), Appliquer (apply)) — Aperçu (plan) ou application (apply)<br>`blueprint` (texte, obligatoire) — Identifiant du blueprint (au moins 4 caractères)<br>`jeton` (texte, facultatif) — Jeton du plan (obligatoire pour apply)
+- `/sysp outils studio` — Creator Studio : annonces, stories, événements, validation et planification<br>`action` (texte, obligatoire, choix : create, edit, submit, approve, reject, schedule, cancel, publish, preview, list, fav, history, template-save, template-use, templates) — Action à effectuer<br>`type` (texte, facultatif, choix : Annonce, Story, Événement) — Type de publication (création)<br>`id` (texte, facultatif, 36 caractères max) — Identifiant du brouillon (au moins 4 caractères)<br>`titre` (texte, facultatif, 256 caractères max) — Titre (2 à 256 caractères)<br>`contenu` (texte, facultatif, 4000 caractères max) — Contenu (4000 caractères max)<br>`couleur` (texte, facultatif, 8 caractères max) — Couleur hexadécimale, ex. #7C3AED<br>`image` (texte, facultatif, 500 caractères max) — Image https (optionnel)<br>`note` (texte, facultatif, 300 caractères max) — Note de relecture ou raison de refus<br>`minutes` (nombre entier, facultatif) — Délai avant publication (1 à 525600 minutes)<br>`salon` (salon, facultatif) — Salon de publication<br>`modele` (texte, facultatif, 40 caractères max) — Nom du modèle<br>`mentions` (texte, facultatif, 300 caractères max) — Membres à mentionner (identifiants séparés par des espaces)
+- `/sysp outils pack` — Packs premium du serveur : attribuer, révoquer ou lister (propriétaires PND)<br>`action` (texte, obligatoire, choix : Attribuer (grant), Révoquer (revoke), Lister (list)) — Action à effectuer<br>`pack` (texte, facultatif, choix : ai.advanced, automation.advanced, analytics.advanced, commands.exclusive, creator.studio, server.tools, social.advanced, economy.advanced, games.premium, studio.personal, cloud, marketplace, extensions, lab) — Pack premium (pour grant)<br>`jours` (nombre entier, facultatif) — Durée en jours 1 à 730 ; vide = sans expiration (grant)<br>`id` (nombre entier, facultatif) — Identifiant de l'attribution (revoke)<br>`note` (texte, facultatif) — Note interne, 200 caractères max (grant)
+- `/sysp diagnostic acl` — Détecte les permissions et overwrites risqués (lecture seule)
+- `/sysp diagnostic sante` — État de santé du bot : Gateway, permissions, base, logs
+- `/sysp diagnostic logs-couverture` — Matrice de couverture des événements du Logs Hub
+- `/sysp diagnostic matrice` — Matrice des permissions par niveau (calculée depuis le code)
+- `/sysp diagnostic economie` — Intégrité du grand livre PND et signaux de fraude
+- `/sysp diagnostic bots` — Bots : quel bot traite chaque domaine en ce moment
+- `/sysp diagnostic installation` — Bilan : permissions et place du rôle de chaque bot, base centrale, sauvegarde
+- `/sysp suivi fiche` — Fiche complète d'un membre : arrivée, rôles, sanctions des 5 bots, activité<br>`membre` (membre, obligatoire) — Membre concerné
+- `/sysp suivi stats` — Activité du staff : sanctions, tickets, vocal, refus de quota, inactifs<br>`periode` (texte, facultatif, choix : 7 jours, 30 jours) — Période (7 jours par défaut)
+- `/sysp suivi notes` — Notes privées du staff sur un membre (chaque lecture est journalisée)<br>`membre` (membre, obligatoire) — Membre concerné
+- `/sysp suivi note-ajouter` — Ajoute une note privée du staff sur un membre (gardée 1 an, pas de données sensibles)<br>`membre` (membre, obligatoire) — Membre concerné<br>`texte` (texte, obligatoire, 500 caractères max) — La note (500 caractères maximum)
+- `/sysp suivi note-retirer` — Retire une note (son auteur, un SYS+ ou l'owner)<br>`note` (nombre entier, obligatoire) — Numéro de la note
+- `/sysp suivi vote` — Vote des SYS+ sur un candidat SYS+ (avis seulement, l'owner décide)<br>`membre` (membre, obligatoire) — Candidat<br>`pour` (oui/non, facultatif) — Vrai = pour, faux = contre (vide = voir le résultat)
+- `/sysp urgence gel` — Owner : suspend toutes les commandes du staff sur les 5 bots, pour une durée<br>`duree` (texte, obligatoire, 20 caractères max) — Durée : 30m, 2h, 1j (7 jours maximum)<br>`raison` (texte, facultatif, 300 caractères max) — Raison (visible dans le Logs Hub)<br>`retirer_admin_plus` (oui/non, facultatif) — Retire aussi le rôle ADMIN+ (rendu au dégel)
+- `/sysp urgence degel` — Owner : lève le gel du staff tout de suite
+- `/sysp urgence alerte-abus` — Alertes MP aux SYS+ si un membre du staff sanctionne en rafale ou s'acharne (owner pour modifier)<br>`active` (oui/non, facultatif) — Active ou coupe les alertes<br>`rafale` (nombre entier, facultatif) — Nombre de sanctions qui déclenche l'alerte rafale (2 à 100)<br>`rafale_minutes` (nombre entier, facultatif) — En combien de minutes (1 à 1440)<br>`cible` (nombre entier, facultatif) — Nombre de sanctions sur la même personne (2 à 50)<br>`cible_heures` (nombre entier, facultatif) — En combien d'heures (1 à 720)
+- `/sysp urgence double-validation` — Exige l'accord d'un autre membre SYS+ pour attribuer SYS+<br>`actif` (oui/non, facultatif) — Vrai = active, faux = désactive (vide = voir l'état)
+- `/sysp urgence auto-gel` — Gel automatique du staff quand GUARD repousse une attaque (désactivé par défaut)<br>`actif` (oui/non, facultatif) — Vrai = active, faux = désactive (vide = voir l'état)<br>`minutes` (nombre entier, facultatif) — Durée du gel : 5 à 240 minutes
+- `/sysp market catalog` — Catalogue du Marketplace (lecture)
+- `/sysp market installed` — Extensions installées sur ce serveur
+- `/sysp market publish` — Propriétaires : ajouter une extension au catalogue<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant slug (3 à 40 caractères)<br>`nom` (texte, obligatoire, 80 caractères max) — Nom affiché<br>`resume` (texte, facultatif, 200 caractères max) — Résumé court
+- `/sysp market withdraw` — Propriétaires : retirer une extension du catalogue<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension
+- `/sysp market submit` — Propriétaires : soumettre un manifeste JSON à revue<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension<br>`manifeste` (texte, obligatoire, 6000 caractères max) — Manifeste JSON déclaratif (16 Ko maximum)
+- `/sysp market validate` — Propriétaires : valider une version en revue<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension<br>`version` (texte, obligatoire, 12 caractères max) — Version x.y.z
+- `/sysp market reject` — Propriétaires : rejeter une version en revue<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension<br>`version` (texte, obligatoire, 12 caractères max) — Version x.y.z
+- `/sysp market install` — Installe une version validée (consentement requis)<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension<br>`version` (texte, obligatoire, 12 caractères max) — Version x.y.z<br>`confirmer` (oui/non, facultatif) — Vrai pour accepter les permissions affichées
+- `/sysp market uninstall` — Désinstalle une extension (historique conservé)<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension
+- `/sysp market rollback` — Revient à la version précédente (sans élargir les permissions)<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension
 
 ### /tempmute
 
@@ -741,7 +806,7 @@ Catégorie : Musique & radio · Utilisation : `/volume niveau`
 
 SYS+, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
-82 commandes.
+80 commandes.
 
 ### /academy
 
@@ -1373,11 +1438,6 @@ Catégorie : Communauté · Utilisation : `/saison etat | palmares | demarrer | 
 - `/saison demarrer` — Lance une saison (staff) · préfixe `ssaison demarrer`<br>`nom` (texte, facultatif, 40 caractères max) — Nom de la saison<br>`semaines` (nombre entier, facultatif) — Durée en semaines (13 par défaut)
 - `/saison cloturer` — Clôture la saison et inscrit les podiums (staff) · préfixe `ssaison cloturer`
 
-### /setup
-
-Configure les modules du serveur avec aperçu avant application  
-Catégorie : Général · Utilisation : `/setup`
-
 ### /smash
 
 Smash or pass entre membres inscrits (majeurs, votes anonymes)  
@@ -1485,66 +1545,6 @@ Catégorie : Social · Utilisation : `/suggestion proposer texte · /suggestion 
 - `/suggestion proposer` — Propose une suggestion · préfixe `ssuggestion proposer`<br>`texte` (texte, obligatoire, 1500 caractères max) — Ton idée
 - `/suggestion salon` — Staff : salon des suggestions · préfixe `ssuggestion salon`<br>`salon` (salon, obligatoire) — Salon
 - `/suggestion repondre` — Staff : accepte ou refuse une suggestion · préfixe `ssuggestion repondre`<br>`id` (nombre entier, obligatoire) — Numéro de la suggestion<br>`decision` (texte, obligatoire, choix : Accepter, Refuser) — Décision<br>`raison` (texte, facultatif, 500 caractères max) — Réponse (facultatif)
-
-### /sysp
-
-Gestion du système SYS+  
-Catégorie : SYS+ · Utilisation : `/sysp panel|audit|role|add|remove|permissions|whitelist-*|supervisor-*|diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation`
-
-- `/sysp panel` — Ouvre le centre de contrôle SYS+ · préfixe `ssysp panel`
-- `/sysp audit` — Affiche les dernières actions staff (filtre par membre ou action) · préfixe `ssysp audit`<br>`membre` (membre, facultatif) — Actions faites par ce membre ou le visant<br>`action` (texte, facultatif, 60 caractères max) — Début du nom d’action, ex. whitelist, adminplus
-- `/sysp add` — Attribue le rôle SYS+ à un membre (propriétaire) · préfixe `ssysp add`<br>`membre` (membre, obligatoire) — Membre concerné<br>`duree` (texte, facultatif, 20 caractères max) — Durée du SYS+ : 12h, 7j… (retrait automatique)<br>`essai` (oui/non, facultatif) — Période d'essai de 14 jours (confirmation de l'owner requise)<br>`simuler` (oui/non, facultatif) — Simuler : vérifie la demande sans rien modifier
-- `/sysp annuler` — Annule ta dernière attribution de SYS+ (dans l'heure) · préfixe `ssysp annuler`
-- `/sysp remove` — Retire le rôle SYS+ à un membre (propriétaire) · préfixe `ssysp remove`<br>`membre` (membre, obligatoire) — Membre concerné
-- `/sysp permissions` — Consulte les scopes ADMIN+ · préfixe `ssysp permissions`
-- `/sysp permissions-edit` — Modifie un scope ADMIN+ · préfixe `ssysp permissions-edit`<br>`module` (texte, obligatoire, choix : Gestion des rôles, Administration vocale et MENOTTE, LOCKNAME, Gestion du support) — Module à configurer<br>`autorise` (oui/non, obligatoire) — Autoriser ADMIN+ sur ce module
-- `/sysp incident` — Centre de gestion des incidents SYS+ · préfixe `ssysp incident`<br>`action` (texte, obligatoire, choix : Créer, Lister, Consulter, Assigner, Résoudre, Changer le statut, Rapport (Markdown)) — Opération<br>`titre` (texte, facultatif, 100 caractères max) — Titre (création)<br>`resume` (texte, facultatif, 1500 caractères max) — Résumé (création)<br>`gravite` (texte, facultatif, choix : Faible, Moyenne, Élevée, Critique) — Gravité (création)<br>`id` (texte, facultatif, 36 caractères max) — Identifiant incident (action)<br>`membre` (membre, facultatif) — Responsable (assignation)<br>`resolution` (texte, facultatif, 1500 caractères max) — Résolution (fermeture)<br>`statut` (texte, facultatif, choix : Ouvert, En cours) — Statut
-- `/sysp config role` — Configure le rôle Perm SYS+ · préfixe `ssysp config role`<br>`role` (rôle, obligatoire) — Rôle à attribuer comme Perm SYS+
-- `/sysp config admin-role` — Configure le rôle ADMIN+ (permissions administratives limitées) · préfixe `ssysp config admin-role`<br>`role` (rôle, obligatoire) — Rôle à attribuer comme ADMIN+
-- `/sysp config whitelist-role` — Configure le rôle exact WHITELIST (propriétaire uniquement) · préfixe `ssysp config whitelist-role`<br>`role` (rôle, obligatoire) — Rôle nommé WHITELIST
-- `/sysp config intelligence-channel` — Configure le salon réservé à PND Intelligence · préfixe `ssysp config intelligence-channel`<br>`salon` (salon, obligatoire) — Salon texte réservé à PND Intelligence
-- `/sysp config intelligence-toggle` — Active ou désactive PND Intelligence · préfixe `ssysp config intelligence-toggle`<br>`etat` (oui/non, obligatoire) — Vrai = actif, faux = désactivé
-- `/sysp staff supervisor-set` — Assigne un responsable direct à un membre du staff · préfixe `ssysp staff supervisor-set`<br>`membre` (membre, obligatoire) — Modérateur ou membre du staff<br>`responsable` (membre, obligatoire) — Chef ou superviseur en charge
-- `/sysp staff supervisor-remove` — Retire le responsable direct d'un membre du staff · préfixe `ssysp staff supervisor-remove`<br>`membre` (membre, obligatoire) — Modérateur ou membre du staff
-- `/sysp staff supervisor-list` — Affiche la hiérarchie des responsables configurés · préfixe `ssysp staff supervisor-list`
-- `/sysp whitelist whitelist-add` — Attribue WHITELIST (propriétaire) · préfixe `ssysp whitelist whitelist-add`<br>`membre` (membre, obligatoire) — Membre concerné
-- `/sysp whitelist whitelist-remove` — Retire WHITELIST (propriétaire) · préfixe `ssysp whitelist whitelist-remove`<br>`membre` (membre, obligatoire) — Membre concerné
-- `/sysp whitelist whitelist-list` — Liste les membres WHITELIST (propriétaire) · préfixe `ssysp whitelist whitelist-list`
-- `/sysp outils ghost` — Ghost Mode : consultation staff privée et non intrusive · préfixe `ssysp outils ghost`
-- `/sysp outils composer` — Command Composer : gérer les procédures staff réutilisables · préfixe `ssysp outils composer`<br>`action` (texte, obligatoire, choix : Créer, Lister, Consulter, Supprimer) — Opération<br>`nom` (texte, facultatif, 40 caractères max) — Nom du runbook<br>`description` (texte, facultatif, 180 caractères max) — Description<br>`contenu` (texte, facultatif, 6000 caractères max) — Procédure documentée
-- `/sysp outils search` — Smart Search : recherche dans les données SYS+ du serveur · préfixe `ssysp outils search`<br>`requete` (texte, obligatoire, 120 caractères max) — Termes à rechercher
-- `/sysp outils blueprint` — Time Machine : sauvegarde ou compare la structure du serveur · préfixe `ssysp outils blueprint`<br>`action` (texte, obligatoire, choix : Créer une sauvegarde, Lister les sauvegardes, Comparer avec le serveur actuel, Exporter en JSON) — Opération<br>`nom` (texte, facultatif, 80 caractères max) — Nom de la sauvegarde (pour créer)<br>`id` (texte, facultatif, 36 caractères max) — Identifiant de sauvegarde (pour comparer)
-- `/sysp outils clone` — Server Clone : aperçu ou restauration additive d'un blueprint · préfixe `ssysp outils clone`<br>`action` (texte, obligatoire, choix : Aperçu (plan), Appliquer (apply)) — Aperçu (plan) ou application (apply)<br>`blueprint` (texte, obligatoire) — Identifiant du blueprint (au moins 4 caractères)<br>`jeton` (texte, facultatif) — Jeton du plan (obligatoire pour apply)
-- `/sysp outils studio` — Creator Studio : annonces, stories, événements, validation et planification · préfixe `ssysp outils studio`<br>`action` (texte, obligatoire, choix : create, edit, submit, approve, reject, schedule, cancel, publish, preview, list, fav, history, template-save, template-use, templates) — Action à effectuer<br>`type` (texte, facultatif, choix : Annonce, Story, Événement) — Type de publication (création)<br>`id` (texte, facultatif, 36 caractères max) — Identifiant du brouillon (au moins 4 caractères)<br>`titre` (texte, facultatif, 256 caractères max) — Titre (2 à 256 caractères)<br>`contenu` (texte, facultatif, 4000 caractères max) — Contenu (4000 caractères max)<br>`couleur` (texte, facultatif, 8 caractères max) — Couleur hexadécimale, ex. #7C3AED<br>`image` (texte, facultatif, 500 caractères max) — Image https (optionnel)<br>`note` (texte, facultatif, 300 caractères max) — Note de relecture ou raison de refus<br>`minutes` (nombre entier, facultatif) — Délai avant publication (1 à 525600 minutes)<br>`salon` (salon, facultatif) — Salon de publication<br>`modele` (texte, facultatif, 40 caractères max) — Nom du modèle<br>`mentions` (texte, facultatif, 300 caractères max) — Membres à mentionner (identifiants séparés par des espaces)
-- `/sysp outils pack` — Packs premium du serveur : attribuer, révoquer ou lister (propriétaires PND) · préfixe `ssysp outils pack`<br>`action` (texte, obligatoire, choix : Attribuer (grant), Révoquer (revoke), Lister (list)) — Action à effectuer<br>`pack` (texte, facultatif, choix : ai.advanced, automation.advanced, analytics.advanced, commands.exclusive, creator.studio, server.tools, social.advanced, economy.advanced, games.premium, studio.personal, cloud, marketplace, extensions, lab) — Pack premium (pour grant)<br>`jours` (nombre entier, facultatif) — Durée en jours 1 à 730 ; vide = sans expiration (grant)<br>`id` (nombre entier, facultatif) — Identifiant de l'attribution (revoke)<br>`note` (texte, facultatif) — Note interne, 200 caractères max (grant)
-- `/sysp diagnostic acl` — Détecte les permissions et overwrites risqués (lecture seule) · préfixe `ssysp diagnostic acl`
-- `/sysp diagnostic sante` — État de santé du bot : Gateway, permissions, base, logs · préfixe `ssysp diagnostic sante`
-- `/sysp diagnostic logs-couverture` — Matrice de couverture des événements du Logs Hub · préfixe `ssysp diagnostic logs-couverture`
-- `/sysp diagnostic matrice` — Matrice des permissions par niveau (calculée depuis le code) · préfixe `ssysp diagnostic matrice`
-- `/sysp diagnostic economie` — Intégrité du grand livre PND et signaux de fraude · préfixe `ssysp diagnostic economie`
-- `/sysp diagnostic bots` — Bots : quel bot traite chaque domaine en ce moment · préfixe `ssysp diagnostic bots`
-- `/sysp diagnostic installation` — Bilan : permissions et place du rôle de chaque bot, base centrale, sauvegarde · préfixe `ssysp diagnostic installation`
-- `/sysp suivi fiche` — Fiche complète d'un membre : arrivée, rôles, sanctions des 5 bots, activité · préfixe `ssysp suivi fiche`<br>`membre` (membre, obligatoire) — Membre concerné
-- `/sysp suivi stats` — Activité du staff : sanctions, tickets, vocal, refus de quota, inactifs · préfixe `ssysp suivi stats`<br>`periode` (texte, facultatif, choix : 7 jours, 30 jours) — Période (7 jours par défaut)
-- `/sysp suivi notes` — Notes privées du staff sur un membre (chaque lecture est journalisée) · préfixe `ssysp suivi notes`<br>`membre` (membre, obligatoire) — Membre concerné
-- `/sysp suivi note-ajouter` — Ajoute une note privée du staff sur un membre (gardée 1 an, pas de données sensibles) · préfixe `ssysp suivi note-ajouter`<br>`membre` (membre, obligatoire) — Membre concerné<br>`texte` (texte, obligatoire, 500 caractères max) — La note (500 caractères maximum)
-- `/sysp suivi note-retirer` — Retire une note (son auteur, un SYS+ ou l'owner) · préfixe `ssysp suivi note-retirer`<br>`note` (nombre entier, obligatoire) — Numéro de la note
-- `/sysp suivi vote` — Vote des SYS+ sur un candidat SYS+ (avis seulement, l'owner décide) · préfixe `ssysp suivi vote`<br>`membre` (membre, obligatoire) — Candidat<br>`pour` (oui/non, facultatif) — Vrai = pour, faux = contre (vide = voir le résultat)
-- `/sysp urgence gel` — Owner : suspend toutes les commandes du staff sur les 5 bots, pour une durée · préfixe `ssysp urgence gel`<br>`duree` (texte, obligatoire, 20 caractères max) — Durée : 30m, 2h, 1j (7 jours maximum)<br>`raison` (texte, facultatif, 300 caractères max) — Raison (visible dans le Logs Hub)<br>`retirer_admin_plus` (oui/non, facultatif) — Retire aussi le rôle ADMIN+ (rendu au dégel)
-- `/sysp urgence degel` — Owner : lève le gel du staff tout de suite · préfixe `ssysp urgence degel`
-- `/sysp urgence alerte-abus` — Alertes MP aux SYS+ si un membre du staff sanctionne en rafale ou s'acharne (owner pour modifier) · préfixe `ssysp urgence alerte-abus`<br>`active` (oui/non, facultatif) — Active ou coupe les alertes<br>`rafale` (nombre entier, facultatif) — Nombre de sanctions qui déclenche l'alerte rafale (2 à 100)<br>`rafale_minutes` (nombre entier, facultatif) — En combien de minutes (1 à 1440)<br>`cible` (nombre entier, facultatif) — Nombre de sanctions sur la même personne (2 à 50)<br>`cible_heures` (nombre entier, facultatif) — En combien d'heures (1 à 720)
-- `/sysp urgence double-validation` — Exige l'accord d'un autre membre SYS+ pour attribuer SYS+ · préfixe `ssysp urgence double-validation`<br>`actif` (oui/non, facultatif) — Vrai = active, faux = désactive (vide = voir l'état)
-- `/sysp urgence auto-gel` — Gel automatique du staff quand GUARD repousse une attaque (désactivé par défaut) · préfixe `ssysp urgence auto-gel`<br>`actif` (oui/non, facultatif) — Vrai = active, faux = désactive (vide = voir l'état)<br>`minutes` (nombre entier, facultatif) — Durée du gel : 5 à 240 minutes
-- `/sysp market catalog` — Catalogue du Marketplace (lecture) · préfixe `ssysp market catalog`
-- `/sysp market installed` — Extensions installées sur ce serveur · préfixe `ssysp market installed`
-- `/sysp market publish` — Propriétaires : ajouter une extension au catalogue · préfixe `ssysp market publish`<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant slug (3 à 40 caractères)<br>`nom` (texte, obligatoire, 80 caractères max) — Nom affiché<br>`resume` (texte, facultatif, 200 caractères max) — Résumé court
-- `/sysp market withdraw` — Propriétaires : retirer une extension du catalogue · préfixe `ssysp market withdraw`<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension
-- `/sysp market submit` — Propriétaires : soumettre un manifeste JSON à revue · préfixe `ssysp market submit`<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension<br>`manifeste` (texte, obligatoire, 6000 caractères max) — Manifeste JSON déclaratif (16 Ko maximum)
-- `/sysp market validate` — Propriétaires : valider une version en revue · préfixe `ssysp market validate`<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension<br>`version` (texte, obligatoire, 12 caractères max) — Version x.y.z
-- `/sysp market reject` — Propriétaires : rejeter une version en revue · préfixe `ssysp market reject`<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension<br>`version` (texte, obligatoire, 12 caractères max) — Version x.y.z
-- `/sysp market install` — Installe une version validée (consentement requis) · préfixe `ssysp market install`<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension<br>`version` (texte, obligatoire, 12 caractères max) — Version x.y.z<br>`confirmer` (oui/non, facultatif) — Vrai pour accepter les permissions affichées
-- `/sysp market uninstall` — Désinstalle une extension (historique conservé) · préfixe `ssysp market uninstall`<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension
-- `/sysp market rollback` — Revient à la version précédente (sans élargir les permissions) · préfixe `ssysp market rollback`<br>`id` (texte, obligatoire, 40 caractères max) — Identifiant de l'extension
 
 ### /ticket
 
