@@ -20,7 +20,7 @@ const PROFILE_GUILD_ENV: Partial<Record<BotProfileId, string>> = {
   investplus: "PND_INVESTPLUS_GUILD_IDS",
 };
 
-const SNOWFLAKE = /^\\d{5,25}$/;
+const SNOWFLAKE = /^\d{5,25}$/;
 
 /** Returns the profile-specific server secret variable; no shared-secret fallback exists. */
 export function botSyncSecretEnv(profile: BotProfileId): string {
@@ -30,7 +30,7 @@ export function botSyncSecretEnv(profile: BotProfileId): string {
 /** Parse one profile-scoped bearer credential and compare its key in constant time. */
 export function authenticateBotProfile(request: Request, env: Env = process.env): BotProfileId | null {
   const header = request.headers.get("authorization") ?? "";
-  const match = /^Bearer\\s+(fwu|guard|fdpdlavoc|suckme|fisc|investplus)\\.([A-Za-z0-9_-]{32,256})$/i.exec(header);
+  const match = /^Bearer\s+(fwu|guard|fdpdlavoc|suckme|fisc|investplus)\.([A-Za-z0-9_-]{32,256})$/i.exec(header);
   if (!match) return null;
   const profile = match[1].toLowerCase() as BotProfileId;
   if (!BOT_PROFILE_IDS.includes(profile)) return null;
@@ -48,7 +48,7 @@ export function profileGuildAllowlist(profile: BotProfileId, env: Env = process.
   const raw = profile === "fwu"
     ? (env["FWU_ALLOWED_GUILD_IDS"] ?? env["V4_ALLOWED_GUILD_IDS"] ?? "")
     : (specific ? env[specific] ?? "" : "");
-  const ids = [...new Set(String(raw).split(/[\\s,;]+/).map((value) => value.trim()).filter(Boolean))];
+  const ids = [...new Set(String(raw).split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean))];
   return ids.length && ids.every((id) => SNOWFLAKE.test(id)) ? ids : [];
 }
 
