@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { BOT_PROFILE_IDS, type BotProfileId } from "./bot-profiles";
+import { BOT_PROFILE_IDS, BOT_PROFILES, type BotProfileId } from "./bot-profiles";
 
 type Env = Record<string, string | undefined>;
 
@@ -10,6 +10,11 @@ const PROFILE_SECRET_ENV: Record<BotProfileId, string> = {
   suckme: "BOT_SYNC_SECRET_SUCKME",
   fisc: "BOT_SYNC_SECRET_FISC",
   investplus: "BOT_SYNC_SECRET_INVESTPLUS",
+  social: "BOT_SYNC_SECRET_SOCIAL",
+  event: "BOT_SYNC_SECRET_EVENT",
+  dispatch: "BOT_SYNC_SECRET_DISPATCH",
+  arcade: "BOT_SYNC_SECRET_ARCADE",
+  authority: "BOT_SYNC_SECRET_AUTHORITY",
 };
 
 const PROFILE_APPLICATION_ENV: Record<BotProfileId, string> = {
@@ -19,6 +24,11 @@ const PROFILE_APPLICATION_ENV: Record<BotProfileId, string> = {
   suckme: "BOT_APPLICATION_ID_SUCKME",
   fisc: "BOT_APPLICATION_ID_FISC",
   investplus: "BOT_APPLICATION_ID_INVESTPLUS",
+  social: "BOT_APPLICATION_ID_SOCIAL",
+  event: "BOT_APPLICATION_ID_EVENT",
+  dispatch: "BOT_APPLICATION_ID_DISPATCH",
+  arcade: "BOT_APPLICATION_ID_ARCADE",
+  authority: "BOT_APPLICATION_ID_AUTHORITY",
 };
 
 const PROFILE_GUILD_ENV: Partial<Record<BotProfileId, string>> = {
@@ -27,6 +37,11 @@ const PROFILE_GUILD_ENV: Partial<Record<BotProfileId, string>> = {
   suckme: "PND_SUCKME_GUILD_IDS",
   fisc: "PND_FISC_GUILD_IDS",
   investplus: "PND_INVESTPLUS_GUILD_IDS",
+  social: "PND_SOCIAL_GUILD_IDS",
+  event: "PND_EVENT_GUILD_IDS",
+  dispatch: "PND_DISPATCH_GUILD_IDS",
+  arcade: "PND_ARCADE_GUILD_IDS",
+  authority: "PND_AUTHORITY_GUILD_IDS",
 };
 
 const SNOWFLAKE = /^\d{5,25}$/;
@@ -48,12 +63,13 @@ export function profileSecretsAreDistinct(env: Env = process.env): boolean {
 export function authenticateBotProfile(request: Request, env: Env = process.env): BotProfileId | null {
   if (!profileSecretsAreDistinct(env)) return null;
   const header = request.headers.get("authorization") ?? "";
-  const match = /^Bearer\s+(fwu|guard|fdpdlavoc|suckme|fisc|investplus)\.([A-Za-z0-9_-]{32,256})$/i.exec(header);
+  const match = /^Bearer\s+(fwu|guard|fdpdlavoc|suckme|fisc|investplus|social|event|dispatch|arcade|authority)\.([A-Za-z0-9_-]{32,256})$/i.exec(header);
   if (!match) return null;
   const profileName = match[1]?.toLowerCase();
   const credential = match[2];
   if (!profileName || !credential) return null;
   const profile = profileName as BotProfileId;
+  if (BOT_PROFILES[profile]?.planned) return null;
   if (!BOT_PROFILE_IDS.includes(profile)) return null;
   const expected = String(env[PROFILE_SECRET_ENV[profile]] ?? "");
   if (expected.length < 32 || expected.length > 256) return null;
