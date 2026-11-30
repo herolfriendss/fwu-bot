@@ -81,6 +81,11 @@ export function profileCanAccessGuild(profile: BotProfileId, guildId: unknown, e
   return SNOWFLAKE.test(id) && profileGuildAllowlist(profile, env).includes(id);
 }
 
+/** A custom-command lookup is valid only for this application's own ID and an allowlisted guild. */
+export function profileCanAccessCustomCommand(profile: BotProfileId, applicationId: unknown, guildId: unknown, env: Env = process.env): boolean {
+  return profileCanAccessGuild(profile, guildId, env) && profileCanAccessApplication(profile, applicationId, env);
+}
+
 export function requireProfile(request: Request, allowed: readonly BotProfileId[], env: Env = process.env): BotProfileId | null {
   const profile = authenticateBotProfile(request, env);
   return profile && allowed.includes(profile) ? profile : null;
