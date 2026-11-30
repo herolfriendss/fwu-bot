@@ -22,7 +22,8 @@ beforeEach(() => {
     "DELETE FROM community_weekly_activity;" +
     "DELETE FROM community_weekly_activity_receipts;" +
     "DELETE FROM community_weekly_voice_presence;" +
-    "DELETE FROM community_weekly_badges;"
+    "DELETE FROM community_weekly_badges;" +
+    "DELETE FROM community_weekly_badge_finalizations;"
   );
 });
 
@@ -259,4 +260,9 @@ test("les distinctions cosmétiques ne sont attribuées qu'après la clôture, s
   assert.deepEqual(weekly.getWeeklyCosmeticBadges(GUILD, fourth), []);
   assert.deepEqual(weekly.getWeeklyCosmeticBadges(OTHER_GUILD, USER), []);
   assert.equal(weekly.finalizeWeeklyCosmeticAwards(GUILD, graceEndsAt + 1), 0, "une récompense existante ne doit jamais être dupliquée");
+  assert.equal(weekly.recordWeeklyContribution({
+    guildId: GUILD, userId: fourth, referenceId: "task-late", approved: true, now: activityAt,
+  }), true, "une validation arrivée après la clôture reste enregistrée dans son agrégat historique");
+  assert.equal(weekly.finalizeWeeklyCosmeticAwards(GUILD, graceEndsAt + 2), 0, "une semaine finalisée ne doit pas être recalculée");
+  assert.deepEqual(weekly.getWeeklyCosmeticBadges(GUILD, fourth), [], "une arrivée après la période de grâce ne re-classe pas les récompenses");
 });

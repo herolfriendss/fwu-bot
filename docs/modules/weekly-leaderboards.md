@@ -33,7 +33,7 @@ La période est une semaine UTC, du lundi 00:00 au lundi suivant. `getWeeklyLead
 - Événements : **Habitué des événements** ;
 - Contributions : **Pilier de la communauté**.
 
-La finalisation attend 24 heures après la fin de la semaine pour laisser arriver les validations tardives. Elle est idempotente, déterministe en cas d'égalité et strictement isolée par serveur. Les distinctions sont des libellés visuels uniquement : aucun rôle Discord, accès, permission, quota ou avantage économique n'est accordé. Elles sont calculées à la consultation d'un profil et stockées dans une table SQLite additive ; aucune migration Supabase ou distante n'est requise.
+La finalisation attend 24 heures après la fin de la semaine pour laisser arriver les validations tardives. Chaque semaine est finalisée une seule fois : une validation reçue après cette période reste dans l'historique mais ne réécrit pas rétroactivement les récompenses déjà attribuées. Le calcul est idempotent, déterministe en cas d'égalité et strictement isolé par serveur. Les badges et marqueurs de finalisation sont conservés au plus 120 jours, comme les agrégats. Les distinctions sont des libellés visuels uniquement : aucun rôle Discord, accès, permission, quota ou avantage économique n'est accordé. Elles sont calculées à la consultation d'un profil et stockées dans des tables SQLite additives ; aucune migration Supabase ou distante n'est requise.
 
 ## Compatibilité et étapes suivantes
 
