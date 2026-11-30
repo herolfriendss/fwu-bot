@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canClearAiMemory, canConfigureGuildModuleSettings, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "../lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "../lib/bot-sync-authorization";
+import { BOT_PROFILE_IDS } from "../lib/bot-profiles";
 
 const GUILD = "100000000000000001";
 const OWNER = "200000000000000002";
@@ -7,6 +8,23 @@ const MANAGER = "300000000000000003";
 const MEMBER = "400000000000000004";
 
 describe("bot-sync actor authorization", () => {
+  it("uses a default-deny action matrix for every registered bot profile", () => {
+    for (const profile of BOT_PROFILE_IDS) {
+      for (const action of OWNER_BOT_SYNC_ACTIONS) {
+        expect(canProfileInvokeBotSyncAction(profile, action)).toBe(profile === "fwu");
+      }
+      expect(canProfileInvokeBotSyncAction(profile, "module-settings")).toBe(profile === "fwu");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-rules")).toBe(profile === "fwu");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-memory-clear")).toBe(profile === "suckme");
+      for (const action of ["custom-command", "ai-translate", "ai-summary", "ai-help-answer", "ai-action-plan"]) {
+        expect(canProfileInvokeBotSyncAction(profile, action)).toBe(true);
+      }
+    }
+    expect(canProfileInvokeBotSyncAction("future-unknown-profile", "ai-summary")).toBe(false);
+    expect(canProfileInvokeBotSyncAction("fwu", "unregistered-action")).toBe(false);
+    expect(canProfileInvokeBotSyncAction("guard", null)).toBe(false);
+  });
+
   it("reserves OWNER-only mutations to the central FWU profile", () => {
     expect([...OWNER_BOT_SYNC_ACTIONS]).toEqual(["set-sysplus-role", "set-sysplus-intelligence", "set-whitelist-role"]);
     for (const action of OWNER_BOT_SYNC_ACTIONS) {
