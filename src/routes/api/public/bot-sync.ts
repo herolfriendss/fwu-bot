@@ -3,7 +3,7 @@ import { readBoundedText } from "@/lib/http-body";
 import { BOT_MODULE_SETTINGS_KEYS, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
-import { canClearAiMemory, canConfigureGuildModuleSettings, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "@/lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
 import { authenticateBotProfile, profileCanAccessApplication, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
@@ -81,20 +81,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (!scopedGuildId && action !== "custom-command") {
           return json({ error: "guild_required" }, 400);
         }
-        // OWNER-only writes are never accepted from a specialised bot, even if it
-        // supplies the configured OWNER Discord ID in the JSON body.
-        if (OWNER_BOT_SYNC_ACTIONS.has(action) && !canProfilePerformOwnerBotSyncAction(profile, action)) {
-          return json({ error: "profile_forbidden" }, 403);
-        }
-        // Rule generation is an administrative action owned by PRIME, not a generic
-        // capability of every specialised bot credential.
-        if (action === "ai-rules" && profile !== "fwu") {
-          return json({ error: "profile_forbidden" }, 403);
-        }
-        if (action === "module-settings" && profile !== "fwu") {
-          return json({ error: "profile_forbidden" }, 403);
-        }
-        if (action === "ai-memory-clear" && profile !== "suckme") {
+        // Default-deny action matrix: only registered actions and explicitly
+        // authorised profiles can proceed. Domain-specific ID/permission checks
+        // still run inside each action handler below.
+        if (!canProfileInvokeBotSyncAction(profile, action)) {
           return json({ error: "profile_forbidden" }, 403);
         }
         if (body.action === "set-sysplus-role") {
