@@ -8,7 +8,6 @@ import { join } from "node:path";
 
 process.env.HER_DB_PATH = join(mkdtempSync(join(tmpdir(), "fwu-maj-db-")), "db.sqlite");
 const dir = mkdtempSync(join(tmpdir(), "fwu-maj-"));
-const scriptPath = join(dir, "fwu-auto-update.sh");
 process.env.PND_OWNER_DISCORD_ID = "111111111111111111";
 const m = await import("./self-update.js");
 
@@ -19,7 +18,7 @@ function interaction(userId, sub, version = null) {
 
 test("only the OWNER can start an update; launch is detached", async () => {
   const intruder = interaction("222222222222222222", "lancer");
-  await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn"), scriptPath, dataDir: dir });
+  await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn"), dataDir: dir });
   assert.match(intruder.replies[0].content, /Seul l'OWNER/);
   const missing = interaction("111111111111111111", "lancer");
   await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet"), scriptExists: () => false, dataDir: dir });
@@ -62,7 +61,6 @@ test("log is masked and the result is announced once", async () => {
 });
 
 test("/maj lancer version : seule une version numérotée est transmise au script", async () => {
-  writeFileSync(scriptPath, "#!/bin/bash\n");
   writeFileSync(join(dir, "maj-status.json"), JSON.stringify({ state: "done", step: "x", at: 1 }));
   assert.equal(m.parseVersionTag("1.2.3"), "v1.2.3");
   assert.equal(m.parseVersionTag("v10.0.1"), "v10.0.1");
@@ -75,10 +73,10 @@ test("/maj lancer version : seule une version numérotée est transmise au scrip
   assert.match(bad.replies[0].content, /Version illisible/);
   const ok = interaction("111111111111111111", "lancer", "1.4.0");
   await m.handleSelfUpdateInteraction(ok, { spawnFn, scriptExists: () => true, dataDir: dir });
-  assert.deepEqual(calls[0][1], [scriptPath, "v1.4.0"], "script et version passent comme arguments séparés, sans shell");
+  assert.deepEqual(calls[0][1], ["/home/opc/fwu-auto-update.sh", "v1.4.0"], "le chemin fixe et la version passent comme arguments séparés");
   writeFileSync(join(dir, "version-installee"), "v1.3.0\n");
   const etat = interaction("111111111111111111", "etat");
-  await m.handleSelfUpdateInteraction(etat, { spawnFn, scriptPath, dataDir: dir });
+  await m.handleSelfUpdateInteraction(etat, { spawnFn, dataDir: dir });
   assert.match(etat.replies[0].content, /Version installée : \*\*v1\.3\.0\*\*/);
 });
 
