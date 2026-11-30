@@ -53,7 +53,7 @@ test("each bot reads its own one-letter prefix and commands answer only on their
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "/" }), /une seule lettre minuscule/);
   assert.deepEqual(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "q" }).guard, "q");
   const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
-  assert.match(source, /const runCmd = \\(\\.\\.\\.domains\\) => ownCommand && domains\\.includes\\(RUNTIME\\.profile\\)/);
+  assert.match(source, /const runCmd = \(\.\.\.domains\) => ownCommand && domains\.includes\(RUNTIME\.profile\);/);
   assert.match(source, /if \\(owner && owner !== RUNTIME\\.profile\\)/, "une commande slash n'est traitée que par son bot");
   assert.doesNotMatch(source, /PND_PREFIX_COMMANDS/);
 });
