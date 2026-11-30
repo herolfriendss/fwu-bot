@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { applySectionPatch, mergeSettingsForWrite, sanitizeSettings, sectionConflicts, SECTION_LABELS, type BotSettings } from "./bot-settings";
-import { timingSafeEqual } from "node:crypto";
+import { authenticateBotProfile } from "./bot-sync-auth.server";
 
 // Call only after requireOwner() or the BOT_SYNC_SECRET check.
 export async function readBotSettings(guildId: string): Promise<BotSettings> {
@@ -59,11 +59,10 @@ export async function writeSettingsSections(guildId: string, patch: unknown, bas
   return saved;
 }
 
+/** Legacy boolean contract; now succeeds only for a profile-scoped credential. */
 export function checkBotSecret(request: Request): boolean {
-  const expected = process.env["BOT_SYNC_SECRET"];
-  const got = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!expected) return false;
-  const received = Buffer.from(got);
-  const wanted = Buffer.from(expected);
-  return received.length === wanted.length && timingSafeEqual(received, wanted);
+  return authenticateBotProfile(request) !== null;
 }
+
+/** Route handlers should use this when their authorization is profile-specific. */
+export { authenticateBotProfile } from "./bot-sync-auth.server";
