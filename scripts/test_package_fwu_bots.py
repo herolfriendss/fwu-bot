@@ -9,6 +9,7 @@ PACKAGER = runpy.run_path(str(MODULE))
 INSTALLER = PACKAGER["INSTALLER"]
 COMMON_ENV_KEYS = set(PACKAGER["COMMON_ENV_KEYS"])
 COMMON_ENV_REGEX = PACKAGER["COMMON_ENV_REGEX"]
+FULL_INSTALLER = (Path(__file__).parent / "installation" / "TOUT-INSTALLER.sh").read_text(encoding="utf-8")
 
 
 class SpecialisedBotEnvironmentTests(unittest.TestCase):
@@ -182,6 +183,19 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
         self.assertIn('if [[ "$PROFILE" == "suckme" ]]', INSTALLER)
         self.assertIn('WEBHOOK_ENCRYPTION_KEY=$WEBHOOK_KEY', INSTALLER)
         self.assertIn('^WEBHOOK_ENCRYPTION_KEY=', INSTALLER)
+
+
+    def test_full_installer_preserves_profile_scoped_credentials(self):
+        # The generated per-bot installer is the sole writer of each specialised
+        # BOT_SYNC_SECRET and SHARED_DATABASE_URL_<PROFILE>. A later global sync
+        # must never overwrite them with PRIME's legacy credentials.
+        self.assertNotIn("sync_specialized_bot_env", FULL_INSTALLER)
+        self.assertIn('read_env_value "$ROOT/.env" BOT_SYNC_SECRET_FWU', FULL_INSTALLER)
+        self.assertIn('write_env_value "$ROOT/.env" BOT_SYNC_SECRET_FWU "$WEB_SECRET"', FULL_INSTALLER)
+        self.assertIn('write_env_value "$ROOT/bot/.env" BOT_SYNC_SECRET "$BOT_SECRET"', FULL_INSTALLER)
+        self.assertNotIn('write_env_value "$ROOT/.env" BOT_SYNC_SECRET "$BOT_SECRET"', FULL_INSTALLER)
+        self.assertNotIn("SHARED_DATABASE_URL", FULL_INSTALLER)
+        self.assertIn('bash "$BOTS_DIR/fwu-$bot/installer.sh"', FULL_INSTALLER)
 
 
 if __name__ == "__main__":
