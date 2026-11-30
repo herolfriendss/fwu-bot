@@ -68,14 +68,16 @@ function line(command, botId, prefixes) {
 }
 
 /** Page d'accueil : un bloc par bot (préfixe, rôle, nombre de commandes). */
-export function overviewEmbed({ profiles, prefixes, commands }) {
+export function overviewEmbed({ profiles, prefixes, commands, publicMode = false }) {
   const fields = Object.values(profiles).map((profile) => ({
     name: `${BOT_EMOJI[profile.id] ?? "🤖"} ${profile.label} · ${prefixes[profile.id] ? `préfixe \`${prefixes[profile.id]}\` ou /` : "commandes /"}`,
     value: `${profile.summary}\n${(commands[profile.id] ?? []).length} commande(s)`.slice(0, 1024),
   }));
   return {
     title: "📖 Aide · toutes les commandes",
-    description: "Choisis un bot dans le menu pour voir ses commandes, ou **Permissions** pour savoir qui peut faire quoi.\nChaque commande existe sur **un seul** bot : avec son préfixe, ou en / partout.",
+    description: publicMode
+      ? "Choisis un service dans le menu pour découvrir les commandes accessibles aux membres. Tes accès et quotas personnels sont consultables avec **/aide-perm**."
+      : "Choisis un bot dans le menu pour voir ses commandes, ou **Permissions** pour savoir qui peut faire quoi.\nChaque commande existe sur **un seul** bot : avec son préfixe, ou en / partout.",
     fields: fields.slice(0, 25),
     footer: { text: "⏳ commande à quota · 🔒 permission Discord requise" },
   };
@@ -175,13 +177,14 @@ export const HELP_TUTORIALS = Object.freeze({
   }),
 });
 
-function mainHelpMenu(view, profiles, customPrefix = HELP_PREFIX) {
-  const select = new StringSelectMenuBuilder().setCustomId(`${customPrefix}menu`).setPlaceholder("Choisis un bot ou une rubrique").addOptions(
+function mainHelpMenu(view, profiles, customPrefix = HELP_PREFIX, publicMode = false) {
+  const options = [
     { label: "Vue d'ensemble", value: "accueil", emoji: "📖", default: !profiles[view.section] && view.section !== "permissions" && view.section !== "tutorials" },
     ...Object.values(profiles).map((profile) => ({ label: profile.label.slice(0, 100), value: profile.id, emoji: BOT_EMOJI[profile.id] ?? "🤖", description: profile.summary.slice(0, 100), default: view.section === profile.id })),
-    { label: "Permissions et quotas", value: "permissions", emoji: "🔐", default: view.section === "permissions" },
-    { label: "Tutoriels interactifs", value: "tutorials", emoji: "🧭", default: view.section === "tutorials" },
-  );
+  ];
+  if (!publicMode) options.push({ label: "Permissions et quotas", value: "permissions", emoji: "🔐", default: view.section === "permissions" });
+  options.push({ label: "Tutoriels interactifs", value: "tutorials", emoji: "🧭", default: view.section === "tutorials" });
+  const select = new StringSelectMenuBuilder().setCustomId(`${customPrefix}menu`).setPlaceholder("Choisis un bot ou une rubrique").addOptions(...options);
   return new ActionRowBuilder().addComponents(select);
 }
 
@@ -201,10 +204,13 @@ function tutorialControls(userId, tutorialId, page, count, intro = false, custom
 
 /** Page de tutoriel interactive : les boutons restent liés à l'utilisateur qui a ouvert le panneau. */
 export function tutorialPayload({ tutorialId = null, page = -1, userId }, ctx, customPrefix = HELP_PREFIX) {
-  const tutorial = HELP_TUTORIALS[tutorialId] ?? null;
-  const components = [mainHelpMenu({ section: "tutorials" }, ctx.profiles, customPrefix)];
+  const tutorialIds = ctx.publicMode ? ["start", "troubleshoot", "support"] : Object.keys(HELP_TUTORIALS);
+  const tutorials = Object.fromEntries(tutorialIds.map((id) => [id, HELP_TUTORIALS[id]]));
+  const safeTutorialId = tutorialIds.includes(tutorialId) ? tutorialId : null;
+  const tutorial = tutorials[safeTutorialId] ?? null;
+  const components = [mainHelpMenu({ section: "tutorials" }, ctx.profiles, customPrefix, Boolean(ctx.publicMode))];
   const chooser = new StringSelectMenuBuilder().setCustomId(`${customPrefix}tutorial-menu`).setPlaceholder("Choisis un tutoriel").addOptions(
-    ...Object.entries(HELP_TUTORIALS).map(([value, item]) => ({ label: item.title, value, description: item.description.slice(0, 100), emoji: "🧭", default: value === tutorialId })),
+    ...Object.entries(tutorials).map(([value, item]) => ({ label: item.title, value, description: item.description.slice(0, 100), emoji: "🧭", default: value === safeTutorialId })),
   );
   components.push(new ActionRowBuilder().addComponents(chooser));
   if (!tutorial) {
@@ -253,7 +259,7 @@ export function helpPayload(view, ctx, customPrefix = HELP_PREFIX) {
       );
     }
   } else embed = overviewEmbed(ctx);
-  return { embeds: [embed], components: [mainHelpMenu(view, profiles, customPrefix), ...(nav ? [nav] : [])], allowedMentions: { parse: [] } };
+  return { embeds: [embed], components: [mainHelpMenu(view, profiles, customPrefix, Boolean(ctx.publicMode)), ...(nav ? [nav] : [])], allowedMentions: { parse: [] } };
 }
 
 /** Lit la vue demandée par un composant du panneau ; null si ce n'est pas le nôtre. */
@@ -287,7 +293,8 @@ export function publicHelpPayload(ctx) {
   const commands = Object.fromEntries(Object.entries(ctx.commands).map(([botId, list]) => [
     botId, list.filter((command) => PUBLIC_HELP_COMMANDS.has(command.name)),
   ]));
-  return helpPayload({ section: "accueil" }, { ...ctx, commands, publicMode: true }, PUBLIC_HELP_PREFIX);
+  const profiles = Object.fromEntries(Object.entries(ctx.profiles).filter(([botId]) => (commands[botId] ?? []).length > 0));
+  return helpPayload({ section: "accueil" }, { ...ctx, profiles, commands, publicMode: true }, PUBLIC_HELP_PREFIX);
 }
 
 /** Publie ou actualise un panneau public par serveur, sans dupliquer le message. */
