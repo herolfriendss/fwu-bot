@@ -12,6 +12,20 @@ export async function readBotSettings(guildId: string): Promise<BotSettings> {
   return sanitizeSettings(data?.settings);
 }
 
+export async function readBotSettingsForGuilds(guildIds: readonly string[]): Promise<Record<string, BotSettings>> {
+  const ids = [...new Set(guildIds.filter((id) => /^\\d{5,25}$/.test(id)))];
+  if (!ids.length) return {};
+  const { data, error } = await supabaseAdmin.from("bot_settings")
+    .select("guild_id, settings")
+    .in("guild_id", ids);
+  if (error) {
+    console.error("[bot-settings] scoped read failed:", { code: error.code, message: error.message });
+    throw new Error(`bot_settings_read_failed:${error.code ?? "unknown"}`);
+  }
+  return Object.fromEntries((data ?? []).map((r) => [r.guild_id, sanitizeSettings(r.settings)]));
+}
+
+/** OWNER/dashboard-only bulk accessor; bot processes must use readBotSettingsForGuilds. */
 export async function readAllBotSettings(): Promise<Record<string, BotSettings>> {
   const { data, error } = await supabaseAdmin.from("bot_settings").select("guild_id, settings");
   if (error) {
