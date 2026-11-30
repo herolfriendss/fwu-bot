@@ -200,3 +200,12 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Les appels yt-dlp incluent désormais `--ignore-config` et `--no-plugin-dirs` : les fichiers de configuration et plugins locaux ne peuvent pas ajouter proxy, post-traitement ou code d'extension au résolveur.
 - yt-dlp et FFmpeg reçoivent un environnement réduit aux chemins d'exécution, répertoires temporaires, locale et chemins de certificats. Les tokens Discord, secrets bot-sync, clé webhook, clés Supabase, PYTHONPATH et variables de proxy ne sont pas hérités.
 - Les tests vérifient les options de commande et l'absence de secrets dans l'environnement des deux appels yt-dlp. La lecture audio réelle et la compatibilité des binaires restent à valider sur VPS staging.
+
+## 2026-11-30 — Confidentialité du panneau d'aide public
+
+- Constat : la vue d'ensemble publique réutilisait les résumés internes des profils, qui pouvaient mentionner OWNER, SYS+ et les outils staff. Les interactions ultérieures filtraient les commandes, mais ne réappliquaient pas le filtrage des profils. Enfin, la détection des permissions Discord reposait uniquement sur une table de libellés connue : une permission non répertoriée pouvait donc apparaître comme absente.
+- Correction : le catalogue conserve maintenant un booléen `requiresDiscordPermission` indépendant du libellé affichable. Le contexte public n'expose que les commandes explicitement autorisées pour la découverte et dépourvues de permission Discord par défaut ; il utilise des résumés neutres et le même filtrage pour le message publié, les menus et les pages privées ouvertes après un clic. Les pieds de page publics ne décrivent plus les contrôles de permission internes.
+- Tests négatifs : profil OWNER/SYS+/staff masqué, commande avec permission Discord non répertoriée exclue, menu public limité aux profils de découverte, page de commande et réponse éphémère vérifiées après interaction.
+- Validation sur `d0539de6cd9c053e6bced3e4f588293a21698ed6` : 1 478 tests bot réussis ; tests dashboard, TypeScript, ESLint, build, ShellCheck, packaging, cinq paquets bots, bundle installateur, npm audit et CodeQL terminés avec succès. L'audit npm reste au seuil CI « high » : un succès de workflow ne signifie pas l'absence de vulnérabilités modérées dans l'arbre dashboard.
+- Aucun secret, réglage distant, rôle ou salon Discord, migration, VPS ou branche principale n'a été modifié.
+
