@@ -41,7 +41,16 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
             "DATABASE_URL",
         }
         self.assertTrue(forbidden.isdisjoint(COMMON_ENV_KEYS))
-        self.assertTrue({"SITE_URL", "BOT_SYNC_SECRET", "PND_OWNER_DISCORD_ID", "SHARED_DATABASE_URL"}.issubset(COMMON_ENV_KEYS))
+        self.assertTrue({"SITE_URL", "PND_OWNER_DISCORD_ID", "SHARED_DATABASE_URL"}.issubset(COMMON_ENV_KEYS))
+        self.assertNotIn("BOT_SYNC_SECRET", COMMON_ENV_KEYS)
+        self.assertNotIn("V4_ALLOWED_GUILD_IDS", COMMON_ENV_KEYS)
+        self.assertTrue({
+            "BOT_SYNC_SECRET_FWU", "BOT_SYNC_SECRET_GUARD", "BOT_SYNC_SECRET_FDPDLAVOC",
+            "BOT_SYNC_SECRET_SUCKME", "BOT_SYNC_SECRET_FISC", "BOT_SYNC_SECRET_INVESTPLUS",
+        }.isdisjoint(COMMON_ENV_KEYS))
+        self.assertIn('SYNC_SECRET_ENV="BOT_SYNC_SECRET_${PROFILE^^}"', INSTALLER)
+        self.assertIn('GUILD_ENV="PND_${PROFILE^^}_GUILD_IDS"', INSTALLER)
+        self.assertIn("BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET", INSTALLER)
         self.assertIn("WEBHOOK_ENCRYPTION_KEY", COMMON_ENV_KEYS)
 
 
