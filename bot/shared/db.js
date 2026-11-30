@@ -176,7 +176,6 @@ function buildPoolConfig(env) {
       : `${variable} n'est pas configurée pour le profil ${database.profile}.`;
     throw new SharedDbUnavailableError(detail);
   }
-  const sslMode = String(env.SHARED_DATABASE_SSL ?? "").trim().toLowerCase();
   const schema = String(env.SHARED_DATABASE_SCHEMA ?? "").trim();
   if (schema && !/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) throw new Error("SHARED_DATABASE_SCHEMA invalide.");
   return {
