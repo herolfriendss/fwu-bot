@@ -31,14 +31,14 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     label: "GUARD",
     tokenEnv: "PND_GUARD_TOKEN",
     guildAllowlistEnv: "PND_GUARD_GUILD_IDS",
-    summary: "Administration lourde (+ban, +kick, blacklist), GuildGuard, vérification, anti-spam",
+    summary: "Administration lourde (gban, gkick), GuildGuard, vérification et anti-spam",
   },
   fdpdlavoc: {
     id: "fdpdlavoc",
     label: "FDPDLAVOC",
     tokenEnv: "PND_FDPDLAVOC_TOKEN",
     guildAllowlistEnv: "PND_FDPDLAVOC_GUILD_IDS",
-    summary: "Musique, radio, vocaux temporaires, accès vocaux, ;mv et ;accessall",
+    summary: "Musique, radio, vocaux temporaires, accès vocaux, vmv et vaccessall",
   },
   suckme: {
     id: "suckme",
@@ -178,7 +178,7 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
 };
 
 /**
- * Answered by every prefix bot with its own prefix ("+aide", ";aide", "=help"…):
+ * Answered by every prefix bot with its own one-letter prefix (p aide, g aide, v aide, etc.):
  * each bot lists its own commands. Not owned by any single bot.
  */
 export const SHARED_PREFIX_COMMANDS: readonly string[] = ["aide", "help", "commandes"];
