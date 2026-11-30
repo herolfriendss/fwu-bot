@@ -10,15 +10,15 @@ La couche bot/shared/db.js expose maintenant dans sharedDbStatus() uniquement de
 métadonnées non sensibles :
 
 - profile : profil runtime résolu ;
-- credentialScope : profile, legacy-primary, legacy-shared, missing-profile,
-  missing ou invalid-profile ;
+- credentialScope : profile, legacy-primary, missing-profile, missing ou invalid-profile ;
 - credentialEnv : nom de la variable effectivement sélectionnée ;
 - recommendedEnv : variable dédiée attendue pour ce profil ;
-- strictProfileUrlsRequired : état du garde-fou strict.
+- strictProfileUrlsRequired : vrai pour tous les profils spécialisés enregistrés ; le champ est informatif et n'est plus piloté par une variable d'environnement.
 
 Le statut ne retourne jamais l'URL, le nom d'utilisateur ni le mot de passe. Le champ lastError est limité à un code PostgreSQL/réseau connu ou à SHARED_DB_ERROR ; les messages du driver, qui peuvent contenir des détails de connexion, ne sont pas conservés.
-formatSharedDbLine() affiche un avertissement orange lorsqu'un profil spécialisé
-utilise encore SHARED_DATABASE_URL et indique la variable dédiée à configurer.
+formatSharedDbLine() indique explicitement qu'une URL dédiée manque pour un profil spécialisé ;
+aucun chemin de compatibilité vers SHARED_DATABASE_URL n'existe pour ces profils.
+PRIME peut temporairement afficher son fallback historique dans son propre processus.
 
 ## Diagnostic TLS PostgreSQL
 
