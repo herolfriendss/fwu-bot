@@ -78,8 +78,22 @@ export function profileApplicationIdEnv(profile: BotProfileId): string {
   return PROFILE_APPLICATION_ENV[profile];
 }
 
+/**
+ * Discord application IDs must be unique across every profile that has been
+ * configured. Missing IDs are allowed while future applications do not exist;
+ * malformed or duplicated configured IDs make custom-command access fail closed.
+ */
+export function profileApplicationIdsAreDistinct(env: Env = process.env): boolean {
+  const configured = BOT_PROFILE_IDS
+    .map((profile) => String(env[PROFILE_APPLICATION_ENV[profile]] ?? "").trim())
+    .filter(Boolean);
+  return configured.every((id) => SNOWFLAKE.test(id))
+    && new Set(configured).size === configured.length;
+}
+
 /** A bot credential may only read custom commands belonging to its own Discord application. */
 export function profileCanAccessApplication(profile: BotProfileId, applicationId: unknown, env: Env = process.env): boolean {
+  if (!profileApplicationIdsAreDistinct(env)) return false;
   const requested = typeof applicationId === "string" ? applicationId.trim() : "";
   const configured = String(env[PROFILE_APPLICATION_ENV[profile]] ?? "").trim();
   return SNOWFLAKE.test(requested) && SNOWFLAKE.test(configured) && requested === configured;
