@@ -336,7 +336,10 @@ export function scopeBotSettingsForProfile(profile: BotProfileId, settings: BotS
   const projected: Record<string, unknown> = {};
   for (const key of BOT_PROFILE_SETTINGS_KEYS[profile]) projected[key] = settings[key];
 
-  if (profile !== "fwu" && profile !== "suckme") {
+  if (profile === "fisc") {
+    // LE FISC only needs the whitelist role to apply its economy exemption.
+    projected["sysPlus"] = { whitelistRoleId: settings.sysPlus.whitelistRoleId };
+  } else if (profile !== "fwu" && profile !== "suckme" && BOT_PROFILE_SETTINGS_KEYS[profile].includes("sysPlus")) {
     projected["sysPlus"] = {
       roleId: settings.sysPlus.roleId,
       whitelistRoleId: settings.sysPlus.whitelistRoleId,

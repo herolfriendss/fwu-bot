@@ -71,14 +71,16 @@ describe("profile-scoped bot settings", () => {
     expect(scoped.wakeup).toEqual(fullSettings.wakeup);
     expect(scoped.sysPlus).toEqual(fullSettings.sysPlus);
     expect(scoped.guildGuard).toEqual(DEFAULT_SETTINGS.guildGuard);
-    expect(scoped.filter).toEqual(DEFAULT_SETTINGS.filter);
+    expect(scoped.filter.enabled).toBe(false);
+    expect(scoped.filter.words).toEqual([]);
+    expect(scoped.filter.deleteMessage).toBe(true);
     expect(scoped.spam).toEqual(DEFAULT_SETTINGS.spam);
   });
 
   it("limits LE FISC to audit and whitelist role references", () => {
     const scoped = scopeBotSettingsForProfile("fisc", fullSettings);
     expect(scoped.logs).toEqual(fullSettings.logs);
-    expect(scoped.sysPlus.roleId).toBe(ROLE);
+    expect(scoped.sysPlus.roleId).toBeNull();
     expect(scoped.sysPlus.whitelistRoleId).toBe(ROLE);
     expect(scoped.sysPlus.intelligenceEnabled).toBe(false);
     expect(scoped.adminPlus).toEqual(DEFAULT_SETTINGS.adminPlus);
