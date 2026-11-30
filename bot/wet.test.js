@@ -180,6 +180,57 @@ test("WET bans across connected guilds and preserves existing bans", async () =>
   assert.equal(created.length, 4);
 });
 
+test("requeues UNWET when an immediate WET ban completes after the first unban worker pass", async () => {
+  const caseId = createWetCase({
+    guildId: GUILD, actorId: OWNER, user: user(MEMBER),
+    reason: "Contournement documenté des sanctions répétées", evidence: EVIDENCE,
+  });
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS blacklist_entries (
+      guild_id TEXT NOT NULL, user_id TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
+      added_by TEXT NOT NULL, added_at INTEGER NOT NULL, PRIMARY KEY(guild_id,user_id)
+    );
+    DELETE FROM blacklist_entries;
+  `);
+  let storedBan = null;
+  let finishCreate;
+  const createGate = new Promise((resolve) => { finishCreate = resolve; });
+  const guild = {
+    id: GUILD,
+    ownerId: "300000000000000009",
+    bans: {
+      fetch: async () => {
+        if (!storedBan) throw Object.assign(new Error("not banned"), { code: 10026 });
+        return storedBan;
+      },
+      create: async (userId, options) => {
+        await createGate;
+        storedBan = { user: { id: userId }, reason: options.reason };
+      },
+      remove: async () => { storedBan = null; },
+    },
+  };
+  const client = { guilds: { cache: new Map([[GUILD, guild]]) } };
+  const creating = banWetAccountsAcrossNetwork(client, [{ user_id: MEMBER }], {
+    id: caseId, reason: "Contournement documenté des sanctions répétées",
+  }, [guild]);
+  await new Promise((resolve) => setImmediate(resolve));
+  revokeWetCase(MEMBER, {
+    guildId: GUILD, actorId: OWNER, reason: "Réexamen complet et décision de levée",
+    guildIds: [GUILD],
+  });
+  const earlyWorker = await processPendingWetUnbans(client);
+  assert.equal(earlyWorker.notBanned, 1);
+  assert.equal(storedBan, null);
+  finishCreate();
+  await creating;
+  assert.equal(db.prepare("SELECT status FROM wet_unban_jobs WHERE case_id=? AND guild_id=? AND user_id=?").get(caseId, GUILD, MEMBER).status, "pending");
+  const recovery = await processPendingWetUnbans(client);
+  assert.equal(recovery.unbanned, 1);
+  assert.equal(storedBan, null);
+  assert.equal(db.prepare("SELECT status FROM wet_unban_jobs WHERE case_id=? AND guild_id=? AND user_id=?").get(caseId, GUILD, MEMBER).status, "completed");
+});
+
 test("unwet revokes the complete linked case and leaves a historical audit trail", async () => {
   const caseId = createWetCase({
     guildId: GUILD, actorId: OWNER, user: user(MEMBER),
