@@ -33,8 +33,8 @@ BOTS = {
 }
 
 ENV_TEMPLATE = """# FWU — {label} : fichier de configuration (secrets). Ne jamais le partager.
-# L'installateur recopie les réglages non secrets depuis FWU et injecte uniquement
-# le secret bot-sync et l'allowlist propres à ce profil.
+# L'installateur recopie les réglages communs explicitement autorisés et injecte
+# le secret bot-sync propre au profil. La clé webhook est réservée à SUCK ME.
 # Tu n'as qu'une ligne à remplir : le token de {label}.
 
 PND_BOT_PROFILE={profile}
@@ -107,6 +107,13 @@ for guild_id in ${{PROFILE_GUILDS//[,;]/ }}; do [[ "$guild_id" =~ ^[0-9]{{5,25}}
 TOKEN_VALUE_OWN="$(grep -E "^${{TOKEN_ENV}}=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- || true)"
 [[ -n "$TOKEN_VALUE_OWN" ]] || TOKEN_VALUE_OWN="COLLER_ICI_LE_TOKEN_DE_{token_name}"
 own="PND_BOT_PROFILE=$PROFILE"$'\n'"${{TOKEN_ENV}}=$TOKEN_VALUE_OWN"$'\n'"BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET"$'\n'"$GUILD_ENV=$PROFILE_GUILDS"
+# Only SUCK ME owns /webhook. Keep the encryption key out of every other bot package.
+if [[ "$PROFILE" == "suckme" ]]; then
+  WEBHOOK_KEY="$(grep -E '^WEBHOOK_ENCRYPTION_KEY=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d ':space:' || true)"
+  [[ "$WEBHOOK_KEY" =~ ^[a-fA-F0-9]{{64}}$ ]] || fail "Clé webhook centrale absente ou invalide pour SUCK ME."
+  own+=$'\n'"WEBHOOK_ENCRYPTION_KEY=$WEBHOOK_KEY"
+  unset WEBHOOK_KEY
+fi
 unset TOKEN_VALUE_OWN PROFILE_SYNC_SECRET PROFILE_GUILDS
 umask 077
 {{
@@ -235,7 +242,7 @@ Dézippe la nouvelle version au même endroit (`unzip -o`), puis relance `instal
 
 COMMON_ENV_KEYS = (
     "SITE_URL", "PND_OWNER_DISCORD_ID",
-    "WEBHOOK_ENCRYPTION_KEY", "PND_MZ_ENABLED", "PND_COFOUNDER_DISCORD_IDS",
+    "PND_MZ_ENABLED", "PND_COFOUNDER_DISCORD_IDS",
     "PND_TICKET_TRANSCRIPT_DAYS",
     "PND_TRANSFER_MIN_ACCOUNT_DAYS", "PND_TRANSFER_MIN_MEMBER_DAYS", "PND_TRANSFER_DAILY_CAP",
     "PND_TRANSFER_DAILY_COUNT", "PND_TRANSFER_FUNNEL_SENDERS", "PND_TRANSFER_YOUNG_MEMBER_DAYS",
