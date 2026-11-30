@@ -1,19 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HELP_PAGE_SIZE, HELP_TUTORIALS, botPageEmbed, commandsByBot, handleHelpComponent, helpPayload, helpViewFromInteraction, overviewEmbed, permissionsEmbed, tutorialPayload } from "./help-panel.js";
+import { HELP_PAGE_SIZE, HELP_TUTORIALS, PUBLIC_HELP_PREFIX, botPageEmbed, commandsByBot, handleHelpComponent, helpPayload, helpViewFromInteraction, overviewEmbed, permissionsEmbed, publicHelpPayload, tutorialPayload } from "./help-panel.js";
 
 const profiles = {
-  fwu: { id: "fwu", label: "Bot principal", summary: "Modération" },
+  fwu: { id: "fwu", label: "FWU PRIME", summary: "Centre général" },
   guard: { id: "guard", label: "GUARD", summary: "Sécurité" },
 };
-const prefixes = { fwu: null, guard: "+" };
+const prefixes = { fwu: "p", guard: "g" };
 const catalog = [
   { name: "aide", description: "Aide" },
   { name: "tempmute", description: "Rend muet" },
   { name: "ban", description: "Bannit", defaultMemberPermissions: "4" },
+  { name: "profil", description: "Affiche ton profil" },
+  { name: "niveau", description: "Affiche ton niveau" },
   ...Array.from({ length: 25 }, (_, i) => ({ name: `g${String(i).padStart(2, "0")}`, description: "x".repeat(120) })),
 ];
-const owners = (name) => (name === "aide" ? null : name === "tempmute" ? "fwu" : "guard");
+const owners = (name) => (name === "aide" ? null : ["tempmute", "profil", "niveau"].includes(name) ? "fwu" : "guard");
 const commands = commandsByBot(catalog, owners);
 const ctx = { profiles, prefixes, commands };
 
@@ -37,10 +39,10 @@ test("pages : préfixe du bot, 20 par page, descriptions coupées, sous les limi
 test("vue d'ensemble et permissions : préfixes, paliers, tempmute expliqué", () => {
   const overview = overviewEmbed(ctx);
   assert.match(overview.fields[1].name, /GUARD · préfixe `\+`/);
-  const perms = permissionsEmbed({ prefixes: { suckme: "=" } });
+  const perms = permissionsEmbed({ prefixes: { suckme: "s" } });
   assert.match(perms.description, /Modérateur test.*tempmute 2\/30 min/);
   assert.match(perms.description, /ban ⛔/);
-  assert.match(perms.description, /`=pourquoi commande`/);
+  assert.match(perms.description, /`spourquoi commande`/);
   assert.doesNotMatch(perms.description, /FWU/);
 });
 
@@ -51,6 +53,31 @@ test("menu et boutons : la vue suit le composant, boutons seulement s'il y a plu
   assert.equal(helpPayload({ section: "guard" }, ctx).components.length, 2);
   assert.equal(helpPayload({ section: "fwu" }, ctx).components.length, 1);
   assert.equal(helpPayload({ section: "accueil" }, ctx).embeds[0].title, "📖 Aide · toutes les commandes");
+});
+
+
+test("panneau public : ne montre que les commandes de découverte et utilise des composants isolés", () => {
+  const payload = publicHelpPayload(ctx);
+  assert.match(payload.embeds[0].title, /Aide/);
+  assert.equal(payload.components[0].components[0].data.custom_id, `${PUBLIC_HELP_PREFIX}menu`);
+  const parsed = helpViewFromInteraction({ customId: `${PUBLIC_HELP_PREFIX}menu`, values: ["guard"] });
+  assert.deepEqual(parsed, { section: "guard", page: 0, public: true });
+  assert.equal(helpViewFromInteraction({ customId: "aide:menu", values: ["guard"] }).public, undefined);
+});
+
+test("un clic sur le panneau public ouvre une aide privée et ne modifie pas le message commun", async () => {
+  const calls = [];
+  const interaction = {
+    customId: `${PUBLIC_HELP_PREFIX}guard:0`,
+    user: { id: "123456789012345678" },
+    reply: async (payload) => calls.push(payload),
+    update: async () => assert.fail("le panneau public ne doit pas être modifié par un membre"),
+  };
+  assert.equal(await handleHelpComponent(interaction, ctx), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].ephemeral, true);
+  assert.match(calls[0].embeds[0].description, /profil|niveau/);
+  assert.doesNotMatch(calls[0].embeds[0].description, /\`ban\`/);
 });
 
 test("tutoriels interactifs : choix, étapes, retour, recommencer et quitter", () => {
