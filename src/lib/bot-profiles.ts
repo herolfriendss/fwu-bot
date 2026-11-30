@@ -4,7 +4,7 @@
 // The five specialized profiles own distinct command domains; Invest+ remains optional.
 // Plain, erasable TypeScript only: the Oracle bot imports this file directly.
 
-export type BotProfileId = "fwu" | "guard" | "fdpdlavoc" | "suckme" | "fisc" | "investplus";
+export type BotProfileId = "fwu" | "guard" | "fdpdlavoc" | "suckme" | "fisc" | "investplus" | "social" | "event" | "dispatch" | "arcade" | "authority";
 
 export type BotProfile = {
   id: BotProfileId;
@@ -61,6 +61,48 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     tokenEnv: "PND_INVESTPLUS_TOKEN",
     guildAllowlistEnv: "PND_INVESTPLUS_GUILD_IDS",
     summary: "Abonnements des membres, espace privé par membre, administration des formules",
+    optional: true,
+  },
+  // Future applications: dormant profiles only. Discord applications, tokens,
+  // command domains and packages require explicit OWNER setup.
+  social: {
+    id: "social",
+    label: "SOCIAL",
+    tokenEnv: "PND_SOCIAL_TOKEN",
+    guildAllowlistEnv: "PND_SOCIAL_GUILD_IDS",
+    summary: "Profils sociaux, relations, réputation et groupes",
+    optional: true,
+  },
+  event: {
+    id: "event",
+    label: "EVENT",
+    tokenEnv: "PND_EVENT_TOKEN",
+    guildAllowlistEnv: "PND_EVENT_GUILD_IDS",
+    summary: "Calendrier, inscriptions, événements et saisons",
+    optional: true,
+  },
+  dispatch: {
+    id: "dispatch",
+    label: "DISPATCH",
+    tokenEnv: "PND_DISPATCH_TOKEN",
+    guildAllowlistEnv: "PND_DISPATCH_GUILD_IDS",
+    summary: "Routage des demandes, dossiers et coordination staff",
+    optional: true,
+  },
+  arcade: {
+    id: "arcade",
+    label: "ARCADE",
+    tokenEnv: "PND_ARCADE_TOKEN",
+    guildAllowlistEnv: "PND_ARCADE_GUILD_IDS",
+    summary: "Mini-jeux, duels, tournois et activités",
+    optional: true,
+  },
+  authority: {
+    id: "authority",
+    label: "AUTHORITY",
+    tokenEnv: "PND_AUTHORITY_TOKEN",
+    guildAllowlistEnv: "PND_AUTHORITY_GUILD_IDS",
+    summary: "Acheminement des demandes de dérogation vers l'OWNER",
     optional: true,
   },
 };
@@ -137,6 +179,11 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "braquage", "prime", "largage",
   ],
   investplus: ["abonnement", "investadmin"],
+  social: [],
+  event: [],
+  dispatch: [],
+  arcade: [],
+  authority: [],
 };
 
 /**
@@ -175,6 +222,11 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "dice", "coinflip", "trivia", "card", "cards", "pack", "trade", "trades",
   ],
   investplus: ["abonnement", "abo"],
+  social: [],
+  event: [],
+  dispatch: [],
+  arcade: [],
+  authority: [],
 };
 
 /**
@@ -191,6 +243,11 @@ export const DEFAULT_PREFIXES: Record<BotProfileId, string | null> = {
   suckme: "s",
   fisc: "f",
   investplus: "i",
+  social: "c",
+  event: "e",
+  dispatch: "d",
+  arcade: "a",
+  authority: "h",
 };
 
 function invert(map: Record<BotProfileId, readonly string[]>): Map<string, BotProfileId> {
