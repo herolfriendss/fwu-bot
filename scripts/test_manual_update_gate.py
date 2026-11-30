@@ -29,7 +29,10 @@ class ManualUpdateGateTests(unittest.TestCase):
         source = SELF_UPDATE.read_text(encoding="utf-8")
         self.assertIn('randomBytes(32).toString("hex")', source)
         self.assertIn("FWU_MANUAL_UPDATE_NONCE: nonce", source)
-        self.assertIn('key === "FWU_MANUAL_UPDATE_NONCE"', source)
+        self.assertIn('HOME: "/home/opc"', source)
+        self.assertIn('PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"', source)
+        self.assertIn('spawnFn("/usr/bin/bash"', source)
+        self.assertNotIn("...env", source, "l'environnement du bot ne doit jamais être transmis au shell")
 
 
 if __name__ == "__main__":
