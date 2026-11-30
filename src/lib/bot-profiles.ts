@@ -24,7 +24,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     label: "FWU PRIME",
     tokenEnv: "DISCORD_TOKEN",
     guildAllowlistEnv: "V4_ALLOWED_GUILD_IDS",
-    summary: "Centre général, commandes OWNER, supervision et outils staff — slash en priorité",
+    summary: "Centre général, OWNER, SYS+, permissions, supervision et outils staff — slash en priorité",
   },
   guard: {
     id: "guard",
@@ -45,7 +45,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     label: "SUCK ME",
     tokenEnv: "PND_SUCKME_TOKEN",
     guildAllowlistEnv: "PND_SUCKME_GUILD_IDS",
-    summary: "SYS+, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)",
+    summary: "Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)",
   },
   fisc: {
     id: "fisc",
