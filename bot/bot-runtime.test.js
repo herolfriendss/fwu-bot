@@ -137,10 +137,18 @@ test("runtime resolution: FWU by default, dedicated bots need their own token", 
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "core" }), /PND_BOT_PROFILE/);
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "guard", DISCORD_TOKEN: "a" }), /PND_GUARD_TOKEN/);
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "guard", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "a" }), /autre application/);
-  const guard = resolveBotRuntime({ PND_BOT_PROFILE: "GUARD", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "b", V4_ALLOWED_GUILD_IDS: "1" });
+  const guard = resolveBotRuntime({
+    PND_BOT_PROFILE: "GUARD", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "b",
+    V4_ALLOWED_GUILD_IDS: "100000000000000001", PND_GUARD_GUILD_IDS: "200000000000000002",
+  });
   assert.equal(guard.profile, "guard");
   assert.equal(guard.token, "b");
-  assert.equal(guard.guildAllowlist, "1");
+  assert.equal(guard.guildAllowlist, "200000000000000002");
+  const guardWithoutDedicatedAllowlist = resolveBotRuntime({
+    PND_BOT_PROFILE: "GUARD", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "b",
+    V4_ALLOWED_GUILD_IDS: "100000000000000001",
+  });
+  assert.equal(guardWithoutDedicatedAllowlist.guildAllowlist, "", "no global allowlist fallback for specialised bots");
   assert.deepEqual(parseDelegatedProfiles(""), []);
 });
 
