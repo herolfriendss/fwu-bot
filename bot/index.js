@@ -2051,7 +2051,7 @@ async function handleCoreSlashInteraction(interaction) {
 
   if (command === "aide-publier") {
     if (!IS_FWU) {
-      await interaction.reply({ content: "⛔ La publication du panneau central est réservée à FWU PRIME.", ephemeral: true, allowedMentions: { parse: [] } });
+      await interaction.reply({ content: "⛔ La publication du panneau central est réservée au bot principal.", ephemeral: true, allowedMentions: { parse: [] } });
       return true;
     }
     const guild = interaction.guild;
