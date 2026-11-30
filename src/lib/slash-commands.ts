@@ -147,6 +147,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
     usage: "/aide-publier salon:#aide",
     category: "Général",
     dmPermission: false,
+    prefixEnabled: false,
     requiresBotProcess: true,
     options: [opt(7, "salon", "Salon textuel où publier le panneau d'aide", { required: true, channel_types: [0, 5] })],
   },
@@ -156,6 +157,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
     usage: "/aide-perm",
     category: "Général",
     dmPermission: false,
+    prefixEnabled: false,
     requiresBotProcess: true,
   },
   {
