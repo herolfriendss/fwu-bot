@@ -188,3 +188,8 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Le runtime compare l'URL de connexion sélectionnée avec celles des autres profils. Une égalité exacte entraîne `duplicate-profile`, l'absence de connexion et un diagnostic limité aux noms de variables en conflit ; aucune URL ni mot de passe n'est exposé.
 - L'installateur spécialisé refuse aussi une URL exactement identique à `SHARED_DATABASE_URL` ou à celle d'un autre profil. Les tests couvrent GUARD/FISC, un doublon avec PRIME et l'absence de fuite de l'URL dans l'erreur.
 - Cette vérification bloque les copier-coller accidentels ; elle ne certifie pas que deux URLs différentes correspondent à des rôles SQL différents. La matrice des rôles et privilèges reste à tester en staging.
+
+## 2026-11-30 — Plage IPv4 réservée IETF
+
+- Le filtre SSRF des flux audio rejette désormais toute la plage `192.0.0.0/24`, au lieu de seulement ses premières adresses. L'IANA réserve cette plage aux affectations de protocoles IETF ; FWU n'a pas besoin de ces destinations pour lire des flux audio publics.
+- Les tests couvrent notamment `192.0.0.3` et `192.0.0.170`, auparavant non bloquées par la condition partielle.

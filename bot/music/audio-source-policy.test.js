@@ -48,6 +48,8 @@ test("private, loopback, link-local and reserved IPv4 destinations are rejected"
     "169.254.1.2",
     "172.20.0.1",
     "192.0.0.1",
+    "192.0.0.3",
+    "192.0.0.170",
     "192.0.2.1",
     "192.88.99.1",
     "192.168.1.1",
