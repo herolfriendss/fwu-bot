@@ -301,6 +301,25 @@ export async function banWetAccountsAcrossNetwork(client, accounts, entry, netwo
         if (existing) { results.alreadyBanned++; continue; }
         await guild.bans.create(account.user_id, { reason: banReason(entry) });
         results.banned++;
+        // A concurrent /unwet can finish while Discord's ban request is still in flight.
+        // Re-open the durable unban job after the external side effect so an early
+        // "not banned" result cannot leave a revoked WET ban behind.
+        const latestCase = getActiveWetCase(account.user_id);
+        if (!latestCase || latestCase.id !== entry.id) {
+          const storedCase = db.prepare("SELECT added_by FROM wet_cases WHERE id=?").get(entry.id);
+          if (storedCase?.added_by) {
+            const now = Date.now();
+            db.prepare(`
+              INSERT INTO wet_unban_jobs(
+                case_id,guild_id,user_id,actor_id,expected_reason,status,attempts,next_attempt_at,last_error,created_at,updated_at
+              ) VALUES(?,?,?,?,?,'pending',0,?,'late_wet_ban_after_revoke',?,?)
+              ON CONFLICT(case_id,guild_id,user_id) DO UPDATE SET
+                actor_id=excluded.actor_id, expected_reason=excluded.expected_reason,
+                status='pending', attempts=0, next_attempt_at=excluded.next_attempt_at,
+                last_error=excluded.last_error, updated_at=excluded.updated_at
+            `).run(entry.id, guild.id, account.user_id, storedCase.added_by, banReason(entry), now, now, now);
+          }
+        }
       } catch (error) {
         results.failed.push({ guildId: guild.id, userId: account.user_id, code: Number(error?.code) || null });
         const now = Date.now();
