@@ -161,7 +161,7 @@ export function resolveBotRuntime(env = process.env) {
     profile,
     config,
     token,
-    guildAllowlist: env[config.guildAllowlistEnv] || env.V4_ALLOWED_GUILD_IDS || "",
+    guildAllowlist: env[config.guildAllowlistEnv] || "",
     delegated: [],
   };
 }
