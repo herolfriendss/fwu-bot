@@ -106,7 +106,7 @@ Les panneaux, embeds et messages utilisent l'identité FWU rouge sombre. Les anc
 
 ## Gestionnaire Webhooks
 
-La commande `/webhook` permet aux membres SYS+ (ainsi qu'au propriétaire et aux administrateurs Discord) de créer, lister, supprimer, publier et modifier le dernier message d'un webhook géré par FWU. Les secrets sont chiffrés avec AES-256-GCM dans SQLite.
+La commande `/webhook`, exécutée uniquement par SUCK ME, permet aux membres SYS+ (ainsi qu'au propriétaire et aux administrateurs Discord) de créer, lister, supprimer, publier et modifier le dernier message d'un webhook géré par FWU. Les secrets sont chiffrés avec AES-256-GCM dans SQLite.
 
 Avant d'activer le module, définir `WEBHOOK_ENCRYPTION_KEY` dans `bot/.env` avec une clé aléatoire de 32 octets encodée en hexadécimal :
 
