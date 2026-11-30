@@ -47,9 +47,8 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (!profile) return json({ error: "unauthorized" }, 401);
         const allowedGuilds = profileGuildAllowlist(profile);
         if (!allowedGuilds.length) return json({ error: "profile_guild_allowlist_missing" }, 503);
-        const { readAllBotSettings } = await import("@/lib/bot-settings.server");
-        const all = await readAllBotSettings();
-        const guilds = Object.fromEntries(allowedGuilds.filter((guildId) => Object.hasOwn(all, guildId)).map((guildId) => [guildId, all[guildId]]));
+        const { readBotSettingsForGuilds } = await import("@/lib/bot-settings.server");
+        const guilds = await readBotSettingsForGuilds(allowedGuilds);
         return json({ guilds, profile });
       },
       POST: async ({ request }) => {
