@@ -1,4 +1,4 @@
-import { BOT_PROFILE_IDS, type BotProfileId } from "./bot-profiles";
+import { BOT_PROFILE_IDS, BOT_PROFILES, type BotProfileId } from "./bot-profiles";
 
 const SNOWFLAKE = /^\d{5,25}$/;
 const ADMINISTRATOR = 1n << 3n;
@@ -34,6 +34,8 @@ const BOT_SYNC_ACTIONS: ReadonlySet<string> = new Set([
  */
 export function canProfileInvokeBotSyncAction(profile: unknown, action: unknown): boolean {
   if (typeof profile !== "string" || !BOT_PROFILE_IDS.includes(profile as BotProfileId)) return false;
+  const profileId = profile as BotProfileId;
+  if (BOT_PROFILES[profileId].planned) return false;
   if (typeof action !== "string" || !BOT_SYNC_ACTIONS.has(action)) return false;
   if (OWNER_BOT_SYNC_ACTIONS.has(action) || action === "module-settings") return profile === "fwu";
   if (action === "ai-memory-clear") return profile === "suckme";
@@ -48,6 +50,21 @@ export function isConfiguredPndOwner(actorId: unknown, configuredOwner: unknown)
   const actor = typeof actorId === "string" ? actorId.trim() : "";
   const owner = typeof configuredOwner === "string" ? configuredOwner.trim() : "";
   return SNOWFLAKE.test(actor) && SNOWFLAKE.test(owner) && actor === owner;
+}
+
+/**
+ * OWNER bot-sync writes require both the authenticated central profile and the
+ * configured human actor. A specialised process cannot elevate itself by
+ * copying the OWNER snowflake into its request body.
+ */
+export function canProfilePerformConfiguredOwnerAction(
+  profile: unknown,
+  action: unknown,
+  actorId: unknown,
+  configuredOwner: unknown,
+): boolean {
+  return canProfilePerformOwnerBotSyncAction(profile, action)
+    && isConfiguredPndOwner(actorId, configuredOwner);
 }
 
 type GuildRolePermission = { id: string; permissions: string };

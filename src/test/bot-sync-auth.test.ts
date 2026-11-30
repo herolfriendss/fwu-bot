@@ -44,6 +44,16 @@ describe("profile-scoped bot sync authentication", () => {
     expect(authenticateBotProfile(request("social", SECRET_A), env)).toBeNull();
   });
 
+  it("denies planned profiles at application and guild gates even with placeholder configuration", () => {
+    const env = {
+      BOT_APPLICATION_ID_SOCIAL: "500000000000000005",
+      PND_SOCIAL_GUILD_IDS: GUILD_A,
+    };
+    expect(profileCanAccessApplication("social", "500000000000000005", env)).toBe(false);
+    expect(profileCanAccessGuild("social", GUILD_A, env)).toBe(false);
+    expect(profileCanAccessCustomCommand("social", "500000000000000005", GUILD_A, env)).toBe(false);
+  });
+
   it("authenticates only the profile named by the matching private secret", () => {
     const env = { BOT_SYNC_SECRET_GUARD: SECRET_A, BOT_SYNC_SECRET_FISC: SECRET_B };
     expect(authenticateBotProfile(request("guard", SECRET_A), env)).toBe("guard");

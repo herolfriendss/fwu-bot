@@ -3,7 +3,7 @@ import { readBoundedText } from "@/lib/http-body";
 import { BOT_MODULE_SETTINGS_KEYS, scopeBotSettingsForProfile, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
-import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
 import { authenticateBotProfile, profileCanAccessCustomCommand, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
@@ -101,7 +101,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             return json({ error: "invalid identifiers" }, 400);
           }
           // The profile gate above restricts this mutation to PRIME; the configured OWNER check remains defense in depth.
-          if (!isConfiguredPndOwner(actorId, process.env["PND_OWNER_DISCORD_ID"])) {
+          if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }
           const { readBotSettings, writeBotSettings } = await import("@/lib/bot-settings.server");
@@ -138,7 +138,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             || (intelligenceEnabled && !intelligenceChannelId)) {
             return json({ error: "invalid SYS+ Intelligence configuration" }, 400);
           }
-          if (!isConfiguredPndOwner(actorId, process.env["PND_OWNER_DISCORD_ID"])) {
+          if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }
           try {
@@ -182,7 +182,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           const roleId = String(body.roleId ?? "");
           const actorId = String(body.actorId ?? "");
           if (![guildId, roleId, actorId].every(isDiscordSnowflake)) return json({ error: "invalid identifiers" }, 400);
-          if (!isConfiguredPndOwner(actorId, process.env["PND_OWNER_DISCORD_ID"])) {
+          if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }
           const { readBotSettings, writeBotSettings } = await import("@/lib/bot-settings.server");

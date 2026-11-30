@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "../lib/bot-sync-authorization";
-import { BOT_PROFILE_IDS } from "../lib/bot-profiles";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "../lib/bot-sync-authorization";
+import { BOT_PROFILE_IDS, BOT_PROFILES } from "../lib/bot-profiles";
 
 const GUILD = "100000000000000001";
 const OWNER = "200000000000000002";
@@ -10,6 +10,7 @@ const MEMBER = "400000000000000004";
 describe("bot-sync actor authorization", () => {
   it("uses a default-deny action matrix for every registered bot profile", () => {
     for (const profile of BOT_PROFILE_IDS) {
+      const active = !BOT_PROFILES[profile].planned;
       for (const action of OWNER_BOT_SYNC_ACTIONS) {
         expect(canProfileInvokeBotSyncAction(profile, action)).toBe(profile === "fwu");
       }
@@ -17,7 +18,7 @@ describe("bot-sync actor authorization", () => {
       expect(canProfileInvokeBotSyncAction(profile, "ai-rules")).toBe(profile === "fwu");
       expect(canProfileInvokeBotSyncAction(profile, "ai-memory-clear")).toBe(profile === "suckme");
       expect(canProfileInvokeBotSyncAction(profile, "ai-reply")).toBe(profile === "fwu");
-      expect(canProfileInvokeBotSyncAction(profile, "custom-command")).toBe(true);
+      expect(canProfileInvokeBotSyncAction(profile, "custom-command")).toBe(active);
       expect(canProfileInvokeBotSyncAction(profile, "ai-translate")).toBe(profile === "suckme");
       expect(canProfileInvokeBotSyncAction(profile, "ai-summary")).toBe(profile === "fwu");
       expect(canProfileInvokeBotSyncAction(profile, "ai-help-answer")).toBe(profile === "suckme");
@@ -39,6 +40,19 @@ describe("bot-sync actor authorization", () => {
     expect(canProfilePerformOwnerBotSyncAction("fwu", "module-settings")).toBe(false);
     expect(canProfilePerformOwnerBotSyncAction("suckme", "set-sysplus-role")).toBe(false);
   });
+  it("requires FWU PRIME and the configured human OWNER for every OWNER mutation", () => {
+    for (const action of OWNER_BOT_SYNC_ACTIONS) {
+      expect(canProfilePerformConfiguredOwnerAction("fwu", action, OWNER, OWNER)).toBe(true);
+      expect(canProfilePerformConfiguredOwnerAction("fwu", action, MANAGER, OWNER)).toBe(false);
+      expect(canProfilePerformConfiguredOwnerAction("fwu", action, OWNER, MANAGER)).toBe(false);
+      for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu")) {
+        expect(canProfilePerformConfiguredOwnerAction(profile, action, OWNER, OWNER)).toBe(false);
+      }
+    }
+    expect(canProfilePerformConfiguredOwnerAction("fwu", "module-settings", OWNER, OWNER)).toBe(false);
+    expect(canProfilePerformConfiguredOwnerAction("unknown-profile", "set-sysplus-role", OWNER, OWNER)).toBe(false);
+  });
+
   it("recognizes only the configured PND Owner for owner-only actions", () => {
     expect(isConfiguredPndOwner(OWNER, OWNER)).toBe(true);
     expect(isConfiguredPndOwner(MANAGER, OWNER)).toBe(false);

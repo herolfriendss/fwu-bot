@@ -109,6 +109,7 @@ export function profileApplicationIdsAreDistinct(env: Env = process.env): boolea
 
 /** A bot credential may only read custom commands belonging to its own Discord application. */
 export function profileCanAccessApplication(profile: BotProfileId, applicationId: unknown, env: Env = process.env): boolean {
+  if (BOT_PROFILES[profile].planned) return false;
   if (!profileApplicationIdsAreDistinct(env)) return false;
   const requested = typeof applicationId === "string" ? applicationId.trim() : "";
   const configured = String(env[PROFILE_APPLICATION_ENV[profile]] ?? "").trim();
@@ -116,6 +117,7 @@ export function profileCanAccessApplication(profile: BotProfileId, applicationId
 }
 
 export function profileCanAccessGuild(profile: BotProfileId, guildId: unknown, env: Env = process.env): boolean {
+  if (BOT_PROFILES[profile].planned) return false;
   const id = typeof guildId === "string" ? guildId.trim() : "";
   return SNOWFLAKE.test(id) && profileGuildAllowlist(profile, env).includes(id);
 }

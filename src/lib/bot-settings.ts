@@ -325,6 +325,12 @@ export const BOT_PROFILE_SETTINGS_KEYS: Readonly<Record<BotProfileId, readonly (
   suckme: ["logs", "sysPlus", "adminPlus", "voiceAccess", "prefixCommands", "ai", "tickets", "automation", "liveAlerts", "dog", "wakeup"],
   fisc: ["logs", "sysPlus"],
   investplus: ["logs"],
+  // Planned applications stay dormant and receive no guild settings.
+  social: [],
+  event: [],
+  dispatch: [],
+  arcade: [],
+  authority: [],
 };
 
 /**

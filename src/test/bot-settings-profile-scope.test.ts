@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, sanitizeSettings, scopeBotSettingsForProfile } from "@/lib/bot-settings";
+import { BOT_PROFILE_IDS, BOT_PROFILES } from "@/lib/bot-profiles";
 
 const ROLE = "100000000000000001";
 const CHANNEL = "200000000000000002";
@@ -26,6 +27,14 @@ const fullSettings = sanitizeSettings({
 });
 
 describe("profile-scoped bot settings", () => {
+  it("returns no guild-specific settings to planned applications", () => {
+    const planned = BOT_PROFILE_IDS.filter((profile) => BOT_PROFILES[profile].planned);
+    expect(planned).toEqual(["social", "event", "dispatch", "arcade", "authority"]);
+    for (const profile of planned) {
+      expect(scopeBotSettingsForProfile(profile, fullSettings)).toEqual(DEFAULT_SETTINGS);
+    }
+  });
+
   it("keeps the complete guild configuration on FWU PRIME for documented failover", () => {
     expect(scopeBotSettingsForProfile("fwu", fullSettings)).toEqual(fullSettings);
   });
