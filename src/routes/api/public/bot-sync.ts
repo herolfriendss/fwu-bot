@@ -81,7 +81,11 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (!scopedGuildId && action !== "custom-command") {
           return json({ error: "guild_required" }, 400);
         }
-        if (["set-sysplus-role", "set-sysplus-intelligence", "set-whitelist-role"].includes(action) && profile !== "fwu") {
+        // Transitional compatibility: existing SYS+ owner configuration handlers still
+        // execute on SUCK ME. PRIME is also allowed for the planned central OWNER desk.
+        // Move these handlers to PRIME after the new application is provisioned and staged.
+        if (["set-sysplus-role", "set-sysplus-intelligence", "set-whitelist-role"].includes(action)
+          && profile !== "fwu" && profile !== "suckme") {
           return json({ error: "profile_forbidden" }, 403);
         }
         if (action === "module-settings" && profile !== "suckme") {
