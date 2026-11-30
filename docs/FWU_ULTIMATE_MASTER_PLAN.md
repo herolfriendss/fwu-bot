@@ -34,7 +34,7 @@ Principes non négociables :
 | `arcade` | ARCADE | `a` | Mini-jeux, duels, tournois, énigmes et activités |
 | `authority` | AUTHORITY | `h` | Demandes de dérogation et validations exceptionnelles |
 
-État du code à cette date : les six profils historiques `fwu`, `guard`, `fdpdlavoc`, `suckme`, `fisc` et `investplus` existent. Les profils SOCIAL, EVENT, DISPATCH, ARCADE et AUTHORITY restent à ajouter au runtime et au packaging après vérification des domaines de commandes et des handlers. Le profil `fwu` est destiné à devenir FWU PRIME avec une nouvelle application/token créé par l'OWNER ; l'application en quarantaine n'est pas présumée récupérée.
+État du code au 30/11/2026 : les six profils historiques `fwu`, `guard`, `fdpdlavoc`, `suckme`, `fisc` et `investplus` restent les seuls profils livrables par les packages actuels. SOCIAL, EVENT, DISPATCH, ARCADE et AUTHORITY sont maintenant déclarés dans le catalogue comme profils `planned` et `optional`, avec préfixes réservés `c`, `e`, `d`, `a`, `h`. Ils n'ont encore aucun catalogue de commandes ni package ; le runtime refuse leur démarrage et l'API bot-sync refuse leur authentification. Leur activation exige la création réelle des applications par l'OWNER, puis la définition des handlers, de la matrice SQL, des permissions, des secrets, des allowlists et des packages dédiés. `/authority` reste porté par SUCK ME jusqu'à ce chantier. Le profil `fwu` est destiné à devenir FWU PRIME avec une nouvelle application/token créé par l'OWNER ; l'application en quarantaine n'est pas présumée récupérée.
 
 ### Préfixes
 
