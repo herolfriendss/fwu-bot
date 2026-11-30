@@ -20,10 +20,10 @@ export type BotProfile = {
 export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
   fwu: {
     id: "fwu",
-    label: "Bot principal",
+    label: "FWU PRIME",
     tokenEnv: "DISCORD_TOKEN",
     guildAllowlistEnv: "V4_ALLOWED_GUILD_IDS",
-    summary: "Modération staff (tempmute, warn, sanctions, quotas) et embeds — slash uniquement",
+    summary: "Centre général, commandes OWNER, supervision et outils staff — slash en priorité",
   },
   guard: {
     id: "guard",
@@ -140,7 +140,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
  * Prefix commands: the first word decides which bot answers. Each bot reads
  * them with its own prefix (bot/config/bots.json); the handlers themselves
  * still parse the historical "=" form, the runtime rewrites the prefix.
- * FWU has no prefix command: slash only.
+ * Préfixes d’une seule lettre, mémorisables, distincts et non ambigus.
  */
 export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
   fwu: [],
@@ -182,12 +182,12 @@ export const SHARED_PREFIX_COMMANDS: readonly string[] = ["aide", "help", "comma
 
 /** Default prefixes (overridable in bot/config/bots.json). null = slash only. */
 export const DEFAULT_PREFIXES: Record<BotProfileId, string | null> = {
-  fwu: null,
-  guard: "+",
-  fdpdlavoc: ";",
-  suckme: "=",
-  fisc: "-",
-  investplus: "$",
+  fwu: "p",
+  guard: "g",
+  fdpdlavoc: "v",
+  suckme: "s",
+  fisc: "f",
+  investplus: "i",
 };
 
 function invert(map: Record<BotProfileId, readonly string[]>): Map<string, BotProfileId> {
@@ -265,21 +265,16 @@ export function slashCommandNamesDelegatedAway(_delegated: readonly BotProfileId
 }
 
 /**
- * Validate a prefix map: 1 to 3 non-alphanumeric characters, no "/" (slash
- * commands), all different, FWU without prefix. Throws with a clear message.
+ * Validate a prefix map: exactly one lowercase letter, unique for every bot.
+ * FWU PRIME also has a one-letter help prefix; slash commands remain preferred.
  */
 export function validatePrefixes(prefixes: Record<string, unknown>): Record<BotProfileId, string | null> {
   const out = { ...DEFAULT_PREFIXES };
   const seen = new Map<string, BotProfileId>();
   for (const id of BOT_PROFILE_IDS) {
     const value = Object.prototype.hasOwnProperty.call(prefixes ?? {}, id) ? prefixes[id] : DEFAULT_PREFIXES[id];
-    if (id === "fwu") {
-      if (value !== null && value !== undefined && value !== "") throw new Error("FWU fonctionne en commandes slash uniquement : son préfixe doit être null.");
-      out.fwu = null;
-      continue;
-    }
-    if (typeof value !== "string" || !/^[^\p{L}\p{N}\s/@#<>`]{1,3}$/u.test(value)) {
-      throw new Error(`Préfixe invalide pour ${BOT_PROFILES[id].label} : 1 à 3 symboles (pas de lettre, chiffre, espace, / @ # < > \`).`);
+    if (typeof value !== "string" || !/^[a-z]$/.test(value)) {
+      throw new Error(`Préfixe invalide pour ${BOT_PROFILES[id].label} : une seule lettre minuscule est requise.`);
     }
     for (const [other, owner] of seen) {
       if (other === value || other.startsWith(value) || value.startsWith(other)) {
