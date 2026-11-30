@@ -39,7 +39,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
                     memory="600M",
                     common_env_regex=COMMON_ENV_REGEX,
                 )
-                marker = "# Only SUCK ME owns /webhook."
+                marker = "# Only SUCK ME owns /webhook. Keep the encryption key out of every other bot package."
                 self.assertIn(marker, rendered)
                 block = rendered.split(marker, 1)[1].split("unset TOKEN_VALUE_OWN", 1)[0]
                 script = "\n".join([
@@ -64,7 +64,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
                 memory="600M",
                 common_env_regex=COMMON_ENV_REGEX,
             )
-            block = rendered.split("# Only SUCK ME owns /webhook.", 1)[1].split("unset TOKEN_VALUE_OWN", 1)[0]
+            block = rendered.split("# Only SUCK ME owns /webhook. Keep the encryption key out of every other bot package.", 1)[1].split("unset TOKEN_VALUE_OWN", 1)[0]
             script = "\n".join([
                 "set -euo pipefail",
                 'PROFILE="suckme"',
