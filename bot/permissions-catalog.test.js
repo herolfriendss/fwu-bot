@@ -55,6 +55,11 @@ test("each application requests a distinct least-privilege permission set", () =
   assert.ok(EXPECTED_PROFILES.every((profile) => !requiredPermissionsForProfile(profile).includes("Administrator")));
 });
 
+test("an unknown profile fails closed instead of inheriting FWU permissions", () => {
+  assert.deepEqual(requiredPermissionsForProfile("unknown"), []);
+  assert.deepEqual(criticalPermissionsForProfile("unknown"), []);
+});
+
 test("a permission critical to one bot is not automatically critical to another", () => {
   assert.ok(CRITICAL_PERMISSIONS.guard.includes("BanMembers"));
   assert.equal(CRITICAL_PERMISSIONS.fisc.includes("BanMembers"), false);

@@ -120,10 +120,12 @@ export const CRITICAL_PERMISSIONS = Object.freeze(
   ),
 );
 
+const NO_PERMISSIONS = Object.freeze([]);
+
 export function requiredPermissionsForProfile(profile) {
-  return REQUIRED_PERMISSIONS[profile] ?? REQUIRED_PERMISSIONS.fwu;
+  return REQUIRED_PERMISSIONS[profile] ?? NO_PERMISSIONS;
 }
 
 export function criticalPermissionsForProfile(profile) {
-  return CRITICAL_PERMISSIONS[profile] ?? CRITICAL_PERMISSIONS.fwu;
+  return CRITICAL_PERMISSIONS[profile] ?? NO_PERMISSIONS;
 }
