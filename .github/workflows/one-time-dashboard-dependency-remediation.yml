@@ -1,0 +1,73 @@
+name: FWU one-time dashboard dependency remediation
+
+on:
+  push:
+    branches:
+      - work/fwu-ultimate-autonomous-2026-11-28
+
+permissions:
+  contents: write
+
+jobs:
+  audit-fix:
+    if: contains(github.event.head_commit.message, '[npm-audit-fix]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout without persisted write credentials
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install current dashboard lockfile
+        run: npm ci
+
+      - name: Apply compatible npm audit fixes (no force)
+        run: npm audit fix
+
+      - name: Require a clean dashboard dependency audit
+        run: npm audit
+
+      - name: Verify the refreshed lockfile is reproducible
+        run: npm ci
+
+      - name: Install bot dependencies for integration tests
+        run: npm ci --prefix bot
+
+      - name: Run dashboard tests
+        run: npx vitest run
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npx eslint .
+
+      - name: Production build
+        run: npm run build
+
+      - name: Commit only the compatible dashboard dependency refresh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected_ref="refs/heads/work/fwu-ultimate-autonomous-2026-11-28"
+          [[ "$GITHUB_REF" == "$expected_ref" ]] || { echo "Unexpected ref; refusing to push." >&2; exit 1; }
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "npm audit fix did not change dashboard manifests; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "fix(deps): refresh dashboard lockfile after npm audit"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth_header" \
+            push origin "HEAD:refs/heads/work/fwu-ultimate-autonomous-2026-11-28"
+          unset auth_header GITHUB_TOKEN
