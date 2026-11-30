@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   BOT_PROFILE_IDS,
   BOT_PROFILES,
-  BOT_PROFILES,
   SHARED_SLASH_COMMANDS,
   claimDomainLease,
   createDomainGate,
@@ -34,7 +33,7 @@ test("every catalogue command has exactly one owner (or is shared by all bots)",
     const owner = slashCommandOwner(command.name);
     assert.ok(owner || SHARED_SLASH_COMMANDS.includes(command.name), `/${command.name} sans propriétaire`);
   }
-  const others = BOT_PROFILE_IDS.filter((id) => id !== "fwu");
+  const others = BOT_PROFILE_IDS.filter((id) => id !== "fwu" && !BOT_PROFILES[id].planned);
   const perProfile = BOT_PROFILE_IDS.map((id) => slashCommandNamesForProfile(id, id === "fwu" ? others : []).filter((n) => !SHARED_SLASH_COMMANDS.includes(n)));
   const all = perProfile.flat();
   assert.equal(new Set(all).size, all.length, "commande attribuée à deux bots");
@@ -138,6 +137,9 @@ test("runtime resolution: FWU by default, dedicated bots need their own token", 
   assert.deepEqual(resolveBotRuntime({ DISCORD_TOKEN: "a", PND_FWU_DELEGATED: "guard, fisc" }).delegated, ["guard", "fisc"]);
   assert.throws(() => resolveBotRuntime({ PND_FWU_DELEGATED: "fwu" }));
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "core" }), /PND_BOT_PROFILE/);
+  for (const profile of BOT_PROFILE_IDS.filter((id) => BOT_PROFILES[id].planned)) {
+    assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: profile }), /profil réservé/);
+  }
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "guard", DISCORD_TOKEN: "a" }), /PND_GUARD_TOKEN/);
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "guard", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "a" }), /autre application/);
   const guard = resolveBotRuntime({
@@ -333,7 +335,7 @@ test("every dedicated profile, including optional Invest+, can claim only its ow
 
 test("every dedicated application resolves its own unique token, including optional Invest+", () => {
   const seenTokens = new Set(["main-token"]);
-  for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu")) {
+  for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu" && !BOT_PROFILES[id].planned)) {
     const token = `token-${profile}`;
     assert.equal(seenTokens.has(token), false);
     seenTokens.add(token);
