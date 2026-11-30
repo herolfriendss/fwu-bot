@@ -39,6 +39,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
             "AI_GATEWAY_API_KEY",
             "ANTHROPIC_API_KEY",
             "DATABASE_URL",
+            "WEBHOOK_ENCRYPTION_KEY",
         }
         self.assertTrue(forbidden.isdisjoint(COMMON_ENV_KEYS))
         self.assertTrue({"SITE_URL", "PND_OWNER_DISCORD_ID", "SHARED_DATABASE_URL"}.issubset(COMMON_ENV_KEYS))
@@ -53,7 +54,10 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
         self.assertIn("BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET", INSTALLER)
         self.assertIn('FWU_WEB_ENV="$FWU_ROOT/.env"', INSTALLER)
         self.assertIn('[[ -f "$FWU_WEB_ENV" ]]', INSTALLER)
-        self.assertIn("WEBHOOK_ENCRYPTION_KEY", COMMON_ENV_KEYS)
+        self.assertNotIn("WEBHOOK_ENCRYPTION_KEY", COMMON_ENV_KEYS)
+        self.assertIn('if [[ "$PROFILE" == "suckme" ]]', INSTALLER)
+        self.assertIn('WEBHOOK_ENCRYPTION_KEY=$WEBHOOK_KEY', INSTALLER)
+        self.assertIn('^WEBHOOK_ENCRYPTION_KEY=', INSTALLER)
 
 
 if __name__ == "__main__":
