@@ -12,12 +12,11 @@ chmod 600 .env
 npm start
 ```
 
-`ecosystem.v5.config.cjs` reste le mode historique mono-bot. En mode multi-bot, utilise l'installateur inclus dans chaque paquet spécialisé. Tous les profils doivent partager le même `PND_DATA_DIR` ; SQLite utilise WAL et un délai d'attente pour les écritures concurrentes. Ne lance pas deux instances du même profil sur les mêmes serveurs.
+`ecosystem.v5.config.cjs` reste le mode historique mono-bot. En mode multi-bot, utilise l'installateur inclus dans chaque paquet spécialisé. Tous les profils partagent encore le même `PND_DATA_DIR` pour la compatibilité des registres historiques ; SQLite utilise WAL et un délai d'attente pour les écritures concurrentes. C'est une dépendance de confiance résiduelle, pas une isolation forte : ne lance pas deux instances du même profil sur les mêmes serveurs. La séparation des rôles PostgreSQL et des clés webhook par profil reste un chantier avant production.
 
 ## Intelligence artificielle
 
-Les réponses de assistant IA et la génération assistée du règlement passent par
-`/api/public/bot-sync`, authentifié avec `BOT_SYNC_SECRET`. Les clés de fournisseur
+Les réponses de l'assistant IA passent par `/api/public/bot-sync`, authentifié avec le `BOT_SYNC_SECRET` propre au processus bot. Côté serveur web, chaque profil possède son propre `BOT_SYNC_SECRET_<PROFILE>` ; ne réutilise jamais la même valeur pour deux profils. La génération assistée du règlement et les actions OWNER SYS+ sont réservées au profil central FWU PRIME. Les clés de fournisseur
 (`LOVABLE_API_KEY` ou `AI_GATEWAY_API_KEY`) restent exclusivement côté serveur web.
 Aucune clé Anthropic/Claude personnelle n'est nécessaire dans `bot/.env` ; l'utilisation
 de l'IA est facturée par le fournisseur API configuré, indépendamment d'un abonnement
@@ -34,7 +33,7 @@ Le bot enregistre les commandes au démarrage en fusionnant chaque définition (
 - Vocal : `/access membre`, `/unaccess membre`, `/panel`, `/pv`, `/menotte membre [duree_minutes]`, `/unmenotte membre`, `/menotteinfo membre`. Les durées MENOTTE vont de 1 minute à 30 jours ; omettre la durée crée une menotte sans échéance, comme les entrées héritées. ANTI-MOVE : `/anti-moove config etat:on|off`, `/anti-moove proteger membre`, `/anti-moove retirer membre`, `/anti-moove liste`, `/anti-moove exception-ajouter membre` et `/anti-moove exception-retirer membre`.
 - Musique : `/play URL_HTTPS`, `/pause`, `/resume`, `/skip`, `/queue`, `/volume`, `/loop`, etc. Le flux doit provenir d’un hôte autorisé pour le serveur. File limitée à 100 entrées et cooldown utilisateur.
 - Radio : `/radio host-add|host-remove|host-list`, `/radio set #salon URL_HTTPS`, `/radio start`, `/radio stop`, `/radio clear`, `/radio status`. Les hôtes et la configuration sont isolés par serveur dans `data/radio-config.json`.
-- SYS+ : `/sysp panel`, `/sysp role rôle`, `/sysp admin-role rôle`, `/sysp whitelist-role rôle`.
+- SYS+ : `/sysp panel`, `/sysp role rôle`, `/sysp admin-role rôle`, `/sysp whitelist-role rôle`. `/sysp` et `/setup` sont enregistrées uniquement sur FWU PRIME ; SUCK ME ne peut plus modifier les rôles SYS+ ni les réglages de modules via bot-sync.
 - WHITELIST : `/whitelist-add membre`, `/whitelist-remove membre` et `/whitelist-list` sont réservées au propriétaire Discord du serveur. Le rôle configuré doit s’appeler exactement `WHITELIST`; il contourne le quota DOG interne de trois laisses, sans accorder SYS+/ADMIN+ ni contourner les permissions natives Discord.
 - Modération : `/warn`, `/warnings`, `/mute`, `/unmute`, `/kick`, `/ban`, `/purge`, `/slowmode`, `/lock`, `/unlock`, `/verify moi|panel`.
 - Sécurité : `/guildguard status|enable|disable|account-age|raid|quarantine|log|lockdown|review|resolve` ; file humaine `=guardian-review list|resolve`.
