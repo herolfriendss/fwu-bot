@@ -60,6 +60,7 @@ export function commandsByBot(catalog, ownerOf) {
       name: command.name,
       description: String(command.description ?? ""),
       permission: PERMISSION_LABELS[command.defaultMemberPermissions] ?? null,
+      requiresDiscordPermission: command.defaultMemberPermissions !== null && command.defaultMemberPermissions !== undefined,
       quota: QUOTA_COMMANDS.includes(command.name),
     });
   }
@@ -71,7 +72,7 @@ export function commandsByBot(catalog, ownerOf) {
 function publicHelpContext(ctx) {
   const commands = Object.fromEntries(Object.entries(ctx.commands).map(([botId, list]) => [
     botId,
-    list.filter((command) => PUBLIC_HELP_COMMANDS.has(command.name) && !command.permission),
+    list.filter((command) => PUBLIC_HELP_COMMANDS.has(command.name) && !command.permission && !command.requiresDiscordPermission),
   ]));
   const profiles = Object.fromEntries(Object.entries(ctx.profiles)
     .filter(([botId]) => (commands[botId] ?? []).length > 0)

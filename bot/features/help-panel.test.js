@@ -23,6 +23,7 @@ test("commandes rangées par bot, aide partagée exclue, quota et permission rep
   assert.deepEqual(commands.fwu.map((c) => c.name), ["niveau", "profil", "tempmute"]);
   assert.equal(commands.fwu.find((command) => command.name === "tempmute")?.quota, true);
   assert.equal(commands.guard.find((c) => c.name === "ban").permission, "Bannir");
+  assert.equal(commands.guard.find((c) => c.name === "ban").requiresDiscordPermission, true);
   assert.equal(commands.guard.length, 26);
 });
 
@@ -83,7 +84,7 @@ test("panneau public : masque les profils internes et les commandes soumises à 
     },
     commands: {
       ...commands,
-      fwu: [...commands.fwu, { name: "ui", description: "Outils internes", permission: "Gérer le serveur", quota: false }],
+      fwu: [...commands.fwu, { name: "ui", description: "Outils internes", permission: null, requiresDiscordPermission: true, quota: false }],
     },
   };
 
