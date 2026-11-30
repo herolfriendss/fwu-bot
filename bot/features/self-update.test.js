@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lstatSync, mkdtempSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -118,6 +120,38 @@ test("OWNER approval is stored in a private directory and rejects symlink direct
   symlinkSync(privateDir, linkedDir);
   assert.throws(() => m.writeManualUpdateApproval({ dir: linkedDir }), /Répertoire d'autorisation OWNER non fiable/);
   unlinkSync(linkedDir);
+});
+
+test("the installed updater rejects scheduled and direct calls without an OWNER nonce", () => {
+  const home = mkdtempSync(join(tmpdir(), "fwu-updater-home-"));
+  const data = join(home, "fwu-data");
+  mkdirSync(data, { mode: 0o700 });
+  const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
+  const result = spawnSync("/usr/bin/bash", [script, "--auto"], {
+    encoding: "utf8",
+    env: { HOME: home, FWU_HOME: home, PATH: "/usr/bin:/bin" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Mise à jour automatique désactivée/);
+  assert.equal(lstatSync(data).mode & 0o777, 0o700);
+});
+
+test("the installed updater refuses a symlinked OWNER approval file", () => {
+  const home = mkdtempSync(join(tmpdir(), "fwu-updater-symlink-"));
+  const data = join(home, "fwu-data");
+  mkdirSync(data, { mode: 0o700 });
+  const nonce = "c".repeat(64);
+  const target = join(home, "approval-target.json");
+  writeFileSync(target, JSON.stringify({ nonce, expiresAt: Date.now() + 60_000, version: null }), { mode: 0o600 });
+  symlinkSync(target, join(data, "maj-manual-approval.json"));
+  const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
+  const result = spawnSync("/usr/bin/bash", [script], {
+    encoding: "utf8",
+    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Autorisation OWNER absente, expirée ou déjà consommée/);
+  assert.equal(lstatSync(target).isFile(), true, "the target of the rejected symlink remains untouched");
 });
 
 test("l'updater ne reçoit qu'un environnement fixe sans variables héritées exécutables", async () => {
