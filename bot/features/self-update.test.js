@@ -33,7 +33,7 @@ test("only the OWNER can start an update; launch is detached", async () => {
   assert.equal(JSON.parse(readFileSync(join(dir, "maj-manual-approval.json"), "utf8")).nonce, calls[0][2].env.FWU_MANUAL_UPDATE_NONCE);
 });
 
-test("refuses a second run while one is in progress, unless stale", () => {
+test("rejects an unexpected updater path before spawning", async () => {\n  writeFileSync(scriptPath, "#!/bin/bash\\n");\n  const invalid = interaction("111111111111111111", "lancer");\n  await m.handleSelfUpdateInteraction(invalid, { spawnFn: () => assert.fail("must not spawn"), scriptPath: "/tmp/other.sh" });\n  assert.match(invalid.replies[0].content, /chemin du script.*invalide/i);\n});\n\ntest("refuses a second run while one is in progress, unless stale", () => {
   const now = Date.now();
   assert.equal(m.canStartUpdate({ state: "running", at: Math.floor(now / 1000) }, now), false);
   assert.equal(m.canStartUpdate({ state: "running", at: Math.floor(now / 1000) - 2 * 3600 }, now), true);

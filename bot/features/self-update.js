@@ -69,7 +69,7 @@ export function writeManualUpdateApproval({ dir = DATA(), version = null, now = 
 }
 
 /** Detached launch. A short-lived, one-use OWNER nonce is required by the VPS script. */
-export function launchUpdate(spawnFn = spawn, script = SCRIPT(), version = null) {
+export function launchUpdate(spawnFn = spawn, script = UPDATE_SCRIPT_PATH, version = null) {
   if (!isSafeUpdateScriptPath(script)) throw new Error("Chemin du script de mise à jour refusé.");
   const nonce = writeManualUpdateApproval({ version });
   const args = version ? [script, version] : [script];
