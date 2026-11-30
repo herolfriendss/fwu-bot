@@ -3,6 +3,7 @@ import {
   authenticateBotProfile,
   botSyncSecretEnv,
   profileCanAccessApplication,
+  profileCanAccessCustomCommand,
   profileApplicationIdEnv,
   profileCanAccessGuild,
   profileGuildAllowlist,
@@ -62,6 +63,17 @@ describe("profile-scoped bot sync authentication", () => {
     expect(profileCanAccessApplication("fdpdlavoc", "500000000000000002", env)).toBe(false);
     expect(profileCanAccessApplication("fisc", "500000000000000004", env)).toBe(false);
     expect(profileCanAccessApplication("guard", "invalid", env)).toBe(false);
+  });
+
+  it("requires both the profile's own application and an allowlisted guild for custom-command reads", () => {
+    const env = {
+      BOT_APPLICATION_ID_GUARD: "500000000000000002",
+      PND_GUARD_GUILD_IDS: GUILD_A,
+    };
+    expect(profileCanAccessCustomCommand("guard", "500000000000000002", GUILD_A, env)).toBe(true);
+    expect(profileCanAccessCustomCommand("guard", "500000000000000002", GUILD_B, env)).toBe(false);
+    expect(profileCanAccessCustomCommand("guard", "500000000000000002", undefined, env)).toBe(false);
+    expect(profileCanAccessCustomCommand("guard", "500000000000000001", GUILD_A, env)).toBe(false);
   });
 
   it("fails closed when a profile has no valid guild allowlist", () => {
