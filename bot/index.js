@@ -163,6 +163,7 @@ import { handleShieldInteraction, checkHoneypotMessage } from "./guard/shield-co
 import { runAutoconfig } from "./autoconfig.js";
 import { handleGuardInteraction } from "./guard/commands.js";
 import { communityAutoconfig, handleCommunityInteraction, handleLevelMessage, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
+import { resetWeeklyVoicePresence } from "./weekly-leaderboard.js";
 import { handleFiscInteraction, runLoanCollection, runWealthTax } from "./features/fisc.js";
 import { handleHeistInteraction } from "./features/heist.js";
 import { handleBlindtestInteraction, handleBlindtestMessage, isBlindTestRunning } from "./features/blindtest.js";
@@ -1408,6 +1409,16 @@ async function handleVoiceDrop(oldState, newState) {
 client.on("voiceStateUpdate", (oldState, newState) => {
   const guildIdForVoice = newState.guild?.id ?? oldState.guild?.id;
   if (!guildAllowed(guildIdForVoice, ALLOWED_GUILDS) || isLogsHub(guildIdForVoice)) return;
+  if (serves("fwu") && (
+    oldState.channelId !== newState.channelId
+    || oldState.selfMute !== newState.selfMute
+    || oldState.serverMute !== newState.serverMute
+    || oldState.selfDeaf !== newState.selfDeaf
+    || oldState.serverDeaf !== newState.serverDeaf
+  )) {
+    try { resetWeeklyVoicePresence(guildIdForVoice, newState.id); }
+    catch { record("weekly_voice_reset_error"); }
+  }
   if (serves("guard") && VOICE_DROP_GUARD_ON) void handleVoiceDrop(oldState, newState).catch(() => record("voice_drop_guard_error"));
   if (serves("fdpdlavoc")) void handleWaitingVoiceState(oldState, newState).catch(() => record("support_waiting_error"));
   const suckme = serves("suckme");

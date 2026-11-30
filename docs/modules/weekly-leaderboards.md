@@ -15,7 +15,7 @@ La période est une semaine UTC, du lundi 00:00 au lundi suivant. `getWeeklyLead
 - Les messages de commande, les messages courts, les messages composés uniquement de liens ou de mentions sont exclus.
 - Un message écrit ne compte qu'une fois toutes les 30 secondes, avec un plafond de 120 par membre et par jour UTC.
 - Le texte est inspecté en mémoire puis jeté : aucun contenu, pièce jointe, nom de compte ou avatar n'est enregistré.
-- Le vocal exige deux humains dans un salon non-AFK, sans mute ni deaf côté membre, et une minute continue confirmée par deux ticks. Une interruption de plus de 90 secondes ou un changement de salon réinitialise la fenêtre.
+- Le vocal exige deux humains dans un salon non-AFK, sans mute ni deaf côté membre, et une minute continue confirmée par deux ticks. Une interruption de plus de 90 secondes réinitialise la fenêtre ; les changements de salon et les transitions mute/deaf la réinitialisent immédiatement via voiceStateUpdate.
 - Les minutes vocales sont plafonnées à 720 par jour. Le comptage vocal historique des XP n'est pas modifié ; le classement applique des critères plus stricts.
 - Discord ne fournit pas à ce handler une preuve fiable de parole effective. Le contrôle livré est un filtre de présence (salon, durée, mute/deaf), pas une détection de voix ni une garantie contre un membre silencieux mais actif.
 - Les événements exigent `confirmed: true` et les contributions `approved: true`. Ces deux points d'entrée sont préparés, mais ne sont pas encore raccordés à des handlers EVENT/STAFF vérifiés.

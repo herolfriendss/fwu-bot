@@ -144,6 +144,16 @@ export function recordWeeklyMessageActivity({ guildId, userId, messageId, conten
   });
 }
 
+/** Reset the current voice window immediately on a gateway voice-state transition. */
+export function resetWeeklyVoicePresence(guildId, userId) {
+  if (!validMemberScope(guildId, userId)) return false;
+  return transaction(() => {
+    const result = db.prepare("DELETE FROM community_weekly_voice_presence WHERE guild_id=? AND user_id=?")
+      .run(guildId, userId);
+    return Number(result.changes) > 0;
+  });
+}
+
 /**
  * A voice minute is earned only after one continuous eligible minute in a
  * non-AFK channel with another human present. Muted/deafened, alone or stale

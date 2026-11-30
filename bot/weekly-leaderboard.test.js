@@ -93,6 +93,21 @@ test("le vocal exige une minute continue, deux humains et une présence non muet
   assert.deepEqual(weekly.getWeeklyLeaderboard(GUILD, "voice", NOW), [{ rank: 1, userId: USER, score: 2 }]);
 });
 
+test("les transitions vocales réinitialisent immédiatement une session", () => {
+  assert.equal(weekly.resetWeeklyVoicePresence(GUILD, USER), false);
+  assert.equal(weekly.recordWeeklyVoiceMinute({
+    guildId: GUILD, userId: USER, channelId: CHANNEL, eligible: true, now: NOW,
+  }), false);
+  assert.equal(weekly.resetWeeklyVoicePresence(GUILD, USER), true);
+  assert.equal(weekly.recordWeeklyVoiceMinute({
+    guildId: GUILD, userId: USER, channelId: CHANNEL, eligible: true, now: NOW + 30_000,
+  }), false, "une reconnexion démarre une nouvelle fenêtre");
+  assert.equal(weekly.recordWeeklyVoiceMinute({
+    guildId: GUILD, userId: USER, channelId: CHANNEL, eligible: true, now: NOW + 90_000,
+  }), true, "une minute complète est ensuite requise");
+  assert.equal(weekly.getWeeklyLeaderboard(GUILD, "voice", NOW)[0]?.score, 1);
+});
+
 test("les sessions vocales périmées ou déplacées repartent de zéro", () => {
   weekly.recordWeeklyVoiceMinute({ guildId: GUILD, userId: USER, channelId: CHANNEL, eligible: true, now: NOW });
   assert.equal(weekly.recordWeeklyVoiceMinute({
