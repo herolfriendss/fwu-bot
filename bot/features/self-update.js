@@ -1,7 +1,7 @@
 // SUCK ME — /maj : the VPS updates itself from GitHub (OWNER only), so no computer is needed.
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute } from "node:path";
 import { parsePndOwnerId } from "../pnd-owner-policy.js";
 
@@ -63,11 +63,37 @@ export const MANUAL_UPDATE_APPROVAL_TTL_MS = 5 * 60_000;
 
 export function writeManualUpdateApproval({ dir = DATA(), version = null, now = Date.now(), nonce = randomBytes(32).toString("hex") } = {}) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const directory = lstatSync(dir);
+  const uid = typeof process.getuid === "function" ? process.getuid() : null;
+  if (!directory.isDirectory() || directory.isSymbolicLink() || (uid !== null && directory.uid !== uid)) {
+    throw new Error("Répertoire d'autorisation OWNER non fiable.");
+  }
+  chmodSync(dir, 0o700);
   const file = `${dir}/maj-manual-approval.json`;
-  const temporary = `${file}.${process.pid}.tmp`;
-  writeFileSync(temporary, JSON.stringify({ nonce, expiresAt: now + MANUAL_UPDATE_APPROVAL_TTL_MS, version }), { mode: 0o600 });
-  renameSync(temporary, file);
-  return nonce;
+  const temporary = `${file}.${process.pid}.${randomBytes(8).toString("hex")}.tmp`;
+  let descriptor;
+  try {
+    const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
+    descriptor = openSync(temporary, flags, 0o600);
+    writeFileSync(descriptor, JSON.stringify({ nonce, expiresAt: now + MANUAL_UPDATE_APPROVAL_TTL_MS, version }));
+    fsyncSync(descriptor);
+    closeSync(descriptor);
+    descriptor = undefined;
+    renameSync(temporary, file);
+    const approval = lstatSync(file);
+    if (!approval.isFile() || approval.isSymbolicLink()
+      || (uid !== null && approval.uid !== uid) || (approval.mode & 0o077) !== 0) {
+      unlinkSync(file);
+      throw new Error("Fichier d'autorisation OWNER non sécurisé.");
+    }
+    return nonce;
+  } catch (error) {
+    if (descriptor !== undefined) {
+      try { closeSync(descriptor); } catch {}
+    }
+    try { unlinkSync(temporary); } catch {}
+    throw error;
+  }
 }
 
 /** Detached launch. A short-lived, one-use OWNER nonce is required by the VPS script. */
