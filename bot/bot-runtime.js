@@ -143,6 +143,9 @@ export function resolveBotRuntime(env = process.env) {
     throw new Error(`PND_BOT_PROFILE doit être l'un de : ${BOT_PROFILE_IDS.join(", ")}.`);
   }
   const config = BOT_PROFILES[profile];
+  if (config.planned) {
+    throw new Error(`${config.label} est un profil réservé : crée et configure son application Discord, puis valide son package avant activation.`);
+  }
   if (profile === "fwu") {
     return {
       profile,
