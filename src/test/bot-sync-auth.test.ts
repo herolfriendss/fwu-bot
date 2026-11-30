@@ -7,6 +7,7 @@ import {
   profileApplicationIdEnv,
   profileCanAccessGuild,
   profileGuildAllowlist,
+  profileSecretsAreDistinct,
   requireProfile,
 } from "../lib/bot-sync-auth.server";
 
@@ -37,6 +38,14 @@ describe("profile-scoped bot sync authentication", () => {
     expect(authenticateBotProfile(request("fisc", SECRET_B), env)).toBe("fisc");
     expect(authenticateBotProfile(request("fisc", SECRET_A), env)).toBeNull();
     expect(authenticateBotProfile(request("guard", SECRET_B), env)).toBeNull();
+  });
+
+  it("fails closed when two bot profiles reuse the same credential", () => {
+    const env = { BOT_SYNC_SECRET_FWU: SECRET_A, BOT_SYNC_SECRET_GUARD: SECRET_A };
+    expect(profileSecretsAreDistinct(env)).toBe(false);
+    expect(authenticateBotProfile(request("fwu", SECRET_A), env)).toBeNull();
+    expect(authenticateBotProfile(request("guard", SECRET_A), env)).toBeNull();
+    expect(profileSecretsAreDistinct({ BOT_SYNC_SECRET_FWU: SECRET_A, BOT_SYNC_SECRET_GUARD: SECRET_B })).toBe(true);
   });
 
   it("rejects a legacy shared bearer, unknown profile, missing key and malformed token", () => {
