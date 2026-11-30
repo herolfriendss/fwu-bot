@@ -48,9 +48,11 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
             "BOT_SYNC_SECRET_FWU", "BOT_SYNC_SECRET_GUARD", "BOT_SYNC_SECRET_FDPDLAVOC",
             "BOT_SYNC_SECRET_SUCKME", "BOT_SYNC_SECRET_FISC", "BOT_SYNC_SECRET_INVESTPLUS",
         }.isdisjoint(COMMON_ENV_KEYS))
-        self.assertIn('SYNC_SECRET_ENV="BOT_SYNC_SECRET_${PROFILE^^}"', INSTALLER)
-        self.assertIn('GUILD_ENV="PND_${PROFILE^^}_GUILD_IDS"', INSTALLER)
+        self.assertIn('SYNC_SECRET_ENV="BOT_SYNC_SECRET_${{PROFILE^^}}"', INSTALLER)
+        self.assertIn('GUILD_ENV="PND_${{PROFILE^^}}_GUILD_IDS"', INSTALLER)
         self.assertIn("BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET", INSTALLER)
+        self.assertIn('FWU_WEB_ENV="$FWU_ROOT/.env"', INSTALLER)
+        self.assertIn('[[ -f "$FWU_WEB_ENV" ]]', INSTALLER)
         self.assertIn("WEBHOOK_ENCRYPTION_KEY", COMMON_ENV_KEYS)
 
 
