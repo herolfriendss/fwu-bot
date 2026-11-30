@@ -1,7 +1,7 @@
 # Audit du catalogue slash FWU
 
 - Applications Discord : **6**.
-- Définitions racine : **204** commandes uniques.
+- Définitions racine : **206** commandes uniques.
 - Commandes communes à chaque application : **/aide, /status**.
 - Doublons de définition : **0**.
 - Commandes attribuées à plusieurs bots : **0**.
@@ -11,14 +11,14 @@
 
 | Application | Commandes propres | Communes | Total | Limite |
 |---|---:|---:|---:|---:|
-| Bot principal | 20 | 2 | 22/100 | OK |
+| FWU PRIME | 22 | 2 | 24/100 | OK |
 | GUARD | 25 | 2 | 27/100 | OK |
 | FDPDLAVOC | 38 | 2 | 40/100 | OK |
 | SUCK ME | 82 | 2 | 84/100 | OK |
 | LE FISC | 35 | 2 | 37/100 | OK |
 | Invest + | 2 | 2 | 4/100 | OK |
 
-## Bot principal
+## FWU PRIME
 
 - /tempmute
 - /unmute
@@ -39,6 +39,8 @@
 - /defi
 - /export-config
 - /snipe
+- /aide-publier
+- /aide-perm
 - /ui
 
 ## GUARD
