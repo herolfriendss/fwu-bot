@@ -160,3 +160,11 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - `dependency-audit.yml` a un cron `17 8 * * *` en UTC : il lance uniquement `npm audit` sur le dashboard et le bot. Cela correspond à 09 h 17 en France en heure d'hiver, pas à une mise à jour de FWU. `codeql.yml` lance uniquement l'analyse de sécurité le lundi à 06 h 17 UTC.
 - `fwu-auto-update.sh` exige une autorisation OWNER à nonce unique, refuse les appels directs sans cette autorisation et rejette l'ancien mode `--auto`. `TOUT-INSTALLER.sh` installe le script mais ne programme aucun cron de mise à jour. Le cron proposé dans `fwu-surveillance.mjs` est une surveillance en lecture seule, pas un déploiement.
 - **Blocage OWNER non vérifiable depuis GitHub** : aucun accès VPS n'est disponible ici. L'état réel du crontab, de `/etc/cron*`, des timers systemd et des hooks PM2 reste inconnu ; aucune neutralisation sur le VPS n'est revendiquée. Action OWNER précise : depuis le VPS, inspecter en lecture seule `crontab -l`, `sudo crontab -l`, `systemctl list-timers --all` et rechercher les références à `fwu-auto-update.sh` / `update-1942.sh` dans `/etc/cron*` et `/etc/systemd/system`. Ne rien supprimer avant d'avoir identifié le propriétaire et l'effet de chaque tâche ; masquer tout secret avant de partager une sortie.
+
+
+## 2026-11-30 — Unicité des identités d'applications Discord
+
+- La lecture des commandes personnalisées vérifie maintenant que tous les identifiants d'applications Discord effectivement configurés sont des snowflakes valides et distincts. Si deux profils réutilisent le même identifiant, l'accès custom-command est refusé pour les deux au lieu de laisser une identité de profil ambiguë.
+- Les identifiants absents restent tolérés pour les applications futures qui n'ont pas encore été créées ; aucune application Discord n'est créée ni présumée existante par ce changement.
+- Tests négatifs ajoutés pour un identifiant partagé entre PRIME et GUARD et pour un identifiant configuré malformé ; test positif pour une flotte partiellement configurée.
+- Changement limité à l'authentification des lectures custom-command. Aucun secret, token, réglage distant, serveur Discord, migration, VPS ou branche principale n'a été modifié.
