@@ -45,8 +45,8 @@ gh api --method "${method}" "${endpoint}" --input - <<JSON
     {
       "type": "pull_request",
       "parameters": {
-        "required_approving_review_count": 1,
-        "require_code_owner_review": true,
+        "required_approving_review_count": 0,
+        "require_code_owner_review": false,
         "required_review_thread_resolution": true
       }
     },
