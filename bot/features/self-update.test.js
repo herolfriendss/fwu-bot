@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -102,6 +102,22 @@ test("une autorisation OWNER est courte, à usage unique et liée à la version"
   assert.equal(approval.nonce, nonce);
   assert.equal(approval.expiresAt, 1_000 + m.MANUAL_UPDATE_APPROVAL_TTL_MS);
   assert.equal(approval.version, "v1.4.0");
+});
+
+test("OWNER approval is stored in a private directory and rejects symlink directories", () => {
+  const privateDir = mkdtempSync(join(tmpdir(), "fwu-maj-private-"));
+  const nonce = m.writeManualUpdateApproval({ dir: privateDir, version: null });
+  const directory = lstatSync(privateDir);
+  const approval = lstatSync(join(privateDir, "maj-manual-approval.json"));
+  assert.equal(directory.mode & 0o777, 0o700);
+  assert.equal(approval.mode & 0o777, 0o600);
+  assert.equal(approval.isFile(), true);
+  assert.match(nonce, /^[a-f0-9]{64}$/);
+
+  const linkedDir = join(privateDir, "linked-data");
+  symlinkSync(privateDir, linkedDir);
+  assert.throws(() => m.writeManualUpdateApproval({ dir: linkedDir }), /Répertoire d'autorisation OWNER non fiable/);
+  unlinkSync(linkedDir);
 });
 
 test("l'updater ne reçoit qu'un environnement fixe sans variables héritées exécutables", async () => {
