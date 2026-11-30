@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   authenticateBotProfile,
   botSyncSecretEnv,
+  profileCanAccessApplication,
+  profileApplicationIdEnv,
   profileCanAccessGuild,
   profileGuildAllowlist,
   requireProfile,
@@ -44,6 +46,22 @@ describe("profile-scoped bot sync authentication", () => {
     expect(authenticateBotProfile(request("unknown", SECRET_A), env)).toBeNull();
     expect(authenticateBotProfile(request("guard", SECRET_A), {})).toBeNull();
     expect(authenticateBotProfile(request("guard", "short"), env)).toBeNull();
+  });
+
+  it("binds custom-command reads to the authenticated profile's own Discord application", () => {
+    const env = {
+      DISCORD_CLIENT_ID: "500000000000000001",
+      BOT_APPLICATION_ID_GUARD: "500000000000000002",
+      BOT_APPLICATION_ID_FDPDLAVOC: "500000000000000003",
+    };
+    expect(profileApplicationIdEnv("fwu")).toBe("DISCORD_CLIENT_ID");
+    expect(profileApplicationIdEnv("guard")).toBe("BOT_APPLICATION_ID_GUARD");
+    expect(profileCanAccessApplication("fwu", "500000000000000001", env)).toBe(true);
+    expect(profileCanAccessApplication("guard", "500000000000000002", env)).toBe(true);
+    expect(profileCanAccessApplication("guard", "500000000000000001", env)).toBe(false);
+    expect(profileCanAccessApplication("fdpdlavoc", "500000000000000002", env)).toBe(false);
+    expect(profileCanAccessApplication("fisc", "500000000000000004", env)).toBe(false);
+    expect(profileCanAccessApplication("guard", "invalid", env)).toBe(false);
   });
 
   it("fails closed when a profile has no valid guild allowlist", () => {

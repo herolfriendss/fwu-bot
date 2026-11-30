@@ -12,6 +12,15 @@ const PROFILE_SECRET_ENV: Record<BotProfileId, string> = {
   investplus: "BOT_SYNC_SECRET_INVESTPLUS",
 };
 
+const PROFILE_APPLICATION_ENV: Record<BotProfileId, string> = {
+  fwu: "DISCORD_CLIENT_ID",
+  guard: "BOT_APPLICATION_ID_GUARD",
+  fdpdlavoc: "BOT_APPLICATION_ID_FDPDLAVOC",
+  suckme: "BOT_APPLICATION_ID_SUCKME",
+  fisc: "BOT_APPLICATION_ID_FISC",
+  investplus: "BOT_APPLICATION_ID_INVESTPLUS",
+};
+
 const PROFILE_GUILD_ENV: Partial<Record<BotProfileId, string>> = {
   guard: "PND_GUARD_GUILD_IDS",
   fdpdlavoc: "PND_FDPDLAVOC_GUILD_IDS",
@@ -53,6 +62,18 @@ export function profileGuildAllowlist(profile: BotProfileId, env: Env = process.
     : (specific ? env[specific] ?? "" : "");
   const ids = [...new Set(String(raw).split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean))];
   return ids.length && ids.every((id) => SNOWFLAKE.test(id)) ? ids : [];
+}
+
+/** Returns the configured application ID environment variable for a bot profile. */
+export function profileApplicationIdEnv(profile: BotProfileId): string {
+  return PROFILE_APPLICATION_ENV[profile];
+}
+
+/** A bot credential may only read custom commands belonging to its own Discord application. */
+export function profileCanAccessApplication(profile: BotProfileId, applicationId: unknown, env: Env = process.env): boolean {
+  const requested = typeof applicationId === "string" ? applicationId.trim() : "";
+  const configured = String(env[PROFILE_APPLICATION_ENV[profile]] ?? "").trim();
+  return SNOWFLAKE.test(requested) && SNOWFLAKE.test(configured) && requested === configured;
 }
 
 export function profileCanAccessGuild(profile: BotProfileId, guildId: unknown, env: Env = process.env): boolean {

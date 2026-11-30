@@ -5,7 +5,7 @@ import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
 import { canClearAiMemory, canConfigureGuildModuleSettings, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
-import { authenticateBotProfile, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
+import { authenticateBotProfile, profileCanAccessApplication, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -268,6 +268,9 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           const permissions = String(body.permissions ?? "0");
           if (!isDiscordSnowflake(applicationId) || !/^[a-z0-9_-]{1,32}$/.test(name)) {
             return json({ error: "invalid command" }, 400);
+          }
+          if (!profileCanAccessApplication(profile, applicationId)) {
+            return json({ error: "application_forbidden_for_profile" }, 403);
           }
           const { findCustomCommandByName } = await import("@/lib/custom-commands.server");
           const saved = await findCustomCommandByName(applicationId, name);
