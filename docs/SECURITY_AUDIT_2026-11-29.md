@@ -121,3 +121,9 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - `SHARED_DATABASE_URL` a été retirée de l'allowlist commune du packager. En mode transitoire (`FWU_REQUIRE_PROFILE_DATABASE_URLS=0`), l'installateur injecte l'ancienne URL commune uniquement dans le bot installé si aucune URL dédiée n'est configurée.
 - En mode strict (`FWU_REQUIRE_PROFILE_DATABASE_URLS=1`, défini dans `bot/.env`), l'installateur refuse d'installer un profil spécialisé sans son `SHARED_DATABASE_URL_<PROFILE>` et le runtime n'utilise jamais le fallback commun.
 - **Limite bloquante inchangée** : cette tranche prépare la séparation des credentials mais ne crée aucun rôle PostgreSQL et n'accorde aucun privilège SQL minimal. Le mode strict reste à `0` par défaut pour ne pas casser les cinq bots existants. Aucun secret réel, rôle SQL, grant, fichier VPS ou base distante n'a été modifié. Avant de passer à `1`, l'OWNER doit créer les rôles par profil, définir leurs grants exacts sur les tables réellement utilisées, configurer les cinq URLs dédiées dans le `.env` web central, puis valider chaque bot en staging. Le compte commun ne doit être révoqué qu'après validation complète.
+
+
+## 2026-11-30 — Correctif du bundle complet : ne plus écraser les credentials par profil
+
+- Constat : le script `scripts/installation/TOUT-INSTALLER.sh` exécutait, après chaque installateur spécialisé, `sync_specialized_bot_env`. Cette fonction recopiait `BOT_SYNC_SECRET` et `SHARED_DATABASE_URL` depuis le `.env` de PRIME dans le `.env` spécialisé. Elle pouvait donc écraser le bearer bot-sync propre à GUARD/FDPDLAVOC/SUCK ME/LE FISC/INVEST PLUS et réintroduire le credential PostgreSQL historique dans leurs environnements. Le même script exigeait également la présence de `SHARED_DATABASE_URL` avant l'installation des bots spécialisés, même si chaque URL dédiée était configurée.
+NaNNaNNaNNaNNaN
