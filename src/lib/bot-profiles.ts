@@ -116,6 +116,15 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
 
 export const BOT_PROFILE_IDS = Object.keys(BOT_PROFILES) as BotProfileId[];
 
+/** Applications that are actually provisioned and may appear in runtime controls. */
+export const ACTIVE_BOT_PROFILE_IDS = ["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus"] as const satisfies readonly BotProfileId[];
+export type ActiveBotProfileId = (typeof ACTIVE_BOT_PROFILE_IDS)[number];
+
+const ACTIVE_BOT_PROFILE_ID_SET = new Set<string>(ACTIVE_BOT_PROFILE_IDS);
+export function isActiveBotProfileId(value: unknown): value is ActiveBotProfileId {
+  return typeof value === "string" && ACTIVE_BOT_PROFILE_ID_SET.has(value);
+}
+
 /** Registered on every application: each bot answers for itself. */
 export const SHARED_SLASH_COMMANDS: readonly string[] = ["aide", "status"];
 

@@ -1,6 +1,6 @@
 // Redémarrage individuel des bots depuis la console du site : règles pures, partagées par le serveur,
 // le bot et les tests. Plain, erasable TypeScript only (le bot Oracle importe ce fichier directement).
-import { BOT_PROFILE_IDS, isBotProfileId, type BotProfileId } from "./bot-profiles";
+import { isActiveBotProfileId, type ActiveBotProfileId, type BotProfileId } from "./bot-profiles";
 
 export const RESTART_ACTION = "restart" as const;
 /** Un ordre jamais livré (bot hors ligne) expire au bout de 2 minutes : il ne doit pas partir au hasard plus tard. */
@@ -58,14 +58,14 @@ export function restartCooldownLeftMs(lastRequestedAt: string | null, now = Date
 }
 
 /** Seul le bot lui-même peut être visé, et seul « restart » existe. Aucun texte libre n'est jamais exécuté. */
-export function parseRestartRequest(input: unknown): { bot: BotProfileId } | null {
+export function parseRestartRequest(input: unknown): { bot: ActiveBotProfileId } | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const record = input as Record<string, unknown>;
   const keys = Object.keys(record);
   if (keys.length !== 1 || keys[0] !== "bot") return null;
-  return isBotProfileId(record["bot"]) ? { bot: record["bot"] } : null;
+  return isActiveBotProfileId(record["bot"]) ? { bot: record["bot"] } : null;
 }
 
-export function isRestartableProfile(value: unknown): value is BotProfileId {
-  return isBotProfileId(value) && BOT_PROFILE_IDS.includes(value);
+export function isRestartableProfile(value: unknown): value is ActiveBotProfileId {
+  return isActiveBotProfileId(value);
 }

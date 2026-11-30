@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildConsoleState, eventCategory, eventSeverity, type RuntimeRow } from "@/lib/console-state";
-import { BOT_PROFILE_IDS, SLASH_COMMAND_OWNERS } from "@/lib/bot-profiles";
+import { ACTIVE_BOT_PROFILE_IDS, SLASH_COMMAND_OWNERS } from "@/lib/bot-profiles";
 import { EVENT_LABELS, runtimeEventCodes } from "@/lib/bot-status";
 import type { BotCommand } from "@/lib/bot-control";
 
@@ -14,7 +14,7 @@ const row = (id: string, over: Partial<RuntimeRow> = {}): RuntimeRow => ({
 describe("état de la console", () => {
   it("montre les six bots même sans aucun rapport, sans inventer d'état", () => {
     const state = buildConsoleState({ rows: [], activity: [], commands: [], now });
-    expect(state.bots.map((b) => b.id)).toEqual([...BOT_PROFILE_IDS]);
+    expect(state.bots.map((b) => b.id)).toEqual([...ACTIVE_BOT_PROFILE_IDS]);
     expect(state.bots.every((b) => b.state === "unknown" && !b.reachable && b.uptimeSeconds === null)).toBe(true);
   });
 

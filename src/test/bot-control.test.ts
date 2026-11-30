@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   COMMAND_MAX_AGE_AT_BOT_MS, COMMAND_TTL_MS, RESTART_COOLDOWN_MS, RESTART_STALLED_MS,
-  parseRestartRequest, restartCooldownLeftMs, restartPhase, type BotCommand,
+  isRestartableProfile, parseRestartRequest, restartCooldownLeftMs, restartPhase, type BotCommand,
 } from "@/lib/bot-control";
 import { COMMAND_MAX_AGE_MS } from "../../bot/remote-control.js";
 
@@ -23,6 +23,14 @@ describe("redémarrage depuis la console", () => {
     for (const bad of [{ bot: "core" }, { bot: "" }, { bot: 3 }, {}, { bot: "guard", cmd: "rm -rf /" }, { bot: "__proto__" }, { bot: "toString" }, null, [], "guard"]) {
       expect(parseRestartRequest(bad)).toBeNull();
     }
+  });
+
+  it("ne permet pas de redémarrer une application Discord encore planifiée", () => {
+    expect(parseRestartRequest({ bot: "social" })).toBeNull();
+    expect(parseRestartRequest({ bot: "event" })).toBeNull();
+    expect(isRestartableProfile("social")).toBe(false);
+    expect(isRestartableProfile("authority")).toBe(false);
+    expect(isRestartableProfile("guard")).toBe(true);
   });
 
   it("suit l'ordre de l'attente jusqu'au redémarrage", () => {
