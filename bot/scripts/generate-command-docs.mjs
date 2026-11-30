@@ -1,5 +1,5 @@
 // Centre d'aide 4.1 — documentation des commandes générée depuis leurs vraies définitions
-// (src/lib/slash-commands.ts + src/lib/bot-profiles.ts). Jamais écrite à la main : une commande
+// (src/lib/slash-commands.ts + src/lib/bot-profiles.ts). PR branch automation refreshes it after catalogue changes. Jamais écrite à la main : une commande
 // ajoutée, renommée ou retirée met la page à jour, et la CI vérifie qu'elle est à jour.
 //
 //   node --experimental-strip-types bot/scripts/generate-command-docs.mjs          → écrit docs/COMMANDES.md
