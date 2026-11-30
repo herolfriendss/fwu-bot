@@ -116,7 +116,7 @@ export async function buildInstallationReport(guild, {
     const label = BOT_PROFILES[profile]?.label ?? profile;
     const optional = Boolean(BOT_PROFILES[profile]?.optional);
     const planned = Boolean(BOT_PROFILES[profile]?.planned);
-    const member = ids[profile] ? await guild.members.fetch(ids[profile]).catch(() => null) : null;
+    const member = !planned && ids[profile] ? await guild.members.fetch(ids[profile]).catch(() => null) : null;
     if (!member) { bots.push({ profile, label, optional, planned, present: false, missing: [], placement: [] }); continue; }
     const perms = member.permissions;
     const admin = perms?.has?.(P.Administrator);
