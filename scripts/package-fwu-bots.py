@@ -109,7 +109,7 @@ TOKEN_VALUE_OWN="$(grep -E "^${{TOKEN_ENV}}=" "$ENV_FILE" | tail -n 1 | cut -d= 
 own="PND_BOT_PROFILE=$PROFILE"$'\n'"${{TOKEN_ENV}}=$TOKEN_VALUE_OWN"$'\n'"BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET"$'\n'"$GUILD_ENV=$PROFILE_GUILDS"
 # Only SUCK ME owns /webhook. Keep the encryption key out of every other bot package.
 if [[ "$PROFILE" == "suckme" ]]; then
-  WEBHOOK_KEY="$(grep -E '^WEBHOOK_ENCRYPTION_KEY=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d ':space:' || true)"
+  WEBHOOK_KEY="$(grep -E '^WEBHOOK_ENCRYPTION_KEY=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
   [[ "$WEBHOOK_KEY" =~ ^[a-fA-F0-9]{{64}}$ ]] || fail "Clé webhook centrale absente ou invalide pour SUCK ME."
   own+=$'\n'"WEBHOOK_ENCRYPTION_KEY=$WEBHOOK_KEY"
   unset WEBHOOK_KEY
