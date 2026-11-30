@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 
-import { closeSharedDb, initSharedDb, resolveSharedDatabaseConfig, sharedDbAvailable, sharedDbErrorLabel, sharedDbStatus, sharedQuery } from "./db.js";
+import { closeSharedDb, initSharedDb, resolveSharedDatabaseConfig, sharedDbAvailable, sharedDbErrorLabel, sharedDbStatus, sharedDbTlsMode, sharedQuery } from "./db.js";
 import { runSharedMigrations } from "./migrate.js";
 import { effectiveQuotaLimit, quotaStatusForUser, formatQuotaStatus, consumeQuota, formatDurationFr, formatQuotaRefusal, refundQuota, setQuota, resetQuota, addExemption, removeExemption, addWhitelistedBot, removeWhitelistedBot, listQuotas } from "./quotas.js";
 import { resolveTier, setRoleTier, loadRoleTiers, canUseModeration } from "./tiers.js";
@@ -69,6 +69,33 @@ test("la connexion PostgreSQL préfère le credential propre au profil et refuse
   const unknown = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "authority" });
   assert.equal(unknown.connectionString, "");
   assert.equal(unknown.credentialScope, "invalid-profile");
+});
+
+test("le diagnostic TLS distingue le certificat vérifié, le mode non vérifié et les valeurs invalides sans exposer l'URL", () => {
+  assert.equal(sharedDbTlsMode({ SHARED_DATABASE_SSL: "require" }), "verified");
+  assert.equal(sharedDbTlsMode({ SHARED_DATABASE_SSL: "no-verify" }), "verification-disabled");
+  assert.equal(sharedDbTlsMode({ SHARED_DATABASE_SSL: "requrie" }), "invalid");
+  assert.equal(sharedDbTlsMode({}), "connection-string-or-default");
+
+  const secretUrl = "postgres://tls_user:never-print-this-password@db.example/fwu";
+  const insecure = sharedDbStatus({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: secretUrl,
+    SHARED_DATABASE_SSL: "no-verify",
+  });
+  assert.equal(insecure.tlsMode, "verification-disabled");
+  const insecureLine = formatSharedDbLine({ ...insecure, available: true });
+  assert.match(insecureLine, /sans vérification du certificat/);
+  assert.doesNotMatch(insecureLine, /never-print-this-password|postgres:\/\//);
+
+  const invalid = sharedDbStatus({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: secretUrl,
+    SHARED_DATABASE_SSL: "requrie",
+  });
+  assert.equal(invalid.tlsMode, "invalid");
+  assert.match(formatSharedDbLine({ ...invalid, available: true }), /valeur non reconnue/);
+  assert.doesNotMatch(JSON.stringify(invalid), /never-print-this-password|postgres:\/\//);
 });
 
 test("les erreurs PostgreSQL ne conservent jamais les messages de connexion", () => {

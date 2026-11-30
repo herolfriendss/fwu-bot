@@ -20,6 +20,17 @@ Le statut ne retourne jamais l'URL, le nom d'utilisateur ni le mot de passe. Le 
 formatSharedDbLine() affiche un avertissement orange lorsqu'un profil spécialisé
 utilise encore SHARED_DATABASE_URL et indique la variable dédiée à configurer.
 
+## Diagnostic TLS PostgreSQL
+
+Le statut non secret expose aussi `tlsMode` :
+
+- `verified` : `SHARED_DATABASE_SSL=require`, avec vérification du certificat activée par le client ;
+- `verification-disabled` : `SHARED_DATABASE_SSL=no-verify`, mode à éviter en production ; le diagnostic affiche un avertissement orange ;
+- `invalid` : valeur non reconnue, à corriger explicitement ;
+- `connection-string-or-default` : aucune surcharge par variable d'environnement. Ce statut ne prouve ni l'absence ni la présence de TLS : vérifier les paramètres de l'URL et du pilote sans jamais afficher l'URL complète.
+
+Le mode `no-verify` n'est pas une solution durable à un certificat mal configuré. Après validation de la chaîne de confiance, utiliser `require`. Les tests couvrent les quatre états et vérifient que les diagnostics ne divulguent aucune partie de l'URL.
+
 ## État de transition
 
 | Profil | Variable dédiée attendue |

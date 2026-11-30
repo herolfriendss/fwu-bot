@@ -43,15 +43,23 @@ export function formatSharedDbLine(status = sharedDbStatus(), since = downSince)
     : status.credentialScope === "legacy-primary"
       ? `PRIME utilise encore le fallback historique. Préparer ${status.recommendedEnv} avant de retirer SHARED_DATABASE_URL.`
       : "";
+  const tlsWarning = status.tlsMode === "verification-disabled"
+    ? "TLS PostgreSQL est configuré sans vérification du certificat (SHARED_DATABASE_SSL=no-verify). Remplacer ce mode par require après validation du certificat."
+    : status.tlsMode === "invalid"
+      ? "SHARED_DATABASE_SSL contient une valeur non reconnue ; vérifier la configuration et définir require pour demander un certificat vérifié."
+      : "";
+  const warnings = [credentialWarning, tlsWarning].filter(Boolean).join(" ");
 
   if (status.available) {
-    if (status.credentialScope === "legacy-shared") return `🟠 Base centrale : joignable, mais isolation PostgreSQL incomplète. ${credentialWarning}`;
+    if (status.credentialScope === "legacy-shared") return `🟠 Base centrale : joignable, mais isolation PostgreSQL incomplète. ${warnings}`;
+    if (tlsWarning) return `🟠 Base centrale : joignable, mais configuration TLS à vérifier. ${warnings}`;
     if (status.credentialScope === "legacy-primary") return `🟡 Base centrale : joignable. ${credentialWarning}`;
     if (status.credentialScope === "profile") return "🟢 Base centrale : joignable avec credential propre au profil.";
     return "🟢 Base centrale : joignable.";
   }
-  const migrationNote = credentialWarning ? "\n🟠 " + credentialWarning : "";
+  const migrationNote = warnings ? "\\n🟠 " + warnings : "";
   return `🔴 Base centrale : **injoignable**${since ? ` depuis <t:${Math.floor(since / 1000)}:R>` : ""} — ${BLOCKED}.${migrationNote}`;
+
 }
 
 /**

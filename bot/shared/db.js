@@ -51,6 +51,18 @@ export function sharedDbErrorLabel(error) {
   return /^[A-Z0-9_]{1,32}$/.test(code) ? code : "SHARED_DB_ERROR";
 }
 
+/**
+ * Describe the configured TLS policy without exposing connection-string data.
+ * An empty value is inconclusive: connection-string options may still enable TLS.
+ */
+export function sharedDbTlsMode(env = process.env) {
+  const mode = String(env.SHARED_DATABASE_SSL ?? "").trim().toLowerCase();
+  if (!mode) return "connection-string-or-default";
+  if (mode === "require") return "verified";
+  if (mode === "no-verify") return "verification-disabled";
+  return "invalid";
+}
+
 function setAvailable(value, error = null) {
   const changed = available !== value;
   available = value;
@@ -135,6 +147,7 @@ export function sharedDbStatus(env = process.env) {
     credentialEnv: resolved.envName,
     recommendedEnv: "SHARED_DATABASE_URL_" + String(resolved.profile).toUpperCase(),
     strictProfileUrlsRequired: String(env.FWU_REQUIRE_PROFILE_DATABASE_URLS ?? "").trim() === "1",
+    tlsMode: sharedDbTlsMode(env),
   };
 }
 
