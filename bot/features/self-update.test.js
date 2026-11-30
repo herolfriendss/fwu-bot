@@ -76,16 +76,17 @@ test("/maj lancer version : seule une version numérotée est transmise au scrip
 test("V2: automatic update runs once a night at the chosen Paris hour, never while an update runs, and can be turned off", async () => {
   const { autoUpdateDue } = await import("./self-update.js");
   const at8 = new Date("2026-11-27T07:10:00Z"); // 8 h 10 à Paris (UTC+1)
-  assert.equal(autoUpdateDue({ now: at8, env: {} }), "2026-11-27");
-  assert.equal(autoUpdateDue({ now: at8, env: {}, lastRunDay: "2026-11-27" }), false, "une fois par jour dans le même processus");
+  assert.equal(autoUpdateDue({ now: at8, env: {} }), false, "désactivé par défaut, même à 8 h");
+  assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE: "on" } }), "2026-11-27");
+  assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE: "on" }, lastRunDay: "2026-11-27" }), false, "une fois par jour dans le même processus");
   const at11 = new Date("2026-11-27T10:00:00Z");
-  assert.equal(autoUpdateDue({ now: at11, env: {}, status: { state: "done", at: Math.floor(new Date("2026-11-26T07:10:00Z").getTime() / 1000) } }), "2026-11-27", "rattrape l’heure si le bot redémarre après 8 h");
-  assert.equal(autoUpdateDue({ now: at11, env: {}, status: { state: "done", at: Math.floor(at8.getTime() / 1000) } }), false, "ne relance pas après redémarrage si une mise à jour a déjà réussi aujourd’hui");
+  assert.equal(autoUpdateDue({ now: at11, env: { FWU_AUTO_UPDATE: "on" }, status: { state: "done", at: Math.floor(new Date("2026-11-26T07:10:00Z").getTime() / 1000) } }), "2026-11-27", "rattrape l’heure si le bot redémarre après 8 h");
+  assert.equal(autoUpdateDue({ now: at11, env: { FWU_AUTO_UPDATE: "on" }, status: { state: "done", at: Math.floor(at8.getTime() / 1000) } }), false, "ne relance pas après redémarrage si une mise à jour a déjà réussi aujourd’hui");
   assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE: "off" } }), false);
-  assert.equal(autoUpdateDue({ now: at8, env: {}, status: { state: "running", at: Math.floor(at8.getTime() / 1000) } }), false);
+  assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE: "on" }, status: { state: "running", at: Math.floor(at8.getTime() / 1000) } }), false);
   assert.equal(autoUpdateDue({ now: new Date("2026-11-27T21:30:00Z"), env: { FWU_AUTO_UPDATE_HOUR: "22" } }), "2026-11-27");
   assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE_HOUR: "invalid" } }), "2026-11-27", "une valeur invalide garde le défaut de 8 h");
-  assert.equal(autoUpdateDue({ now: at8, env: {}, status: { state: "done", at: "invalid" } }), "2026-11-27", "un statut mal formé ne bloque pas le planificateur");
+  assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE: "on" }, status: { state: "done", at: "invalid" } }), "2026-11-27", "un statut mal formé ne bloque pas le planificateur");
 });
 
 test("auto update: strict hour, DST-safe Paris time, bounded catch-up window", async () => {
@@ -95,24 +96,24 @@ test("auto update: strict hour, DST-safe Paris time, bounded catch-up window", a
   assert.equal(parseAutoUpdateHour(" 3 "), 3);
   assert.equal(parseAutoUpdateHour("0"), 0);
   // Summer time (UTC+2): 06:10 UTC is 08:10 in Paris; 05:59 UTC is still 07:59.
-  assert.equal(autoUpdateDue({ now: new Date("2026-07-14T06:10:00Z"), env: {} }), "2026-07-14");
-  assert.equal(autoUpdateDue({ now: new Date("2026-07-14T05:59:00Z"), env: {} }), false);
+  assert.equal(autoUpdateDue({ now: new Date("2026-07-14T06:10:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), "2026-07-14");
+  assert.equal(autoUpdateDue({ now: new Date("2026-07-14T05:59:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), false);
   // DST switch days (29 March / 25 October 2026) still trigger exactly at 08:xx local time.
-  assert.equal(autoUpdateDue({ now: new Date("2026-03-29T06:05:00Z"), env: {} }), "2026-03-29");
-  assert.equal(autoUpdateDue({ now: new Date("2026-10-25T07:05:00Z"), env: {} }), "2026-10-25");
-  assert.equal(autoUpdateDue({ now: new Date("2026-10-25T06:05:00Z"), env: {} }), false, "07:05 heure d'hiver");
+  assert.equal(autoUpdateDue({ now: new Date("2026-03-29T06:05:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), "2026-03-29");
+  assert.equal(autoUpdateDue({ now: new Date("2026-10-25T07:05:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), "2026-10-25");
+  assert.equal(autoUpdateDue({ now: new Date("2026-10-25T06:05:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), false, "07:05 heure d'hiver");
   // Bot restarted before 08:00: nothing yet. Restarted late in the evening: no general restart.
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T06:50:00Z"), env: {} }), false);
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T10:50:00Z"), env: {} }), "2026-11-27", "rattrapage jusqu'à 11 h 59");
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T11:00:00Z"), env: {} }), false, "plus de rattrapage à midi");
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T19:00:00Z"), env: {} }), false);
+  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T06:50:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), false);
+  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T10:50:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), "2026-11-27", "rattrapage jusqu'à 11 h 59");
+  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T11:00:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), false, "plus de rattrapage à midi");
+  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T19:00:00Z"), env: { FWU_AUTO_UPDATE: "on" } }), false);
   assert.equal(autoUpdateDue({ now: new Date("2026-11-27T07:10:00Z"), env: { FWU_AUTO_UPDATE: " OFF " } }), false);
   // A failed update today is not retried in a loop.
   const at = Math.floor(new Date("2026-11-27T07:20:00Z").getTime() / 1000);
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T08:00:00Z"), env: {}, status: { state: "failed", at } }), false);
+  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T08:00:00Z"), env: { FWU_AUTO_UPDATE: "on" }, status: { state: "failed", at } }), false);
   // A stale "running" status (crashed script) no longer blocks.
   const old = Math.floor(new Date("2026-11-27T05:00:00Z").getTime() / 1000);
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T07:10:00Z"), env: {}, status: { state: "running", at: old } }), "2026-11-27");
+  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T07:10:00Z"), env: { FWU_AUTO_UPDATE: "on" }, status: { state: "running", at: old } }), "2026-11-27");
 });
 
 test("auto update: one check per day survives restarts and never needs the script to exist twice", async () => {
@@ -123,13 +124,13 @@ test("auto update: one check per day survives restarts and never needs the scrip
   const events = [];
   // 11 h 50 à Paris : le contrôle immédiat au démarrage évite de manquer la fin de la fenêtre à midi.
   const now = () => new Date("2026-11-27T10:50:00Z");
-  const first = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: {}, dir: dataDir, now, scriptExists: () => true, intervalMs: 3_600_000 });
+  const first = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: { FWU_AUTO_UPDATE: "on" }, dir: dataDir, now, scriptExists: () => true, intervalMs: 3_600_000 });
   assert.equal(spawned.length, 1, "contrôle immédiat au démarrage dans la fenêtre de rattrapage");
   assert.equal(first.tick(), false, "pas deux fois dans le même processus");
   first.stop();
   assert.equal(readAutoUpdateDay(dataDir), "2026-11-27");
   // Simulated restart of SUCK ME (the update restarts it) the same morning.
-  const second = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: {}, dir: dataDir, now, scriptExists: () => true, intervalMs: 3_600_000 });
+  const second = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: { FWU_AUTO_UPDATE: "on" }, dir: dataDir, now, scriptExists: () => true, intervalMs: 3_600_000 });
   assert.equal(second.tick(), false, "pas de nouveau contrôle après redémarrage");
   second.stop();
   assert.equal(spawned.length, 1);
@@ -138,7 +139,7 @@ test("auto update: one check per day survives restarts and never needs the scrip
   // Corrupted day file is ignored, missing script is reported once and not retried all day.
   writeFileSync(join(dataDir, "auto-update-jour"), "garbage");
   assert.equal(readAutoUpdateDay(dataDir), null);
-  const third = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: {}, dir: dataDir, now, scriptExists: () => false, intervalMs: 3_600_000 });
+  const third = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: { FWU_AUTO_UPDATE: "on" }, dir: dataDir, now, scriptExists: () => false, intervalMs: 3_600_000 });
   assert.equal(third.tick(), false);
   assert.equal(third.tick(), false);
   third.stop();
@@ -164,7 +165,7 @@ test("auto update refuses to launch when the daily marker cannot be persisted", 
   const updater = startAutoUpdate({
     spawnFn: (...args) => { spawned.push(args); return { unref() {} }; },
     record: (event) => events.push(event),
-    env: {},
+    env: { FWU_AUTO_UPDATE: "on" },
     dir: missingDir,
     now: () => new Date("2026-11-27T07:10:00Z"),
     scriptExists: () => true,
