@@ -21,6 +21,7 @@ const profilesModule = await import((existsSync(sharedProfiles) ? sharedProfiles
 export const {
   BOT_PROFILES,
   BOT_PROFILE_IDS,
+  ACTIVE_BOT_PROFILE_IDS,
   DEFAULT_PREFIXES,
   PREFIX_COMMAND_OWNERS,
   BRIDGED_PREFIX_COMMANDS,
@@ -59,16 +60,22 @@ export function botsConfigPath(env = process.env) {
  * data folder (PND_DATA_DIR/bots.json). Missing file: defaults (bots.example.json).
  * Invalid file: the bot refuses to start.
  */
+function activePrefixMap(validated) {
+  return Object.fromEntries(ACTIVE_BOT_PROFILE_IDS.map((id) => [id, validated[id]]));
+}
+
 export function loadBotPrefixes(env = process.env) {
   const path = botsConfigPath(env);
-  if (!existsSync(path)) return validatePrefixes(DEFAULT_PREFIXES);
+  if (!existsSync(path)) return activePrefixMap(validatePrefixes(DEFAULT_PREFIXES));
   let parsed;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch {
-    throw new Error(`${path} n'est pas un JSON valide.`);
+    throw new Error(path + " n'est pas un JSON valide.");
   }
-  return validatePrefixes(parsed?.prefixes ?? {});
+  // Validate all reserved prefixes for future collisions, but expose only profiles
+  // that have an implemented runtime and can be started today.
+  return activePrefixMap(validatePrefixes(parsed?.prefixes ?? {}));
 }
 
 export const LEASE_TTL_MS = 60_000;

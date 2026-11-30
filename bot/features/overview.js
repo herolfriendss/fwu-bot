@@ -9,7 +9,7 @@ import { applyBanner } from "../banners.js";
 import { trustFor, activeSanctions } from "../trust.js";
 // Via bot-runtime.js, which finds bot-profiles.ts both in the repository
 // (src/lib) and in a packaged bot folder (copied next to bot-runtime.js).
-import { BOT_PROFILES, BOT_PROFILE_IDS } from "../bot-runtime.js";
+import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS } from "../bot-runtime.js";
 
 const DAY = 86_400_000;
 const PRESENCE_GRACE_MS = 3 * 60_000;
@@ -168,7 +168,7 @@ export function botPresence(now = Date.now()) {
     ? new Map(db.prepare("SELECT domain, holder, expires_at FROM bot_domain_leases").all()
       .map((row) => [row.domain, { holder: row.holder, expiresAt: Number(row.expires_at) }]))
     : new Map();
-  return BOT_PROFILE_IDS.map((id) => {
+  return ACTIVE_BOT_PROFILE_IDS.map((id) => {
     const lease = held.get(id);
     return {
       id,

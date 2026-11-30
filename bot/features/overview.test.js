@@ -99,6 +99,9 @@ test("the panel names every bot and warns about the ones that are down", () => {
   const json = JSON.stringify(view.embeds[0].toJSON());
   for (const label of ["FWU PRIME", "GUARD", "FDPDLAVOC", "SUCK ME", "LE FISC"]) assert.ok(json.includes(label), label);
   assert.match(json, /Hors ligne/);
+  for (const reserved of ["SOCIAL", "EVENT", "DISPATCH", "ARCADE", "AUTHORITY"]) {
+    assert.equal(json.includes(reserved), false, reserved + " est réservé et ne doit pas apparaître comme bot installé");
+  }
   assert.match(json, /FWU PRIME/);
   assert.equal(view.components.length, 1);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { DEFAULT_PREFIXES, PREFIX_COMMAND_OWNERS, botsConfigPath, loadBotPrefixes, parsePrefixedMessage, validatePrefixes } from "./bot-runtime.js";
+import { ACTIVE_BOT_PROFILE_IDS, DEFAULT_PREFIXES, PREFIX_COMMAND_OWNERS, botsConfigPath, loadBotPrefixes, parsePrefixedMessage, validatePrefixes } from "./bot-runtime.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,8 +32,9 @@ test("every prefix command has a slash equivalent, except the documented prefix-
 test("each bot reads its own one-letter prefix and commands answer only on their owning bot", () => {
   const prefixes = loadBotPrefixes({});
   const example = JSON.parse(readFileSync(new URL("./config/bots.example.json", import.meta.url), "utf8"));
-  assert.deepEqual(validatePrefixes(example.prefixes), prefixes, "le fichier d'exemple livré est valide et identique aux défauts");
-  assert.deepEqual(prefixes, { fwu: "p", guard: "g", fdpdlavoc: "v", suckme: "s", fisc: "f", investplus: "i" });
+  const validatedExample = validatePrefixes(example.prefixes);
+  assert.deepEqual(validatedExample, DEFAULT_PREFIXES, "le fichier d'exemple valide aussi les préfixes réservés");
+  assert.deepEqual(prefixes, Object.fromEntries(ACTIVE_BOT_PROFILE_IDS.map((id) => [id, DEFAULT_PREFIXES[id]])));
   assert.equal(parsePrefixedMessage("iabo", prefixes).owner, "investplus");
   assert.equal(parsePrefixedMessage("i100 pour moi", prefixes), null, "un montant ne forme pas une commande");
   assert.deepEqual(parsePrefixedMessage("gban 123456789012345678 spam", prefixes), { owner: "guard", prefix: "g", word: "ban", canonical: "=ban 123456789012345678 spam" });
@@ -46,6 +47,7 @@ test("each bot reads its own one-letter prefix and commands answer only on their
   assert.equal(parsePrefixedMessage("gplay", prefixes), null);
   assert.equal(parsePrefixedMessage("f-_-", prefixes), null, "un smiley ne forme pas une commande");
   assert.equal(parsePrefixedMessage("v salut", prefixes), null);
+  assert.equal(parsePrefixedMessage("caide", prefixes), null, "préfixe réservé SOCIAL inactif");
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fwu: "!" }), /une seule lettre minuscule/);
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fisc: "g" }), /conflit/);
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fisc: "ff" }), /une seule lettre minuscule/);
