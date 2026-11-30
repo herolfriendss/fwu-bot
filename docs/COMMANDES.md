@@ -8,7 +8,7 @@ Commandes communes à tous les bots : `/aide`, `/status`.
 
 ## FWU PRIME (préfixe `p`)
 
-Centre général, commandes OWNER, supervision et outils staff — slash en priorité
+Centre général, OWNER, SYS+, permissions, supervision et outils staff — slash en priorité
 
 24 commandes.
 
@@ -804,7 +804,7 @@ Catégorie : Musique & radio · Utilisation : `/volume niveau`
 
 ## SUCK ME (préfixe `s`)
 
-SYS+, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
+Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
 80 commandes.
 
