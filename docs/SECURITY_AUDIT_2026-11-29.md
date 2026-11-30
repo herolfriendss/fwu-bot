@@ -68,3 +68,11 @@ Les contrôles de code cités ci-dessus sont des garde-fous ajoutés ou vérifi�
 6. **Recette multi-bot** : vérifier les appels réels de chaque profil sur un staging, y compris le bot principal de remplacement, avant la production.
 
 Les modifications de ce paragraphe décrivent uniquement la branche de la PR. Elles ne prouvent pas que les secrets, les fichiers `.env`, Supabase ou les processus actuellement déployés sont déjà migrés.
+
+## 2026-11-30 — Isolation de l'environnement du programmeur de mise à jour
+
+- CodeQL avait signalé un flux d'environnement non maîtrisé vers le processus Bash lancé par `bot/features/self-update.js`. Le bot transmettait auparavant une copie de son environnement après suppression de quelques variables ; cette stratégie laissait encore passer des variables d'interpréteur/chargeur telles que `BASH_ENV`, `ENV`, `LD_PRELOAD`, `NODE_OPTIONS` ou des substitutions de `PATH`.
+- `launchUpdate` appelle maintenant `/usr/bin/bash` par chemin absolu et ne transmet qu'un environnement fixe (`HOME`, `PATH` système et `GIT_TERMINAL_PROMPT=0`) plus le nonce aléatoire OWNER à usage unique. Les chemins de l'installation Oracle sont fixes ; aucun token, profil, secret web ou variable arbitraire du processus bot n'est hérité.
+- Les tests JavaScript injectent explicitement des valeurs hostiles (`BASH_ENV`, `ENV`, `LD_PRELOAD`, `NODE_OPTIONS`, `GIT_SSH_COMMAND`, faux `PATH`, tokens et identifiants de profil) et vérifient qu'aucune n'est transmise. Le test Python de packaging vérifie également le shell absolu et l'allowlist minimale.
+- Le scan CodeQL du commit `0478bf96204ea1c63e4a8a7b924f9137e0a2b6cf` s'est terminé avec succès le 30/11/2026. Cela confirme l'analyse, mais les alertes de sécurité doivent encore être vérifiées dans GitHub après propagation du résultat.
+- Le contrôle qualité complet de ce commit était encore en attente au moment de cette note ; aucun résultat de tests bot n'est déclaré réussi sur cette révision tant que le workflow n'est pas terminé.
