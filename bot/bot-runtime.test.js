@@ -51,7 +51,8 @@ test("owner decisions of 2026-11-24 are encoded (FWU = staff + embeds, GUARD = b
   for (const retired of ["access", "unaccess"]) assert.equal(slashCommandOwner(retired), null, retired);
   for (const name of ["pv", "unpv"]) assert.equal(slashCommandOwner(name), "fdpdlavoc", `/${name} rétablie (27/11)`);
   assert.equal(slashCommandOwner("voc"), "fdpdlavoc");
-  for (const name of ["sysp", "dog", "menotte", "wakeup", "anti-moove", "rankall", "lockname"]) assert.equal(slashCommandOwner(name), "suckme", name);
+  assert.equal(slashCommandOwner("sysp"), "fwu", "SYS+ est centralisé sur FWU PRIME");
+  for (const name of ["dog", "menotte", "wakeup", "anti-moove", "rankall", "lockname"]) assert.equal(slashCommandOwner(name), "suckme", name);
   for (const name of ["balance", "pay", "shop", "casino", "invest", "business"]) assert.equal(slashCommandOwner(name), "fisc", name);
   assert.equal(slashCommandOwner("mute"), null, "/mute est remplacée par /tempmute");
   assert.equal(slashCommandOwner("aide"), null);
@@ -103,7 +104,7 @@ test("prefix ownership matches the handler that really answers each command", as
     music: ["fdpdlavoc"], radio: ["fdpdlavoc"],
     social: ["suckme"], cards: ["fisc"], games: ["suckme", "fisc"], organization: ["suckme"], tickets: ["suckme"],
     dog: ["suckme"], lockname: ["suckme"], roles: ["suckme"], "staff-audit": ["suckme"], automation: ["suckme"],
-    autorules: ["suckme"], sysplus: ["suckme"],
+    autorules: ["suckme"], sysplus: ["fwu"],
   };
   const { readFileSync } = await import("node:fs");
   const snapshot = JSON.parse(readFileSync(new URL("./fixtures/prefix-handlers.json", import.meta.url), "utf8"));
@@ -124,7 +125,8 @@ test("prefix ownership matches the handler that really answers each command", as
   assert.match(source, /runCmd\("suckme", "fisc"\) && await handleGamesMessage/);
   assert.match(source, /runCmd\("guard"\) && await handleGuardPrefixCommand/);
   assert.match(source, /runCmd\("fdpdlavoc"\) && await handleVoiceMoveCommand/);
-  assert.doesNotMatch(source, /runCmd\("fwu"\)/, "FWU n'a plus aucune commande préfixe");
+  assert.match(source, /runCmd\("fwu"\) && await handleSysPlusMessage/, "SYS+ est traité par FWU PRIME");
+  assert.doesNotMatch(source, /runCmd\("suckme"\) && await handleSysPlusMessage/, "SUCK ME ne peut pas exécuter SYS+");
 });
 
 test("runtime resolution: FWU by default, dedicated bots need their own token", () => {
