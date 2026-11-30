@@ -137,7 +137,7 @@ import { expireBounties, handleBountyInteraction } from "./features/bounty.js";
 import { handleMediaOnlyInteraction, handleMediaOnlyMessage, removeMediaChannel } from "./guard/media-only.js";
 import { handleNightInteraction, runNightMode } from "./guard/night-mode.js";
 import { handleFlagReaction } from "./features/flag-translate.js";
-import { commandsByBot, handleHelpComponent, helpPayload } from "./features/help-panel.js";
+import { commandsByBot, handleHelpComponent, helpPayload, publishHelpPanel } from "./features/help-panel.js";
 import { REPORT_CONTEXT_COMMAND, handleReportInteraction, reportButtons } from "./guard/report-message.js";
 import { handleTicketRatingButton } from "./features/ticket-rating.js";
 import { handleVoiceMoveCommand } from "./voice-move.js";
@@ -153,6 +153,9 @@ import { checkLiveAlerts } from "./live-alerts.js";
 import { handleWebhookInteraction } from "./webhooks.js";
 import { handlePanelSetupInteraction } from "./systems/setup/panel-setup.js";
 import { getPndPrivilegedIds, parsePndOwnerId } from "./pnd-owner-policy.js";
+import { memberTier, TIER_LABELS } from "./shared/tiers.js";
+import { quotaStatusForUser, formatQuotaStatus } from "./shared/quotas.js";
+import { isSysPlus, isAdminPlus } from "./systems/sysplus/permissions.js";
 import { checkInteractionHierarchy, checkPrefixHierarchy, prefixTargetId } from "./hierarchy-guard.js";
 import { createAntiNuke, fwuBotIds, registerBotIdentity } from "./guard/anti-nuke.js";
 import { createAutomod } from "./guard/automod.js";
@@ -2034,6 +2037,108 @@ async function handleCoreSlashInteraction(interaction) {
       content: `🟢 **${BOT_LABEL} est en ligne**\nConnexion Discord : ${client.isReady() ? "Connecté" : "Déconnecté"}\nSynchronisation : ${lastSync ? "Opérationnelle" : "En attente"}\nTemps de fonctionnement : ${uptime}\n${formatRelayLossLine()}`,
       ephemeral: true,
     });
+    return true;
+  }
+
+  if (command === "aide-publier") {
+    if (!IS_FWU) {
+      await interaction.reply({ content: "⛔ La publication du panneau central est réservée à FWU PRIME.", ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
+    const guild = interaction.guild;
+    if (!guild) {
+      await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true });
+      return true;
+    }
+    const configuredOwner = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
+    const isConfiguredOwner = Boolean(configuredOwner && interaction.user.id === configuredOwner);
+    const hasGuildAdmin = Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
+      || interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
+      || interaction.user.id === guild.ownerId);
+    if (!isConfiguredOwner && !hasGuildAdmin) {
+      await interaction.reply({ content: "⛔ Il faut être l'OWNER technique, propriétaire du serveur ou disposer de « Gérer le serveur » pour publier l'aide.", ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
+    const channel = interaction.options.getChannel("salon", true);
+    if (!channel?.isTextBased?.() || typeof channel.send !== "function" || !channel.permissionsFor) {
+      await interaction.reply({ content: "Choisis un salon textuel classique ou d'annonces.", ephemeral: true });
+      return true;
+    }
+    const botPermissions = channel.permissionsFor(client.user);
+    if (!botPermissions?.has(PermissionFlagsBits.ViewChannel)
+      || !botPermissions.has(PermissionFlagsBits.SendMessages)
+      || !botPermissions.has(PermissionFlagsBits.EmbedLinks)) {
+      await interaction.reply({ content: "Je dois avoir Voir le salon, Envoyer des messages et Intégrer des liens dans ce salon.", ephemeral: true });
+      return true;
+    }
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      const result = await publishHelpPanel(guild, channel, helpContext());
+      const url = `https://discord.com/channels/${guild.id}/${channel.id}/${result.messageId}`;
+      await interaction.editReply({ content: `✅ Panneau d'aide ${result.updated ? "actualisé" : "publié"} dans <#${channel.id}>. [Ouvrir le panneau](${url})` });
+    } catch (error) {
+      console.error("[help-panel] publication failed:", error instanceof Error ? error.message : "unknown error");
+      await interaction.editReply({ content: "❌ Publication impossible. Vérifie les permissions du salon et réessaie." });
+    }
+    return true;
+  }
+
+  if (command === "aide-perm") {
+    if (!interaction.guild) {
+      await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true });
+      return true;
+    }
+    let member = interaction.member;
+    if (!member?.roles?.cache || !member?.permissions?.has) {
+      member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+    }
+    if (!member) {
+      await interaction.reply({ content: "Impossible de lire tes rôles et permissions actuels. Réessaie dans un instant.", ephemeral: true });
+      return true;
+    }
+    const guildSettings = settings[interaction.guildId] ?? {};
+    const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
+    const isConfiguredOwner = Boolean(ownerId && interaction.user.id === ownerId);
+    const isGuildOwner = interaction.user.id === interaction.guild.ownerId;
+    const sysPlus = isSysPlus(member, guildSettings.sysPlus?.roleId ?? null);
+    const adminPlus = isAdminPlus(member, guildSettings.sysPlus?.roleId ?? null, guildSettings.adminPlus?.roleId ?? null);
+    const whitelist = Boolean(guildSettings.sysPlus?.whitelistRoleId && member.roles.cache.has(guildSettings.sysPlus.whitelistRoleId));
+    let tier = null;
+    let quotaText = "⏳ Quotas indisponibles pour le moment. Les commandes à quota restent protégées si la base est inaccessible.";
+    try {
+      tier = await memberTier(member);
+      quotaText = formatQuotaStatus(await quotaStatusForUser({ guildId: interaction.guildId, userId: interaction.user.id, tier }), tier == null ? "" : (TIER_LABELS[tier] ?? `palier ${tier}`));
+    } catch {
+      // Ne jamais inventer de quotas si la base centrale est indisponible.
+    }
+    const nativePermissions = [
+      [PermissionFlagsBits.Administrator, "Administrateur"],
+      [PermissionFlagsBits.ManageGuild, "Gérer le serveur"],
+      [PermissionFlagsBits.ManageChannels, "Gérer les salons"],
+      [PermissionFlagsBits.ManageMessages, "Gérer les messages"],
+      [PermissionFlagsBits.ModerateMembers, "Modérer les membres"],
+      [PermissionFlagsBits.KickMembers, "Expulser"],
+      [PermissionFlagsBits.BanMembers, "Bannir"],
+    ].filter(([permission]) => member.permissions.has(permission)).map(([, label]) => label);
+    const heldRoles = [...member.roles.cache.values()].filter((role) => role.id !== interaction.guildId).slice(0, 12).map((role) => `<@&${role.id}>`);
+    const identities = [
+      isConfiguredOwner ? "OWNER technique" : null,
+      isGuildOwner ? "Propriétaire du serveur" : null,
+      sysPlus ? "SYS+" : null,
+      adminPlus ? "ADMIN+" : null,
+      whitelist ? "WHITELIST" : null,
+    ].filter(Boolean);
+    const tierLabel = tier == null ? "Aucun palier de modération attribué" : (TIER_LABELS[tier] ?? `Palier ${tier}`);
+    const embed = {
+      title: "🔐 Tes rôles et permissions",
+      description: `Cette fiche ne concerne que ton compte et reflète les droits actuellement détectés sur ce serveur.\\n\\n**Accès applicatifs** : ${identities.length ? identities.join(" · ") : "Membre"}\\n**Palier de modération** : ${tierLabel}\\n**Permissions Discord natives** : ${nativePermissions.length ? nativePermissions.join(", ") : "Aucune permission spéciale détectée"}\\n**Rôles détenus** : ${heldRoles.length ? heldRoles.join(" ") : "Aucun rôle supplémentaire"}`,
+      fields: [
+        { name: "Tes quotas", value: quotaText.slice(0, 1024) },
+        { name: "À savoir", value: "Les rôles de classement et les rangs temporaires ne donnent pas de droits de modération. SYS+ et ADMIN+ restent soumis à leurs périmètres propres. Pour demander un accès, contacte le staff." },
+      ],
+      footer: { text: "Les droits sensibles ne sont jamais accordés par le classement d'activité." },
+    };
+    await interaction.reply({ embeds: [embed], ephemeral: true, allowedMentions: { parse: [] } });
     return true;
   }
 
