@@ -35,9 +35,7 @@ const BOT_SYNC_ACTIONS: ReadonlySet<string> = new Set([
 export function canProfileInvokeBotSyncAction(profile: unknown, action: unknown): boolean {
   if (typeof profile !== "string" || !BOT_PROFILE_IDS.includes(profile as BotProfileId)) return false;
   if (typeof action !== "string" || !BOT_SYNC_ACTIONS.has(action)) return false;
-  if (OWNER_BOT_SYNC_ACTIONS.has(action) || action === "module-settings" || action === "ai-rules") {
-    return profile === "fwu";
-  }
+  if (OWNER_BOT_SYNC_ACTIONS.has(action) || action === "module-settings") return profile === "fwu";
   if (action === "ai-memory-clear") return profile === "suckme";
   if (action === "ai-reply" || action === "ai-summary" || action === "ai-rules") return profile === "fwu";
   if (action === "ai-translate" || action === "ai-help-answer" || action === "ai-action-plan") return profile === "suckme";
