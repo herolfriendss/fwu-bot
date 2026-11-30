@@ -1,5 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
+/** Only SUCK ME owns webhook management; other profiles must never load this key. */
+export function webhookEncryptionKeyForProfile(profile, env = process.env) {
+  return profile === "suckme" ? String(env.WEBHOOK_ENCRYPTION_KEY ?? "") : "";
+}
+
 export function parseWebhookEncryptionKey(value) {
   if (!/^[a-f0-9]{64}$/i.test(value ?? "")) throw new Error("WEBHOOK_ENCRYPTION_KEY doit contenir 64 caractères hexadécimaux.");
   return Buffer.from(value, "hex");
