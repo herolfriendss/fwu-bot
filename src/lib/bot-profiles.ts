@@ -72,17 +72,17 @@ export const SHARED_SLASH_COMMANDS: readonly string[] = ["aide", "status"];
 
 /**
  * Explicit slash ownership (never derived from help categories, which change).
- * Migration du 24/11/2026 : FWU = modération staff + embeds (slash uniquement) ;
- * GUARD = administration lourde (ban, kick…) ; les autres commandes de FWU sont
- * réparties entre SUCK ME (communauté) et LE FISC (jeux). Une commande n'existe
- * que sur son bot : aucune application n'enregistre les commandes d'une autre.
+ * FWU PRIME centralise OWNER, SYS+, configuration des modules et modération staff ;
+ * GUARD garde les sanctions lourdes ; les autres domaines restent spécialisés.
+ * Une commande n'existe que sur son bot : aucune application n'enregistre les
+ * commandes d'une autre.
  */
 export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
   fwu: [
     "tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota",
     "embed", "reglement", "screening", "heure", "citation", "archive", "resume-salon", "salon-temp", "sante", "defi", "export-config",
     // 27/11 : dernier message supprimé ou modifié (staff)
-    "snipe",
+    "snipe", "sysp", "setup",
     // 30/11 : aide publique et aperçu personnel des droits
     "aide-publier", "aide-perm",
     // 28/11 : fiche d'un membre
@@ -106,7 +106,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "vocal-plus",
   ],
   suckme: [
-    "sysp", "panel", "setup", "knowledge", "rank", "rankall", "removerole", "rolepanel",
+    "panel", "knowledge", "rank", "rankall", "removerole", "rolepanel",
     "staffhistory", "vocalpresence", "lockname", "webhook", "automation",
     "anti-moove", "wakeup", "malus", "garde", "dog", "dogall", "undog", "doginfo", "wouaf", "menotte", "unmenotte", "menotteinfo",
     "dmall", "undogall", "roletemp", "annonce", "staff", "pseudo", "maj",
@@ -146,7 +146,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
  * Préfixes d’une seule lettre, mémorisables, distincts et non ambigus.
  */
 export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
-  fwu: [],
+  fwu: ["sysp"],
   guard: [
     "ban", "tempban", "unban", "kick", "blacklist", "purge", "nettoyer", "slowmode", "lock", "unlock",
     "guardian-review", "verification", "piege", "raid", "scan", "panic", "doublecompte",
@@ -158,7 +158,7 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel", "radio",
   ],
   suckme: [
-    "sysp", "rank", "addrole", "removerole", "rankall", "rolepanel", "staffhistory", "vocalpresence",
+    "rank", "addrole", "removerole", "rankall", "rolepanel", "staffhistory", "vocalpresence",
     "lockname", "unlockname", "locknamelist", "automation", "autorule", "knowledge",
     "dog", "dogall", "undog", "doginfo", "doglist", "dogfix", "menotte", "unmenotte", "menotteinfo", "wakeup",
     "anti-moove", "anti-move", "wouaf", "waouf", "dmall", "logs", "dossier", "blr", "guide", "pourquoi",

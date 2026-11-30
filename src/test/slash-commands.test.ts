@@ -135,6 +135,8 @@ describe("V4 slash commands", () => {
     const names = leafNames(sysp?.options as SlashOptionLike[] | undefined);
     expect(names).toEqual(expect.arrayContaining(["whitelist-add", "whitelist-remove", "whitelist-list", "whitelist-role"]));
     expect(sysp?.requiresBotProcess && sysp.dmPermission === false).toBe(true);
+    expect(slashCommandNamesForProfile("fwu")).toContain("sysp");
+    expect(slashCommandNamesForProfile("suckme")).not.toContain("sysp");
   });
 
   it("registers LOCKNAME protection actions on the bot process", () => {

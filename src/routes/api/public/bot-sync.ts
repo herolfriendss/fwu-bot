@@ -91,7 +91,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (action === "ai-rules" && profile !== "fwu") {
           return json({ error: "profile_forbidden" }, 403);
         }
-        if (action === "module-settings" && profile !== "suckme") {
+        if (action === "module-settings" && profile !== "fwu") {
           return json({ error: "profile_forbidden" }, 403);
         }
         if (action === "ai-memory-clear" && profile !== "suckme") {

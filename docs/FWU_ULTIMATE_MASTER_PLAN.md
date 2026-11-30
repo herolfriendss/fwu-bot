@@ -4,6 +4,8 @@ Version de travail : 30 novembre 2026
 Branche de référence : `work/fwu-ultimate-autonomous-2026-11-28`  
 PR de travail : #138 — brouillon, jamais fusionnée automatiquement.
 
+`/sysp` et `/setup` sont réservées à FWU PRIME : les mutations OWNER SYS+ et la configuration des modules ne sont plus exécutées par SUCK ME. Le panneau central affiche les commandes de tous les bots afin de configurer l'écosystème complet.
+
 ## 1. Objectif et principes
 
 FWU Ultimate doit devenir un écosystème Discord composé de bots spécialisés, d'un backend central et d'un dashboard. Le membre doit trouver facilement les commandes, comprendre ses propres droits, participer à la vie du serveur et suivre sa progression. Le staff doit disposer d'un espace de travail unifié. L'OWNER conserve seul l'autorité technique ultime.

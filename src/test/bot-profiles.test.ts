@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT_PROFILES, BOT_PROFILE_IDS } from "@/lib/bot-profiles";
+import { BOT_PROFILES, BOT_PROFILE_IDS, PREFIX_COMMAND_OWNERS, SLASH_COMMAND_OWNERS } from "@/lib/bot-profiles";
 
 describe("FWU bot profiles", () => {
   it("keeps the five core bots required and Invest+ explicitly optional", () => {
@@ -18,5 +18,12 @@ describe("FWU bot profiles", () => {
 
     expect(BOT_PROFILES.investplus.optional).toBe(true);
     expect(BOT_PROFILES.investplus.label).toBe("Invest +");
+  });
+  it("reserves SYS+ and module setup commands to the central profile", () => {
+    expect(SLASH_COMMAND_OWNERS.fwu).toEqual(expect.arrayContaining(["sysp", "setup"]));
+    expect(SLASH_COMMAND_OWNERS.suckme).not.toContain("sysp");
+    expect(SLASH_COMMAND_OWNERS.suckme).not.toContain("setup");
+    expect(PREFIX_COMMAND_OWNERS.fwu).toContain("sysp");
+    expect(PREFIX_COMMAND_OWNERS.suckme).not.toContain("sysp");
   });
 });

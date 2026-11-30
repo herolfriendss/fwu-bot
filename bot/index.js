@@ -1056,7 +1056,7 @@ async function handleMessageCreate(msg) {
       return;
     }
     // SYS+ commands are evaluated before user-defined prefix commands.
-    if (runCmd("suckme") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
+    if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
     // Dashboard prefix commands: SUCK ME answers them, with its own prefix.
     if (RUNTIME.profile === "suckme" && OWN_PREFIX && String(msg.content).trim().startsWith(OWN_PREFIX)) {
       const canonical = `=${String(msg.content).trim().slice(OWN_PREFIX.length)}`;
@@ -2008,7 +2008,9 @@ client.on("shardError", (error) => { console.error(`[discord shard] ${String(err
 
 /** Help groups limited to the commands this application registers. */
 function commandGroupsForThisBot() {
-  const registered = new Set(slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS).register.map((command) => command.name));
+  const registered = RUNTIME.profile === "fwu"
+    ? new Set([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((command) => command.name))
+    : new Set(slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS).register.map((command) => command.name));
   const groups = new Map();
   for (const group of slashCommandsByCategory()) groups.set(group.category, group.commands.filter((command) => registered.has(command.name)));
   for (const command of EXTRA_SLASH_COMMANDS) {
