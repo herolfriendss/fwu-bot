@@ -181,6 +181,8 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
         self.assertTrue(forbidden.isdisjoint(COMMON_ENV_KEYS))
         self.assertTrue({"SITE_URL", "PND_OWNER_DISCORD_ID"}.issubset(COMMON_ENV_KEYS))
         self.assertNotIn("FWU_REQUIRE_PROFILE_DATABASE_URLS", COMMON_ENV_KEYS)
+        self.assertNotIn("PND_COFOUNDER_DISCORD_IDS", COMMON_ENV_KEYS)
+        self.assertNotIn("PND_OWNER_DISCORD_IDS", COMMON_ENV_KEYS)
         self.assertNotIn("SHARED_DATABASE_URL", COMMON_ENV_KEYS)
         self.assertTrue({
             "SHARED_DATABASE_URL_FWU", "SHARED_DATABASE_URL_GUARD", "SHARED_DATABASE_URL_FDPDLAVOC",
