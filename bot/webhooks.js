@@ -1,4 +1,4 @@
-// Her? V5 — gestion sécurisée des webhooks Discord.
+// FWU — gestion sécurisée des webhooks Discord, réservée au profil SUCK ME.
 // Les tokens sont chiffrés en AES-256-GCM. WEBHOOK_ENCRYPTION_KEY doit être
 // une clé hexadécimale de 32 octets (64 caractères), indépendante des tokens Discord.
 import { EmbedBuilder, PermissionFlagsBits, WebhookClient } from "discord.js";
