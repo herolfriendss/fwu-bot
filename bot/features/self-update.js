@@ -2,15 +2,11 @@
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { chmodSync, closeSync, constants, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, isAbsolute } from "node:path";
 import { parsePndOwnerId } from "../pnd-owner-policy.js";
 
 export const SELF_UPDATE_COMMANDS = new Set(["maj"]);
 const UPDATE_SCRIPT_PATH = "/home/opc/fwu-auto-update.sh";
 
-function isSafeUpdateScriptPath(value) {
-  return typeof value === "string" && isAbsolute(value) && basename(value) === "fwu-auto-update.sh" && !value.includes("\0");
-}
 const DATA = () => "/home/opc/fwu-data";
 const STALE_MS = 90 * 60_000;
 
@@ -97,10 +93,12 @@ export function writeManualUpdateApproval({ dir = DATA(), version = null, now = 
 }
 
 /** Detached launch. A short-lived, one-use OWNER nonce is required by the VPS script. */
-export function launchUpdate(spawnFn = spawn, script = UPDATE_SCRIPT_PATH, version = null, { dataDir = DATA() } = {}) {
-  if (!isSafeUpdateScriptPath(script)) throw new Error("Chemin du script de mise à jour refusé.");
-  const nonce = writeManualUpdateApproval({ dir: dataDir, version });
-  const args = version ? [script, version] : [script];
+export function launchUpdate(spawnFn = spawn, version = null, { dataDir = DATA() } = {}) {
+  const safeVersion = version == null ? null : parseVersionTag(version);
+  if (version != null && !safeVersion) throw new Error("Version de mise à jour refusée.");
+  const nonce = writeManualUpdateApproval({ dir: dataDir, version: safeVersion });
+  // Commande et chemin fixes : aucun argument ou chemin du script ne provient de la requête.
+  const args = safeVersion ? [UPDATE_SCRIPT_PATH, safeVersion] : [UPDATE_SCRIPT_PATH];
   const env = { ...cleanUpdateEnv(), FWU_MANUAL_UPDATE_NONCE: nonce };
   const child = spawnFn("/usr/bin/bash", args, { detached: true, stdio: "ignore", env });
   child.unref?.();
@@ -112,7 +110,7 @@ function statusText(status) {
   return { running: `⏳ En cours : **${status.step}** (${when})`, done: `✅ ${status.step} (${when})`, failed: `❌ Échec : ${status.step} (${when})` }[status.state] ?? `État : ${status.state}`;
 }
 
-export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn, scriptPath = UPDATE_SCRIPT_PATH, dataDir = DATA() } = {}) {
+export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn, dataDir = DATA(), scriptExists = existsSync } = {}) {
   if (!interaction.isChatInputCommand?.() || !SELF_UPDATE_COMMANDS.has(interaction.commandName)) return false;
   const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
   if (!ownerId || interaction.user.id !== ownerId) {
@@ -127,11 +125,7 @@ export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn
     await interaction.reply({ content: `Version installée : **${installed ?? "inconnue"}**\n${statusText(status)}${log ? `\n\`\`\`\n${log.replace(/`/g, "'")}\n\`\`\`` : ""}`.slice(0, 1990), ephemeral: true, allowedMentions: { parse: [] } });
     return true;
   }
-  if (!isSafeUpdateScriptPath(scriptPath)) {
-    await interaction.reply({ content: "❌ Le chemin du script de mise à jour est invalide ; aucune commande système lancée.", ephemeral: true });
-    return true;
-  }
-  if (!existsSync(scriptPath)) {
+  if (!scriptExists(UPDATE_SCRIPT_PATH)) {
     await interaction.reply({ content: "❌ Le script de mise à jour n'est pas encore installé sur le VPS. Fais une dernière mise à jour depuis un ordinateur (script de mise à jour complète) et colle le jeton GitHub quand il est demandé.", ephemeral: true });
     return true;
   }
@@ -145,7 +139,7 @@ export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn
     await interaction.reply({ content: "❌ Version illisible. Exemple : `v1.2.0`. Laisse vide pour la dernière version publiée.", ephemeral: true });
     return true;
   }
-  launchUpdate(spawnFn, scriptPath, version, { dataDir });
+  launchUpdate(spawnFn, version, { dataDir });
   const target = version ? `la version **${version}**` : "la dernière version publiée (ou main s'il n'y en a pas encore)";
   await interaction.reply({ content: `🚀 Mise à jour lancée vers ${target} : le bot principal et le site, puis les 4 autres bots (10 à 30 min). Les bots vont redémarrer chacun leur tour : c'est normal.\nSuis l'avancement avec \`/maj etat\`. Je t'enverrai le résultat en message privé.`, ephemeral: true });
   return true;

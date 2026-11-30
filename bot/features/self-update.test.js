@@ -22,23 +22,24 @@ test("only the OWNER can start an update; launch is detached", async () => {
   await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn"), scriptPath, dataDir: dir });
   assert.match(intruder.replies[0].content, /Seul l'OWNER/);
   const missing = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet"), scriptPath, dataDir: dir });
+  await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet"), scriptExists: () => false, dataDir: dir });
   assert.match(missing.replies[0].content, /n'est pas encore installé/);
-  writeFileSync(scriptPath, "#!/bin/bash\n");
   const calls = [];
   const owner = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(owner, { spawnFn: (...args) => { calls.push(args); return { unref() {} }; }, scriptPath, dataDir: dir });
+  await m.handleSelfUpdateInteraction(owner, { spawnFn: (...args) => { calls.push(args); return { unref() {} }; }, scriptExists: () => true, dataDir: dir });
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0][1], [scriptPath], "le chemin est un argument direct, sans shell intermédiaire");
+  assert.deepEqual(calls[0][1], ["/home/opc/fwu-auto-update.sh"], "le script installé est le seul chemin autorisé");
   assert.match(calls[0][2].env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
   assert.equal(JSON.parse(readFileSync(join(dir, "maj-manual-approval.json"), "utf8")).nonce, calls[0][2].env.FWU_MANUAL_UPDATE_NONCE);
 });
 
-test("rejects an unexpected updater path before spawning", async () => {
-  writeFileSync(scriptPath, "#!/bin/bash\\n");
-  const invalid = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(invalid, { spawnFn: () => assert.fail("must not spawn"), scriptPath: "/tmp/other.sh" });
-  assert.match(invalid.replies[0].content, /chemin du script.*invalide/i);
+test("the updater path is fixed and its version argument is revalidated at launch", () => {
+  const calls = [];
+  const spawnFn = (...args) => { calls.push(args); return { unref() {} }; };
+  assert.throws(() => m.launchUpdate(spawnFn, "/tmp/other.sh", { dataDir: dir }), /Version de mise à jour refusée/);
+  assert.equal(calls.length, 0);
+  m.launchUpdate(spawnFn, "v1.4.0", { dataDir: dir });
+  assert.deepEqual(calls[0][1], ["/home/opc/fwu-auto-update.sh", "v1.4.0"]);
 });
 
 test("refuses a second run while one is in progress, unless stale", () => {
@@ -69,11 +70,11 @@ test("/maj lancer version : seule une version numérotée est transmise au scrip
   const calls = [];
   const spawnFn = (...args) => { calls.push(args); return { unref() {} }; };
   const bad = interaction("111111111111111111", "lancer", "ma-branche");
-  await m.handleSelfUpdateInteraction(bad, { spawnFn, scriptPath, dataDir: dir });
+  await m.handleSelfUpdateInteraction(bad, { spawnFn, scriptExists: () => true, dataDir: dir });
   assert.equal(calls.length, 0);
   assert.match(bad.replies[0].content, /Version illisible/);
   const ok = interaction("111111111111111111", "lancer", "1.4.0");
-  await m.handleSelfUpdateInteraction(ok, { spawnFn, scriptPath, dataDir: dir });
+  await m.handleSelfUpdateInteraction(ok, { spawnFn, scriptExists: () => true, dataDir: dir });
   assert.deepEqual(calls[0][1], [scriptPath, "v1.4.0"], "script et version passent comme arguments séparés, sans shell");
   writeFileSync(join(dir, "version-installee"), "v1.3.0\n");
   const etat = interaction("111111111111111111", "etat");
@@ -186,7 +187,7 @@ test("l'updater ne reçoit qu'un environnement fixe sans variables héritées ex
     GIT_TERMINAL_PROMPT: "0",
   });
   let command, opts;
-  m.launchUpdate((cmd, _args, options) => { command = cmd; opts = options; return { unref() {} }; }, scriptPath, null, { dataDir: dir });
+  m.launchUpdate((cmd, _args, options) => { command = cmd; opts = options; return { unref() {} }; }, null, { dataDir: dir });
   assert.equal(command, "/usr/bin/bash", "Bash est lancé par chemin absolu");
   assert.deepEqual(Object.keys(opts.env).sort(), ["FWU_MANUAL_UPDATE_NONCE", "GIT_TERMINAL_PROMPT", "HOME", "PATH"].sort());
   assert.match(opts.env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
