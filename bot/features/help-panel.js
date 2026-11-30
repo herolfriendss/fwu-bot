@@ -59,7 +59,7 @@ export function commandsByBot(catalog, ownerOf) {
   return out;
 }
 
-const invocation = (name, botId, prefixes) => (botId === "fwu" || !prefixes[botId] ? `/${name}` : `${prefixes[botId]}${name}`);
+const invocation = (name, botId, prefixes) => (botId === "fwu" && !SHARED.has(name) || !prefixes[botId] ? `/${name}` : `${prefixes[botId]}${name}`);
 
 function line(command, botId, prefixes) {
   const tags = [command.quota ? "⏳" : "", command.permission ? "🔒" : ""].filter(Boolean).join("");
