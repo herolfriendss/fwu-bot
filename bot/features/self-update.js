@@ -113,15 +113,10 @@ export async function announceUpdateResult(client, dir = DATA()) {
 }
 
 /**
- * V2 — mise à jour automatique : chaque jour à 8 h (heure de Paris, réglable par
- * FWU_AUTO_UPDATE_HOUR=0..23), SUCK ME lance le script en mode --auto ; il ne réinstalle que si
- * main (ou la dernière version publiée) a changé. FWU_AUTO_UPDATE=off la désactive.
- *
- * Rattrapage : si le bot était arrêté à l'heure prévue, le contrôle a lieu à son redémarrage, mais
- * seulement pendant AUTO_UPDATE_CATCH_UP_HOURS heures (pas de redémarrage général en pleine soirée).
- * Un seul contrôle par jour, même après plusieurs redémarrages : le jour du dernier contrôle est
- * noté dans fwu-data/auto-update-jour, et une mise à jour (manuelle ou auto) terminée ou échouée
- * aujourd'hui compte aussi.
+ * Planificateur historique conservé pour compatibilité/test, mais désactivé par défaut.
+ * Le runtime ne le démarre plus : les mises à jour automatiques quotidiennes sont interdites.
+ * La commande /maj reste la seule voie de mise à jour et exige l'identité OWNER.
+ * Pour des tests isolés uniquement, FWU_AUTO_UPDATE=on permet d'exercer le calcul d'échéance.
  */
 export const AUTO_UPDATE_DEFAULT_HOUR = 8;
 export const AUTO_UPDATE_CATCH_UP_HOURS = 4;
@@ -141,7 +136,7 @@ function parisParts(date) {
 }
 
 export function autoUpdateDue({ now = new Date(), lastRunDay = null, env = process.env, status = null } = {}) {
-  if (String(env.FWU_AUTO_UPDATE ?? "on").trim().toLowerCase() === "off") return false;
+  if (String(env.FWU_AUTO_UPDATE ?? "off").trim().toLowerCase() !== "on") return false;
   if (!canStartUpdate(status, now.getTime())) return false;
   const hour = parseAutoUpdateHour(env.FWU_AUTO_UPDATE_HOUR);
   const { day, hour: current } = parisParts(now);
