@@ -152,7 +152,7 @@ export async function buildInstallationReport(guild, {
   const leaseLine = stale.length
     ? `🟧 Domaines principaux repris par le bot principal (bot arrêté) : ${stale.join(", ")}.`
     : "🟢 Verrous des bots principaux : aucun arrêt détecté.";
-  const optionalProfiles = BOT_PROFILE_IDS.filter((id) => BOT_PROFILES[id]?.optional);
+  const optionalProfiles = BOT_PROFILE_IDS.filter((id) => BOT_PROFILES[id]?.optional && !BOT_PROFILES[id]?.planned);
   const optionalLine = optionalProfiles
     .filter((id) => !leases.some((lease) => lease.domain === id && lease.live))
     .map((id) => `${BOT_PROFILES[id].label} facultatif : aucun verrou actif.`);
