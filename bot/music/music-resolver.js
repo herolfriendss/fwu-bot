@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { normalizeAudioHost, sanitizeAudioRequestHeaders } from "./audio-source-policy.js";
+import { normalizeAudioHost, sanitizeAudioRequestHeaders, sanitizeMediaProcessEnv } from "./audio-source-policy.js";
 
 const TRUSTED_MEDIA_SUFFIXES = ["googlevideo.com", "youtube.com", "sndcdn.com", "soundcloud.com"];
 const TRUSTED_PAGE_HOSTS = new Set(["youtube.com", "www.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be", "soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"]);
@@ -26,14 +26,15 @@ export function normalizeMusicQuery(input) {
 export async function resolveMusicInput(input, options = {}) {
   const query = options.rawSearch ? String(input) : normalizeMusicQuery(input);
   const spawnProcess = options.spawn ?? spawn;
-  const binary = options.ytDlpPath ?? process.env.PND_YTDLP_PATH ?? "yt-dlp";
+  const binary = options.ytDlpPath ?? options.env?.PND_YTDLP_PATH ?? process.env.PND_YTDLP_PATH ?? "yt-dlp";
+  const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 25_000;
   const maxOutputBytes = options.maxOutputBytes ?? 2_000_000;
-  const args = ["--dump-single-json", "--no-warnings", "--no-playlist", "--no-call-home", "--format", "bestaudio/best", "--", query];
+  const args = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--no-warnings", "--no-playlist", "--no-call-home", "--format", "bestaudio/best", "--", query];
 
   const result = await new Promise((resolve, reject) => {
     let child;
-    try { child = spawnProcess(binary, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true }); }
+    try { child = spawnProcess(binary, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
     catch { reject(new Error("Le moteur yt-dlp est indisponible. Installe yt-dlp sur le serveur du bot.")); return; }
     let stdout = "";
     let stderr = "";
@@ -122,11 +123,12 @@ export async function searchMusic(input, options = {}) {
   const value = String(input ?? "").trim();
   if (!value || value.length > 200 || /^https?:\/\//i.test(value)) throw new Error("Indique un titre à rechercher (1 à 200 caractères, pas un lien).");
   const spawnProcess = options.spawn ?? spawn;
-  const binary = options.ytDlpPath ?? process.env.PND_YTDLP_PATH ?? "yt-dlp";
-  const args = ["--dump-single-json", "--flat-playlist", "--no-warnings", "--no-call-home", "--", `ytsearch5:${value}`];
+  const binary = options.ytDlpPath ?? options.env?.PND_YTDLP_PATH ?? process.env.PND_YTDLP_PATH ?? "yt-dlp";
+  const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
+  const args = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--flat-playlist", "--no-warnings", "--no-call-home", "--", `ytsearch5:${value}`];
   const json = await new Promise((resolve, reject) => {
     let child;
-    try { child = spawnProcess(binary, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true }); }
+    try { child = spawnProcess(binary, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
     catch { reject(new Error("Le moteur yt-dlp est indisponible.")); return; }
     let stdout = "";
     const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("La recherche a dépassé le délai autorisé.")); }, options.timeoutMs ?? 20_000);

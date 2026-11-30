@@ -1,5 +1,36 @@
 import { isIP } from "node:net";
 
+const MEDIA_PROCESS_ENV_KEYS = Object.freeze([
+  "PATH",
+  "HOME",
+  "USERPROFILE",
+  "XDG_CACHE_HOME",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "LANG",
+  "LC_ALL",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "SYSTEMROOT",
+  "WINDIR",
+]);
+
+/**
+ * Do not pass Discord tokens, bot-sync credentials, webhook keys or arbitrary
+ * process configuration into external media executables. Only runtime paths,
+ * locale, temporary directories and certificate bundle paths are inherited.
+ */
+export function sanitizeMediaProcessEnv(input = process.env) {
+  const safe = {};
+  for (const key of MEDIA_PROCESS_ENV_KEYS) {
+    const value = input?.[key];
+    if (typeof value !== "string" || value.length > 4096 || /[\\u0000\\r\\n]/u.test(value)) continue;
+    safe[key] = value;
+  }
+  return safe;
+}
+
 export function normalizeAudioHost(input) {
   const value = String(input ?? "")
     .trim()

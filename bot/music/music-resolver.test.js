@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { normalizeMusicQuery, resolveMusicInput } from "./music-resolver.js";
+import { normalizeMusicQuery, resolveMusicInput, searchMusic } from "./music-resolver.js";
 
 function fakeSpawn(payload, code = 0) {
   return (_binary, args) => {
@@ -37,6 +37,44 @@ test("resolver extracts metadata and a trusted signed YouTube CDN URL", async ()
   assert.match(track.url, /sig=secret/);
   assert.equal(track.webpageUrl, "https://www.youtube.com/watch?v=abc");
   assert.deepEqual(track.httpHeaders, { "user-agent": "FWU-test/1.0", accept: "audio/*" });
+});
+
+test("yt-dlp ignores local configuration and plugins and does not inherit bot secrets", async () => {
+  const captured = [];
+  const env = {
+    PATH: "/usr/bin:/bin",
+    HOME: "/home/fwu",
+    DISCORD_TOKEN: "discord-secret",
+    BOT_SYNC_SECRET: "sync-secret",
+    WEBHOOK_ENCRYPTION_KEY: "webhook-secret",
+    SUPABASE_SERVICE_ROLE_KEY: "supabase-secret",
+    HTTPS_PROXY: "http://127.0.0.1:3128",
+    PYTHONPATH: "/tmp/untrusted",
+  };
+  const makeSpawn = (payload) => {
+    const fake = fakeSpawn(payload);
+    return (binary, args, options) => {
+      captured.push({ binary, args, env: options.env });
+      return fake(binary, args, options);
+    };
+  };
+
+  await resolveMusicInput("https://youtube.com/watch?v=abc", {
+    env,
+    spawn: makeSpawn({ title: "Track", url: "https://rr.googlevideo.com/audio?sig=secret" }),
+  });
+  await searchMusic("Daft Punk", {
+    env,
+    spawn: makeSpawn({ entries: [{ id: "dQw4w9WgXcQ", title: "Track", duration: 123 }] }),
+  });
+
+  assert.equal(captured.length, 2);
+  for (const call of captured) {
+    assert.ok(call.args.includes("--ignore-config"));
+    assert.ok(call.args.includes("--no-plugin-dirs"));
+    assert.deepEqual(call.env, { PATH: "/usr/bin:/bin", HOME: "/home/fwu" });
+    assert.equal(JSON.stringify(call.env).includes("secret"), false);
+  }
 });
 
 test("resolver rejects an untrusted extractor media host", async () => {

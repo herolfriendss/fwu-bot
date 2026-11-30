@@ -6,6 +6,7 @@ import {
   isPublicIpv4,
   normalizeAudioHost,
   sanitizeAudioRequestHeaders,
+  sanitizeMediaProcessEnv,
   validateAudioUrl,
 } from "./audio-source-policy.js";
 
@@ -72,6 +73,31 @@ test("FFmpeg input accepts media content but rejects nested playlists", () => {
   assert.ok(ffmpegOpusArgs().includes("libopus"));
 });
 
+
+test("media subprocesses inherit only safe runtime paths and certificate settings", () => {
+  const safe = sanitizeMediaProcessEnv({
+    PATH: "/usr/bin:/bin",
+    HOME: "/home/fwu",
+    TMPDIR: "/tmp",
+    LANG: "fr_FR.UTF-8",
+    SSL_CERT_FILE: "/etc/ssl/certs/ca-certificates.crt",
+    DISCORD_TOKEN: "discord-secret",
+    BOT_SYNC_SECRET: "sync-secret",
+    WEBHOOK_ENCRYPTION_KEY: "webhook-secret",
+    SUPABASE_SERVICE_ROLE_KEY: "supabase-secret",
+    HTTPS_PROXY: "http://127.0.0.1:3128",
+    PYTHONPATH: "/tmp/untrusted-python",
+    LD_PRELOAD: "/tmp/untrusted.so",
+  });
+  assert.deepEqual(safe, {
+    PATH: "/usr/bin:/bin",
+    HOME: "/home/fwu",
+    TMPDIR: "/tmp",
+    LANG: "fr_FR.UTF-8",
+    SSL_CERT_FILE: "/etc/ssl/certs/ca-certificates.crt",
+  });
+  assert.deepEqual(sanitizeMediaProcessEnv({ DISCORD_TOKEN: "secret" }), {});
+});
 
 test("extractor headers are reduced to a small non-sensitive allowlist", () => {
   assert.deepEqual(sanitizeAudioRequestHeaders({

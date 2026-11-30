@@ -7,6 +7,7 @@ import {
   isPublicIpv4,
   validateAudioUrl,
   sanitizeAudioRequestHeaders,
+  sanitizeMediaProcessEnv,
 } from "./audio-source-policy.js";
 
 export async function resolvePublicAudioIpv4(host, dnsLookup = lookup) {
@@ -25,7 +26,8 @@ export async function openAuthorizedAudioStream(sourceUrl, allowedHosts, options
   const ipv4 = await resolvePublicAudioIpv4(url.hostname, options.dnsLookup ?? lookup);
   const requestFactory = options.request ?? https.request;
   const spawnProcess = options.spawn ?? spawn;
-  const ffmpegPath = options.ffmpegPath ?? process.env.PND_FFMPEG_PATH ?? "ffmpeg";
+  const ffmpegPath = options.ffmpegPath ?? options.env?.PND_FFMPEG_PATH ?? process.env.PND_FFMPEG_PATH ?? "ffmpeg";
+  const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 15_000;
   const requestHeaders = sanitizeAudioRequestHeaders(options.headers);
 
@@ -88,6 +90,7 @@ export async function openAuthorizedAudioStream(sourceUrl, allowedHosts, options
         transcoder = spawnProcess(ffmpegPath, ffmpegOpusArgs(options.audioFilter ?? null), {
           stdio: ["pipe", "pipe", "ignore"],
           windowsHide: true,
+          env: mediaEnv,
         });
         transcoder.once("error", (error) => {
           fail(error?.code === "ENOENT"

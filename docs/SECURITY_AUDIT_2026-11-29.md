@@ -193,3 +193,10 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 
 - Le filtre SSRF des flux audio rejette désormais toute la plage `192.0.0.0/24`, au lieu de seulement ses premières adresses. L'IANA réserve cette plage aux affectations de protocoles IETF ; FWU n'a pas besoin de ces destinations pour lire des flux audio publics.
 - Les tests couvrent notamment `192.0.0.3` et `192.0.0.170`, auparavant non bloquées par la condition partielle.
+
+
+## 2026-11-30 — Isolation des processus de résolution musicale
+
+- Les appels yt-dlp incluent désormais `--ignore-config` et `--no-plugin-dirs` : les fichiers de configuration et plugins locaux ne peuvent pas ajouter proxy, post-traitement ou code d'extension au résolveur.
+- yt-dlp et FFmpeg reçoivent un environnement réduit aux chemins d'exécution, répertoires temporaires, locale et chemins de certificats. Les tokens Discord, secrets bot-sync, clé webhook, clés Supabase, PYTHONPATH et variables de proxy ne sont pas hérités.
+- Les tests vérifient les options de commande et l'absence de secrets dans l'environnement des deux appels yt-dlp. La lecture audio réelle et la compatibilité des binaires restent à valider sur VPS staging.

@@ -32,4 +32,4 @@ Les vidéos privées, géobloquées, soumises à restriction ou nécessitant une
 
 ## Sécurité
 
-Le résolveur n'accepte que des pages YouTube/SoundCloud HTTPS et vérifie que le média retourné est servi depuis les domaines CDN attendus. L'ouverture du flux repasse par la politique HTTPS, la résolution DNS IPv4 publique épinglée et le contrôle du type de contenu. Les URL signées conservent leurs paramètres de requête, nécessaires aux CDN, mais ne peuvent pas changer d'hôte autorisé.
+Le résolveur n'accepte que des pages YouTube/SoundCloud HTTPS et vérifie que le média retourné est servi depuis les domaines CDN attendus. L'ouverture du flux repasse par la politique HTTPS, la résolution DNS IPv4 publique épinglée et le contrôle du type de contenu. Les URL signées conservent leurs paramètres de requête, nécessaires aux CDN, mais ne peuvent pas changer d'hôte autorisé. Les processus yt-dlp et FFmpeg ne reçoivent qu'un environnement minimal (PATH, répertoires temporaires, locale et certificats) ; les fichiers de configuration et plugins yt-dlp locaux sont désactivés pour empêcher une configuration de l'hôte de modifier le comportement du résolveur.
