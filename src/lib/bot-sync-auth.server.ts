@@ -36,8 +36,17 @@ export function botSyncSecretEnv(profile: BotProfileId): string {
   return PROFILE_SECRET_ENV[profile];
 }
 
+/** Refuse credential reuse across profiles: changing the bearer profile label must not impersonate another bot. */
+export function profileSecretsAreDistinct(env: Env = process.env): boolean {
+  const configured = BOT_PROFILE_IDS
+    .map((profile) => String(env[PROFILE_SECRET_ENV[profile]] ?? "").trim())
+    .filter(Boolean);
+  return new Set(configured).size === configured.length;
+}
+
 /** Parse one profile-scoped bearer credential and compare its key in constant time. */
 export function authenticateBotProfile(request: Request, env: Env = process.env): BotProfileId | null {
+  if (!profileSecretsAreDistinct(env)) return null;
   const header = request.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(fwu|guard|fdpdlavoc|suckme|fisc|investplus)\.([A-Za-z0-9_-]{32,256})$/i.exec(header);
   if (!match) return null;
