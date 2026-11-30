@@ -436,7 +436,7 @@ Catégorie : Modération · Utilisation : `/wet ajouter|lier|verifier|liste`
 
 ## FDPDLAVOC (préfixe `v`)
 
-Musique, radio, vocaux temporaires, accès vocaux, ;mv et ;accessall
+Musique, radio, vocaux temporaires, accès vocaux, vmv et vaccessall
 
 38 commandes.
 
