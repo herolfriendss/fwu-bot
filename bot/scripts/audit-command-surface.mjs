@@ -20,7 +20,7 @@ function duplicates(values) {
 /**
  * Audits the complete multi-application catalogue.
  * Discord's 100-root-command limit applies to each active runtime profile, not to the
- * union of all commands owned by FWU's six independent bot applications.
+ * union of all commands owned by FWU's six runtime-supported profiles.
  */
 export function auditCommandSurface() {
   const definitions = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
@@ -78,14 +78,14 @@ async function main() {
   const lines = [
     "# Audit du catalogue slash FWU",
     "",
-    `- Applications Discord : **${result.bots.length}**.`,
+    `- Profils de runtime pris en charge : **${result.bots.length}**.`,
     `- Définitions racine : **${result.uniqueDefinitions}** commandes uniques.`,
-    `- Commandes communes à chaque application : **${result.shared.map((name) => `/${name}`).join(", ")}**.`,
+    `- Commandes communes à chaque profil actif : **${result.shared.map((name) => `/${name}`).join(", ")}**.`,
     `- Doublons de définition : **${result.duplicateDefinitions.length}**.`,
     `- Commandes attribuées à plusieurs bots : **${result.duplicateOwnership.length}**.`,
     `- Commandes sans propriétaire : **${result.unassigned.length}**.`,
     "",
-    "## Limite Discord par application",
+    "## Limite Discord par profil actif",
     "",
     "| Profil | Commandes propres | Communes | Total | Limite |",
     "|---|---:|---:|---:|---:|",

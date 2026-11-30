@@ -2,12 +2,12 @@
 
 - Profils de runtime pris en charge : **6**.
 - Définitions racine : **206** commandes uniques.
-- Commandes communes à chaque application : **/aide, /status**.
+- Commandes communes à chaque profil actif : **/aide, /status**.
 - Doublons de définition : **0**.
 - Commandes attribuées à plusieurs bots : **0**.
 - Commandes sans propriétaire : **0**.
 
-## Limite Discord par application
+## Limite Discord par profil actif
 
 | Profil | Commandes propres | Communes | Total | Limite |
 |---|---:|---:|---:|---:|
