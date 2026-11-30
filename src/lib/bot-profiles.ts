@@ -1,7 +1,7 @@
 // FWU multi-bot ownership map, shared by the dashboard and every bot process.
 // FWU PRIME is the new central profile. The historical Discord application may be
 // quarantined/replaced; its new token is an OWNER setup requirement, not assumed here.
-// The five specialized profiles own distinct command domains; Invest+ remains optional.
+// Six historical profiles are supported by the current packages; five future profiles stay dormant until OWNER setup.
 // Plain, erasable TypeScript only: the Oracle bot imports this file directly.
 
 export type BotProfileId = "fwu" | "guard" | "fdpdlavoc" | "suckme" | "fisc" | "investplus" | "social" | "event" | "dispatch" | "arcade" | "authority";
