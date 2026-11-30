@@ -5,6 +5,7 @@ import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
 import { canClearAiMemory, canConfigureGuildModuleSettings, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
+import { authenticateBotProfile, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -36,19 +37,24 @@ async function verifyGuildModuleSettingsActor(guildId: string, actorId: string):
   });
 }
 
-// Called by the self-hosted bot (VPS), authenticated with BOT_SYNC_SECRET.
-// GET -> all guild settings. POST -> AI reply or trusted SYS+ role update.
+// Called by self-hosted bot processes. Every profile has a distinct secret and guild allowlist.
+// GET -> only this profile’s allowed guild settings. POST -> profile-scoped operations.
 export const Route = createFileRoute("/api/public/bot-sync")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { checkBotSecret, readAllBotSettings } = await import("@/lib/bot-settings.server");
-        if (!checkBotSecret(request)) return json({ error: "unauthorized" }, 401);
-        return json({ guilds: await readAllBotSettings() });
+        const profile = authenticateBotProfile(request);
+        if (!profile) return json({ error: "unauthorized" }, 401);
+        const allowedGuilds = profileGuildAllowlist(profile);
+        if (!allowedGuilds.length) return json({ error: "profile_guild_allowlist_missing" }, 503);
+        const { readAllBotSettings } = await import("@/lib/bot-settings.server");
+        const all = await readAllBotSettings();
+        const guilds = Object.fromEntries(allowedGuilds.filter((guildId) => Object.hasOwn(all, guildId)).map((guildId) => [guildId, all[guildId]]));
+        return json({ guilds, profile });
       },
       POST: async ({ request }) => {
-        const { checkBotSecret } = await import("@/lib/bot-settings.server");
-        if (!checkBotSecret(request)) return json({ error: "unauthorized" }, 401);
+        const profile = authenticateBotProfile(request);
+        if (!profile) return json({ error: "unauthorized" }, 401);
         let body: { action?: unknown; guildId?: unknown; userId?: unknown; memoryEnabled?: unknown; roleId?: unknown; actorId?: unknown; intelligenceEnabled?: unknown; intelligenceChannelId?: unknown; applicationId?: unknown; name?: unknown; permissions?: unknown; prompt?: unknown; instructions?: unknown; author?: unknown; guildName?: unknown; count?: unknown; transcript?: unknown; channelId?: unknown; language?: unknown; text?: unknown; module?: unknown; settings?: unknown; changes?: unknown; expected?: unknown; commands?: unknown; knowledge?: unknown };
         let rawBody: string | null;
         try {
@@ -68,6 +74,23 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         } catch {
           return json({ error: "invalid json" }, 400);
         }
+        const action = String(body.action ?? "");
+        const scopedGuildId = String(body.guildId ?? "");
+        if (scopedGuildId && !profileCanAccessGuild(profile, scopedGuildId)) {
+          return json({ error: "guild_forbidden_for_profile" }, 403);
+        }
+        if (!scopedGuildId && action !== "custom-command") {
+          return json({ error: "guild_required" }, 400);
+        }
+        if (["set-sysplus-role", "set-sysplus-intelligence", "set-whitelist-role"].includes(action) && profile !== "fwu") {
+          return json({ error: "profile_forbidden" }, 403);
+        }
+        if (action === "module-settings" && profile !== "suckme") {
+          return json({ error: "profile_forbidden" }, 403);
+        }
+        if (action === "ai-memory-clear" && profile !== "suckme") {
+          return json({ error: "profile_forbidden" }, 403);
+        }
         if (body.action === "set-sysplus-role") {
           const guildId = String(body.guildId ?? "");
           const roleId = String(body.roleId ?? "");
@@ -75,6 +98,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (![guildId, roleId, actorId].every(isDiscordSnowflake)) {
             return json({ error: "invalid identifiers" }, 400);
           }
+          // The process credential is restricted to PRIME; actorId still represents the Discord interaction actor.
           if (!isConfiguredPndOwner(actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }
