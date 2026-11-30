@@ -47,9 +47,11 @@ export function formatSharedDbLine(status = sharedDbStatus(), since = downSince)
   if (status.available) {
     if (status.credentialScope === "legacy-shared") return `🟠 Base centrale : joignable, mais isolation PostgreSQL incomplète. ${credentialWarning}`;
     if (status.credentialScope === "legacy-primary") return `🟡 Base centrale : joignable. ${credentialWarning}`;
-    return "🟢 Base centrale : joignable avec credential propre au profil.";
+    if (status.credentialScope === "profile") return "🟢 Base centrale : joignable avec credential propre au profil.";
+    return "🟢 Base centrale : joignable.";
   }
-  return `🔴 Base centrale : **injoignable**${since ? ` depuis <t:${Math.floor(since / 1000)}:R>` : ""} — ${BLOCKED}.${credentialWarning ? `\\n🟠 ${credentialWarning}` : ""}`;
+  const migrationNote = credentialWarning ? "\n🟠 " + credentialWarning : "";
+  return `🔴 Base centrale : **injoignable**${since ? ` depuis <t:${Math.floor(since / 1000)}:R>` : ""} — ${BLOCKED}.${migrationNote}`;
 }
 
 /**

@@ -92,6 +92,10 @@ test("le diagnostic PostgreSQL signale les credentials hérités sans révéler 
   assert.match(warning, /SHARED_DATABASE_URL_GUARD/);
   assert.doesNotMatch(warning, /never-print-this-password|postgres:\/\//);
 
+  const unavailableWarning = formatSharedDbLine({ ...shared, available: false });
+  assert.match(unavailableWarning, /\n🟠 Credential PostgreSQL partagé/);
+  assert.doesNotMatch(unavailableWarning, /never-print-this-password|postgres:\/\//);
+
   const scoped = sharedDbStatus({
     PND_BOT_PROFILE: "guard",
     SHARED_DATABASE_URL: legacy,
