@@ -1,8 +1,13 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
-/** Only SUCK ME owns webhook management; other profiles must never load this key. */
+/** Only SUCK ME owns webhook management. */
+export function canManageWebhooksForProfile(profile) {
+  return profile === "suckme";
+}
+
+/** Other profiles never load the webhook encryption key into their runtime. */
 export function webhookEncryptionKeyForProfile(profile, env = process.env) {
-  return profile === "suckme" ? String(env.WEBHOOK_ENCRYPTION_KEY ?? "") : "";
+  return canManageWebhooksForProfile(profile) ? String(env.WEBHOOK_ENCRYPTION_KEY ?? "") : "";
 }
 
 export function parseWebhookEncryptionKey(value) {
