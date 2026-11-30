@@ -1,3 +1,5 @@
+import { BOT_PROFILE_IDS, type BotProfileId } from "./bot-profiles";
+
 const SNOWFLAKE = /^\d{5,25}$/;
 const ADMINISTRATOR = 1n << 3n;
 const MANAGE_GUILD = 1n << 5n;
@@ -11,6 +13,32 @@ export const OWNER_BOT_SYNC_ACTIONS: ReadonlySet<string> = new Set([
 /** Only the central FWU PRIME credential may reach OWNER-only bot-sync mutations. */
 export function canProfilePerformOwnerBotSyncAction(profile: unknown, action: unknown): boolean {
   return profile === "fwu" && typeof action === "string" && OWNER_BOT_SYNC_ACTIONS.has(action);
+}
+
+const BOT_SYNC_ACTIONS: ReadonlySet<string> = new Set([
+  ...OWNER_BOT_SYNC_ACTIONS,
+  "module-settings",
+  "ai-memory-clear",
+  "custom-command",
+  "ai-translate",
+  "ai-summary",
+  "ai-rules",
+  "ai-help-answer",
+  "ai-action-plan",
+]);
+
+/**
+ * Default-deny action matrix for the public bot-sync API.
+ * Domain-specific application checks (guild/application IDs) still run afterwards.
+ */
+export function canProfileInvokeBotSyncAction(profile: unknown, action: unknown): boolean {
+  if (typeof profile !== "string" || !BOT_PROFILE_IDS.includes(profile as BotProfileId)) return false;
+  if (typeof action !== "string" || !BOT_SYNC_ACTIONS.has(action)) return false;
+  if (OWNER_BOT_SYNC_ACTIONS.has(action) || action === "module-settings" || action === "ai-rules") {
+    return profile === "fwu";
+  }
+  if (action === "ai-memory-clear") return profile === "suckme";
+  return true;
 }
 
 export function isConfiguredPndOwner(actorId: unknown, configuredOwner: unknown): boolean {
