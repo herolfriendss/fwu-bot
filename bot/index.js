@@ -907,7 +907,7 @@ async function handleMessageCreate(msg) {
   }
   // GUARD automod: a removed message stops here (no XP, no other processing).
   if (serves("guard") && await automod(msg, s).catch(() => null)) return;
-  if (serves("fwu")) void handleLevelMessage(msg).catch(() => record("levels_error"));
+  if (serves("fwu")) void handleLevelMessage(msg, { isCommand: Boolean(prefixed) }).catch(() => record("levels_error"));
   if (serves("guard")) {
   const guardianNow = Date.now();
   const mentionCount = (msg.mentions?.users?.size ?? 0) + (msg.mentions?.roles?.size ?? 0) + (msg.mentions?.everyone ? 1 : 0);

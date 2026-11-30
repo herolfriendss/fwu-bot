@@ -7,6 +7,7 @@ import { filterGrantableRoleIds, roleGrantRefusal } from "../role-grant-guard.js
 import { achievementsText, announceAchievements, checkAchievements } from "./achievements.js";
 import { publishEventSafe } from "../event-bus.js";
 import { boostedXp, perkActive } from "./perks.js";
+import { recordWeeklyMessageActivity, recordWeeklyVoiceMinute } from "../weekly-leaderboard.js";
 
 export const COMMUNITY_COMMANDS = new Set(["niveau", "suggestion", "anniversaire", "rappel", "stats"]);
 
@@ -105,8 +106,21 @@ async function applyLevelUp(guild, member, before, after, fallbackChannel = null
 }
 
 /** messageCreate: 15–25 XP, at most once per minute per member. */
-export async function handleLevelMessage(message, { random = Math.random, now = Date.now() } = {}) {
+export async function handleLevelMessage(message, { random = Math.random, now = Date.now(), isCommand = false } = {}) {
   if (!message.guild || message.author?.bot || !message.member) return null;
+  // Weekly activity stores counters and IDs only; it never stores message content.
+  try {
+    recordWeeklyMessageActivity({
+      guildId: message.guild.id,
+      userId: message.author.id,
+      messageId: message.id,
+      content: message.content,
+      isCommand,
+      now,
+    });
+  } catch {
+    console.error("[weekly-activity] message counter unavailable");
+  }
   if (!getLevelConfig(message.guild.id).enabled) return null;
   const last = db.prepare("SELECT last_message_xp_at FROM community_levels WHERE guild_id=? AND user_id=?").get(message.guild.id, message.author.id)?.last_message_xp_at ?? 0;
   if (now - last < 60_000) return null;
@@ -117,16 +131,39 @@ export async function handleLevelMessage(message, { random = Math.random, now = 
 }
 
 /** Every minute: 10 XP per member in voice with at least one other human, not deafened, not AFK. */
-export async function tickVoiceXp(guilds) {
+export async function tickVoiceXp(guilds, { now = Date.now() } = {}) {
   let given = 0;
   for (const guild of guilds) {
-    if (!getLevelConfig(guild.id).enabled) continue;
+    const levelsEnabled = getLevelConfig(guild.id).enabled;
     for (const channel of guild.channels.cache.values()) {
-      if (!channel?.isVoiceBased?.() || channel.id === guild.afkChannelId) continue;
+      if (!channel?.isVoiceBased?.()) continue;
       const humans = [...channel.members.values()].filter((m) => !m.user.bot);
-      if (humans.length < 2) continue;
+      if (channel.id === guild.afkChannelId || humans.length < 2) {
+        for (const member of humans) {
+          try {
+            recordWeeklyVoiceMinute({ guildId: guild.id, userId: member.id, channelId: channel.id, eligible: false, now });
+          } catch {
+            console.error("[weekly-activity] voice presence reset unavailable");
+          }
+        }
+        continue;
+      }
       for (const member of humans) {
-        if (member.voice?.selfDeaf || member.voice?.serverDeaf) continue;
+        const weeklyEligible = !member.voice?.selfDeaf && !member.voice?.serverDeaf
+          && !member.voice?.selfMute && !member.voice?.serverMute;
+        try {
+          recordWeeklyVoiceMinute({
+            guildId: guild.id,
+            userId: member.id,
+            channelId: channel.id,
+            eligible: weeklyEligible,
+            now,
+          });
+        } catch {
+          console.error("[weekly-activity] voice counter unavailable");
+        }
+        // Keep the historical XP rule unchanged; weekly activity applies stricter AFK gates.
+        if (!levelsEnabled || member.voice?.selfDeaf || member.voice?.serverDeaf) continue;
         const result = addXp(guild.id, member.id, 10, { voiceMinutes: 1 });
         given += 1;
         await applyLevelUp(guild, member, result.before, result.after, null);
