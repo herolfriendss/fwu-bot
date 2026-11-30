@@ -151,8 +151,23 @@ export function sharedDbStatus(env = process.env) {
   };
 }
 
+/** Resolve TLS options and fail closed on an unrecognised or unapproved insecure mode. */
+export function sharedDbTlsConfig(env = process.env) {
+  const mode = String(env.SHARED_DATABASE_SSL ?? "").trim().toLowerCase();
+  if (!mode) return null;
+  if (mode === "require") return { rejectUnauthorized: true };
+  if (mode === "no-verify") {
+    if (String(env.FWU_ALLOW_INSECURE_DATABASE_TLS ?? "").trim() !== "1") {
+      throw new Error("SHARED_DATABASE_SSL=no-verify exige FWU_ALLOW_INSECURE_DATABASE_TLS=1.");
+    }
+    return { rejectUnauthorized: false };
+  }
+  throw new Error("SHARED_DATABASE_SSL invalide : utiliser require ou no-verify explicitement.");
+}
+
 function buildPoolConfig(env) {
   const database = resolveSharedDatabaseConfig(env);
+  const tlsConfig = sharedDbTlsConfig(env);
   const connectionString = database.connectionString;
   if (!connectionString) {
     const variable = database.envName ?? "SHARED_DATABASE_URL";
@@ -172,7 +187,7 @@ function buildPoolConfig(env) {
     statement_timeout: 10_000,
     query_timeout: 12_000,
     application_name: `fwu-${database.profile.slice(0, 20)}`,
-    ...(sslMode === "require" ? { ssl: { rejectUnauthorized: true } } : sslMode === "no-verify" ? { ssl: { rejectUnauthorized: false } } : {}),
+    ...(tlsConfig ? { ssl: tlsConfig } : {}),
     ...(schema ? { options: `-c search_path=${schema}` } : {}),
   };
 }
