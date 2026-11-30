@@ -22,7 +22,7 @@ test("only the OWNER can start an update; launch is detached", async () => {
   assert.match(intruder.replies[0].content, /Seul l'OWNER/);
   const missing = interaction("111111111111111111", "lancer");
   await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet") });
-  assert.match(missing.replies[0].content, /pas encore installée/);
+  assert.match(missing.replies[0].content, /n'est pas encore installé/);
   writeFileSync(process.env.FWU_AUTO_UPDATE_SCRIPT, "#!/bin/bash\n");
   const calls = [];
   const owner = interaction("111111111111111111", "lancer");
