@@ -1,6 +1,7 @@
 // FWU multi-bot ownership map, shared by the dashboard and every bot process.
-// Five core applications plus optional Invest +. FWU keeps its existing
-// application and token; each specialised application owns one command domain.
+// FWU PRIME is the new central profile. The historical Discord application may be
+// quarantined/replaced; its new token is an OWNER setup requirement, not assumed here.
+// The five specialized profiles own distinct command domains; Invest+ remains optional.
 // Plain, erasable TypeScript only: the Oracle bot imports this file directly.
 
 export type BotProfileId = "fwu" | "guard" | "fdpdlavoc" | "suckme" | "fisc" | "investplus";
@@ -182,7 +183,7 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
  */
 export const SHARED_PREFIX_COMMANDS: readonly string[] = ["aide", "help", "commandes"];
 
-/** Default prefixes (overridable in bot/config/bots.json). null = slash only. */
+/** Default one-letter prefixes (overridable in bot/config/bots.json); domain slash-only commands stay slash-only. */
 export const DEFAULT_PREFIXES: Record<BotProfileId, string | null> = {
   fwu: "p",
   guard: "g",
@@ -207,9 +208,9 @@ const slashOwners = invert(SLASH_COMMAND_OWNERS);
 const prefixOwners = invert(PREFIX_COMMAND_OWNERS);
 
 /**
- * V2 (26/11) : toute commande slash d'un bot à préfixe fonctionne aussi avec ce préfixe
- * (pont générique bot/prefix-slash-bridge.js). FWU reste en slash uniquement (décision 21).
- * Un nom déjà pris par une commande préfixe d'un autre bot n'est jamais réattribué.
+ * V2 (26/11) : slash commands on specialized profiles bridge to the same one-letter prefix
+ * unless the name is already owned by a native prefix command. FWU PRIME keeps domain
+ * administration commands slash-only; its "p" prefix is for shared help shortcuts.
  */
 const SLASH_ONLY_COMMANDS = new Set(["wet", "unwet"]);
 
