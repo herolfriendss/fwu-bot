@@ -142,6 +142,23 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   // ── Général ────────────────────────────────────────────────────────────────
   { name: "aide", description: "Affiche la liste des commandes du bot", usage: "/aide", category: "Général" },
   {
+    name: "aide-publier",
+    description: "Publie ou actualise le panneau d'aide public dans un salon",
+    usage: "/aide-publier salon:#aide",
+    category: "Général",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(7, "salon", "Salon textuel où publier le panneau d'aide", { required: true, channel_types: [0, 5] })],
+  },
+  {
+    name: "aide-perm",
+    description: "Explique tes propres rôles, permissions et quotas réellement actifs",
+    usage: "/aide-perm",
+    category: "Général",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
     name: "ia", description: "Gère ta mémoire et pose des questions sur le fonctionnement du serveur", usage: "/ia memoire etat:activer|desactiver · /ia oublier · /ia question question", category: "Général", dmPermission: false, requiresBotProcess: true,
     options: [
       sub("memoire", "Choisis si le bot peut conserver le contexte de tes conversations", [
