@@ -304,7 +304,7 @@ if (IS_FWU) setInterval(() => { try { pruneJobs(); } catch { record("core_job_er
 let authorityResults = [];
 setInterval(() => {
   if (!client?.isReady?.() || !serves("suckme")) return;
-  void runAuthoritySync({ apiUrl: SITE_URL, secret: BOT_SYNC_SECRET, guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), pendingResults: authorityResults })
+  void runAuthoritySync({ apiUrl: SITE_URL, secret: BOT_SYNC_CREDENTIAL, guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), pendingResults: authorityResults })
     .then((round) => { authorityResults = round.results; })
     .catch(() => record("core_job_error"));
 }, 60_000).unref?.();
@@ -330,7 +330,8 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 // Fail closed: a contradictory OWNER configuration must stop the bot before it connects.
 try { assertOwnerConfig(process.env); } catch { process.exit(1); }
 const API = `${SITE_URL.replace(/\/$/, "")}/api/public/bot-sync`;
-const AUTH = { Authorization: `Bearer ${BOT_SYNC_SECRET}` };
+const BOT_SYNC_CREDENTIAL = `${RUNTIME.profile}.${BOT_SYNC_SECRET}`;
+const AUTH = { Authorization: `Bearer ${BOT_SYNC_CREDENTIAL}` };
 
 function globalMaintenanceActionRow(ownerId, active) {
   return new ActionRowBuilder().addComponents(
@@ -978,7 +979,7 @@ async function handleMessageCreate(msg) {
   try {
     if (runCmd("suckme") && await handleResumeMessage(msg, s)) { auditPrefixUsage(msg, "RESUME"); return; }
     if (runCmd("guard") && await handleBlacklistMessage(msg, s)) { auditPrefixUsage(msg, "Blacklist"); return; }
-    if (runCmd("suckme") && await handleLiveMessage(msg, settings, { apiUrl: API, secret: BOT_SYNC_SECRET })) { auditPrefixUsage(msg, "Alertes LIVE"); return; }
+    if (runCmd("suckme") && await handleLiveMessage(msg, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditPrefixUsage(msg, "Alertes LIVE"); return; }
     if (runCmd("suckme") && await handleDmAllMessage(msg, s)) { auditPrefixUsage(msg, "DM ALL"); return; }
     if (runCmd("suckme") && await handleLogsMessage(msg, s)) { auditPrefixUsage(msg, "Journaux"); return; }
   if (runCmd("suckme") && await handleBlrMessage(msg, s)) { auditPrefixUsage(msg, "BLR"); return; }
@@ -986,7 +987,7 @@ async function handleMessageCreate(msg) {
   if (runCmd("suckme") && await handleDogCommand(msg, s)) { auditPrefixUsage(msg, "DOG"); return; }
     if (runCmd("suckme") && await handleLocknameMessage(msg, s)) { auditPrefixUsage(msg, "LOCKNAME"); return; }
     if (runCmd("suckme") && await handleKnowledgeMessage(msg)) { auditPrefixUsage(msg, "PND Knowledge"); return; }
-    if (runCmd("suckme") && await handleTicketsMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_SECRET, record })) { auditPrefixUsage(msg, "Tickets"); return; }
+    if (runCmd("suckme") && await handleTicketsMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Tickets"); return; }
     if (runCmd("suckme") && await handleCustomRolesMessage(msg, s)) { auditPrefixUsage(msg, "SYS+ rôles personnalisés"); return; }
     if (runCmd("suckme") && await handleRoleMessage(msg, s)) return;
     if (runCmd("fdpdlavoc") && await handleRadioMessage(msg)) { auditPrefixUsage(msg, "Radio"); return; }
@@ -995,7 +996,7 @@ async function handleMessageCreate(msg) {
     if (runCmd("fdpdlavoc", "suckme") && await handleVoiceMessage(msg, s)) { auditPrefixUsage(msg, "Commandes vocales"); return; }
     if (runCmd("fisc") && await handleEconomyMessage(msg, s)) { auditPrefixUsage(msg, "Économie PND"); return; }
     if (runCmd("fisc") && await handleBusinessInvestmentMessage(msg)) { auditPrefixUsage(msg, "Entreprises et investissements"); return; }
-    if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: API, secret: BOT_SYNC_SECRET, instructions: s?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "PND Intelligence"); return; }
+    if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: s?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "PND Intelligence"); return; }
     if (runCmd("suckme") && await handleAutomationRulesMessage(msg)) { auditPrefixUsage(msg, "Règles d'automatisation"); return; }
     if (runCmd("suckme") && await handleOrganizationMessage(msg, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "Communauté / PND"); return; }
     if (runCmd("suckme") && await handleSocialMessage(msg)) { auditPrefixUsage(msg, "Social"); return; }
@@ -1004,7 +1005,7 @@ async function handleMessageCreate(msg) {
     if (runCmd("fisc") && await handleCasinoMessage(msg)) { auditPrefixUsage(msg, "PND Casino"); return; }
     if (runCmd("investplus") && await handleInvestPlusMessage(msg)) { auditPrefixUsage(msg, "Invest +"); return; }
     if (runCmd("suckme") && await handleVoicePresenceMessage(msg)) { auditPrefixUsage(msg, "Historique vocal"); return; }
-    if (runCmd("suckme") && await handleAutomationMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_SECRET, record })) { auditPrefixUsage(msg, "Automatisation"); return; }
+    if (runCmd("suckme") && await handleAutomationMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Automatisation"); return; }
   } catch { record("voice_error"); return; }
   if (!s) return;
   const text = msg.content.toLowerCase();
@@ -1047,7 +1048,7 @@ async function handleMessageCreate(msg) {
       return;
     }
     // SYS+ commands are evaluated before user-defined prefix commands.
-    if (runCmd("suckme") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_SECRET, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
+    if (runCmd("suckme") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
     // Dashboard prefix commands: SUCK ME answers them, with its own prefix.
     if (RUNTIME.profile === "suckme" && OWN_PREFIX && String(msg.content).trim().startsWith(OWN_PREFIX)) {
       const canonical = `=${String(msg.content).trim().slice(OWN_PREFIX.length)}`;
@@ -1156,7 +1157,7 @@ client.on("messageReactionAdd", async (reaction, user) => {
     const guildId = reaction.message.guildId ?? reaction.message.guild?.id;
     if (guildId && (!guildAllowed(guildId, ALLOWED_GUILDS) || isLogsHub(guildId))) return;
     if (guildId && serves("suckme")) void handleStarboardReaction(reaction, user).catch(() => record("starboard_error"));
-    if (guildId && serves("suckme")) void handleFlagReaction(reaction, user, { apiUrl: API, secret: BOT_SYNC_SECRET }).catch(() => record("flag_translate_error"));
+    if (guildId && serves("suckme")) void handleFlagReaction(reaction, user, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL }).catch(() => record("flag_translate_error"));
     if (!serves("guard")) return;
     await handleReactionVerificationReaction(reaction, user);
   } catch {
@@ -2451,12 +2452,12 @@ client.on("interactionCreate", (interaction) => {
     if (await handleUserCardInteraction(interaction)) { auditSlashUsage(interaction, "Fiche membre"); return; }
     if (await handleSuckmeInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "SUCK ME"); return; }
     if (await handleMusicExtrasInteraction(interaction)) { auditSlashUsage(interaction, "Musique & radio"); return; }
-    if (await handleLiveInteraction(interaction, settings, { apiUrl: API, secret: BOT_SYNC_SECRET })) { auditSlashUsage(interaction, "Alertes LIVE"); return; }
+    if (await handleLiveInteraction(interaction, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditSlashUsage(interaction, "Alertes LIVE"); return; }
     if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && ["demande", "historique"].includes(interaction.options.getSubcommand(false))) {
       // PND Intelligence (former =pndia): same engine, preview then confirmation button.
       const sub = interaction.options.getSubcommand();
       await runPrefixFromSlash(interaction, sub === "historique" ? "=pndia history" : `=pndia ${interaction.options.getString("texte", true)}`,
-        (message) => handlePndIntelligenceMessage(message, { apiUrl: API, secret: BOT_SYNC_SECRET, instructions: settings[interaction.guildId]?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) }),
+        (message) => handlePndIntelligenceMessage(message, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: settings[interaction.guildId]?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) }),
         { ephemeral: false });
       auditSlashUsage(interaction, "PND Intelligence");
       return;
@@ -2470,11 +2471,11 @@ client.on("interactionCreate", (interaction) => {
     if (await handleWaoufInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "WAOUF"); return; }
     if (await handleMalusInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "MALUS"); return; }
     if (await handleGardeInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "GARDE"); return; }
-    if (await handleFwuPlusInteraction(interaction, settings[interaction.guildId], { grant: grantPnd, record, ai: { apiUrl: API, secret: BOT_SYNC_SECRET } })) { auditSlashUsage(interaction, "Communauté"); return; }
+    if (await handleFwuPlusInteraction(interaction, settings[interaction.guildId], { grant: grantPnd, record, ai: { apiUrl: API, secret: BOT_SYNC_CREDENTIAL } })) { auditSlashUsage(interaction, "Communauté"); return; }
     if (await handleVoicePlusInteraction(interaction, record)) { auditSlashUsage(interaction, "Vocal"); return; }
     if (await handleSysPlusInteraction(interaction, settings, {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
       // Les handlers SYS+ appellent audit(guild, titre, description) : on ajoute les réglages du serveur.
       audit: (guild, title, description) => auditLog(guild, settings[guild?.id], title, description),
@@ -2491,7 +2492,7 @@ client.on("interactionCreate", (interaction) => {
 
     if (await handlePanelSetupInteraction(interaction, settings, {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
       audit: auditLog,
       commandGroups: commandGroupsForThisBot(),
@@ -2505,12 +2506,12 @@ client.on("interactionCreate", (interaction) => {
     if (await handleCoreSlashInteraction(interaction)) return;
     if (await handleGuildGuardInteraction(interaction, settings[interaction.guildId], {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
     })) return;
     if (await handleStaffModerationInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile })) { auditSlashUsage(interaction, "Modération staff"); return; }
-    if (await handleEmbedInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: auditLog, ai: { apiUrl: API, secret: BOT_SYNC_SECRET } })) return;
-    if (await handleModerationInteraction(interaction, settings[interaction.guildId], { apiUrl: API, secret: BOT_SYNC_SECRET, bot: RUNTIME.profile })) return;
+    if (await handleEmbedInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: auditLog, ai: { apiUrl: API, secret: BOT_SYNC_CREDENTIAL } })) return;
+    if (await handleModerationInteraction(interaction, settings[interaction.guildId], { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, bot: RUNTIME.profile })) return;
     if (await handleVoiceV2Interaction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "Vocal temporaire"); return; }
     // Commandes et boutons : une commande slash n'arrive qu'à son bot propriétaire (filtre en tête),
     // un bouton revient toujours au bot qui l'a publié. Aucune condition de domaine ici.
@@ -2525,7 +2526,7 @@ client.on("interactionCreate", (interaction) => {
     if (await handlePerkInteraction(interaction)) { auditSlashUsage(interaction, "Avantages"); return; }
     if (await handleGamesInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "Jeux & événements"); return; }
     if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && interaction.options.getSubcommand(false) === "question") {
-      if (await handleHelpAssistantInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_SECRET, ...buildAiHelpContext(interaction.guildId) })) {
+      if (await handleHelpAssistantInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, ...buildAiHelpContext(interaction.guildId) })) {
         auditSlashUsage(interaction, "Assistant d'aide");
         return;
       }
@@ -2533,13 +2534,13 @@ client.on("interactionCreate", (interaction) => {
     if (await handleKnowledgeInteraction(interaction)) return;
     if (await handleTicketsInteraction(interaction, settings[interaction.guildId], {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
     })) return;
     if (await handleWebhookInteraction(interaction, settings[interaction.guildId], record)) return;
     if (await handleAutomationInteraction(interaction, settings[interaction.guildId], {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
     })) { auditSlashUsage(interaction, "Automatisation"); return; }
     if (await handleV4SlashInteraction(interaction, settings[interaction.guildId])) {
