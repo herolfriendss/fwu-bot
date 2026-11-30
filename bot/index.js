@@ -383,13 +383,17 @@ function buildAiHelpContext(guildId) {
 const STATUS_API = `${SITE_URL.replace(/\/$/, "")}/api/public/bot-status`;
 const ECONOMY_API = `${SITE_URL.replace(/\/$/, "")}/api/public/economy-snapshot`;
 const ACTIVITY_API = `${SITE_URL.replace(/\/$/, "")}/api/public/activity-snapshot`;
-// Optional isolation allowlist. Empty = accept every guild, but each guild's
-// data remains isolated by guild_id in SQLite and in bot_settings.
-const CONFIGURED_GUILDS = filterInactiveSourceGuilds(
-  parseGuildAllowlist(RUNTIME.guildAllowlist),
+// Every profile must have its own explicit guild allowlist. Empty or malformed
+// configuration is a startup failure: never inherit the primary bot's server scope.
+const PARSED_PROFILE_GUILDS = parseGuildAllowlist(RUNTIME.guildAllowlist);
+if (!PARSED_PROFILE_GUILDS.length) {
+  console.error(`❌ Allowlist absente pour le profil ${RUNTIME.profile} (${RUNTIME.config.guildAllowlistEnv}). Démarrage refusé.`);
+  process.exit(1);
+}
+const ALLOWED_GUILDS = filterInactiveSourceGuilds(
+  PARSED_PROFILE_GUILDS,
   process.env.PND_MZ_ENABLED === "true",
 );
-const ALLOWED_GUILDS = CONFIGURED_GUILDS.length ? CONFIGURED_GUILDS : [...ACTIVE_SOURCE_GUILD_IDS, LOGS_HUB_GUILD_ID];
 const startedAt = new Date().toISOString();
 let lastSync = null;
 /** Dernier enregistrement des commandes slash (diagnostic : commandes refusées par Discord). */
