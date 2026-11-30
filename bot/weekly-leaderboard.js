@@ -11,6 +11,13 @@ export const WEEKLY_ACTIVITY_DAILY_LIMITS = Object.freeze({
   contribution: 20,
 });
 
+export const WEEKLY_COSMETIC_BADGE_DEFINITIONS = Object.freeze({
+  written: Object.freeze({ label: "Plume de la semaine", icon: "✍️" }),
+  voice: Object.freeze({ label: "Présence vocale", icon: "🎙️" }),
+  events: Object.freeze({ label: "Habitué des événements", icon: "🎟️" }),
+  contribution: Object.freeze({ label: "Pilier de la communauté", icon: "🤝" }),
+});
+
 const CATEGORY_SET = new Set(WEEKLY_ACTIVITY_CATEGORIES);
 const SNOWFLAKE = /^\d{5,25}$/;
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,119}$/;
@@ -42,7 +49,14 @@ db.exec(
   "CREATE TABLE IF NOT EXISTS community_weekly_voice_presence (" +
   "guild_id TEXT NOT NULL, user_id TEXT NOT NULL, channel_id TEXT NOT NULL, " +
   "joined_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, " +
-  "PRIMARY KEY(guild_id,user_id));"
+  "PRIMARY KEY(guild_id,user_id));" +
+  "CREATE TABLE IF NOT EXISTS community_weekly_badges (" +
+  "guild_id TEXT NOT NULL, user_id TEXT NOT NULL, week_key TEXT NOT NULL, " +
+  "category TEXT NOT NULL CHECK(category IN ('written','voice','events','contribution')), " +
+  "rank INTEGER NOT NULL CHECK(rank BETWEEN 1 AND 3), awarded_at INTEGER NOT NULL, " +
+  "PRIMARY KEY(guild_id,user_id,week_key,category));" +
+  "CREATE INDEX IF NOT EXISTS community_weekly_badges_member_idx " +
+  "ON community_weekly_badges(guild_id,user_id,week_key DESC);"
 );
 
 function validNow(now) {
@@ -62,6 +76,13 @@ export function weeklyPeriodKey(now = Date.now()) {
   date.setUTCDate(date.getUTCDate() - daysSinceMonday);
   date.setUTCHours(0, 0, 0, 0);
   return date.toISOString().slice(0, 10);
+}
+
+function weeklyPeriodEnd(weekKey) {
+  if (typeof weekKey !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(weekKey)) return null;
+  const start = Date.parse(weekKey + "T00:00:00.000Z");
+  if (!Number.isSafeInteger(start) || weeklyPeriodKey(start) !== weekKey) return null;
+  return start + 7 * DAY_MS;
 }
 
 function dayKey(now) {
@@ -213,6 +234,66 @@ export function recordWeeklyContribution({ guildId, userId, referenceId, approve
     guildId, userId, category: "contribution", eventKey: "contribution:" + referenceId + ":" + userId,
     units: 1, now,
   });
+}
+
+/**
+ * Finalize top-three cosmetic distinctions for completed UTC weeks.
+ * A 24-hour grace period lets delayed event/contribution approvals arrive.
+ * Awards are immutable/idempotent and never create Discord roles or permissions.
+ */
+export function finalizeWeeklyCosmeticAwards(guildId, now = Date.now(), graceMs = DAY_MS) {
+  if (typeof guildId !== "string" || !SNOWFLAKE.test(guildId)) throw new Error("Serveur invalide.");
+  if (!validNow(now) || !Number.isSafeInteger(graceMs) || graceMs < 0 || graceMs > 7 * DAY_MS) {
+    throw new Error("Fenêtre de récompense invalide.");
+  }
+
+  const currentWeek = weeklyPeriodKey(now);
+  return transaction(() => {
+    const weeks = db.prepare(
+      "SELECT DISTINCT week_key FROM community_weekly_activity " +
+      "WHERE guild_id=? AND week_key<? ORDER BY week_key DESC LIMIT 24"
+    ).all(guildId, currentWeek);
+    let awarded = 0;
+
+    for (const row of weeks) {
+      const weekKey = row.week_key;
+      const endsAt = weeklyPeriodEnd(weekKey);
+      if (endsAt === null || now < endsAt + graceMs) continue;
+
+      for (const category of WEEKLY_ACTIVITY_CATEGORIES) {
+        const leaders = db.prepare(
+          "SELECT user_id,score FROM community_weekly_activity " +
+          "WHERE guild_id=? AND week_key=? AND category=? AND score>0 " +
+          "ORDER BY score DESC,user_id ASC LIMIT 3"
+        ).all(guildId, weekKey, category);
+        for (const [index, leader] of leaders.entries()) {
+          const result = db.prepare(
+            "INSERT OR IGNORE INTO community_weekly_badges " +
+            "(guild_id,user_id,week_key,category,rank,awarded_at) VALUES(?,?,?,?,?,?)"
+          ).run(guildId, leader.user_id, weekKey, category, index + 1, now);
+          awarded += Number(result.changes ?? 0);
+        }
+      }
+    }
+    return awarded;
+  });
+}
+
+/** Recent cosmetic distinctions for one member in one guild. */
+export function getWeeklyCosmeticBadges(guildId, userId, limit = 6) {
+  if (!validMemberScope(guildId, userId)) throw new Error("Membre ou serveur invalide.");
+  const safeLimit = Number.isSafeInteger(limit) ? Math.min(12, Math.max(1, limit)) : 6;
+  return db.prepare(
+    "SELECT week_key,category,rank,awarded_at FROM community_weekly_badges " +
+    "WHERE guild_id=? AND user_id=? ORDER BY week_key DESC,category ASC,rank ASC LIMIT ?"
+  ).all(guildId, userId, safeLimit).map((row) => ({
+    category: row.category,
+    label: WEEKLY_COSMETIC_BADGE_DEFINITIONS[row.category].label,
+    icon: WEEKLY_COSMETIC_BADGE_DEFINITIONS[row.category].icon,
+    weekKey: row.week_key,
+    rank: Number(row.rank),
+    awardedAt: Number(row.awarded_at),
+  }));
 }
 
 /** Current UTC-week top list, deterministic on ties and always scoped to one guild. */

@@ -24,8 +24,19 @@ La période est une semaine UTC, du lundi 00:00 au lundi suivant. `getWeeklyLead
 - Les reçus d'idempotence sont purgés progressivement après 45 jours ; les agrégats hebdomadaires après 120 jours.
 - Toutes les clés incluent le serveur. Les classements ne joignent aucune donnée d'un autre serveur.
 
+## Récompenses cosmétiques
+
+À la clôture d'une semaine UTC, les trois premiers de chaque catégorie reçoivent une distinction affichée sur leur profil public :
+
+- Écrit : **Plume de la semaine** ;
+- Vocal : **Présence vocale** ;
+- Événements : **Habitué des événements** ;
+- Contributions : **Pilier de la communauté**.
+
+La finalisation attend 24 heures après la fin de la semaine pour laisser arriver les validations tardives. Elle est idempotente, déterministe en cas d'égalité et strictement isolée par serveur. Les distinctions sont des libellés visuels uniquement : aucun rôle Discord, accès, permission, quota ou avantage économique n'est accordé. Elles sont calculées à la consultation d'un profil et stockées dans une table SQLite additive ; aucune migration Supabase ou distante n'est requise.
+
 ## Compatibilité et étapes suivantes
 
-Les tables sont créées avec `CREATE TABLE IF NOT EXISTS` au chargement du module. Aucune migration Supabase ou distante n'est requise. Le premier écran de `/niveau classement` conserve les niveaux historiques et les récompenses existantes ; les boutons ouvrent les nouveaux classements hebdomadaires en lecture seule.
+Les tables sont créées avec `CREATE TABLE IF NOT EXISTS` au chargement du module. Aucune migration Supabase ou distante n'est requise. Le premier écran de `/niveau classement` conserve les niveaux historiques et les récompenses de niveau existantes ; les boutons ouvrent les nouveaux classements hebdomadaires en lecture seule.
 
-Les événements et contributions disposent de fonctions de collecte qui exigent respectivement une présence confirmée et une validation approuvée, mais aucun handler EVENT/STAFF fiable n'est encore raccordé. Ils resteront donc vides jusqu'à cette intégration. La prochaine étape est de brancher ces sources de validation, puis d'ajouter des badges cosmétiques persistants (sans permission, accès, rôle staff ou avantage d'autorisation).
+Les événements et contributions disposent de fonctions de collecte qui exigent respectivement une présence confirmée et une validation approuvée, mais aucun handler EVENT/STAFF fiable n'est encore raccordé. Ils resteront donc vides jusqu'à cette intégration. La prochaine tranche doit brancher ces sources de validation fiables.

@@ -7,6 +7,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "disc
 import { db, tableExists } from "../database.js";
 import { applyBanner } from "../banners.js";
 import { trustFor, activeSanctions } from "../trust.js";
+import { finalizeWeeklyCosmeticAwards, getWeeklyCosmeticBadges } from "../weekly-leaderboard.js";
 // Via bot-runtime.js, which finds bot-profiles.ts both in the repository
 // (src/lib) and in a packaged bot folder (copied next to bot-runtime.js).
 import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS } from "../bot-runtime.js";
@@ -80,11 +81,19 @@ function extrasSection(guildId, userId) {
 
 /** One read of everything the five bots know about a member. */
 export function memberOverview(guildId, userId, { member = null, now = Date.now(), includePrivate = true } = {}) {
+  let weeklyBadges = [];
+  try {
+    finalizeWeeklyCosmeticAwards(guildId, now);
+    weeklyBadges = getWeeklyCosmeticBadges(guildId, userId);
+  } catch (error) {
+    console.error("[weekly-badges] distinctions indisponibles:", error?.message ?? "erreur");
+  }
   return {
     level: levelSection(guildId, userId),
     economy: includePrivate ? economySection(guildId, userId) : null,
     record: includePrivate ? recordSection(guildId, userId, now) : null,
     extras: extrasSection(guildId, userId),
+    weeklyBadges,
     trust: includePrivate ? trustFor(guildId, userId, member, now) : null,
     sanctions: includePrivate ? activeSanctions(guildId, userId, now) : [],
   };
@@ -93,7 +102,7 @@ export function memberOverview(guildId, userId, { member = null, now = Date.now(
 const hours = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`);
 
 export function overviewEmbed(overview, { username, avatarUrl = null, showPrivate = false }) {
-  const { level, economy, record, extras, trust, sanctions } = overview;
+  const { level, economy, record, extras, trust, sanctions, weeklyBadges = [] } = overview;
   const embed = new EmbedBuilder()
     .setColor(0xe21d2f)
     .setTitle(`Profil de ${username}`)
@@ -119,6 +128,14 @@ export function overviewEmbed(overview, { username, avatarUrl = null, showPrivat
       { name: "💬 Activité", value: `${level.messages.toLocaleString("fr-FR")} messages\n${hours(level.voiceMinutes)} en vocal`, inline: true },
     );
   }
+  if (weeklyBadges.length) {
+    const lines = weeklyBadges.map((badge) => {
+      const place = badge.rank === 1 ? "1re" : `${badge.rank}e`;
+      return `${badge.icon} **${badge.label}** · ${place} place · semaine du ${badge.weekKey}`;
+    });
+    embed.addFields({ name: "🏆 Distinctions hebdomadaires", value: lines.join("\\n").slice(0, 1000) });
+  }
+
   if (showPrivate && economy) {
     embed.addFields(
       { name: "💰 Argent", value: `${pnd(economy.balance)} en poche\n${pnd(economy.bank)} en banque`, inline: true },

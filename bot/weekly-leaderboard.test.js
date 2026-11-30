@@ -21,7 +21,8 @@ beforeEach(() => {
   db.exec(
     "DELETE FROM community_weekly_activity;" +
     "DELETE FROM community_weekly_activity_receipts;" +
-    "DELETE FROM community_weekly_voice_presence;"
+    "DELETE FROM community_weekly_voice_presence;" +
+    "DELETE FROM community_weekly_badges;"
   );
 });
 
@@ -211,4 +212,51 @@ test("tickVoiceXp enregistre le vocal éligible sans modifier les règles XP exi
   ]);
   assert.equal(db.prepare("SELECT voice_minutes FROM community_levels WHERE guild_id=? AND user_id=?")
     .get(guild.id, muted.id).voice_minutes, 2, "le comportement XP historique reste inchangé");
+});
+
+
+test("les distinctions cosmétiques ne sont attribuées qu'après la clôture, sont idempotentes et isolées par serveur", () => {
+  const weekStart = Date.parse("2026-11-23T00:00:00.000Z");
+  const activityAt = weekStart + 2 * 86_400_000;
+  const graceEndsAt = weekStart + 8 * 86_400_000;
+  const third = "200000000000000003";
+  const fourth = "200000000000000004";
+
+  for (const referenceId of ["task-a", "task-b", "task-c"]) {
+    assert.equal(weekly.recordWeeklyContribution({
+      guildId: GUILD, userId: USER, referenceId, approved: true, now: activityAt,
+    }), true);
+  }
+  for (const referenceId of ["task-d", "task-e"]) {
+    assert.equal(weekly.recordWeeklyContribution({
+      guildId: GUILD, userId: OTHER_USER, referenceId, approved: true, now: activityAt,
+    }), true);
+  }
+  assert.equal(weekly.recordWeeklyContribution({
+    guildId: GUILD, userId: third, referenceId: "task-f", approved: true, now: activityAt,
+  }), true);
+  assert.equal(weekly.recordWeeklyContribution({
+    guildId: GUILD, userId: fourth, referenceId: "task-g", approved: true, now: activityAt,
+  }), true);
+  assert.equal(weekly.recordWeeklyContribution({
+    guildId: OTHER_GUILD, userId: USER, referenceId: "task-other-guild", approved: true, now: activityAt,
+  }), true);
+
+  assert.equal(weekly.finalizeWeeklyCosmeticAwards(GUILD, graceEndsAt - 1), 0);
+  assert.deepEqual(weekly.getWeeklyCosmeticBadges(GUILD, USER), []);
+
+  assert.equal(weekly.finalizeWeeklyCosmeticAwards(GUILD, graceEndsAt), 3);
+  assert.deepEqual(weekly.getWeeklyCosmeticBadges(GUILD, USER), [{
+    category: "contribution",
+    label: "Pilier de la communauté",
+    icon: "🤝",
+    weekKey: "2026-11-23",
+    rank: 1,
+    awardedAt: graceEndsAt,
+  }]);
+  assert.equal(weekly.getWeeklyCosmeticBadges(GUILD, OTHER_USER)[0]?.rank, 2);
+  assert.equal(weekly.getWeeklyCosmeticBadges(GUILD, third)[0]?.rank, 3);
+  assert.deepEqual(weekly.getWeeklyCosmeticBadges(GUILD, fourth), []);
+  assert.deepEqual(weekly.getWeeklyCosmeticBadges(OTHER_GUILD, USER), []);
+  assert.equal(weekly.finalizeWeeklyCosmeticAwards(GUILD, graceEndsAt + 1), 0, "une récompense existante ne doit jamais être dupliquée");
 });

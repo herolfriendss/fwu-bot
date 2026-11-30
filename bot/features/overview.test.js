@@ -8,6 +8,7 @@ process.env.HER_DB_PATH = join(mkdtempSync(join(tmpdir(), "pnd-overview-")), "ec
 const { db } = await import("../database.js");
 await import("./community.js");
 await import("./confessions.js");
+const weekly = await import("../weekly-leaderboard.js");
 const { memberOverview, overviewEmbed, botPresence, panelView } = await import("./overview.js");
 
 const GUILD = "100000000000000001";
@@ -131,4 +132,27 @@ test("public profiles hide trust, financial and moderation details", () => {
   assert.match(privateJson, /Confiance|Détail du score/);
   assert.match(privateJson, /15 ?.?000 PND/);
   assert.match(privateJson, /Accès suspendus/);
+});
+
+
+test("les badges hebdomadaires sont visibles sur le profil public sans révéler les données privées", () => {
+  const weekStart = Date.parse("2026-11-23T00:00:00.000Z");
+  weekly.recordWeeklyMessageActivity({
+    guildId: GUILD,
+    userId: USER,
+    messageId: "400000000000000321",
+    content: "Une participation écrite utile pour la communauté.",
+    now: weekStart + 2 * 86_400_000,
+  });
+
+  const overview = memberOverview(GUILD, USER, {
+    now: Date.parse("2026-12-01T00:00:00.000Z"),
+    includePrivate: false,
+  });
+  assert.equal(overview.weeklyBadges.length, 1);
+  assert.equal(overview.weeklyBadges[0].category, "written");
+  const publicJson = JSON.stringify(overviewEmbed(overview, { username: "Ryan" }).toJSON());
+  assert.match(publicJson, /Distinctions hebdomadaires/);
+  assert.match(publicJson, /Plume de la semaine/);
+  assert.doesNotMatch(publicJson, /Confiance|Détail du score|Casier|Accès suspendus|Casino/);
 });
