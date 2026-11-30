@@ -23,7 +23,7 @@ unset FWU_MANUAL_UPDATE_NONCE
 APPROVAL_FILE="$DATA/maj-manual-approval.json"
 CLAIMED_APPROVAL="${APPROVAL_FILE}.claim.${BASHPID}"
 if [[ ! "$MANUAL_NONCE" =~ ^[a-f0-9]{64}$ ]] || ! mv "$APPROVAL_FILE" "$CLAIMED_APPROVAL" 2>/dev/null; then
-  printf 'Mise à jour automatique désactivée : seule une commande /maj lancée par l’OWNER peut autoriser une mise à jour.\n'
+  printf "Mise à jour automatique désactivée : seule une commande /maj lancée par l'OWNER peut autoriser une mise à jour.\n"
   exit 0
 fi
 WANTED="${1:-}"
