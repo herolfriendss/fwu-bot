@@ -32,11 +32,14 @@ export function authenticateBotProfile(request: Request, env: Env = process.env)
   const header = request.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(fwu|guard|fdpdlavoc|suckme|fisc|investplus)\.([A-Za-z0-9_-]{32,256})$/i.exec(header);
   if (!match) return null;
-  const profile = match[1].toLowerCase() as BotProfileId;
+  const profileName = match[1]?.toLowerCase();
+  const credential = match[2];
+  if (!profileName || !credential) return null;
+  const profile = profileName as BotProfileId;
   if (!BOT_PROFILE_IDS.includes(profile)) return null;
   const expected = String(env[PROFILE_SECRET_ENV[profile]] ?? "");
   if (expected.length < 32 || expected.length > 256) return null;
-  const received = Buffer.from(match[2], "utf8");
+  const received = Buffer.from(credential, "utf8");
   const wanted = Buffer.from(expected, "utf8");
   if (received.length !== wanted.length || !timingSafeEqual(received, wanted)) return null;
   return profile;
