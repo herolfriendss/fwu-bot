@@ -403,14 +403,25 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         const author = String(body.author ?? "").slice(0, 80);
         const guildId = String(body.guildId ?? "");
         const userId = String(body.userId ?? "");
-        const memoryEnabled = body.memoryEnabled === true;
         if (!prompt) return json({ error: "empty prompt" }, 400);
         if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId)) return json({ error: "invalid AI conversation identifiers" }, 400);
 
+        // The API, not the bot-supplied request body, is authoritative for the
+        // guild opt-in. If settings cannot be read, fail closed to a stateless
+        // reply without deleting history based on an unknown preference.
+        let memoryEnabled = false;
+        let memorySettingKnown = false;
+        try {
+          const { readBotSettings } = await import("@/lib/bot-settings.server");
+          memoryEnabled = (await readBotSettings(guildId)).ai.memoryEnabled === true;
+          memorySettingKnown = true;
+        } catch (error) {
+          console.error("AI memory preference unavailable; continuing stateless:", error instanceof Error ? error.message : "unknown error");
+        }
+
         // Conversation memory is optional and opt-in in each guild's settings.
-        // A database outage must not disable ordinary AI replies when memory is
-        // off (or silently turn memory back on). Memory failures are logged and
-        // degrade to a stateless reply; no old history is sent when opted out.
+        // A database outage must not disable ordinary AI replies. Memory failures
+        // degrade to a stateless reply; no old history is sent without a verified opt-in.
         const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
         let memoryStore: typeof import("@/integrations/supabase/client.server").supabaseAdmin | null = null;
         try {
@@ -439,7 +450,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           } catch (error) {
             console.error("AI memory read failed; continuing without history:", error instanceof Error ? error.message : "unknown error");
           }
-        } else if (memoryStore && !memoryEnabled) {
+        } else if (memoryStore && memorySettingKnown && !memoryEnabled) {
           // Best-effort deletion enforces opt-out; this request never reads or
           // forwards the previous conversation even if the database is offline.
           try {
