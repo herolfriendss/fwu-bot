@@ -107,10 +107,11 @@ unset NODE_ENV
 # aux processus relancés avec --update-env (FWU est devenu un second SUCK ME à cause de ça).
 for _v in DISCORD_TOKEN PND_BOT_PROFILE PND_FWU_DELEGATED $(compgen -e | grep -E '^PND_[A-Z]+_(TOKEN|GUILD_IDS)$'); do unset "$_v"; done
 
-# --auto : lancé périodiquement par SUCK ME (mise à jour automatique) ; ne fait rien si
-# la version visée (commit de main ou version publiée) est déjà installée.
-AUTO=""
-if [[ "${1:-}" == "--auto" ]]; then AUTO="1"; shift; fi
+# Legacy scheduled mode is permanently removed, even if a caller somehow supplies a nonce.
+if [[ "${1:-}" == "--auto" ]]; then
+  printf "Mode --auto supprimé : seules les mises à jour manuelles OWNER sont autorisées.\\n"
+  exit 0
+fi
 WANTED="${1:-}"
 if [[ -n "$WANTED" && ! "$WANTED" =~ ^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]]; then
   echo "Version invalide : $WANTED (format attendu : v1.2.0)."; exit 2
@@ -122,20 +123,10 @@ status() { printf '{"state":"%s","step":"%s","at":%s}\n' "$1" "$2" "$(date +%s)"
 
 exec 9>"$DATA/maj.lock"
 if ! flock -n 9; then echo "Une mise à jour est déjà en cours."; exit 3; fi
-# En mode automatique, un contrôle sans nouveauté n'écrit rien dans le journal.
-if [[ -n "$AUTO" ]]; then exec >/dev/null 2>&1; fi
-[[ -z "$AUTO" ]] && exec >>"$LOG" 2>&1
-[[ -z "$AUTO" ]] && echo
-[[ -z "$AUTO" ]] && echo "===== Mise à jour FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
-LOGGED=""; [[ -z "$AUTO" ]] && LOGGED="1"
-# En mode automatique, un échec est toujours journalisé (sinon /maj etat n'expliquerait rien).
-log_auto() {
-  if [[ -z "$LOGGED" ]]; then
-    exec >>"$LOG" 2>&1; LOGGED="1"
-    echo; echo "===== Contrôle automatique FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
-  fi
-}
-fail() { log_auto; echo "❌ $1"; status failed "$1"; exit 1; }
+exec >>"$LOG" 2>&1
+echo
+echo "===== Mise à jour FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
+fail() { echo "❌ $1"; status failed "$1"; exit 1; }
 
 [[ -s "$TOKEN_FILE" ]] || fail "Aucun jeton GitHub sur le VPS (relance FWU-MAJ-COMPLETE.sh une fois depuis un ordinateur)."
 WORK="$(mktemp -d)"
@@ -150,7 +141,7 @@ if [[ -z "$REPO_SLUG" ]]; then
   done
   [[ -n "$REPO_SLUG" ]] || fail "Dépôt GitHub inaccessible avec le jeton (réseau ou jeton expiré)."
 fi
-[[ -z "$AUTO" ]] && status running "Recherche de la dernière version"
+status running "Recherche de la dernière version"
 echo "==> Version"
 if [[ -n "$WANTED" ]]; then
   REF="$WANTED"
@@ -172,17 +163,6 @@ TARGET_COMMIT="$(gh_api "https://api.github.com/repos/$REPO_SLUG/commits/$REF" 2
 try: print(json.load(sys.stdin).get("sha","")[:40])
 except Exception: print("")' || true)"
 INSTALLED_COMMIT="$(tr -d '[:space:]' < "$COMMIT_FILE" 2>/dev/null || true)"
-if [[ -n "$AUTO" ]]; then
-  if [[ -z "$TARGET_COMMIT" ]]; then
-    # GitHub injoignable : rien n'est installé, rien n'est redémarré ; nouvel essai demain.
-    log_auto; echo "⚠️ Commit de $REF illisible (réseau ou GitHub indisponible) : aucune mise à jour aujourd'hui."; exit 0
-  fi
-  [[ "$TARGET_COMMIT" == "$INSTALLED_COMMIT" ]] && exit 0
-  # Du nouveau : à partir d'ici, tout est journalisé comme une mise à jour manuelle.
-  exec >>"$LOG" 2>&1; LOGGED="1"
-  echo
-  echo "===== Mise à jour automatique FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
-fi
 echo "Installée : ${INSTALLED:-inconnue} · visée : $REF"
 if [[ -z "$WANTED" && "$REF" != "main" && "$REF" == "$INSTALLED" ]]; then
   echo "✅ Déjà à jour ($REF)."
@@ -208,8 +188,7 @@ if [[ -d "$INSTALLED_MIGRATIONS" && -d "$REPO/supabase/migrations" ]]; then
     <(find "$REPO/supabase/migrations" -maxdepth 1 -name '*.sql' -printf '%f\n' | sort) | paste -sd ' ' -)"
 fi
 if [[ -n "$NEW_MIGRATIONS" ]]; then
-  [[ -n "$AUTO" ]] && fail "Nouvelles migrations Supabase à appliquer d'abord : $NEW_MIGRATIONS. Applique-les dans Supabase, puis /maj lancer."
-  echo "⚠️ Nouvelles migrations Supabase dans cette version : $NEW_MIGRATIONS (mise à jour lancée à la main : elles doivent déjà être appliquées)."
+  echo "⚠️ Nouvelles migrations Supabase dans cette version : $NEW_MIGRATIONS (mise à jour manuelle : elles doivent déjà être appliquées)."
 fi
 echo "Version : $(basename "$REPO")"
 
