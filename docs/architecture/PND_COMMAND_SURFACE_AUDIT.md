@@ -11,10 +11,10 @@
 
 | Application | Commandes propres | Communes | Total | Limite |
 |---|---:|---:|---:|---:|
-| FWU PRIME | 22 | 2 | 24/100 | OK |
+| FWU PRIME | 24 | 2 | 26/100 | OK |
 | GUARD | 25 | 2 | 27/100 | OK |
 | FDPDLAVOC | 38 | 2 | 40/100 | OK |
-| SUCK ME | 82 | 2 | 84/100 | OK |
+| SUCK ME | 80 | 2 | 82/100 | OK |
 | LE FISC | 35 | 2 | 37/100 | OK |
 | Invest + | 2 | 2 | 4/100 | OK |
 
@@ -39,6 +39,8 @@
 - /defi
 - /export-config
 - /snipe
+- /sysp
+- /setup
 - /aide-publier
 - /aide-perm
 - /ui
@@ -114,9 +116,7 @@
 
 ## SUCK ME
 
-- /sysp
 - /panel
-- /setup
 - /knowledge
 - /rank
 - /rankall
