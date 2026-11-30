@@ -60,13 +60,43 @@ const allOperationalPermissions = Object.freeze([
   "UseSoundboard", "UseExternalSounds", "UseEmbeddedActivities",
 ]);
 
-// All six apps receive the same broad operational capability set, so a stopped
-// dedicated app can be safely replaced by FWU. Runtime ownership still restricts
-// which application actually handles each command/domain.
-const profiles = ["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus"];
-const permissions = Object.fromEntries(
-  profiles.map((profile) => [profile, allOperationalPermissions]),
-);
+// FWU is the only broad failover application. Specialised credentials receive
+// only the Discord capabilities needed by their own domain.
+const permissions = {
+  fwu: allOperationalPermissions,
+  guard: [
+    "ViewChannel", "ManageChannels", "ManageRoles", "ViewAuditLog",
+    "BanMembers", "KickMembers", "ModerateMembers", "ManageMessages",
+    "ReadMessageHistory", "SendMessages", "SendMessagesInThreads",
+    "CreatePublicThreads", "CreatePrivateThreads", "ManageThreads",
+    "EmbedLinks", "AttachFiles", "AddReactions", "UseExternalEmojis",
+    "ManageWebhooks", "UseApplicationCommands",
+  ],
+  fdpdlavoc: [
+    "ViewChannel", "ManageChannels", "ReadMessageHistory", "SendMessages",
+    "SendMessagesInThreads", "EmbedLinks", "AttachFiles", "Connect", "Speak",
+    "Stream", "UseVAD", "MuteMembers", "DeafenMembers", "MoveMembers",
+    "AddReactions", "UseExternalEmojis", "UseSoundboard", "UseExternalSounds",
+    "UseEmbeddedActivities", "UseApplicationCommands",
+  ],
+  suckme: [
+    "ViewChannel", "ManageChannels", "ManageRoles", "ViewAuditLog",
+    "ModerateMembers", "ManageNicknames", "ManageMessages", "ReadMessageHistory",
+    "SendMessages", "SendMessagesInThreads", "CreatePublicThreads", "CreatePrivateThreads",
+    "ManageThreads", "EmbedLinks", "AttachFiles", "AddReactions", "UseExternalEmojis",
+    "UseExternalStickers", "MoveMembers", "MuteMembers", "DeafenMembers",
+    "ManageWebhooks", "CreateEvents", "ManageEvents", "UseApplicationCommands",
+  ],
+  fisc: [
+    "ViewChannel", "ReadMessageHistory", "SendMessages", "EmbedLinks", "AttachFiles",
+    "AddReactions", "UseExternalEmojis", "UseExternalStickers", "ManageRoles",
+    "ManageGuild", "UseApplicationCommands",
+  ],
+  investplus: [
+    "ViewChannel", "ReadMessageHistory", "SendMessages", "EmbedLinks", "AttachFiles",
+    "ManageRoles", "ManageChannels", "UseApplicationCommands",
+  ],
+};
 
 export const REQUIRED_PERMISSIONS = Object.freeze(
   Object.fromEntries(

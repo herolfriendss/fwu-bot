@@ -18,19 +18,21 @@ test("SUCK ME : doit dominer les rôles 0 % et les laisses, juste sous le rôle 
   assert.deepEqual(suckMePlacementIssues({ botTop: 19, roles, tier0RoleIds: new Set(["zero"]), ownerTop: 20 }), []);
 });
 
-test("les six bots reçoivent le même socle opérationnel étendu sans Administrator", () => {
-  const profiles = BOT_PROFILE_IDS.map((profile) => REQUIRED_PERMISSIONS[profile]);
-  for (const permissions of profiles) {
-    assert.ok(permissions.includes("ManageRoles"));
-    assert.ok(permissions.includes("ManageChannels"));
-    assert.ok(permissions.includes("BanMembers"));
-    assert.ok(permissions.includes("ModerateMembers"));
+test("chaque bot a un catalogue minimal propre à son domaine", () => {
+  const catalogues = BOT_PROFILE_IDS.map((profile) => REQUIRED_PERMISSIONS[profile]);
+  for (const permissions of catalogues) {
+    assert.ok(permissions.includes("ViewChannel"));
+    assert.ok(permissions.includes("SendMessages"));
     assert.ok(!permissions.includes("Administrator"));
-    for (const name of permissions) {
-      assert.notEqual(PermissionFlagsBits[name], undefined, `permission Discord inconnue: ${name}`);
-    }
+    for (const name of permissions) assert.notEqual(PermissionFlagsBits[name], undefined, `permission Discord inconnue: ${name}`);
   }
-  assert.ok(profiles.every((permissions) => JSON.stringify(permissions) === JSON.stringify(profiles[0])));
+  assert.equal(REQUIRED_PERMISSIONS.guard.includes("BanMembers"), true);
+  assert.equal(REQUIRED_PERMISSIONS.fdpdlavoc.includes("Connect"), true);
+  assert.equal(REQUIRED_PERMISSIONS.fdpdlavoc.includes("BanMembers"), false);
+  assert.equal(REQUIRED_PERMISSIONS.suckme.includes("ManageNicknames"), true);
+  assert.equal(REQUIRED_PERMISSIONS.fisc.includes("BanMembers"), false);
+  assert.equal(REQUIRED_PERMISSIONS.investplus.includes("ModerateMembers"), false);
+  assert.equal(new Set(catalogues.map((permissions) => JSON.stringify(permissions))).size, BOT_PROFILE_IDS.length);
 });
 
 test("hiérarchie : chaque bot reste sous OWNER et au-dessus des rôles humains administrables", () => {
@@ -58,6 +60,17 @@ test("hiérarchie : chaque bot reste sous OWNER et au-dessus des rôles humains 
     ownerTop: 30,
     ownerRoleIds: new Set(["owner-role"]),
   }).some((issue) => issue.includes("sous le rôle OWNER")));
+});
+
+test("rapport : les permissions excessives sont signalées, y compris Administrator", () => {
+  const text = formatInstallationReport({
+    bots: [
+      { label: "GUARD", present: true, missing: [], excess: ["Gérer le serveur"], placement: [] },
+      { label: "Invest +", present: true, missing: [], excess: ["Administrator (à retirer immédiatement)"], placement: [] },
+    ],
+  });
+  assert.match(text, /permission excessive : Gérer le serveur/);
+  assert.match(text, /Administrator.*à retirer immédiatement/);
 });
 
 test("rapport : bots principaux absents signalés, Invest + facultatif sans alarme", () => {

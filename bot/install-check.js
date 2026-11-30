@@ -57,7 +57,11 @@ export function formatInstallationReport({ bots, extraLines = [] }) {
       }
       continue;
     }
-    const problems = [...bot.missing.map((p) => `permission manquante : ${p}`), ...bot.placement];
+    const problems = [
+      ...bot.missing.map((p) => `permission manquante : ${p}`),
+      ...(bot.excess ?? []).map((p) => `permission excessive : ${p}`),
+      ...bot.placement,
+    ];
     if (!problems.length) lines.push(`✅ **${bot.label}** : permissions et place du rôle OK.`);
     else {
       permissionProblems += problems.length;
@@ -113,7 +117,13 @@ export async function buildInstallationReport(guild, {
     if (!member) { bots.push({ profile, label, optional, present: false, missing: [], placement: [] }); continue; }
     const perms = member.permissions;
     const admin = perms?.has?.(P.Administrator);
-    const missing = admin ? [] : REQUIRED_PERMISSIONS[profile].filter((name) => !perms?.has?.(P[name])).map((name) => PERMISSION_LABELS[name] ?? name);
+    const required = REQUIRED_PERMISSIONS[profile] ?? [];
+    const missing = admin ? [] : required.filter((name) => !perms?.has?.(P[name])).map((name) => PERMISSION_LABELS[name] ?? name);
+    const excess = admin
+      ? ["Administrator (à retirer immédiatement)"]
+      : Object.keys(PERMISSION_LABELS)
+        .filter((name) => perms?.has?.(P[name]) && !required.includes(name))
+        .map((name) => PERMISSION_LABELS[name] ?? name);
     const ownerRoleIds = new Set(owner?.roles?.cache?.keys?.() ?? []);
     const botTop = member.roles?.highest?.position;
     const placement = botPlacementIssues({
@@ -130,7 +140,7 @@ export async function buildInstallationReport(guild, {
         ownerTop: owner?.roles?.highest?.position ?? null,
       }).filter((issue) => !placement.some((existing) => existing === issue)));
     }
-    bots.push({ profile, label, optional, present: true, missing, placement });
+    bots.push({ profile, label, optional, present: true, missing, excess, placement });
   }
   const leases = listDomainLeases(now);
   const stale = leases

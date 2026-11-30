@@ -26,19 +26,32 @@ test("the permission catalogue covers every FWU application, including optional 
   }
 });
 
-test("all six applications share the same broad operational permission catalogue", () => {
-  assert.ok(requiredPermissionsForProfile("fwu").includes("ModerateMembers"));
-  assert.ok(requiredPermissionsForProfile("guard").includes("BanMembers"));
-  assert.ok(requiredPermissionsForProfile("fdpdlavoc").includes("Connect"));
-  assert.ok(requiredPermissionsForProfile("fdpdlavoc").includes("Speak"));
-  assert.ok(requiredPermissionsForProfile("suckme").includes("ManageNicknames"));
-  assert.ok(requiredPermissionsForProfile("fisc").includes("SendMessages"));
-  assert.ok(requiredPermissionsForProfile("investplus").includes("ManageChannels"));
-  assert.ok(requiredPermissionsForProfile("investplus").includes("ManageRoles"));
+test("each application requests a distinct least-privilege permission set", () => {
+  const fwu = requiredPermissionsForProfile("fwu");
+  const guard = requiredPermissionsForProfile("guard");
+  const voice = requiredPermissionsForProfile("fdpdlavoc");
+  const social = requiredPermissionsForProfile("suckme");
+  const fisc = requiredPermissionsForProfile("fisc");
+  const invest = requiredPermissionsForProfile("investplus");
+  assert.ok(fwu.includes("BanMembers") && fwu.includes("ManageWebhooks"));
+  assert.ok(guard.includes("BanMembers") && guard.includes("KickMembers") && guard.includes("ViewAuditLog"));
+  assert.equal(guard.includes("Connect"), false);
+  assert.ok(voice.includes("Connect") && voice.includes("Speak") && voice.includes("MoveMembers"));
+  assert.equal(voice.includes("BanMembers"), false);
+  assert.equal(voice.includes("ManageRoles"), false);
+  assert.ok(social.includes("ManageRoles") && social.includes("ManageNicknames") && social.includes("MoveMembers"));
+  assert.equal(social.includes("BanMembers"), false);
+  assert.equal(social.includes("KickMembers"), false);
+  assert.ok(fisc.includes("ManageRoles") && fisc.includes("ManageGuild"));
+  assert.equal(fisc.includes("BanMembers"), false);
+  assert.equal(fisc.includes("MoveMembers"), false);
+  assert.equal(fisc.includes("ManageChannels"), false);
+  assert.ok(invest.includes("ManageRoles") && invest.includes("ManageChannels"));
+  assert.equal(invest.includes("BanMembers"), false);
+  assert.equal(invest.includes("ModerateMembers"), false);
+  assert.equal(invest.includes("ManageGuild"), false);
   const catalogues = EXPECTED_PROFILES.map((profile) => requiredPermissionsForProfile(profile));
-  assert.ok(catalogues.every((permissions) => JSON.stringify(permissions) === JSON.stringify(catalogues[0])));
-  assert.ok(requiredPermissionsForProfile("fisc").includes("MoveMembers"));
-  assert.ok(requiredPermissionsForProfile("fwu").includes("ManageWebhooks"));
+  assert.equal(new Set(catalogues.map((permissions) => JSON.stringify(permissions))).size, EXPECTED_PROFILES.length);
   assert.ok(EXPECTED_PROFILES.every((profile) => !requiredPermissionsForProfile(profile).includes("Administrator")));
 });
 
