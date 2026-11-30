@@ -28,7 +28,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="fwu-webhook-key-") as directory:
             source_env = Path(directory) / "bot.env"
             key = "ab" * 32
-            source_env.write_text(f"WEBHOOK_ENCRYPTION_KEY={key}\\n", encoding="utf-8")
+            source_env.write_text(f"WEBHOOK_ENCRYPTION_KEY={key}\n", encoding="utf-8")
 
             for profile in ("guard", "suckme"):
                 rendered = INSTALLER.format(
@@ -42,7 +42,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
                 marker = "# Only SUCK ME owns /webhook."
                 self.assertIn(marker, rendered)
                 block = rendered.split(marker, 1)[1].split("unset TOKEN_VALUE_OWN", 1)[0]
-                script = "\\n".join([
+                script = "\n".join([
                     "set -euo pipefail",
                     f'PROFILE="{profile}"',
                     f'FWU_ENV="{source_env}"',
@@ -55,7 +55,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("WEBHOOK_ENCRYPTION_KEY=" in result.stdout, profile == "suckme")
 
-            source_env.write_text("WEBHOOK_ENCRYPTION_KEY=invalid\\n", encoding="utf-8")
+            source_env.write_text("WEBHOOK_ENCRYPTION_KEY=invalid\n", encoding="utf-8")
             rendered = INSTALLER.format(
                 profile="suckme",
                 token_env="PND_SUCKME_TOKEN",
@@ -65,7 +65,7 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
                 common_env_regex=COMMON_ENV_REGEX,
             )
             block = rendered.split("# Only SUCK ME owns /webhook.", 1)[1].split("unset TOKEN_VALUE_OWN", 1)[0]
-            script = "\\n".join([
+            script = "\n".join([
                 "set -euo pipefail",
                 'PROFILE="suckme"',
                 f'FWU_ENV="{source_env}"',
