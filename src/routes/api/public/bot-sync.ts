@@ -3,7 +3,7 @@ import { readBoundedText } from "@/lib/http-body";
 import { BOT_MODULE_SETTINGS_KEYS, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
-import { canClearAiMemory, canConfigureGuildModuleSettings, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
 import { authenticateBotProfile, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
@@ -81,11 +81,14 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (!scopedGuildId && action !== "custom-command") {
           return json({ error: "guild_required" }, 400);
         }
-        // Transitional compatibility: existing SYS+ owner configuration handlers still
-        // execute on SUCK ME. PRIME is also allowed for the planned central OWNER desk.
-        // Move these handlers to PRIME after the new application is provisioned and staged.
-        if (["set-sysplus-role", "set-sysplus-intelligence", "set-whitelist-role"].includes(action)
-          && profile !== "fwu" && profile !== "suckme") {
+        // OWNER-only writes are never accepted from a specialised bot, even if it
+        // supplies the configured OWNER Discord ID in the JSON body.
+        if (OWNER_BOT_SYNC_ACTIONS.has(action) && !canProfilePerformOwnerBotSyncAction(profile, action)) {
+          return json({ error: "profile_forbidden" }, 403);
+        }
+        // Rule generation is an administrative action owned by PRIME, not a generic
+        // capability of every specialised bot credential.
+        if (action === "ai-rules" && profile !== "fwu") {
           return json({ error: "profile_forbidden" }, 403);
         }
         if (action === "module-settings" && profile !== "suckme") {
@@ -101,7 +104,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (![guildId, roleId, actorId].every(isDiscordSnowflake)) {
             return json({ error: "invalid identifiers" }, 400);
           }
-          // The process credential is restricted to PRIME; actorId still represents the Discord interaction actor.
+          // The profile gate above restricts this mutation to PRIME; the configured OWNER check remains defense in depth.
           if (!isConfiguredPndOwner(actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }

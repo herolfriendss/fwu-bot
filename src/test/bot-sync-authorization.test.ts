@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canClearAiMemory, canConfigureGuildModuleSettings, isConfiguredPndOwner } from "../lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "../lib/bot-sync-authorization";
 
 const GUILD = "100000000000000001";
 const OWNER = "200000000000000002";
@@ -7,6 +7,17 @@ const MANAGER = "300000000000000003";
 const MEMBER = "400000000000000004";
 
 describe("bot-sync actor authorization", () => {
+  it("reserves OWNER-only mutations to the central FWU profile", () => {
+    expect([...OWNER_BOT_SYNC_ACTIONS]).toEqual(["set-sysplus-role", "set-sysplus-intelligence", "set-whitelist-role"]);
+    for (const action of OWNER_BOT_SYNC_ACTIONS) {
+      expect(canProfilePerformOwnerBotSyncAction("fwu", action)).toBe(true);
+      for (const profile of ["guard", "fdpdlavoc", "suckme", "fisc", "investplus"]) {
+        expect(canProfilePerformOwnerBotSyncAction(profile, action)).toBe(false);
+      }
+    }
+    expect(canProfilePerformOwnerBotSyncAction("fwu", "module-settings")).toBe(false);
+    expect(canProfilePerformOwnerBotSyncAction("suckme", "set-sysplus-role")).toBe(false);
+  });
   it("recognizes only the configured PND Owner for owner-only actions", () => {
     expect(isConfiguredPndOwner(OWNER, OWNER)).toBe(true);
     expect(isConfiguredPndOwner(MANAGER, OWNER)).toBe(false);

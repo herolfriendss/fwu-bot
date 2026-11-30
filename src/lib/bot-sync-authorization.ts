@@ -2,6 +2,17 @@ const SNOWFLAKE = /^\d{5,25}$/;
 const ADMINISTRATOR = 1n << 3n;
 const MANAGE_GUILD = 1n << 5n;
 
+export const OWNER_BOT_SYNC_ACTIONS: ReadonlySet<string> = new Set([
+  "set-sysplus-role",
+  "set-sysplus-intelligence",
+  "set-whitelist-role",
+]);
+
+/** Only the central FWU PRIME credential may reach OWNER-only bot-sync mutations. */
+export function canProfilePerformOwnerBotSyncAction(profile: unknown, action: unknown): boolean {
+  return profile === "fwu" && typeof action === "string" && OWNER_BOT_SYNC_ACTIONS.has(action);
+}
+
 export function isConfiguredPndOwner(actorId: unknown, configuredOwner: unknown): boolean {
   const actor = typeof actorId === "string" ? actorId.trim() : "";
   const owner = typeof configuredOwner === "string" ? configuredOwner.trim() : "";

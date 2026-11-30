@@ -7,7 +7,7 @@ import { join } from "node:path";
 process.env.HER_DB_PATH = join(mkdtempSync(join(tmpdir(), "fwu-maj-db-")), "db.sqlite");
 const dir = mkdtempSync(join(tmpdir(), "fwu-maj-"));
 process.env.FWU_UPDATE_DATA_DIR = dir;
-process.env.FWU_AUTO_UPDATE_SCRIPT = join(dir, "fwu-auto-update.sh");
+const scriptPath = join(dir, "fwu-auto-update.sh");
 process.env.PND_OWNER_DISCORD_ID = "111111111111111111";
 const m = await import("./self-update.js");
 
@@ -18,18 +18,17 @@ function interaction(userId, sub, version = null) {
 
 test("only the OWNER can start an update; launch is detached", async () => {
   const intruder = interaction("222222222222222222", "lancer");
-  await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn") });
+  await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn"), scriptPath });
   assert.match(intruder.replies[0].content, /Seul l'OWNER/);
   const missing = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet") });
+  await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet"), scriptPath });
   assert.match(missing.replies[0].content, /n'est pas encore installé/);
-  writeFileSync(process.env.FWU_AUTO_UPDATE_SCRIPT, "#!/bin/bash\n");
+  writeFileSync(scriptPath, "#!/bin/bash\n");
   const calls = [];
   const owner = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(owner, { spawnFn: (...args) => { calls.push(args); return { unref() {} }; } });
+  await m.handleSelfUpdateInteraction(owner, { spawnFn: (...args) => { calls.push(args); return { unref() {} }; }, scriptPath });
   assert.equal(calls.length, 1);
-  assert.match(calls[0][1][1], /setsid nohup/);
-  assert.equal(calls[0][1][2], process.env.FWU_AUTO_UPDATE_SCRIPT);
+  assert.deepEqual(calls[0][1], [scriptPath], "le chemin est un argument direct, sans shell intermédiaire");
   assert.match(calls[0][2].env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
   assert.equal(JSON.parse(readFileSync(join(dir, "maj-manual-approval.json"), "utf8")).nonce, calls[0][2].env.FWU_MANUAL_UPDATE_NONCE);
 });
@@ -54,7 +53,7 @@ test("log is masked and the result is announced once", async () => {
 });
 
 test("/maj lancer version : seule une version numérotée est transmise au script", async () => {
-  writeFileSync(process.env.FWU_AUTO_UPDATE_SCRIPT, "#!/bin/bash\n");
+  writeFileSync(scriptPath, "#!/bin/bash\n");
   writeFileSync(join(dir, "maj-status.json"), JSON.stringify({ state: "done", step: "x", at: 1 }));
   assert.equal(m.parseVersionTag("1.2.3"), "v1.2.3");
   assert.equal(m.parseVersionTag("v10.0.1"), "v10.0.1");
@@ -62,16 +61,15 @@ test("/maj lancer version : seule une version numérotée est transmise au scrip
   const calls = [];
   const spawnFn = (...args) => { calls.push(args); return { unref() {} }; };
   const bad = interaction("111111111111111111", "lancer", "ma-branche");
-  await m.handleSelfUpdateInteraction(bad, { spawnFn });
+  await m.handleSelfUpdateInteraction(bad, { spawnFn, scriptPath });
   assert.equal(calls.length, 0);
   assert.match(bad.replies[0].content, /Version illisible/);
   const ok = interaction("111111111111111111", "lancer", "1.4.0");
-  await m.handleSelfUpdateInteraction(ok, { spawnFn });
-  assert.equal(calls[0][1].at(-1), "v1.4.0", "la version passe en argument séparé, jamais dans le texte de la commande");
-  assert.doesNotMatch(calls[0][1][1], /1\.4\.0/);
+  await m.handleSelfUpdateInteraction(ok, { spawnFn, scriptPath });
+  assert.deepEqual(calls[0][1], [scriptPath, "v1.4.0"], "script et version passent comme arguments séparés, sans shell");
   writeFileSync(join(dir, "version-installee"), "v1.3.0\n");
   const etat = interaction("111111111111111111", "etat");
-  await m.handleSelfUpdateInteraction(etat, { spawnFn });
+  await m.handleSelfUpdateInteraction(etat, { spawnFn, scriptPath });
   assert.match(etat.replies[0].content, /Version installée : \*\*v1\.3\.0\*\*/);
 });
 
@@ -105,7 +103,7 @@ test("la mise à jour ne reçoit ni le profil ni les tokens du bot qui la lance"
   const env = m.cleanUpdateEnv({ PATH: "/bin", PND_BOT_PROFILE: "suckme", DISCORD_TOKEN: "a", PND_SUCKME_TOKEN: "b", PND_GUARD_GUILD_IDS: "1", PND_OWNER_DISCORD_ID: "9", SITE_URL: "x" });
   assert.deepEqual(env, { PATH: "/bin", PND_OWNER_DISCORD_ID: "9", SITE_URL: "x" });
   let opts;
-  m.launchUpdate((_c, _a, o) => { opts = o; return { unref() {} }; }, "/x.sh");
+  m.launchUpdate((_c, _a, o) => { opts = o; return { unref() {} }; }, scriptPath);
   assert.ok(opts.env && !("PND_BOT_PROFILE" in opts.env));
   assert.match(opts.env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
 });
