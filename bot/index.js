@@ -178,7 +178,7 @@ import { handleSeniorityInteraction, runSeniority } from "./features/seniority.j
 import { handleDropButton, handleDropInteraction, noteActivity, runPndDrops } from "./features/pnd-drop.js";
 import { handleModmailDm, handleToolsInteraction, onStickyChannelMessage } from "./features/tools-commands.js";
 import { handleVersusInteraction, runVersusExpiry } from "./features/versus.js";
-import { announceUpdateResult, handleSelfUpdateInteraction, startAutoUpdate } from "./features/self-update.js";
+import { announceUpdateResult, handleSelfUpdateInteraction } from "./features/self-update.js";
 import { handleSuckmeInteraction, ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, runTempRoles, saveLadder } from "./features/suckme.js";
 import { armSlowCommandWatchdog } from "./interaction-watchdog.js";
 import { STAFF_ONLY_MESSAGE, isServerStaff } from "./server-staff.js";
@@ -1621,8 +1621,8 @@ client.once("clientReady", () => {
   setInterval(() => { if (serves("fwu")) void runBirthdays(communityGuilds()).catch(() => record("birthdays_error")); }, 5 * 60_000).unref?.();
   // SUCK ME: tell the OWNER how the last /maj ended (checked every 2 minutes).
   setInterval(() => { if (serves("suckme")) void announceUpdateResult(client).catch(() => {}); }, 2 * 60_000).unref?.();
-  // V2 : mise à jour automatique (nuit, seulement s'il y a du nouveau sur main) ; FWU_AUTO_UPDATE=off pour la couper.
-  if (RUNTIME.profile === "suckme") startAutoUpdate({ record });
+  // Politique OWNER (2026-11-30) : aucune mise à jour automatique à 08 h.
+  // La commande /maj reste disponible, manuelle et réservée à l'OWNER.
   // SUCK ME animation: question of the day, checked every 5 minutes (Paris time).
   setInterval(() => { if (serves("suckme")) void runQotd(communityGuilds()).catch(() => record("qotd_error")); }, 5 * 60_000).unref?.();
   // LE FISC : récompenses d'invitation (invité resté 7 jours), vérifiées toutes les heures.
