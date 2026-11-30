@@ -2264,6 +2264,7 @@ async function handleSavedSlashCommand(interaction) {
       signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         action: "custom-command",
+        guildId: interaction.guildId,
         applicationId: client.application.id,
         name: interaction.commandName,
         permissions: interaction.memberPermissions?.bitfield.toString() ?? "0",
