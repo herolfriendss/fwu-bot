@@ -1,4 +1,4 @@
-// Panneau d'aide (/aide, +aide, ;aide, =aide, -aide, $aide) : un menu pour choisir un bot,
+// Panneau d'aide (/aide, p aide, g aide, v aide, s aide, f aide, i aide) : un menu pour choisir un bot,
 // la liste de ses commandes avec le bon préfixe (pages de 20), et une page « Permissions »
 // qui explique les paliers, les quotas (tempmute compris), SYS+ et où trouver le détail.
 // Le contenu est calculé depuis le catalogue et les profils : il suit les déplacements de commandes.
