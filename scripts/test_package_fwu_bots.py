@@ -77,6 +77,67 @@ class SpecialisedBotEnvironmentTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Clé webhook centrale absente ou invalide", result.stderr)
 
+    def test_installer_injects_only_the_matching_profile_database_credential_and_strict_mode_fails_closed(self):
+        with tempfile.TemporaryDirectory(prefix="fwu-profile-db-") as directory:
+            root = Path(directory)
+            web_env = root / "web.env"
+            bot_env = root / "bot.env"
+            web_env.write_text(
+                "SHARED_DATABASE_URL_GUARD=postgres://guard:secret@127.0.0.1:5432/fwu\n"
+                "SHARED_DATABASE_URL_FISC=postgres://fisc:secret@127.0.0.1:5432/fwu\n",
+                encoding="utf-8",
+            )
+            bot_env.write_text(
+                "SHARED_DATABASE_URL=postgres://legacy:secret@127.0.0.1:5432/fwu\n"
+                "FWU_REQUIRE_PROFILE_DATABASE_URLS=0\n",
+                encoding="utf-8",
+            )
+            rendered = INSTALLER.format(
+                profile="guard",
+                token_env="PND_GUARD_TOKEN",
+                token_name="GUARD",
+                label="GUARD",
+                memory="600M",
+                common_env_regex=COMMON_ENV_REGEX,
+            )
+            start = rendered.index("# Prefer a profile-specific PostgreSQL credential")
+            end = rendered.index("# Only SUCK ME owns /webhook")
+            block = rendered[start:end]
+
+            def run_block():
+                script = "\n".join([
+                    "set -euo pipefail",
+                    'PROFILE="guard"',
+                    f'FWU_WEB_ENV="{web_env}"',
+                    f'FWU_ENV="{bot_env}"',
+                    'own="base"',
+                    'fail() { echo "$*" >&2; exit 1; }',
+                    block,
+                    'printf "%s" "$own"',
+                ])
+                return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+
+            scoped = run_block()
+            self.assertEqual(scoped.returncode, 0, scoped.stderr)
+            self.assertIn("SHARED_DATABASE_URL_GUARD=postgres://guard:secret@", scoped.stdout)
+            self.assertNotIn("postgres://fisc:secret@", scoped.stdout)
+            self.assertNotIn("postgres://legacy:secret@", scoped.stdout)
+
+            web_env.write_text("SHARED_DATABASE_URL_FISC=postgres://fisc:secret@127.0.0.1:5432/fwu\n", encoding="utf-8")
+            fallback = run_block()
+            self.assertEqual(fallback.returncode, 0, fallback.stderr)
+            self.assertIn("SHARED_DATABASE_URL=postgres://legacy:secret@", fallback.stdout)
+            self.assertNotIn("SHARED_DATABASE_URL_FISC=", fallback.stdout)
+
+            bot_env.write_text(
+                "SHARED_DATABASE_URL=postgres://legacy:secret@127.0.0.1:5432/fwu\n"
+                "FWU_REQUIRE_PROFILE_DATABASE_URLS=1\n",
+                encoding="utf-8",
+            )
+            strict = run_block()
+            self.assertNotEqual(strict.returncode, 0)
+            self.assertIn("Credential PostgreSQL dédié absent", strict.stderr)
+
     def test_web_only_and_primary_bot_secrets_are_never_copied_to_specialised_bots(self):
         forbidden = {
             "SUPABASE_SERVICE_ROLE_KEY",

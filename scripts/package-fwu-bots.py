@@ -107,6 +107,22 @@ for guild_id in ${{PROFILE_GUILDS//[,;]/ }}; do [[ "$guild_id" =~ ^[0-9]{{5,25}}
 TOKEN_VALUE_OWN="$(grep -E "^${{TOKEN_ENV}}=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- || true)"
 [[ -n "$TOKEN_VALUE_OWN" ]] || TOKEN_VALUE_OWN="COLLER_ICI_LE_TOKEN_DE_{token_name}"
 own="PND_BOT_PROFILE=$PROFILE"$'\n'"${{TOKEN_ENV}}=$TOKEN_VALUE_OWN"$'\n'"BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET"$'\n'"$GUILD_ENV=$PROFILE_GUILDS"
+# Prefer a profile-specific PostgreSQL credential; never copy every bot's URL.
+PROFILE_DB_ENV="SHARED_DATABASE_URL_${{PROFILE^^}}"
+PROFILE_DB_URL="$(grep -E "^${{PROFILE_DB_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+REQUIRE_PROFILE_DB_URLS="$(grep -E '^FWU_REQUIRE_PROFILE_DATABASE_URLS=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+if [[ -n "$PROFILE_DB_URL" ]]; then
+  [[ "$PROFILE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "URL PostgreSQL invalide dans $PROFILE_DB_ENV."
+  own+=$'\n'"$PROFILE_DB_ENV=$PROFILE_DB_URL"
+elif [[ "$REQUIRE_PROFILE_DB_URLS" == "1" ]]; then
+  fail "Credential PostgreSQL dédié absent : configure $PROFILE_DB_ENV dans $FWU_WEB_ENV avant d'installer $PROFILE."
+else
+  # Transitional compatibility only. Removed from the common allowlist so it
+  # is injected into one specialised bot only when strict mode is still off.
+  LEGACY_DB_URL="$(grep -E '^SHARED_DATABASE_URL=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+  if [[ -n "$LEGACY_DB_URL" ]]; then own+=$'\n'"SHARED_DATABASE_URL=$LEGACY_DB_URL"; fi
+fi
+unset PROFILE_DB_URL LEGACY_DB_URL REQUIRE_PROFILE_DB_URLS
 # Only SUCK ME owns /webhook. Keep the encryption key out of every other bot package.
 if [[ "$PROFILE" == "suckme" ]]; then
   WEBHOOK_KEY="$(grep -E '^WEBHOOK_ENCRYPTION_KEY=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
@@ -211,7 +227,7 @@ README = """# FWU — {label}
 {summary}
 
 Ce dossier est un bot complet et indépendant : son code, son token, son fichier `.env` et son processus PM2 (`fwu-{profile}`).
-Il partage la base de données de FWU (dossier partagé sur le VPS), ce qui permet aux bots de s'échanger les informations : rôles SYS+, économie, logs centralisés par FWU…
+Il utilise le stockage partagé de FWU pour les données historiques. La base PostgreSQL des quotas peut recevoir un credential dédié via SHARED_DATABASE_URL_<PROFILE>; à défaut, l'ancien SHARED_DATABASE_URL reste utilisé uniquement tant que FWU_REQUIRE_PROFILE_DATABASE_URLS=1 n'est pas activé.
 
 ## Installation sur le VPS Oracle (5 minutes)
 
@@ -251,7 +267,7 @@ COMMON_ENV_KEYS = (
     "PND_WAKEUP_STEP_DELAY_MS", "PND_WAKEUP_COOLDOWN_MS",
     "MARKETPLACE_ENABLED", "PND_FFMPEG_PATH", "HER_THEME_IMAGE_URL",
     "PND_DMALL_MAX_MEMBERS", "PND_DMALL_STEP_DELAY_MS", "PND_DMALL_COOLDOWN_MS",
-    "PND_PREFIX_COMMANDS", "PND_DATA_DIR", "SHARED_DATABASE_URL", "SHARED_DATABASE_SSL",
+    "PND_PREFIX_COMMANDS", "PND_DATA_DIR", "FWU_REQUIRE_PROFILE_DATABASE_URLS", "SHARED_DATABASE_SSL",
     "SHARED_DATABASE_POOL_MAX",
     "PND_FWU_COLOR", "PND_FWU_FOOTER", "PND_GUARD_COLOR", "PND_GUARD_FOOTER",
     "PND_FDPDLAVOC_COLOR", "PND_FDPDLAVOC_FOOTER", "PND_SUCKME_COLOR", "PND_SUCKME_FOOTER",

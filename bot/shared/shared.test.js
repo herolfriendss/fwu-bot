@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 
-import { closeSharedDb, initSharedDb, sharedDbAvailable, sharedQuery } from "./db.js";
+import { closeSharedDb, initSharedDb, resolveSharedDatabaseConfig, sharedDbAvailable, sharedQuery } from "./db.js";
 import { runSharedMigrations } from "./migrate.js";
 import { effectiveQuotaLimit, quotaStatusForUser, formatQuotaStatus, consumeQuota, formatDurationFr, formatQuotaRefusal, refundQuota, setQuota, resetQuota, addExemption, removeExemption, addWhitelistedBot, removeWhitelistedBot, listQuotas } from "./quotas.js";
 import { resolveTier, setRoleTier, loadRoleTiers, canUseModeration } from "./tiers.js";
@@ -25,6 +25,51 @@ const schema = `fwu_test_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 const OWNER = "100000000000000001";
 const G = "200000000000000001";
 const outboxDir = mkdtempSync(join(tmpdir(), "fwu-outbox-"));
+
+test("la connexion PostgreSQL préfère le credential propre au profil et refuse le fallback partagé en mode strict", () => {
+  const legacy = "postgres://legacy:secret@127.0.0.1:5432/fwu";
+  const guard = "postgres://guard:secret@127.0.0.1:5432/fwu";
+  const fisc = "postgres://fisc:secret@127.0.0.1:5432/fwu";
+
+  const primary = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "fwu" });
+  assert.equal(primary.connectionString, legacy);
+  assert.equal(primary.credentialScope, "legacy-primary");
+
+  const scoped = resolveSharedDatabaseConfig({
+    SHARED_DATABASE_URL: legacy,
+    SHARED_DATABASE_URL_GUARD: guard,
+    SHARED_DATABASE_URL_FISC: fisc,
+    PND_BOT_PROFILE: "guard",
+  });
+  assert.equal(scoped.connectionString, guard);
+  assert.equal(scoped.credentialScope, "profile");
+  assert.equal(scoped.envName, "SHARED_DATABASE_URL_GUARD");
+
+  const legacyFallback = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "guard" });
+  assert.equal(legacyFallback.connectionString, legacy);
+  assert.equal(legacyFallback.credentialScope, "legacy-shared");
+
+  const strictMissing = resolveSharedDatabaseConfig({
+    SHARED_DATABASE_URL: legacy,
+    PND_BOT_PROFILE: "guard",
+    FWU_REQUIRE_PROFILE_DATABASE_URLS: "1",
+  });
+  assert.equal(strictMissing.connectionString, "");
+  assert.equal(strictMissing.credentialScope, "missing-profile");
+  assert.equal(strictMissing.envName, "SHARED_DATABASE_URL_GUARD");
+
+  const strictConfigured = resolveSharedDatabaseConfig({
+    SHARED_DATABASE_URL: legacy,
+    SHARED_DATABASE_URL_GUARD: guard,
+    PND_BOT_PROFILE: "guard",
+    FWU_REQUIRE_PROFILE_DATABASE_URLS: "1",
+  });
+  assert.equal(strictConfigured.connectionString, guard);
+
+  const unknown = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "authority" });
+  assert.equal(unknown.connectionString, "");
+  assert.equal(unknown.credentialScope, "invalid-profile");
+});
 
 test("seul le profil central FWU PRIME peut appliquer les migrations PostgreSQL partagées", () => {
   assert.equal(canRunSharedMigrations("fwu"), true);
@@ -40,7 +85,7 @@ before(async () => {
   await admin.connect();
   await admin.query(`CREATE SCHEMA ${schema}`);
   await admin.end();
-  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "test" });
+  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "fwu" });
   await runSharedMigrations();
 });
 
@@ -240,7 +285,7 @@ pgTest("base injoignable : refus propre, owner toujours servi, logs mis en file 
   assert.equal((await consumeQuota({ guildId: G, userId: OWNER, command: "ban", tier: 0, bot: "guard" })).allowed, true);
   await logCommandUsage({ guildId: G, userId: "u", bot: "fwu", command: "tempmute", outcome: "unavailable" });
   assert.equal(pendingOutboxEntries(), 1);
-  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "test" });
+  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "fwu" });
   assert.equal(await flushOutbox(), 1);
   assert.equal(pendingOutboxEntries(), 0);
   const { rows } = await sharedQuery("SELECT count(*)::int AS n FROM command_usage WHERE outcome = 'unavailable'");
@@ -253,7 +298,7 @@ pgTest("connexion à une base éteinte : aucun crash, état indisponible", async
   assert.equal(sharedDbAvailable(), false);
   assert.equal((await consumeQuota({ guildId: G, userId: "u", command: "kick", tier: 1, bot: "guard" })).reason, "unavailable");
   await closeSharedDb();
-  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "test" });
+  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "fwu" });
   assert.equal(sharedDbAvailable(), true);
   assert.ok(!existsSync(join(outboxDir, "outbox.jsonl")) || readFileSync(join(outboxDir, "outbox.jsonl"), "utf8").trim() === "");
 });
