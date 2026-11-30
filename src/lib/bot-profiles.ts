@@ -11,7 +11,7 @@ export type BotProfile = {
   label: string;
   /** Environment variable holding this application's token. */
   tokenEnv: string;
-  /** Optional per-bot guild allowlist (falls back to V4_ALLOWED_GUILD_IDS). */
+  /** Mandatory per-profile guild allowlist; specialised profiles never inherit the primary scope. */
   guildAllowlistEnv: string;
   summary: string;
   /** True when this application may be absent without degrading the five core FWU bots. */
@@ -31,7 +31,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     label: "GUARD",
     tokenEnv: "PND_GUARD_TOKEN",
     guildAllowlistEnv: "PND_GUARD_GUILD_IDS",
-    summary: "Administration lourde (gban, gkick), GuildGuard, vérification et anti-spam",
+    summary: "Protection du serveur, sécurité et prévention des abus",
   },
   fdpdlavoc: {
     id: "fdpdlavoc",
