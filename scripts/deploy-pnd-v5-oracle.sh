@@ -64,7 +64,7 @@ const requiredWeb = [
   'VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','SUPABASE_URL',
   'SUPABASE_PUBLISHABLE_KEY','SUPABASE_SERVICE_ROLE_KEY','DISCORD_CLIENT_ID',
   'DISCORD_CLIENT_SECRET','DISCORD_OAUTH_REDIRECT_URI','DISCORD_BOT_TOKEN',
-  'PND_OWNER_DISCORD_ID','SESSION_SECRET','BOT_SYNC_SECRET',
+  'PND_OWNER_DISCORD_ID','SESSION_SECRET','BOT_SYNC_SECRET_FWU','BOT_SYNC_SECRET_GUARD','BOT_SYNC_SECRET_FDPDLAVOC','BOT_SYNC_SECRET_SUCKME','BOT_SYNC_SECRET_FISC','BOT_SYNC_SECRET_INVESTPLUS',
 ];
 const requiredBot = ['DISCORD_TOKEN','SITE_URL','BOT_SYNC_SECRET','V4_ALLOWED_GUILD_IDS','PND_OWNER_DISCORD_ID','WEBHOOK_ENCRYPTION_KEY'];
 const placeholder = /^(?:REPLACE_|YOUR_|OWNER_DISCORD_ID|sb_(?:publishable|secret)_REPLACE|https:\/\/(?:YOUR_|REPLACE))/i;
@@ -73,10 +73,24 @@ const missing = [
   ...requiredBot.filter(k => !bot[k] || placeholder.test(bot[k])).map(k => `bot/.env:${k}`),
 ];
 if (missing.length) { console.error(`Configuration incomplète : ${missing.join(', ')}`); process.exit(2); }
-if (web.SESSION_SECRET.length < 32 || web.BOT_SYNC_SECRET.length < 32 || bot.BOT_SYNC_SECRET.length < 32 || web.SESSION_SECRET === web.BOT_SYNC_SECRET) {
-  console.error('SESSION_SECRET et BOT_SYNC_SECRET doivent contenir au moins 32 caractères et être différents.'); process.exit(2);
+const profileSecrets = [
+  web.BOT_SYNC_SECRET_FWU, web.BOT_SYNC_SECRET_GUARD, web.BOT_SYNC_SECRET_FDPDLAVOC,
+  web.BOT_SYNC_SECRET_SUCKME, web.BOT_SYNC_SECRET_FISC, web.BOT_SYNC_SECRET_INVESTPLUS,
+];
+if (web.SESSION_SECRET.length < 32
+  || profileSecrets.some((secret) => !/^[A-Za-z0-9_-]{32,256}$/.test(String(secret ?? "")))
+  || new Set(profileSecrets).size !== profileSecrets.length
+  || profileSecrets.includes(web.SESSION_SECRET)) {
+  console.error('SESSION_SECRET et les six BOT_SYNC_SECRET_<PROFILE> doivent être valides et tous distincts.'); process.exit(2);
 }
-if (web.BOT_SYNC_SECRET !== bot.BOT_SYNC_SECRET) { console.error('BOT_SYNC_SECRET doit être identique dans .env et bot/.env.'); process.exit(2); }
+if (bot.BOT_SYNC_SECRET !== web.BOT_SYNC_SECRET_FWU) {
+  console.error('BOT_SYNC_SECRET de bot/.env doit correspondre uniquement à BOT_SYNC_SECRET_FWU du .env web.');
+  process.exit(2);
+}
+if (web.FWU_ALLOWED_GUILD_IDS !== bot.V4_ALLOWED_GUILD_IDS) {
+  console.error('FWU_ALLOWED_GUILD_IDS et V4_ALLOWED_GUILD_IDS doivent contenir exactement les mêmes serveurs.');
+  process.exit(2);
+}
 if (web.DISCORD_INTERACTIONS_PUBLIC_KEY) { console.error('Laisse DISCORD_INTERACTIONS_PUBLIC_KEY vide : le bot Oracle traite les interactions via sa passerelle.'); process.exit(2); }
 if (web.VITE_SUPABASE_PUBLISHABLE_KEY !== web.SUPABASE_PUBLISHABLE_KEY) { console.error('VITE_SUPABASE_PUBLISHABLE_KEY et SUPABASE_PUBLISHABLE_KEY doivent être identiques.'); process.exit(2); }
 if (web.DISCORD_BOT_TOKEN !== bot.DISCORD_TOKEN) { console.error('DISCORD_BOT_TOKEN et DISCORD_TOKEN doivent être le même token de bot.'); process.exit(2); }
