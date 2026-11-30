@@ -31,6 +31,17 @@ describe("profile-scoped bot sync authentication", () => {
     expect(botSyncSecretEnv("suckme")).toBe("BOT_SYNC_SECRET_SUCKME");
     expect(botSyncSecretEnv("fisc")).toBe("BOT_SYNC_SECRET_FISC");
     expect(botSyncSecretEnv("investplus")).toBe("BOT_SYNC_SECRET_INVESTPLUS");
+    expect(botSyncSecretEnv("social")).toBe("BOT_SYNC_SECRET_SOCIAL");
+    expect(botSyncSecretEnv("event")).toBe("BOT_SYNC_SECRET_EVENT");
+    expect(botSyncSecretEnv("dispatch")).toBe("BOT_SYNC_SECRET_DISPATCH");
+    expect(botSyncSecretEnv("arcade")).toBe("BOT_SYNC_SECRET_ARCADE");
+    expect(botSyncSecretEnv("authority")).toBe("BOT_SYNC_SECRET_AUTHORITY");
+  });
+
+  it("rejects authentication for future profiles until their applications are explicitly activated", () => {
+    const env = { BOT_SYNC_SECRET_SOCIAL: SECRET_A };
+    expect(botSyncSecretEnv("social")).toBe("BOT_SYNC_SECRET_SOCIAL");
+    expect(authenticateBotProfile(request("social", SECRET_A), env)).toBeNull();
   });
 
   it("authenticates only the profile named by the matching private secret", () => {
