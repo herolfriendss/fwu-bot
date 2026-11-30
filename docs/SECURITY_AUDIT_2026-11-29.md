@@ -138,3 +138,10 @@ Les modifications de ce paragraphe décrivent uniquement la branche de la PR. El
 - Les actions non reconnues ou sans propriétaire explicite sont désormais refusées par défaut, y compris si elles figurent par erreur dans le catalogue d'actions.
 - La préférence de mémoire IA est maintenant relue côté API depuis les réglages canoniques de la guilde. Le booléen fourni par le processus bot n'est plus une autorité. Si les réglages sont indisponibles, la réponse IA reste stateless et l'API ne purge pas l'historique sur la base d'une préférence inconnue.
 - Tests négatifs/positifs actualisés pour vérifier la matrice par profil. Les changements sont sur la branche de la PR uniquement ; les workflows du nouveau commit doivent encore être observés. Aucun secret, réglage distant, compte Supabase, bot Discord ou VPS n'a été modifié.
+
+
+## 2026-11-30 — Unicité obligatoire des secrets bot-sync
+
+- L'authentification refuse maintenant toutes les identités bot-sync si deux variables de secrets de profils configurées contiennent la même valeur. Un secret GUARD réutilisé par erreur comme secret PRIME ne peut donc pas être présenté avec l'étiquette `fwu` pour contourner la séparation des profils.
+- Le contrôle est fail-closed et ignore uniquement les variables réellement absentes ; les secrets configurés doivent rester uniques. Un déploiement avec des doublons rendra les endpoints bot-sync indisponibles jusqu'à correction des secrets côté OWNER.
+- Test négatif ajouté pour le rejeu d'un secret dupliqué sous les deux identités. Aucun secret réel n'a été lu ni modifié.
