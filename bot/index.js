@@ -215,6 +215,10 @@ if (!DISCORD_TOKEN || !SITE_URL || !BOT_SYNC_SECRET) {
   console.error(`❌ Remplis ${RUNTIME.config.tokenEnv}, SITE_URL et BOT_SYNC_SECRET dans le fichier .env`);
   process.exit(1);
 }
+if (!/^[A-Za-z0-9_-]{32,256}$/.test(BOT_SYNC_SECRET)) {
+  console.error("❌ BOT_SYNC_SECRET doit être une clé dédiée au profil courant, de 32 à 256 caractères.");
+  process.exit(1);
+}
 const IS_FWU = RUNTIME.profile === "fwu";
 // Chaque application possède un préfixe minuscule d'une lettre (bot/config/bots.json).
 // Le préfixe p du profil PRIME sert aux raccourcis d'aide ; les commandes d'administration
