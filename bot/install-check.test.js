@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { formatInstallationReport, resolveInstallationBotIds, suckMePlacementIssues, botPlacementIssues, REQUIRED_PERMISSIONS } from "./install-check.js";
-import { BOT_PROFILE_IDS } from "./bot-runtime.js";
+import { BOT_PROFILE_IDS, BOT_PROFILES } from "./bot-runtime.js";
 import { PermissionFlagsBits } from "discord.js";
 
 test("SUCK ME : doit dominer les rôles 0 % et les laisses, juste sous le rôle de l'owner", () => {
@@ -19,7 +19,8 @@ test("SUCK ME : doit dominer les rôles 0 % et les laisses, juste sous le rôle 
 });
 
 test("chaque bot a un catalogue minimal propre à son domaine", () => {
-  const catalogues = BOT_PROFILE_IDS.map((profile) => REQUIRED_PERMISSIONS[profile]);
+  const activeProfiles = BOT_PROFILE_IDS.filter((profile) => !BOT_PROFILES[profile].planned);
+  const catalogues = activeProfiles.map((profile) => REQUIRED_PERMISSIONS[profile]);
   for (const permissions of catalogues) {
     assert.ok(permissions.includes("ViewChannel"));
     assert.ok(permissions.includes("SendMessages"));
@@ -32,7 +33,7 @@ test("chaque bot a un catalogue minimal propre à son domaine", () => {
   assert.equal(REQUIRED_PERMISSIONS.suckme.includes("ManageNicknames"), true);
   assert.equal(REQUIRED_PERMISSIONS.fisc.includes("BanMembers"), false);
   assert.equal(REQUIRED_PERMISSIONS.investplus.includes("ModerateMembers"), false);
-  assert.equal(new Set(catalogues.map((permissions) => JSON.stringify(permissions))).size, BOT_PROFILE_IDS.length);
+  assert.equal(new Set(catalogues.map((permissions) => JSON.stringify(permissions))).size, activeProfiles.length);
 });
 
 test("hiérarchie : chaque bot reste sous OWNER et au-dessus des rôles humains administrables", () => {
