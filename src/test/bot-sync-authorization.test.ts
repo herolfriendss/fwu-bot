@@ -17,9 +17,11 @@ describe("bot-sync actor authorization", () => {
       expect(canProfileInvokeBotSyncAction(profile, "ai-rules")).toBe(profile === "fwu");
       expect(canProfileInvokeBotSyncAction(profile, "ai-memory-clear")).toBe(profile === "suckme");
       expect(canProfileInvokeBotSyncAction(profile, "ai-reply")).toBe(profile === "fwu");
-      for (const action of ["custom-command", "ai-translate", "ai-summary", "ai-help-answer", "ai-action-plan"]) {
-        expect(canProfileInvokeBotSyncAction(profile, action)).toBe(true);
-      }
+      expect(canProfileInvokeBotSyncAction(profile, "custom-command")).toBe(true);
+      expect(canProfileInvokeBotSyncAction(profile, "ai-translate")).toBe(profile === "suckme");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-summary")).toBe(profile === "fwu");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-help-answer")).toBe(profile === "suckme");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-action-plan")).toBe(profile === "suckme");
     }
     expect(canProfileInvokeBotSyncAction("future-unknown-profile", "ai-summary")).toBe(false);
     expect(canProfileInvokeBotSyncAction("fwu", "unregistered-action")).toBe(false);
