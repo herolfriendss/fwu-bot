@@ -5,6 +5,7 @@ import {
   profileCanAccessApplication,
   profileCanAccessCustomCommand,
   profileApplicationIdEnv,
+  profileApplicationIdsAreDistinct,
   profileCanAccessGuild,
   profileGuildAllowlist,
   profileSecretsAreDistinct,
@@ -72,6 +73,29 @@ describe("profile-scoped bot sync authentication", () => {
     expect(profileCanAccessApplication("fdpdlavoc", "500000000000000002", env)).toBe(false);
     expect(profileCanAccessApplication("fisc", "500000000000000004", env)).toBe(false);
     expect(profileCanAccessApplication("guard", "invalid", env)).toBe(false);
+  });
+
+  it("fails closed when configured Discord application IDs are duplicated or malformed", () => {
+    const duplicated = {
+      DISCORD_CLIENT_ID: "500000000000000001",
+      BOT_APPLICATION_ID_GUARD: "500000000000000001",
+    };
+    expect(profileApplicationIdsAreDistinct(duplicated)).toBe(false);
+    expect(profileCanAccessApplication("fwu", "500000000000000001", duplicated)).toBe(false);
+    expect(profileCanAccessApplication("guard", "500000000000000001", duplicated)).toBe(false);
+
+    const malformed = {
+      DISCORD_CLIENT_ID: "500000000000000001",
+      BOT_APPLICATION_ID_GUARD: "not-a-snowflake",
+    };
+    expect(profileApplicationIdsAreDistinct(malformed)).toBe(false);
+    expect(profileCanAccessApplication("fwu", "500000000000000001", malformed)).toBe(false);
+  });
+
+  it("allows not-yet-created future applications to remain unconfigured", () => {
+    const env = { BOT_APPLICATION_ID_GUARD: "500000000000000002" };
+    expect(profileApplicationIdsAreDistinct(env)).toBe(true);
+    expect(profileCanAccessApplication("guard", "500000000000000002", env)).toBe(true);
   });
 
   it("requires both the profile's own application and an allowlisted guild for custom-command reads", () => {
