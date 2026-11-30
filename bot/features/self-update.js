@@ -11,7 +11,7 @@ const UPDATE_SCRIPT_PATH = "/home/opc/fwu-auto-update.sh";
 function isSafeUpdateScriptPath(value) {
   return typeof value === "string" && isAbsolute(value) && basename(value) === "fwu-auto-update.sh" && !value.includes("\0");
 }
-const DATA = () => process.env.FWU_UPDATE_DATA_DIR ?? "/home/opc/fwu-data";
+const DATA = () => "/home/opc/fwu-data";
 const STALE_MS = 90 * 60_000;
 
 export function readUpdateStatus(dir = DATA()) {
@@ -44,16 +44,18 @@ export function readInstalledVersion(dir = DATA()) {
 }
 
 /**
- * The update script restarts the OTHER processes with `pm2 --update-env`: whatever this bot has in its
- * environment would be copied into them (a SUCK ME launching the update turned her-v5-bot into a second
- * SUCK ME). So the script only gets the environment without anything specific to one bot.
+ * The updater runs under Bash and then restarts several PM2 processes. Never inherit
+ * the bot process environment: variables such as BASH_ENV, PATH, LD_PRELOAD,
+ * NODE_OPTIONS or GIT_SSH_COMMAND can change what the updater executes.
+ * Its installation paths are fixed on the Oracle host; the one-use nonce is added
+ * separately by launchUpdate after the OWNER check.
  */
-export function cleanUpdateEnv(env = process.env) {
-  const out = { ...env };
-  for (const key of Object.keys(out)) {
-    if (key === "DISCORD_TOKEN" || key === "PND_BOT_PROFILE" || key === "PND_FWU_DELEGATED" || key === "FWU_MANUAL_UPDATE_NONCE" || /^PND_[A-Z]+_(TOKEN|GUILD_IDS)$/.test(key)) delete out[key];
-  }
-  return out;
+export function cleanUpdateEnv() {
+  return {
+    HOME: "/home/opc",
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    GIT_TERMINAL_PROMPT: "0",
+  };
 }
 
 /** Detached launch: the script survives the PM2 restarts it triggers (reparented to init). */
@@ -69,12 +71,12 @@ export function writeManualUpdateApproval({ dir = DATA(), version = null, now = 
 }
 
 /** Detached launch. A short-lived, one-use OWNER nonce is required by the VPS script. */
-export function launchUpdate(spawnFn = spawn, script = UPDATE_SCRIPT_PATH, version = null) {
+export function launchUpdate(spawnFn = spawn, script = UPDATE_SCRIPT_PATH, version = null, { dataDir = DATA() } = {}) {
   if (!isSafeUpdateScriptPath(script)) throw new Error("Chemin du script de mise à jour refusé.");
-  const nonce = writeManualUpdateApproval({ version });
+  const nonce = writeManualUpdateApproval({ dir: dataDir, version });
   const args = version ? [script, version] : [script];
   const env = { ...cleanUpdateEnv(), FWU_MANUAL_UPDATE_NONCE: nonce };
-  const child = spawnFn("bash", args, { detached: true, stdio: "ignore", env });
+  const child = spawnFn("/usr/bin/bash", args, { detached: true, stdio: "ignore", env });
   child.unref?.();
 }
 
@@ -84,7 +86,7 @@ function statusText(status) {
   return { running: `⏳ En cours : **${status.step}** (${when})`, done: `✅ ${status.step} (${when})`, failed: `❌ Échec : ${status.step} (${when})` }[status.state] ?? `État : ${status.state}`;
 }
 
-export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn, scriptPath = UPDATE_SCRIPT_PATH } = {}) {
+export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn, scriptPath = UPDATE_SCRIPT_PATH, dataDir = DATA() } = {}) {
   if (!interaction.isChatInputCommand?.() || !SELF_UPDATE_COMMANDS.has(interaction.commandName)) return false;
   const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
   if (!ownerId || interaction.user.id !== ownerId) {
@@ -92,10 +94,10 @@ export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn
     return true;
   }
   const sub = interaction.options.getSubcommand();
-  const status = readUpdateStatus();
+  const status = readUpdateStatus(dataDir);
   if (sub === "etat") {
-    const log = readUpdateLog();
-    const installed = readInstalledVersion();
+    const log = readUpdateLog(dataDir);
+    const installed = readInstalledVersion(dataDir);
     await interaction.reply({ content: `Version installée : **${installed ?? "inconnue"}**\n${statusText(status)}${log ? `\n\`\`\`\n${log.replace(/`/g, "'")}\n\`\`\`` : ""}`.slice(0, 1990), ephemeral: true, allowedMentions: { parse: [] } });
     return true;
   }
@@ -117,7 +119,7 @@ export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn
     await interaction.reply({ content: "❌ Version illisible. Exemple : `v1.2.0`. Laisse vide pour la dernière version publiée.", ephemeral: true });
     return true;
   }
-  launchUpdate(spawnFn, scriptPath, version);
+  launchUpdate(spawnFn, scriptPath, version, { dataDir });
   const target = version ? `la version **${version}**` : "la dernière version publiée (ou main s'il n'y en a pas encore)";
   await interaction.reply({ content: `🚀 Mise à jour lancée vers ${target} : le bot principal et le site, puis les 4 autres bots (10 à 30 min). Les bots vont redémarrer chacun leur tour : c'est normal.\nSuis l'avancement avec \`/maj etat\`. Je t'enverrai le résultat en message privé.`, ephemeral: true });
   return true;
