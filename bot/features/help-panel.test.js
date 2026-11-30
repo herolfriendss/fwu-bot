@@ -121,7 +121,7 @@ test("panneau public : masque les profils internes et les commandes soumises à 
   assert.equal(pageCalls[0].ephemeral, true);
   const pageText = JSON.stringify(pageCalls[0]);
   assert.doesNotMatch(pageText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
-  assert.doesNotMatch(pageCalls[0].embeds[0].description, /Outils internes|\`ui\`/i);
+  assert.doesNotMatch(pageCalls[0].embeds[0].description, /Outils internes|ui/i);
 });
 
 test("un clic sur le panneau public ouvre une aide privée et ne modifie pas le message commun", async () => {
