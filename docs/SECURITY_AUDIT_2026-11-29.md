@@ -46,3 +46,24 @@ Les contrôles de code cités ci-dessus sont des garde-fous ajoutés ou vérifi�
 - `/maj` reste la voie manuelle : après contrôle de l'identifiant OWNER, le bot crée le nonce et le transmet uniquement au processus détaché. Le script manuel `scripts/update-1942.sh` n'est pas modifié.
 - Les workflows GitHub ne déploient rien : `ci.yml` vérifie les PR/push vers `main`, `codeql.yml` lance l'analyse hebdomadaire, et `dependency-audit.yml` exécute uniquement `npm audit` chaque jour à 08:17 UTC. Ce dernier contrôle de sécurité est conservé.
 - **Limite VPS** : aucun accès au VPS n'est disponible. Le cron/systemd/PM2 actuellement installé ne peut pas être inspecté ni neutralisé à distance dans ce chantier. Le garde-fou ci-dessus prendra effet lorsque ce script sera installé par une mise à jour manuelle ; l'OWNER devra encore vérifier les tâches externes avec `crontab -l` et `systemctl list-timers --all`. Ne pas confondre le contrôle quotidien des dépendances GitHub avec un déploiement.
+
+## 2026-11-30 — Avancement de l'isolation bot-sync (branche PR, non déployé)
+
+- Ajout de `src/lib/bot-sync-auth.server.ts` : credentials distincts par profil (`BOT_SYNC_SECRET_FWU`, `..._GUARD`, `..._FDPDLAVOC`, `..._SUCKME`, `..._FISC`, `..._INVESTPLUS`), format de bearer lié au profil, comparaison en temps constant et refus des anciens bearer partagés.
+- Ajout de listes de serveurs explicites propres à chaque profil (`FWU_ALLOWED_GUILD_IDS`, `PND_<PROFILE>_GUILD_IDS`) ; le backend refuse une liste absente ou mal formée.
+- Le runtime spécialisé n'hérite plus de `V4_ALLOWED_GUILD_IDS` ; il refuse le démarrage si son propre périmètre de serveurs est vide.
+- `/api/public/bot-sync` authentifie le profil, filtre les actions par profil et serveur, et interroge désormais Supabase uniquement pour les guildes autorisées au lieu de charger tous les réglages de la flotte.
+- Les routes d'activité, d'économie, de statut et de synchronisation d'autorité vérifient le profil attendu et l'allowlist.
+- Le packaging spécialisé ne recopie plus le secret bot-sync commun ni l'allowlist principale. Il injecte uniquement le secret et les serveurs du profil concerné à partir du `.env` privé du site. Le fichier `scripts/package-fwu-bots.py` a également été réparé : trois copies supplémentaires et un fragment orphelin ont été retirés ; une seule fonction `main()` subsiste.
+- Des tests négatifs couvrent le mauvais secret par profil, l'ancien bearer partagé, les clés absentes, les profils inconnus et l'accès à un serveur non autorisé. Les tests du packaging vérifient que les secrets par profil ne figurent pas dans la liste commune.
+
+### Risques qui restent ouverts
+
+1. **Identité humaine OWNER** : `actorId` transmis dans le corps n'est pas une preuve indépendante de l'action réelle de l'utilisateur Discord. Les secrets distincts limitent les bots capables d'appeler les actions OWNER au profil central, mais ne prouvent pas l'intention humaine si ce processus central est compromis. Il faut déplacer ces actions derrière une assertion issue d'une session OWNER authentifiée ou concevoir une preuve indépendante, puis tester le rejeu et l'expiration.
+2. **Accès PostgreSQL direct** : `SHARED_DATABASE_URL` demeure distribué aux processus spécialisés dans le packaging actuel. L'isolation HTTP bot-sync ne protège donc pas contre un bot compromis capable d'utiliser directement ce compte DB. Il faut définir des rôles PostgreSQL minimaux ou remplacer les accès directs par des API domaine par domaine avant de déclarer l'isolation complète.
+3. **Clé de chiffrement webhook** : `WEBHOOK_ENCRYPTION_KEY` reste partagée pour compatibilité des flux existants. Une séparation nécessite une migration versionnée des données chiffrées ou un service central de déchiffrement ; ne pas supprimer cette variable avant migration et tests de compatibilité.
+4. **Actions sans serveur** : l'action `custom-command` est actuellement un cas sans `guildId`. Elle reste authentifiée par le secret du profil mais ne bénéficie pas encore d'une correspondance serveur/profil/identifiant d'application entièrement vérifiée. Ajouter cette liaison avant d'ouvrir la flotte complète.
+5. **Transition de secrets** : les clés réelles et allowlists doivent être créées et configurées côté web et VPS par l'OWNER, chaque ancienne clé doit être retirée/rotatée après migration. Aucune clé réelle n'a été générée, aucun `.env` distant n'a été modifié et aucun déploiement n'a eu lieu dans ce chantier.
+6. **Recette multi-bot** : vérifier les appels réels de chaque profil sur un staging, y compris le bot principal de remplacement, avant la production.
+
+Les modifications de ce paragraphe décrivent uniquement la branche de la PR. Elles ne prouvent pas que les secrets, les fichiers `.env`, Supabase ou les processus actuellement déployés sont déjà migrés.
