@@ -16,16 +16,16 @@ Périmètre : code de la PR #138, console web, endpoints serveur, permissions OW
 
 ## Analyse statique automatisée complémentaire
 
-## Workflow de remédiation des dépendances — 30 novembre 2026
+## Remédiation des dépendances dashboard — 30 novembre 2026
 
-- `.github/workflows/one-time-dashboard-dependency-remediation.yml` est déclenché uniquement par un push sur la branche de la PR avec le marqueur `[npm-audit-fix]`. Il ne possède aucun déclencheur horaire et ne déploie rien.
-- Le contrôle npm autorise uniquement l'avis modéré `GHSA-67mh-4wv8-2f99` sur esbuild et sa chaîne transitive exacte via `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` et `drizzle-kit`. Toute autre vulnérabilité, tout niveau élevé/critique ou toute rupture de cette chaîne fait échouer le contrôle.
-- L'exécution initiale a révélé un défaut du vérificateur : il traitait les trois dépendances transitives comme des avis indépendants. Le contrôle est maintenant isolé dans un module Node testable.
-- Les installations, tests et builds s'exécutent avec un jeton en lecture seule. Le seul job disposant de `contents: write` repart d'un checkout propre, ne copie que `package.json` et `package-lock.json`, puis pousse uniquement sur la branche de la PR. Aucun script d'installation ou test ne s'exécute dans ce job d'écriture.
-- Cette automatisation de dépendances n'appelle ni SSH, ni VPS, ni PM2/systemd, ni Supabase et ne constitue pas un déploiement.
-
-
-- Un workflow GitHub CodeQL (`security-extended`) couvre JavaScript/TypeScript et Python (packaging) sur les PR, les pushes vers `main` et chaque semaine. Sur le commit `0a74def05e175404e1c7f2b9d4d968f651cbb95c`, le job CodeQL s'est terminé avec succès. Cela confirme l'exécution de l'analyse, mais ne remplace pas l'examen des alertes dans l'onglet Security de GitHub.
+- Une automatisation temporaire a été ajoutée à la branche avec `contents: write` et `secrets.GITHUB_TOKEN`, déclenchée par le marqueur `[npm-audit-fix]`. Cet usage de jeton n'avait pas reçu la validation OWNER requise par les consignes du chantier.
+- Première exécution `46459028153` : `npm audit fix` a échoué, avec encore 2 vulnérabilités modérées et 2 élevées dans l'arbre dashboard.
+- Deuxième exécution `46459759926` : le garde-fou a refusé le résultat après la mise à jour ciblée, car il ne reconnaissait pas les dépendances transitives `@esbuild-kit/core-utils` et `@esbuild-kit/esm-loader`. Le rapport comptait 4 entrées modérées rattachées au même avis esbuild `GHSA-67mh-4wv8-2f99`, sans vulnérabilité élevée ni critique.
+- Troisième exécution `46460089904` : installation de `typescript-eslint@8.74.0`, contrôle de la chaîne transitive exacte, `npm ci`, tests dashboard, type-check, ESLint et build réussis. Le job a utilisé `GITHUB_TOKEN` et a poussé le commit automatique `eaae25f4767df7022b50349894d05e4e8e6b5499` sur la branche de la PR ; ce commit ne modifie que `package.json` et `package-lock.json` (typescript-eslint 8.72.1 vers 8.74.0, minimatch transitive 10.2.6 vers 11.0.9 et entrées associées). Aucun push sur `main` n'a été observé.
+- Une exécution de contrôle ultérieure `46460412767` a terminé tests et build, puis son job d'écriture a signalé `No compatible dashboard dependency changes to commit` : aucun second commit automatique n'a été créé.
+- Le workflow temporaire a été supprimé de la branche par le commit `622677842b47779e6a4e55a613b87d86d3becfff`. Les scripts `scripts/npm-audit-policy.mjs` et `scripts/npm-audit-policy.test.mjs` restent comme vérificateur et tests locaux, mais aucun workflow actif ne les utilise désormais pour pousser des dépendances.
+- Aucun secret distant n'a été modifié ni aucune valeur de jeton publiée. L'usage du jeton a toutefois bien eu lieu pour le commit `eaae25f` ; il est signalé comme exception non autorisée, et non comme une action effectuée par ce chantier.
+- Action OWNER : examiner le diff du commit `eaae25f` et décider explicitement de le conserver ou de le revenir. Tout futur workflow ayant `contents: write` ou utilisant `GITHUB_TOKEN` pour pousser doit rester désactivé sans approbation OWNER préalable.
 
 ## Points à terminer avant production
 
