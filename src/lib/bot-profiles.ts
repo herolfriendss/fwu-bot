@@ -16,6 +16,8 @@ export type BotProfile = {
   summary: string;
   /** True when this application may be absent without degrading the five core FWU bots. */
   optional?: boolean;
+  /** Planned profile: recognised in catalogues but cannot start or authenticate yet. */
+  planned?: boolean;
 };
 
 export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
@@ -72,6 +74,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_SOCIAL_GUILD_IDS",
     summary: "Profils sociaux, relations, réputation et groupes",
     optional: true,
+    planned: true,
   },
   event: {
     id: "event",
@@ -80,6 +83,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_EVENT_GUILD_IDS",
     summary: "Calendrier, inscriptions, événements et saisons",
     optional: true,
+    planned: true,
   },
   dispatch: {
     id: "dispatch",
@@ -88,6 +92,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_DISPATCH_GUILD_IDS",
     summary: "Routage des demandes, dossiers et coordination staff",
     optional: true,
+    planned: true,
   },
   arcade: {
     id: "arcade",
@@ -96,6 +101,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_ARCADE_GUILD_IDS",
     summary: "Mini-jeux, duels, tournois et activités",
     optional: true,
+    planned: true,
   },
   authority: {
     id: "authority",
@@ -104,6 +110,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_AUTHORITY_GUILD_IDS",
     summary: "Acheminement des demandes de dérogation vers l'OWNER",
     optional: true,
+    planned: true,
   },
 };
 
