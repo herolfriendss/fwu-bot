@@ -7,7 +7,7 @@ import {
 } from "../../src/lib/slash-commands.ts";
 import {
   BOT_PROFILES,
-  BOT_PROFILE_IDS,
+  ACTIVE_BOT_PROFILE_IDS,
   SHARED_SLASH_COMMANDS,
   SLASH_COMMAND_OWNERS,
   slashCommandNamesForProfile,
@@ -19,7 +19,7 @@ function duplicates(values) {
 
 /**
  * Audits the complete multi-application catalogue.
- * Discord's 100-root-command limit applies to each application, not to the
+ * Discord's 100-root-command limit applies to each active runtime profile, not to the
  * union of all commands owned by FWU's six independent bot applications.
  */
 export function auditCommandSurface() {
@@ -30,7 +30,7 @@ export function auditCommandSurface() {
   const owners = new Map();
   const duplicateOwnership = [];
 
-  for (const profile of BOT_PROFILE_IDS) {
+  for (const profile of ACTIVE_BOT_PROFILE_IDS) {
     for (const name of SLASH_COMMAND_OWNERS[profile] ?? []) {
       const previous = owners.get(name);
       if (previous) duplicateOwnership.push({ name, first: previous, second: profile });
@@ -38,7 +38,7 @@ export function auditCommandSurface() {
     }
   }
 
-  const bots = BOT_PROFILE_IDS.map((id) => {
+  const bots = ACTIVE_BOT_PROFILE_IDS.map((id) => {
     const owned = [...(SLASH_COMMAND_OWNERS[id] ?? [])];
     const commands = slashCommandNamesForProfile(id);
     return {
@@ -87,7 +87,7 @@ async function main() {
     "",
     "## Limite Discord par application",
     "",
-    "| Application | Commandes propres | Communes | Total | Limite |",
+    "| Profil | Commandes propres | Communes | Total | Limite |",
     "|---|---:|---:|---:|---:|",
     ...result.bots.map((bot) =>
       `| ${bot.label} | ${bot.owned.length} | ${result.shared.length} | ${bot.total}/${DISCORD_MAX_ROOT_COMMANDS} | ${bot.withinLimit ? "OK" : "DÉPASSÉE"} |`,

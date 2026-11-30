@@ -1,6 +1,6 @@
 # Audit du catalogue slash FWU
 
-- Applications Discord : **6**.
+- Profils de runtime pris en charge : **6**.
 - Définitions racine : **206** commandes uniques.
 - Commandes communes à chaque application : **/aide, /status**.
 - Doublons de définition : **0**.
@@ -9,7 +9,7 @@
 
 ## Limite Discord par application
 
-| Application | Commandes propres | Communes | Total | Limite |
+| Profil | Commandes propres | Communes | Total | Limite |
 |---|---:|---:|---:|---:|
 | FWU PRIME | 24 | 2 | 26/100 | OK |
 | GUARD | 25 | 2 | 27/100 | OK |
