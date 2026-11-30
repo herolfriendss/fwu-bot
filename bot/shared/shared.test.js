@@ -26,7 +26,7 @@ const OWNER = "100000000000000001";
 const G = "200000000000000001";
 const outboxDir = mkdtempSync(join(tmpdir(), "fwu-outbox-"));
 
-test("la connexion PostgreSQL préfère le credential propre au profil et refuse le fallback partagé en mode strict", () => {
+test("la connexion PostgreSQL accepte le fallback historique uniquement pour FWU PRIME", () => {
   const legacy = "postgres://legacy:secret@127.0.0.1:5432/fwu";
   const guard = "postgres://guard:secret@127.0.0.1:5432/fwu";
   const fisc = "postgres://fisc:secret@127.0.0.1:5432/fwu";
@@ -45,9 +45,16 @@ test("la connexion PostgreSQL préfère le credential propre au profil et refuse
   assert.equal(scoped.credentialScope, "profile");
   assert.equal(scoped.envName, "SHARED_DATABASE_URL_GUARD");
 
-  const legacyFallback = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "guard" });
-  assert.equal(legacyFallback.connectionString, legacy);
-  assert.equal(legacyFallback.credentialScope, "legacy-shared");
+  for (const flag of [undefined, "0", "1"]) {
+    const legacyFallback = resolveSharedDatabaseConfig({
+      SHARED_DATABASE_URL: legacy,
+      PND_BOT_PROFILE: "guard",
+      ...(flag === undefined ? {} : { FWU_REQUIRE_PROFILE_DATABASE_URLS: flag }),
+    });
+    assert.equal(legacyFallback.connectionString, "");
+    assert.equal(legacyFallback.credentialScope, "missing-profile");
+    assert.equal(legacyFallback.envName, "SHARED_DATABASE_URL_GUARD");
+  }
 
   const strictMissing = resolveSharedDatabaseConfig({
     SHARED_DATABASE_URL: legacy,
@@ -122,36 +129,31 @@ test("les erreurs PostgreSQL ne conservent jamais les messages de connexion", ()
   assert.equal(sharedDbErrorLabel(null), "inconnu");
 });
 
-test("le diagnostic PostgreSQL signale les credentials hérités sans révéler l'URL", () => {
+test("le diagnostic PostgreSQL refuse le credential partagé pour les profils spécialisés sans exposer l'URL", () => {
   const legacy = "postgres://guard:never-print-this-password@127.0.0.1:5432/fwu";
   const dedicated = "postgres://guard_scoped:another-secret@127.0.0.1:5432/fwu";
 
-  const shared = sharedDbStatus({
+  const missing = sharedDbStatus({
     PND_BOT_PROFILE: "guard",
     SHARED_DATABASE_URL: legacy,
     FWU_REQUIRE_PROFILE_DATABASE_URLS: "0",
   });
-  assert.equal(shared.configured, true);
-  assert.equal(shared.profile, "guard");
-  assert.equal(shared.credentialScope, "legacy-shared");
-  assert.equal(shared.recommendedEnv, "SHARED_DATABASE_URL_GUARD");
-  assert.equal(shared.strictProfileUrlsRequired, false);
-  assert.doesNotMatch(JSON.stringify(shared), /never-print-this-password|postgres:\/\//);
-
-  const warning = formatSharedDbLine({ ...shared, available: true });
-  assert.match(warning, /isolation PostgreSQL incomplète/);
+  assert.equal(missing.configured, false);
+  assert.equal(missing.profile, "guard");
+  assert.equal(missing.credentialScope, "missing-profile");
+  assert.equal(missing.recommendedEnv, "SHARED_DATABASE_URL_GUARD");
+  assert.equal(missing.strictProfileUrlsRequired, true);
+  assert.doesNotMatch(JSON.stringify(missing), /never-print-this-password|postgres:\/\//);
+  const warning = formatSharedDbLine(missing);
   assert.match(warning, /SHARED_DATABASE_URL_GUARD/);
+  assert.match(warning, /aucun fallback/);
   assert.doesNotMatch(warning, /never-print-this-password|postgres:\/\//);
-
-  const unavailableWarning = formatSharedDbLine({ ...shared, available: false });
-  assert.match(unavailableWarning, /\n🟠 Credential PostgreSQL partagé/);
-  assert.doesNotMatch(unavailableWarning, /never-print-this-password|postgres:\/\//);
 
   const scoped = sharedDbStatus({
     PND_BOT_PROFILE: "guard",
     SHARED_DATABASE_URL: legacy,
     SHARED_DATABASE_URL_GUARD: dedicated,
-    FWU_REQUIRE_PROFILE_DATABASE_URLS: "1",
+    FWU_REQUIRE_PROFILE_DATABASE_URLS: "0",
   });
   assert.equal(scoped.credentialScope, "profile");
   assert.equal(scoped.strictProfileUrlsRequired, true);
@@ -159,20 +161,11 @@ test("le diagnostic PostgreSQL signale les credentials hérités sans révéler 
   assert.match(healthy, /🟢 Base centrale : joignable/);
   assert.doesNotMatch(healthy, /credential partagé|another-secret|postgres:\/\//);
 
-  const strictMissing = sharedDbStatus({
-    PND_BOT_PROFILE: "guard",
-    SHARED_DATABASE_URL: legacy,
-    FWU_REQUIRE_PROFILE_DATABASE_URLS: "1",
-  });
-  assert.equal(strictMissing.configured, false);
-  assert.equal(strictMissing.credentialScope, "missing-profile");
-  assert.match(formatSharedDbLine(strictMissing), /non installée/);
-
   const primaryLegacy = sharedDbStatus({ PND_BOT_PROFILE: "fwu", SHARED_DATABASE_URL: legacy });
   assert.equal(primaryLegacy.credentialScope, "legacy-primary");
+  assert.equal(primaryLegacy.strictProfileUrlsRequired, false);
   assert.match(formatSharedDbLine({ ...primaryLegacy, available: true }), /fallback historique/);
 });
-
 test("seul le profil central FWU PRIME peut appliquer les migrations PostgreSQL partagées", () => {
   assert.equal(canRunSharedMigrations("fwu"), true);
   for (const profile of ["guard", "fdpdlavoc", "suckme", "fisc", "investplus", "social", "event", "dispatch", "arcade", "authority", "unknown", null, undefined]) {

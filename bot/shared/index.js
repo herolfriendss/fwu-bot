@@ -35,14 +35,17 @@ export const SHARED_DB_ALERTS = Object.freeze({
 
 /** Ligne de /sysp diagnostic bots. */
 export function formatSharedDbLine(status = sharedDbStatus(), since = downSince) {
-  if (!status?.configured) return `🔴 Base centrale : **non installée** — ${BLOCKED}.`;
+  if (!status?.configured) {
+    const credentialWarning = status?.credentialScope === "missing-profile"
+      ? ` Configure ${status.recommendedEnv} avec un rôle SQL dédié ; aucun fallback vers SHARED_DATABASE_URL n'est autorisé pour ${status.profile}.`
+      : "";
+    return `🔴 Base centrale : **non installée** — ${BLOCKED}${credentialWarning ? " — " + credentialWarning : ""}.`;
+  }
 
   // Surface the migration gap without ever exposing a credential value.
-  const credentialWarning = status.credentialScope === "legacy-shared"
-    ? `Credential PostgreSQL partagé encore actif pour ${status.profile}. Configure ${status.recommendedEnv} avec un rôle SQL dédié, puis active FWU_REQUIRE_PROFILE_DATABASE_URLS=1 après validation.`
-    : status.credentialScope === "legacy-primary"
-      ? `PRIME utilise encore le fallback historique. Préparer ${status.recommendedEnv} avant de retirer SHARED_DATABASE_URL.`
-      : "";
+  const credentialWarning = status.credentialScope === "legacy-primary"
+    ? `PRIME utilise encore le fallback historique. Préparer ${status.recommendedEnv} avant de retirer SHARED_DATABASE_URL.`
+    : "";
   const tlsWarning = status.tlsMode === "verification-disabled"
     ? "TLS PostgreSQL est configuré sans vérification du certificat (SHARED_DATABASE_SSL=no-verify). Remplacer ce mode par require après validation du certificat."
     : status.tlsMode === "invalid"
@@ -51,7 +54,6 @@ export function formatSharedDbLine(status = sharedDbStatus(), since = downSince)
   const warnings = [credentialWarning, tlsWarning].filter(Boolean).join(" ");
 
   if (status.available) {
-    if (status.credentialScope === "legacy-shared") return `🟠 Base centrale : joignable, mais isolation PostgreSQL incomplète. ${warnings}`;
     if (tlsWarning) return `🟠 Base centrale : joignable, mais configuration TLS à vérifier. ${warnings}`;
     if (status.credentialScope === "legacy-primary") return `🟡 Base centrale : joignable. ${credentialWarning}`;
     if (status.credentialScope === "profile") return "🟢 Base centrale : joignable avec credential propre au profil.";

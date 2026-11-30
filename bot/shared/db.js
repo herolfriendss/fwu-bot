@@ -79,10 +79,9 @@ export function onSharedDbAvailability(listener) {
 const SHARED_DB_PROFILES = new Set(["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus"]);
 
 /**
- * Resolve the least-surprising connection for this process.
- * A profile-specific URL always wins. The legacy shared URL remains a
- * compatibility fallback until FWU_REQUIRE_PROFILE_DATABASE_URLS=1 is enabled
- * after dedicated PostgreSQL roles and grants have been provisioned.
+ * Resolve the least-privileged configured connection for this process.
+ * Specialised profiles always require their own PostgreSQL credential.
+ * The legacy shared URL is accepted only by FWU PRIME during its migration.
  */
 export function resolveSharedDatabaseConfig(env = process.env) {
   const profile = String(env.PND_BOT_PROFILE ?? "fwu").trim().toLowerCase() || "fwu";
@@ -96,8 +95,8 @@ export function resolveSharedDatabaseConfig(env = process.env) {
     return { profile, connectionString: profileUrl, credentialScope: "profile", envName: profileEnv };
   }
 
-  const requireProfileUrl = String(env.FWU_REQUIRE_PROFILE_DATABASE_URLS ?? "").trim() === "1";
-  if (profile !== "fwu" && requireProfileUrl) {
+  // A specialised process must never fall back to PRIME's shared credential.
+  if (profile !== "fwu") {
     return { profile, connectionString: "", credentialScope: "missing-profile", envName: profileEnv };
   }
 
@@ -106,7 +105,7 @@ export function resolveSharedDatabaseConfig(env = process.env) {
     return {
       profile,
       connectionString: legacyUrl,
-      credentialScope: profile === "fwu" ? "legacy-primary" : "legacy-shared",
+      credentialScope: "legacy-primary",
       envName: "SHARED_DATABASE_URL",
     };
   }
@@ -146,7 +145,7 @@ export function sharedDbStatus(env = process.env) {
     credentialScope: resolved.credentialScope,
     credentialEnv: resolved.envName,
     recommendedEnv: "SHARED_DATABASE_URL_" + String(resolved.profile).toUpperCase(),
-    strictProfileUrlsRequired: String(env.FWU_REQUIRE_PROFILE_DATABASE_URLS ?? "").trim() === "1",
+    strictProfileUrlsRequired: resolved.profile !== "fwu" && SHARED_DB_PROFILES.has(resolved.profile),
     tlsMode: sharedDbTlsMode(env),
   };
 }
@@ -172,7 +171,7 @@ function buildPoolConfig(env) {
   if (!connectionString) {
     const variable = database.envName ?? "SHARED_DATABASE_URL";
     const detail = database.credentialScope === "missing-profile"
-      ? `${variable} est obligatoire : le mode FWU_REQUIRE_PROFILE_DATABASE_URLS=1 interdit le credential partagé.`
+      ? `${variable} est obligatoire pour le profil ${database.profile} : aucun fallback vers SHARED_DATABASE_URL n'est autorisé.`
       : `${variable} n'est pas configurée pour le profil ${database.profile}.`;
     throw new SharedDbUnavailableError(detail);
   }

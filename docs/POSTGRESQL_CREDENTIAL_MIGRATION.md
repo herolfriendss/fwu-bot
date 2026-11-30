@@ -44,11 +44,12 @@ Le démarrage refuse désormais une valeur `SHARED_DATABASE_SSL` non reconnue au
 | LE FISC | SHARED_DATABASE_URL_FISC |
 | INVEST PLUS | SHARED_DATABASE_URL_INVESTPLUS |
 
-Le fallback SHARED_DATABASE_URL reste temporairement disponible pour compatibilité.
-Pour les profils spécialisés, il doit être considéré comme un signal de migration,
-pas comme une isolation acceptable.
+`SHARED_DATABASE_URL` est désormais réservé au processus FWU PRIME pendant sa transition.
+Chaque profil spécialisé exige toujours `SHARED_DATABASE_URL_<PROFILE>` ; l'absence de cette URL
+est un refus fermé, même si un ancien environnement contient `FWU_REQUIRE_PROFILE_DATABASE_URLS=0`.
+Ce réglage historique est obsolète et n'a plus aucun effet sur la politique d'accès.
 
-## Séquence de migration requise avant le mode strict
+## Séquence de migration requise avant activation des bots spécialisés
 
 1. Cartographier les tables et opérations SQL réellement utilisées par chaque profil,
    y compris les lectures, écritures, séquences, fonctions RPC et migrations.
@@ -64,14 +65,16 @@ pas comme une isolation acceptable.
    Vérifier notamment que GUARD ne peut pas modifier les paramètres SYS+, que FDPDLAVOC
    ne peut pas lire les données d'économie privées et que les bots non propriétaires
    ne peuvent pas exécuter de DDL.
-7. Activer FWU_REQUIRE_PROFILE_DATABASE_URLS=1 profil par profil seulement après
-   validation de la connexion dédiée et de tous les tests de compatibilité.
-8. Retirer ensuite l'ancien SHARED_DATABASE_URL des environnements spécialisés,
-   puis planifier séparément la suppression du fallback PRIME.
+7. Vérifier en staging que chaque installateur spécialisé refuse une URL absente,
+   qu'il ne copie jamais SHARED_DATABASE_URL, et que chaque rôle SQL est limité
+   aux tables, séquences et fonctions réellement nécessaires à son profil.
+8. Déployer ensuite les URLs dédiées dans les environnements privés. Les anciens
+   fichiers .env spécialisés doivent être réinstallés ou nettoyés avant reprise ;
+   le fallback historique de PRIME se traite séparément après migration complète.
 
 ## Garde-fous
 
-- Ne pas activer le mode strict avant la création et la recette des rôles/grants.
+- Ne pas installer/redémarrer un profil spécialisé avant la création et la recette de son rôle/grants et de son URL dédiée.
 - Ne pas retirer les droits du compte historique tant que les connexions de remplacement
   n'ont pas été testées.
 - Ne pas supposer qu'une URL différente implique des droits différents : la frontière
