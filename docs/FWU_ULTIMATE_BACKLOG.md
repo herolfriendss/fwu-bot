@@ -31,9 +31,9 @@ Ce document sépare les fonctions présentes dans le dépôt des capacités livr
 
 - Le commit `961fccd3fb16537be311449b1a3c37ae996559ed` a été publié sur la branche de travail. La PR #138 reste ouverte, en brouillon et non fusionnée.
 - La CI de ce commit a signalé un schéma Discord invalide sur cinq racines mélangeant groupes et sous-commandes, une régression dans la finalisation des badges hebdomadaires et l'avis critique `GHSA-ghv9-86vm-4v8m` sur `cross-spawn@7.0.6` dans le lockfile dashboard.
-- Correctifs locaux en préparation : déplacer les feuilles directes des racines mixtes dans le groupe synthétique `/commandes`, préserver les clés de hiérarchie et de dispatch, et corriger la validation ISO de `weeklyPeriodEnd`. Ils ne sont pas encore validés par CI.
+- Correctifs publiés dans le commit `0a3d55f4d7c0eb29178e4d6f47dcea3d7b5dc1a2` : déplacer les feuilles directes des racines mixtes dans `/commandes`, préserver les clés de hiérarchie et de dispatch, et corriger la validation ISO de `weeklyPeriodEnd`.
 - La dépendance vulnérable reste à mettre à jour vers `cross-spawn@7.1.0` avec un lockfile généré et son intégrité vérifiée ; l'accès local au registre npm n'a pas abouti. Ne pas déclarer l'audit dashboard propre avant ce correctif et un nouveau workflow.
-- Les tests ciblés weekly/overview n'ont pas démarré localement : `discord.js` et les dépendances du bot/dashboard ne sont pas installés. `git diff --check` passe.
+- Contrôles locaux sans dépendances : aucun des 190 roots slash ne mélange groupe et sous-commande ; projection monobot = 29 roots / 762 routes ; 3 chemins de hiérarchie canoniques validés ; `git diff --check` passe. Les tests weekly/overview n'ont pas démarré : `discord.js` et les dépendances du bot/dashboard ne sont pas installés.
 
 ## Vérifications d'ingénierie
 
