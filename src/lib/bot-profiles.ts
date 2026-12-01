@@ -128,6 +128,12 @@ export function isActiveBotProfileId(value: unknown): value is ActiveBotProfileI
 /** Registered on every application: each bot answers for itself. */
 export const SHARED_SLASH_COMMANDS: readonly string[] = ["aide", "status"];
 
+/** Player actions are retained under /music player, not as duplicate roots. */
+export const RETIRED_MUSIC_SLASH_ROOTS: readonly string[] = Object.freeze([
+  "play", "recherche", "pause", "resume", "skip", "stop", "queue", "nowplaying",
+  "volume", "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel",
+]);
+
 /**
  * Explicit slash ownership (never derived from help categories, which change).
  * FWU PRIME centralise OWNER, SYS+, configuration des modules et modération staff ;
@@ -155,8 +161,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "doublecompte", "medias", "nuit",
   ],
   fdpdlavoc: [
-    "voice", "voc", "music", "play", "recherche", "pause", "resume", "skip", "stop", "queue", "nowplaying",
-    "volume", "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel", "radio", "effet", "playlist", "dj", "pv", "unpv",
+    "voice", "voc", "music", "radio", "effet", "playlist", "dj", "pv", "unpv",
     // 27/11 : blind test vocal, lecture vocale pour les muets
     "blindtest", "lecture", "attente",
     // V2 (26/11) : vocal de masse

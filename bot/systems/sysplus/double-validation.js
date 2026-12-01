@@ -1,5 +1,5 @@
 // SYS+ — double validation des attributions de SYS+ (idée 26). Quand elle est active (`/sysp double-validation`),
-// `/sysp add` ne donne rien tout de suite : la demande attend l'accord d'un AUTRE membre SYS+ (24 h), puis le rôle est
+// `/sysp staff add` ne donne rien tout de suite : la demande attend l'accord d'un AUTRE membre SYS+ (24 h), puis le rôle est
 // donné. Règle des deux personnes : celui qui demande ne peut pas valider sa propre demande. Un refus ou l'expiration
 // n'accordent jamais rien. Tout est journalisé dans l'audit SYS+.
 import { db } from "../../database.js";

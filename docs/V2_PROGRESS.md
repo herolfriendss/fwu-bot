@@ -1,7 +1,8 @@
 # FWU V2 — avancement
 
-Branche : `claude/festive-ramanujan-rn1dzs` (partie de `claude/epic-curie-dg0bud` @ `048d53b`, avance rapide sans réécriture).
-Vérification complète : `scripts/verify-all.sh` (les 7 commandes de la section 4).
+Rapport historique : les mesures et la branche ci-dessous datent des sessions V2 précédentes et ne décrivent pas la validation de la branche PR #138.
+Branche de travail FWU ULTIMATE (30/11/2026) : `work/fwu-ultimate-autonomous-2026-11-28`.
+Vérification complète historique : `scripts/verify-all.sh` (les 7 commandes de la section 4) ; elle doit être relancée sur la branche courante avant livraison.
 
 ## Base de référence (avant toute modification, 26/11/2026)
 
@@ -88,7 +89,7 @@ Non modifié : images (bannières GIF, cartes, avatars), emojis colorés, site/t
 - Application réactive (SUCK ME) : `guildMemberUpdate` retire le rôle en trop, cherche l'auteur dans le journal d'audit et envoie
   une alerte `blr_grant_attempt` (salon d'alertes, aucune sanction automatique) ; anti-boucle 5 corrections/min/membre ;
   balayage au démarrage puis toutes les 10 min (BLR expirés levés sans restauration) ; retour d'un membre BLR → état remis.
-| 4 — Anti-raid et protections | fait (CAPTCHA en mode raid : partiel) | 1 089 tests (1 063 réussis, 26 ignorés), smoke 2 760/0, vitest 277, tsc/eslint OK |
+| 4 — Anti-raid et protections | partiel : alertes de dérive, bot tiers et webhook sans prévention automatique ; CAPTCHA en raid ajouté à la tâche 8 | résultats de tests historiques, non rejoués sur la branche PR #138 |
 
 ### Tâche 4 — anti-raid (`bot/guard/raid-protection.js`, `bot/guard/raid-commands.js`, GUARD)
 
@@ -107,8 +108,7 @@ Non modifié : images (bannières GIF, cartes, avatars), emojis colorés, site/t
 - **A2F** : alerte au démarrage si la double authentification n'est pas exigée.
 - `/scan` (+ `+scan`) : score /100 et constats (permissions de @everyone, rôles Admin, bots tiers Admin, A2F, niveau de vérification…).
 - `/panic` (+ `+panic`) : verrouillage existant (`startLockdown`) + mode raid manuel.
-- Partiel : le CAPTCHA n'est pas encore rendu obligatoire en mode raid (seule la quarantaine des comptes récents s'applique) ;
-  `isRaidActive` est exposé pour la refonte du panneau de vérification (tâche 8).
+- La tâche 8 ci-dessous complète le flux : en mode raid, la réaction de validation met le membre en attente du CAPTCHA au lieu d'attribuer le rôle. La dérive de permissions, l'ajout de bots tiers et la création de webhooks restent des alertes ; ces chemins ne bloquent pas automatiquement l'acteur.
 | 5 — Guide des permissions | fait | 1 093 tests (1 067 réussis, 26 ignorés), smoke 2 768/0, vitest 277, tsc/eslint OK |
 
 ### Tâche 5 — guide (`bot/permission-guide.js`, SUCK ME)

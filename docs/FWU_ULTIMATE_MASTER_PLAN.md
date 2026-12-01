@@ -4,11 +4,13 @@ Version de travail : 30 novembre 2026
 Branche de référence : `work/fwu-ultimate-autonomous-2026-11-28`  
 PR de travail : #138 — brouillon, jamais fusionnée automatiquement.
 
-`/sysp` et `/setup` sont réservées à FWU PRIME : les mutations OWNER SYS+ et la configuration des modules ne sont plus exécutées par SUCK ME. Le panneau central affiche les commandes de tous les bots afin de configurer l'écosystème complet.
+> **Stratégie de déploiement actuelle : monobot.** La décision de flotte décrite plus bas est historique et est remplacée pour cette mise à jour par [DECISION_ARCHITECTURE_MONOBOT.md](architecture/DECISION_ARCHITECTURE_MONOBOT.md). Le code existant devra converger vers un seul profil runtime après regroupement des 190 commandes racine restantes (limite Discord : 100); aucun bot ou token additionnel ne doit être créé.
+
+**État vérifié au 30/11/2026 : le runtime monobot n'est pas encore implémenté.** Le code répartit toujours les commandes sur six profils historiques ; le plan d'inscription et les contrôles d'interaction restent liés à ces profils. `/sysp` et `/setup` ne prouvent donc pas que le catalogue entier fonctionne sur une seule application. Cette phrase est une cible, pas une capacité livrée. Seize racines musicales redondantes ont été retirées ; la lecture garde ses chemins `/music player`. Les 190 racines restantes dépassent encore la limite monobot. Voir les critères et les blocages dans [DECISION_ARCHITECTURE_MONOBOT.md](architecture/DECISION_ARCHITECTURE_MONOBOT.md).
 
 ## 1. Objectif et principes
 
-FWU Ultimate doit devenir un écosystème Discord composé de bots spécialisés, d'un backend central et d'un dashboard. Le membre doit trouver facilement les commandes, comprendre ses propres droits, participer à la vie du serveur et suivre sa progression. Le staff doit disposer d'un espace de travail unifié. L'OWNER conserve seul l'autorité technique ultime.
+FWU Ultimate est un bot Discord unique, un backend central et un dashboard. Le membre doit trouver facilement les commandes, comprendre ses propres droits, participer à la vie du serveur et suivre sa progression. Le staff doit disposer d'un espace de travail unifié. L'OWNER conserve seul l'autorité technique ultime.
 
 Principes non négociables :
 
@@ -18,7 +20,9 @@ Principes non négociables :
 - Aucun déploiement, changement Discord, migration distante ou modification de VPS sans validation explicite et accès réel.
 - Toute opération sensible est journalisée, bornée, vérifiée côté serveur et réversible lorsque cela est possible.
 
-## 2. Architecture cible : onze applications
+## 2. Plan historique de flotte — remplacé par la cible monobot
+
+Le tableau ci-dessous décrit les profils réservés par l'ancienne architecture. Il est conservé comme inventaire du code existant; il ne constitue pas un plan de création, de packaging ou d'activation d'applications. La cible actuelle est un seul runtime `fwu` avec les modules regroupés, conformément à [la décision monobot](architecture/DECISION_ARCHITECTURE_MONOBOT.md).
 
 | Profil | Nom | Préfixe réservé | Responsabilité |
 |---|---|---:|---|
@@ -98,7 +102,7 @@ Les commandes slash restent la méthode principale. Le préfixe sert de raccourc
 
 ## 4. Centre Staff
 
-Une commande `/staff` ouvre un panneau adapté aux permissions effectives de l'utilisateur. Le staff n'a pas besoin de connaître les onze bots : PRIME orchestre les opérations et les délègue au profil responsable.
+Une commande `/staff` ouvre un panneau adapté aux permissions effectives de l'utilisateur. Le staff découvre les fonctions par domaine, toutes portées par le runtime unique.
 
 Modules :
 
@@ -119,7 +123,7 @@ Modules :
 Commandes prévues, OWNER uniquement :
 
 - `/owner` : centre de contrôle.
-- `/owner status` : état des bots, du backend et des dépendances.
+- `/owner status` : état du bot, du backend et des dépendances.
 - `/owner member` : administration d'un membre.
 - `/owner roles` et `/owner permissions` : hiérarchie et droits.
 - `/owner quotas` : quotas SYS+ et limites.
@@ -141,7 +145,7 @@ L'OWNER technique unique est identifié par `PND_OWNER_DISCORD_ID`. Les rôles D
 - Marketplace : listings, échanges, prix historiques et détection des transferts suspects.
 - Toute action économique est atomique, idempotente, journalisée et protégée contre les doubles dépenses. Les outils de staff ne modifient pas les soldes sans une opération auditable.
 
-## 7. Sécurité et architecture inter-bots — priorité bloquante
+## 7. Sécurité des frontières bot/backend — priorité bloquante
 
 Avant d'élargir la surface fonctionnelle :
 
@@ -156,16 +160,16 @@ Avant d'élargir la surface fonctionnelle :
 
 ## 8. Préservation des fonctions existantes et QA
 
-Chaque chantier doit vérifier qu'il ne retire pas de capacité existante. La CI doit tester les handlers réellement reliés, les commandes slash par application, les préfixes, les quotas, les migrations en base de test, les packages isolés et les scénarios multi-bots. Toute fonctionnalité incomplète reste marquée comme telle ; aucune réussite de test ne doit être inventée.
+Chaque chantier doit vérifier qu'il ne retire pas de capacité existante. La CI doit tester les handlers réellement reliés, la surface monobot consolidée (≤ 100 commandes racine), les préfixes, les quotas, les migrations en base de test et le paquet unique. **À l'état actuel, le critère monobot échoue : 190 racines restent définies et la séparation par profil masque le dépassement.** Les commandes refusées par Discord ou non routées ne doivent pas être considérées comme livrées. La compatibilité des profils historiques ne doit pas les rendre installables par défaut. Toute fonctionnalité incomplète reste marquée comme telle ; aucune réussite de test ne doit être inventée.
 
 Ordre de réalisation :
 
-1. Authentification inter-bots, scopes de profils/serveurs, OWNER et audit.
-2. Bootstrap FWU PRIME et compatibilité du profil historique.
+1. Authentification bot/backend, scopes de serveurs, preuve OWNER indépendante et audit.
+2. Bootstrap du runtime monobot et compatibilité limitée des paramètres historiques.
 3. Préfixes et aide publiée, puis `/profil`, `/aide-perm`, `/top`.
 4. Fondations de classement, événements et collecte minimale des compteurs.
 5. Staff Center, CASES, TASKS, SHIFT/HANDOVER, KNOWLEDGE et OWNER Desk.
-6. EVENT, DISPATCH, SOCIAL, ARCADE et AUTHORITY comme profils spécialisés.
+6. Modules communautaires manquants dans le même runtime, sans application Discord distincte.
 7. PARTy FINDER, BOUNTY, DROP, PARTY ROOM, MENTOR, STORY LIVE, HELP CALL, PULSE, REPLAY et COMMUNITY LAB.
 8. LIFE, CITY, LEGACY, COLLECT, CLANS, BATTLE et SEASONS.
 9. Dashboard membre/staff/OWNER et recettes staging.

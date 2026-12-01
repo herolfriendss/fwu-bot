@@ -199,7 +199,7 @@ export function botPresence(now = Date.now()) {
 const PANEL_HINTS = Object.freeze({
   fwu: "`/niveau` `/profil` `/confession` `/ticket` `/suggestion`",
   guard: "`/warn` `/casier` `/verify` `/quarantaine` `/antinuke`",
-  fdpdlavoc: "`/play` `/queue` `/radio` `/pv` `/dj`",
+  fdpdlavoc: "`/music player play` `/music player queue` `/radio` `/pv` `/dj`",
   suckme: "`/sysp` `/rank` `/annonce` `/staff` `/maj`",
   fisc: "`/balance` `/daily` `/casino` `/shop` `/business`",
   investplus: "`/abonnement` `/investadmin tableau`",

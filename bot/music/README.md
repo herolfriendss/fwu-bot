@@ -23,7 +23,7 @@ Si les exécutables ne sont pas dans le PATH du processus PM2, définir `PND_FFM
 
 ## Utilisation
 
-- `/play recherche: lien YouTube ou titre`
+- `/music player play recherche: lien YouTube ou titre`
 - `=play lien YouTube ou titre`
 
 Les liens YouTube et SoundCloud HTTPS sont pris en charge. Une recherche textuelle est effectuée sur YouTube. Les URL audio directes déjà autorisées restent disponibles pour les radios et les flux compatibles. Les liens Spotify ne donnent pas accès au flux audio Spotify : ils ne sont pas lus directement.

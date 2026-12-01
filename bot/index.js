@@ -422,7 +422,7 @@ registerHealthProvider(() => ({ events: [...events], lastSync, startedAt, slashR
 setSysPlusAuditObserver(({ guildId, actorId, action, targetId }) => {
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return;
-  auditLog(guild, settings[guildId], "🧾 Journal SYS+", `Action : \`${action}\`\nPar : <@${actorId}> (\`${actorId}\`)${targetId ? `\nCible : ${/^\d{17,20}$/.test(String(targetId)) ? `<@${targetId}> (\`${targetId}\`)` : `\`${String(targetId).slice(0, 60)}\``}` : ""}\nHistorique : \`/sysp audit\``, 0x8b5cf6);
+  auditLog(guild, settings[guildId], "🧾 Journal SYS+", `Action : \`${action}\`\nPar : <@${actorId}> (\`${actorId}\`)${targetId ? `\nCible : ${/^\d{17,20}$/.test(String(targetId)) ? `<@${targetId}> (\`${targetId}\`)` : `\`${String(targetId).slice(0, 60)}\``}` : ""}\nHistorique : \`/sysp staff audit\``, 0x8b5cf6);
 });
 // Promesses oubliées : comptées et visibles, redémarrage au-delà de 10 en 10 min (process-guard.js).
 installProcessGuard({ record });
@@ -1800,6 +1800,15 @@ client.once("clientReady", () => {
         .filter((command) => typeof command?.name === "string" && typeof command?.id === "string")
         .map((command) => [command.name, command]),
     );
+    // Validate the full plan before deleting or changing existing commands. A
+    // catalogue over Discord's root limit must keep the last known-good surface
+    // intact instead of silently publishing a partial set.
+    const plan = slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+    if (plan.skipped.length) {
+      record("slash_commands_over_limit");
+      console.error(`❌ ${BOT_LABEL} : enregistrement slash annulé ; ${plan.skipped.length} commande(s) dépassent la limite Discord de 100 : ${plan.skipped.join(", ")}`);
+      return;
+    }
     // /vocal-panel was folded into /voc vocal-panel to make room for the new
     // /anti-moove root command without exceeding Discord's 100-root limit.
     // Retire only this known first-party duplicate; preserve dashboard commands.
@@ -1812,7 +1821,6 @@ client.once("clientReady", () => {
     }
     // Each application registers only its own commands (FWU: every domain not
     // delegated yet). Commands moved to a dedicated bot are retired one by one.
-    const plan = slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
     const failed = [];
     for (const name of plan.retire) {
       const moved = byName.get(name);
@@ -1822,7 +1830,6 @@ client.once("clientReady", () => {
         byName.delete(name);
       } catch { failed.push(`-${name}`); }
     }
-    if (plan.skipped.length) record("slash_commands_over_limit");
     // One refused command (invalid definition, rate limit…) no longer stops the
     // registration of all the commands after it (cause of a missing /tempmute).
     for (const command of plan.register) {

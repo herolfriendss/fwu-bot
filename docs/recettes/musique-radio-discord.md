@@ -18,10 +18,10 @@ Depuis la copie de recette, installer uniquement les dépendances déclarées si
 
 | Scénario | Action | Résultat attendu |
 |---|---|---|
-| Connexion vocale | Rejoindre un salon vocal, lancer `/join` ou `/play` | Bot connecté au salon, aucune erreur Gateway, lecture amorcée |
-| Lecture | `/play` avec le flux HTTPS autorisé | Son audible en continu pendant au moins 60 secondes |
-| Pause/reprise | `/pause`, puis `/resume` | Silence pendant la pause, reprise au bon point |
-| File et skip | Ajouter deux flux, consulter `/queue`, lancer `/skip` | Ordre cohérent, passage au titre suivant une seule fois |
+| Connexion vocale | Rejoindre un salon vocal, lancer `/music player join` ou `/music player play` | Bot connecté au salon, aucune erreur Gateway, lecture amorcée |
+| Lecture | `/music player play` avec le flux HTTPS autorisé | Son audible en continu pendant au moins 60 secondes |
+| Pause/reprise | `/music player pause`, puis `/music player resume` | Silence pendant la pause, reprise au bon point |
+| File et skip | Ajouter deux flux, consulter `/music player queue`, lancer `/music player skip` | Ordre cohérent, passage au titre suivant une seule fois |
 | Erreur de source | Tester une URL autorisée qui répond en erreur ou cesse d’émettre | Message contrôlé, ressources FFmpeg libérées, bot toujours utilisable |
 | Reconnexion | Couper temporairement l’accès vocal ou déplacer le bot, puis rétablir | Connexion rétablie sans lecteur ni timer dupliqué |
 | Radio persistante | Configurer `=radio set`, lancer, puis redémarrer le processus de recette | Radio relancée depuis sa configuration locale isolée |

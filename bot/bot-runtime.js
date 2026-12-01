@@ -27,6 +27,7 @@ export const {
   BRIDGED_PREFIX_COMMANDS,
   isBridgedPrefixCommand,
   SHARED_SLASH_COMMANDS,
+  RETIRED_MUSIC_SLASH_ROOTS,
   isBotProfileId,
   parseDelegatedProfiles,
   prefixCommandOwner,
@@ -43,6 +44,8 @@ export const {
 /** Commands replaced by another one: removed from every application. */
 export const RETIRED_SLASH_COMMANDS = Object.freeze([
   "mute", "vocal-panel", "access", "unaccess",
+  // Music controls now have one canonical slash route: /music player <action>.
+  ...RETIRED_MUSIC_SLASH_ROOTS,
 ]);
 
 const LOCAL_BOTS_CONFIG = fileURLToPath(new URL("./config/bots.json", import.meta.url));

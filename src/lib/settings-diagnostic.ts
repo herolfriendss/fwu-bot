@@ -40,7 +40,7 @@ export function diagnoseSettings(settings: BotSettings, { channels, roles }: { c
   if (!settings.logs.channelId) issues.push({ level: "info", module: "Journal centralisé", message: "Aucun salon de journal : les événements des modules ne sont enregistrés nulle part." });
   else if (!channelIds.has(settings.logs.channelId)) issues.push({ level: "error", module: "Journal centralisé", message: "Le salon de journal n’existe plus." });
   if (settings.welcome.enabled && !channelIds.has(settings.welcome.channelId)) issues.push({ level: "error", module: "Message de bienvenue", message: "Le message de bienvenue est activé sans salon valide." });
-  if (settings.sysPlus.roleId && !roleIds.has(settings.sysPlus.roleId)) issues.push({ level: "error", module: "SYS+", message: "Le rôle SYS+ n’existe plus : à corriger avec /sysp role." });
+  if (settings.sysPlus.roleId && !roleIds.has(settings.sysPlus.roleId)) issues.push({ level: "error", module: "SYS+", message: "Le rôle SYS+ n’existe plus : à corriger avec /sysp config role." });
   if (settings.sysPlus.intelligenceEnabled && (!settings.sysPlus.intelligenceChannelId || !channelIds.has(settings.sysPlus.intelligenceChannelId))) {
     issues.push({ level: "error", module: "PND Intelligence", message: "PND Intelligence est activée sans salon valide : à corriger avec /sysp intelligence-channel." });
   }

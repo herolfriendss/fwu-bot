@@ -31,9 +31,9 @@ Le bot enregistre les commandes au démarrage en fusionnant chaque définition (
 - DOG : `/dog membre`, `/undog membre`, `/doginfo membre`.
 - WAOUF : `/wouaf` permet aux membres SYS+ disposant aussi de la permission Discord Gérer les messages de configurer les salons/phrases, puis d’activer ou arrêter le remplacement temporaire pour un membre. Le bot supprime ses messages dans les salons configurés et applique une durée/cooldown bornés. Les activations et réglages sont isolés par serveur.
 - Vocal : `/access membre`, `/unaccess membre`, `/panel`, `/pv`, `/menotte membre [duree_minutes]`, `/unmenotte membre`, `/menotteinfo membre`. Les durées MENOTTE vont de 1 minute à 30 jours ; omettre la durée crée une menotte sans échéance, comme les entrées héritées. ANTI-MOVE : `/anti-moove config etat:on|off`, `/anti-moove proteger membre`, `/anti-moove retirer membre`, `/anti-moove liste`, `/anti-moove exception-ajouter membre` et `/anti-moove exception-retirer membre`.
-- Musique : `/play URL_HTTPS`, `/pause`, `/resume`, `/skip`, `/queue`, `/volume`, `/loop`, etc. Le flux doit provenir d’un hôte autorisé pour le serveur. File limitée à 100 entrées et cooldown utilisateur.
+- Musique : `/music player play|pause|resume|skip|queue|volume|loop|…`. Les anciens raccourcis préfixés gardent le pont vers ces sous-commandes. Le flux doit provenir d’un hôte autorisé pour le serveur. File limitée à 100 entrées et cooldown utilisateur.
 - Radio : `/radio host-add|host-remove|host-list`, `/radio set #salon URL_HTTPS`, `/radio start`, `/radio stop`, `/radio clear`, `/radio status`. Les hôtes et la configuration sont isolés par serveur dans `data/radio-config.json`.
-- SYS+ : `/sysp panel`, `/sysp role rôle`, `/sysp admin-role rôle`, `/sysp whitelist-role rôle`. `/sysp` et `/setup` sont enregistrées uniquement sur FWU PRIME ; SUCK ME ne peut plus modifier les rôles SYS+ ni les réglages de modules via bot-sync.
+- SYS+ : `/sysp staff panel`, `/sysp config role rôle`, `/sysp config admin-role rôle`, `/sysp config whitelist-role rôle`. `/sysp` et `/setup` sont enregistrées uniquement sur FWU PRIME ; SUCK ME ne peut plus modifier les rôles SYS+ ni les réglages de modules via bot-sync.
 - WHITELIST : `/whitelist-add membre`, `/whitelist-remove membre` et `/whitelist-list` sont réservées au propriétaire Discord du serveur. Le rôle configuré doit s’appeler exactement `WHITELIST`; il contourne le quota DOG interne de trois laisses, sans accorder SYS+/ADMIN+ ni contourner les permissions natives Discord.
 - Modération : `/warn`, `/warnings`, `/mute`, `/unmute`, `/kick`, `/ban`, `/purge`, `/slowmode`, `/lock`, `/unlock`, `/verify moi|panel`.
 - Sécurité : `/guildguard status|enable|disable|account-age|raid|quarantine|log|lockdown|review|resolve` ; file humaine `=guardian-review list|resolve`.
@@ -124,7 +124,7 @@ Les panneaux de contrôle utilisent l'identité FWU rouge sombre. Les nouveaux w
 - `/webhook animation etat:on` la réactive.
 - Ajoute `id:<id>` pour ne modifier qu'un webhook.
 
-Le réglage est enregistré par webhook dans SQLite et migré de façon additive. `HER_THEME_IMAGE_URL` permet de remplacer l'URL de la bannière par une autre URL HTTPS publique.
+Le réglage est enregistré par webhook dans SQLite et migré de façon additive. Les images des embeds utilisent la bibliothèque monochrome centralisée sous `public/banners/monochrome/`; aucune URL d'image arbitraire n'est transmise dans les paquets bot.
 
 ## LOCKNAME
 

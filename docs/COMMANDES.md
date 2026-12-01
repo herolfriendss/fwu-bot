@@ -169,21 +169,21 @@ Catégorie : Modération · Utilisation : `/snipe [type] [salon]`
 ### /sysp
 
 Gestion du système SYS+  
-Catégorie : SYS+ · Utilisation : `/sysp panel|audit|role|add|remove|permissions|whitelist-*|supervisor-*|diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation`
+Catégorie : SYS+ · Utilisation : `/sysp staff panel|audit|add|remove|incident · /sysp config role|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation`
 
-- `/sysp panel` — Ouvre le centre de contrôle SYS+
-- `/sysp audit` — Affiche les dernières actions staff (filtre par membre ou action)<br>`membre` (membre, facultatif) — Actions faites par ce membre ou le visant<br>`action` (texte, facultatif, 60 caractères max) — Début du nom d’action, ex. whitelist, adminplus
-- `/sysp add` — Attribue le rôle SYS+ à un membre (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné<br>`duree` (texte, facultatif, 20 caractères max) — Durée du SYS+ : 12h, 7j… (retrait automatique)<br>`essai` (oui/non, facultatif) — Période d'essai de 14 jours (confirmation de l'owner requise)<br>`simuler` (oui/non, facultatif) — Simuler : vérifie la demande sans rien modifier
-- `/sysp annuler` — Annule ta dernière attribution de SYS+ (dans l'heure)
-- `/sysp remove` — Retire le rôle SYS+ à un membre (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné
-- `/sysp permissions` — Consulte les scopes ADMIN+
-- `/sysp permissions-edit` — Modifie un scope ADMIN+<br>`module` (texte, obligatoire, choix : Gestion des rôles, Administration vocale et MENOTTE, LOCKNAME, Gestion du support) — Module à configurer<br>`autorise` (oui/non, obligatoire) — Autoriser ADMIN+ sur ce module
-- `/sysp incident` — Centre de gestion des incidents SYS+<br>`action` (texte, obligatoire, choix : Créer, Lister, Consulter, Assigner, Résoudre, Changer le statut, Rapport (Markdown)) — Opération<br>`titre` (texte, facultatif, 100 caractères max) — Titre (création)<br>`resume` (texte, facultatif, 1500 caractères max) — Résumé (création)<br>`gravite` (texte, facultatif, choix : Faible, Moyenne, Élevée, Critique) — Gravité (création)<br>`id` (texte, facultatif, 36 caractères max) — Identifiant incident (action)<br>`membre` (membre, facultatif) — Responsable (assignation)<br>`resolution` (texte, facultatif, 1500 caractères max) — Résolution (fermeture)<br>`statut` (texte, facultatif, choix : Ouvert, En cours) — Statut
 - `/sysp config role` — Configure le rôle Perm SYS+<br>`role` (rôle, obligatoire) — Rôle à attribuer comme Perm SYS+
 - `/sysp config admin-role` — Configure le rôle ADMIN+ (permissions administratives limitées)<br>`role` (rôle, obligatoire) — Rôle à attribuer comme ADMIN+
 - `/sysp config whitelist-role` — Configure le rôle exact WHITELIST (propriétaire uniquement)<br>`role` (rôle, obligatoire) — Rôle nommé WHITELIST
 - `/sysp config intelligence-channel` — Configure le salon réservé à PND Intelligence<br>`salon` (salon, obligatoire) — Salon texte réservé à PND Intelligence
 - `/sysp config intelligence-toggle` — Active ou désactive PND Intelligence<br>`etat` (oui/non, obligatoire) — Vrai = actif, faux = désactivé
+- `/sysp config permissions` — Consulte les scopes ADMIN+
+- `/sysp config permissions-edit` — Modifie un scope ADMIN+<br>`module` (texte, obligatoire, choix : Gestion des rôles, Administration vocale et MENOTTE, LOCKNAME, Gestion du support) — Module à configurer<br>`autorise` (oui/non, obligatoire) — Autoriser ADMIN+ sur ce module
+- `/sysp staff panel` — Ouvre le centre de contrôle SYS+
+- `/sysp staff audit` — Affiche les dernières actions staff (filtre par membre ou action)<br>`membre` (membre, facultatif) — Actions faites par ce membre ou le visant<br>`action` (texte, facultatif, 60 caractères max) — Début du nom d’action, ex. whitelist, adminplus
+- `/sysp staff add` — Attribue le rôle SYS+ à un membre (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné<br>`duree` (texte, facultatif, 20 caractères max) — Durée du SYS+ : 12h, 7j… (retrait automatique)<br>`essai` (oui/non, facultatif) — Période d'essai de 14 jours (confirmation de l'owner requise)<br>`simuler` (oui/non, facultatif) — Simuler : vérifie la demande sans rien modifier
+- `/sysp staff annuler` — Annule ta dernière attribution de SYS+ (dans l'heure)
+- `/sysp staff remove` — Retire le rôle SYS+ à un membre (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné
+- `/sysp staff incident` — Centre de gestion des incidents SYS+<br>`action` (texte, obligatoire, choix : Créer, Lister, Consulter, Assigner, Résoudre, Changer le statut, Rapport (Markdown)) — Opération<br>`titre` (texte, facultatif, 100 caractères max) — Titre (création)<br>`resume` (texte, facultatif, 1500 caractères max) — Résumé (création)<br>`gravite` (texte, facultatif, choix : Faible, Moyenne, Élevée, Critique) — Gravité (création)<br>`id` (texte, facultatif, 36 caractères max) — Identifiant incident (action)<br>`membre` (membre, facultatif) — Responsable (assignation)<br>`resolution` (texte, facultatif, 1500 caractères max) — Résolution (fermeture)<br>`statut` (texte, facultatif, choix : Ouvert, En cours) — Statut
 - `/sysp staff supervisor-set` — Assigne un responsable direct à un membre du staff<br>`membre` (membre, obligatoire) — Modérateur ou membre du staff<br>`responsable` (membre, obligatoire) — Chef ou superviseur en charge
 - `/sysp staff supervisor-remove` — Retire le responsable direct d'un membre du staff<br>`membre` (membre, obligatoire) — Modérateur ou membre du staff
 - `/sysp staff supervisor-list` — Affiche la hiérarchie des responsables configurés
@@ -503,7 +503,7 @@ Catégorie : Modération · Utilisation : `/wet ajouter|lier|verifier|liste`
 
 Musique, radio, vocaux temporaires, accès vocaux, vmv et vaccessall
 
-38 commandes.
+22 commandes.
 
 ### /accessall
 
@@ -530,11 +530,6 @@ Catégorie : Musique & radio · Utilisation : `/blindtest lancer [manches] [play
 - `/blindtest stop` — Arrête la partie en cours (organisateur ou staff) · préfixe `vblindtest stop`
 - `/blindtest classement` — Classement du blind test sur le serveur · préfixe `vblindtest classement`
 
-### /clearqueue
-
-Vide la file d'attente  
-Catégorie : Musique & radio · Utilisation : `/clearqueue`
-
 ### /dj
 
 FDPDLAVOC : rôle DJ (contrôle de la musique, vote pour passer)  
@@ -549,16 +544,6 @@ Catégorie : Musique & radio · Utilisation : `/effet type`
 
 - `type` (texte, obligatoire, choix : Aucun, Bass boost, Nightcore, 8D, Rapide, Lent) — Effet
 
-### /join
-
-Connecte le bot à ton salon vocal  
-Catégorie : Musique & radio · Utilisation : `/join`
-
-### /leave
-
-Déconnecte le bot du salon vocal  
-Catégorie : Musique & radio · Utilisation : `/leave`
-
 ### /lecture
 
 FDPDLAVOC : lit à voix haute le chat de ton vocal (pour qui ne peut pas parler)  
@@ -567,17 +552,10 @@ Catégorie : Musique & radio · Utilisation : `/lecture activer · desactiver`
 - `/lecture activer` — Le bot rejoint ton vocal et lit les messages écrits dans son chat · préfixe `vlecture activer`
 - `/lecture desactiver` — Arrête la lecture vocale (celui qui l'a lancée ou le staff) · préfixe `vlecture desactiver`
 
-### /loop
-
-Change le mode de répétition  
-Catégorie : Musique & radio · Utilisation : `/loop [mode]`
-
-- `mode` (texte, facultatif, choix : Désactivée, Titre, File, Auto) — Mode de répétition
-
 ### /music
 
 Contrôle la lecture, la file et le lecteur vocal  
-Catégorie : Musique & radio · Utilisation : `/music player play|pause|resume|skip|stop|queue|nowplaying|volume|loop|shuffle|clearqueue|remove|join|leave|panel (alias historique ; préférer les commandes directes)`
+Catégorie : Musique & radio · Utilisation : `/music player play|recherche|pause|resume|skip|stop|queue|nowplaying|volume|loop|shuffle|clearqueue|remove|join|leave|panel`
 
 - `/music player play` — Joue un lien YouTube/SoundCloud ou recherche un titre · préfixe `vmusic player play`<br>`recherche` (texte, obligatoire, 500 caractères max) — Lien YouTube/SoundCloud ou titre à rechercher
 - `/music player recherche` — Cherche un titre et choisis parmi 5 résultats · préfixe `vmusic player recherche`<br>`titre` (texte, obligatoire, 200 caractères max) — Titre, artiste…
@@ -595,11 +573,6 @@ Catégorie : Musique & radio · Utilisation : `/music player play|pause|resume|s
 - `/music player join` — Connecte le bot à ton salon vocal · préfixe `vmusic player join`
 - `/music player leave` — Déconnecte le bot du salon vocal · préfixe `vmusic player leave`
 - `/music player panel` — Affiche le panneau de contrôle musical · préfixe `vmusic player panel`
-
-### /musicpanel
-
-Affiche le panneau de contrôle musical  
-Catégorie : Musique & radio · Utilisation : `/musicpanel`
 
 ### /muteall
 
@@ -624,23 +597,6 @@ Catégorie : Vocal & DOG · Utilisation : `/mvrole role cible`
 - `role` (rôle, obligatoire) — Rôle
 - `cible` (salon, obligatoire) — Vocal cible
 
-### /nowplaying
-
-Affiche le morceau en cours  
-Catégorie : Musique & radio · Utilisation : `/nowplaying`
-
-### /pause
-
-Met la musique en pause  
-Catégorie : Musique & radio · Utilisation : `/pause`
-
-### /play
-
-Recherche ou lance une musique dans ton salon vocal  
-Catégorie : Musique & radio · Utilisation : `/play recherche`
-
-- `recherche` (texte, obligatoire, 500 caractères max) — Lien YouTube/SoundCloud ou titre à rechercher
-
 ### /playlist
 
 FDPDLAVOC : tes playlists enregistrées  
@@ -663,11 +619,6 @@ Catégorie : Vocal & DOG · Utilisation : `/pull membre`
 Rend privé le salon vocal où tu te trouves  
 Catégorie : Vocal & DOG · Utilisation : `/pv`
 
-### /queue
-
-Affiche la file d'attente  
-Catégorie : Musique & radio · Utilisation : `/queue`
-
 ### /radio
 
 Gère la radio PND 24/7 et ses hôtes autorisés  
@@ -682,40 +633,6 @@ Catégorie : Musique & radio · Utilisation : `/radio status | station | set | h
 - `/radio start` — Démarre la radio configurée (administration) · préfixe `vradio start`
 - `/radio stop` — Arrête la radio sans effacer sa configuration (administration) · préfixe `vradio stop`
 - `/radio clear` — Supprime la configuration radio (administration) · préfixe `vradio clear`
-
-### /recherche
-
-Cherche un titre et propose cinq résultats  
-Catégorie : Musique & radio · Utilisation : `/recherche titre`
-
-- `titre` (texte, obligatoire, 200 caractères max) — Titre ou artiste à rechercher
-
-### /remove
-
-Retire un morceau de la file d'attente  
-Catégorie : Musique & radio · Utilisation : `/remove position`
-
-- `position` (nombre entier, obligatoire) — Position du morceau dans /queue
-
-### /resume
-
-Reprend la lecture  
-Catégorie : Musique & radio · Utilisation : `/resume`
-
-### /shuffle
-
-Mélange la file d'attente  
-Catégorie : Musique & radio · Utilisation : `/shuffle`
-
-### /skip
-
-Passe au morceau suivant  
-Catégorie : Musique & radio · Utilisation : `/skip`
-
-### /stop
-
-Arrête la lecture et vide la file  
-Catégorie : Musique & radio · Utilisation : `/stop`
 
 ### /swap
 
@@ -794,13 +711,6 @@ Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice 
 - `/voice private activer` — Rend ton salon vocal actuel privé · préfixe `vvoice private activer`
 - `/voice private liste` — Liste les salons privatisés du serveur · préfixe `vvoice private liste`
 - `/voice private retirer` — Rétablit les permissions d’origine de ton salon vocal · préfixe `vvoice private retirer`
-
-### /volume
-
-Règle le volume du lecteur musical  
-Catégorie : Musique & radio · Utilisation : `/volume niveau`
-
-- `niveau` (nombre entier, obligatoire) — Volume entre 0 et 100
 
 ## SUCK ME (préfixe `s`)
 

@@ -111,7 +111,7 @@ export async function checkStaffAbuse({ guildId, moderatorId, targetId, action, 
 export function formatAbuseAlert(alert, guildName = "le serveur") {
   if (alert.kind === "burst") {
     const targets = alert.targets?.length ? `\nCibles : ${alert.targets.slice(0, 10).map((id) => `<@${id}>`).join(", ")}${alert.targets.length > 10 ? "…" : ""}` : "";
-    return `🚨 **Alerte staff · ${guildName}**\n<@${alert.moderatorId}> a posé **${alert.count} sanctions en ${alert.minutes} min**.${targets}\nÀ vérifier : \`/sysp audit membre:\` ou \`/casier voir\`. En cas de compte piraté : \`/sysp urgence gel\`.`;
+    return `🚨 **Alerte staff · ${guildName}**\n<@${alert.moderatorId}> a posé **${alert.count} sanctions en ${alert.minutes} min**.${targets}\nÀ vérifier : \`/sysp staff audit membre:\` ou \`/casier voir\`. En cas de compte piraté : \`/sysp urgence gel\`.`;
   }
   return `🚨 **Alerte staff · ${guildName}**\n<@${alert.moderatorId}> a sanctionné <@${alert.targetId}> **${alert.count} fois en ${alert.hours} h**.\nÀ vérifier : \`/casier voir\` sur la cible. Acharnement possible.`;
 }

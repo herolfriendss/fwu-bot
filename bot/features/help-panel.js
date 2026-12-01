@@ -150,7 +150,7 @@ export function permissionsEmbed({ prefixes, quotas = DEFAULT_QUOTAS, publicMode
       "",
       "**Tempmute** : `/tempmute membre sanction` applique une sanction prédéfinie (durées réglées par les admins avec `/sanctions`). Il faut le palier 50 % au moins, et chaque palier a son quota par 30 min, partagé entre tous les bots.",
       "**Quotas** : les commandes ⏳ (tempmute, warn, unmute, kick, ban, unban, blacklist, mv) sont comptées pour tous les bots ensemble. `/quota moi` montre ce qu'il te reste.",
-      "**SYS+** : gestion des rôles et du système, réservée aux membres SYS+ (`/sysp permissions` pour le détail). Le gel du staff par l'owner suspend toutes les commandes ⏳.",
+      "**SYS+** : gestion des rôles et du système, réservée aux membres SYS+ (`/sysp config permissions` pour le détail). Le gel du staff par l'owner suspend toutes les commandes ⏳.",
       "**🔒 Permission Discord** : certaines commandes demandent en plus Gérer le serveur, Gérer les salons ou Gérer les messages.",
       "",
       `Guide complet des droits : \`${suck}guide\` · pourquoi une commande t'est refusée : \`${suck}pourquoi commande\`.`,

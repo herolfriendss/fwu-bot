@@ -1,6 +1,6 @@
-import { BOT_PROFILE_IDS, slashCommandNamesForProfile } from "./bot-profiles.ts";
+import { BOT_PROFILE_IDS, RETIRED_MUSIC_SLASH_ROOTS, slashCommandNamesForProfile } from "./bot-profiles.ts";
 
-// Shared, client-safe definitions of the bot's slash commands (1942).
+// Shared, client-safe definitions of the bot's slash commands.
 // No secrets here: imported by the panel UI, the interactions server module and
 // the standalone Oracle bot. Keeping one list guarantees that the dashboard and
 // the bot always register and document the exact same command surface.
@@ -83,14 +83,12 @@ export const DISCORD_MAX_ROOT_COMMANDS = 100;
 export type SubcommandLayoutEntry = string | { group: string; description: string; members: string[] };
 
 /**
- * Layout of /sysp: some subcommands stay at the top level (the most used ones),
- * the others are nested in Discord subcommand groups (type 2). Every subcommand
- * must appear exactly once; groupSubcommands() throws at load time otherwise.
+ * Layout of /sysp. Discord does not permit direct subcommands and groups on the
+ * same root, so every path belongs to exactly one group.
  */
 export const SYSP_LAYOUT: SubcommandLayoutEntry[] = [
-  "panel", "audit", "add", "annuler", "remove", "permissions", "permissions-edit", "incident",
-  { group: "config", description: "Rôles, ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle"] },
-  { group: "staff", description: "Responsables et hiérarchie du staff", members: ["supervisor-set", "supervisor-remove", "supervisor-list"] },
+  { group: "config", description: "Rôles, permissions ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle", "permissions", "permissions-edit"] },
+  { group: "staff", description: "Centre SYS+, gestion du staff et incidents", members: ["panel", "audit", "add", "annuler", "remove", "incident", "supervisor-set", "supervisor-remove", "supervisor-list"] },
   { group: "whitelist", description: "Exemption WHITELIST (propriétaire)", members: ["whitelist-add", "whitelist-remove", "whitelist-list"] },
   { group: "outils", description: "Ghost, composer, recherche, blueprints, clone, studio, packs", members: ["ghost", "composer", "search", "blueprint", "clone", "studio", "pack"] },
   { group: "diagnostic", description: "Audit ACL, santé du bot et couverture des logs (lecture seule)", members: ["acl", "sante", "logs-couverture", "matrice", "economie", "bots", "installation"] },
@@ -138,7 +136,7 @@ const kickMembers = "2"; // KICK_MEMBERS
 const banMembers = "4"; // BAN_MEMBERS
 const manageChannels = "16"; // MANAGE_CHANNELS
 
-export const SLASH_COMMANDS: SlashCommandDef[] = [
+const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   // ── Général ────────────────────────────────────────────────────────────────
   { name: "aide", description: "Affiche la liste des commandes du bot", usage: "/aide", category: "Général" },
   {
@@ -465,7 +463,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "sysp",
     description: "Gestion du système SYS+",
-    usage: "/sysp panel|audit|role|add|remove|permissions|whitelist-*|supervisor-*|diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation",
+    usage: "/sysp staff panel|audit|add|remove|incident · /sysp config role|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation",
     category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
@@ -1788,7 +1786,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "music",
     description: "Contrôle la lecture, la file et le lecteur vocal",
-    usage: "/music player play|pause|resume|skip|stop|queue|nowplaying|volume|loop|shuffle|clearqueue|remove|join|leave|panel (alias historique ; préférer les commandes directes)",
+    usage: "/music player play|recherche|pause|resume|skip|stop|queue|nowplaying|volume|loop|shuffle|clearqueue|remove|join|leave|panel",
     category: "Musique & radio",
     dmPermission: false,
     requiresBotProcess: true,
@@ -1999,11 +1997,11 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   },
 ];
 
+const RETIRED_MUSIC_ROOT_SET = new Set(RETIRED_MUSIC_SLASH_ROOTS);
+export const SLASH_COMMANDS: SlashCommandDef[] = DECLARED_SLASH_COMMANDS.filter((command) => !RETIRED_MUSIC_ROOT_SET.has(command.name));
+
 /**
- * Commands that live only on a dedicated FWU application. They are kept out of
- * SLASH_COMMANDS so the historical single application (already 100/100) and the
- * dashboard's "register all" button stay within Discord's limit. Each bot
- * registers them when its own application has room (see bot-profiles.ts).
+ * Additional command definitions used by the shared command catalogue.
  */
 /** Commandes soumises aux quotas (doit rester identique à bot/shared/quotas.js). */
 export const QUOTA_COMMAND_NAMES = ["tempmute", "unmute", "warn", "kick", "ban", "unban", "blacklist", "mv"] as const;

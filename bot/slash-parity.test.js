@@ -60,6 +60,14 @@ test("each bot reads its own one-letter prefix and commands answer only on their
   assert.match(source, /slashRegistrationPlan\(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS\)/);
   assert.doesNotMatch(source, /PND_PREFIX_COMMANDS/);
 });
+test("slash registration refuses an over-limit plan before retiring or mutating commands", () => {
+  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const guard = source.indexOf("if (plan.skipped.length)");
+  const retirement = source.indexOf("for (const name of plan.retire)");
+  const update = source.indexOf("for (const command of plan.register)");
+  assert.ok(guard >= 0 && retirement > guard && update > guard);
+  assert.match(source.slice(guard, retirement), /record\("slash_commands_over_limit"\)[\s\S]*?return;/);
+});
 test("the 5 bots read one shared prefix file (PND_DATA_DIR/bots.json)", () => {
   const shared = mkdtempSync(join(tmpdir(), "fwu-prefixes-"));
   assert.match(botsConfigPath({ PND_DATA_DIR: shared }), /config\/bots\.json$/, "sans fichier partagé : bot/config/bots.json");

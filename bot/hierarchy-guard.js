@@ -70,7 +70,16 @@ const ABSENT_TARGET_ALLOWED_PATHS = new Set(["ban", "blacklist add"]);
 
 export function commandPath(interaction) {
   const o = interaction?.options;
-  return [interaction?.commandName, o?.getSubcommandGroup?.(false), o?.getSubcommand?.(false)].filter(Boolean).join(" ");
+  const commandName = interaction?.commandName;
+  const group = o?.getSubcommandGroup?.(false) ?? null;
+  const subcommand = o?.getSubcommand?.(false) ?? null;
+  // Discord rejects a command that mixes direct subcommands and groups. The
+  // legacy /sysp direct leaves were moved under /sysp staff; keep their original
+  // hierarchy policy keys while preserving grouped supervisor/whitelist paths.
+  if (commandName === "sysp" && group === "staff" && ["add", "remove", "incident"].includes(subcommand)) {
+    return `sysp ${subcommand}`;
+  }
+  return [commandName, group, subcommand].filter(Boolean).join(" ");
 }
 
 export function hasFullAccess(actorId, { guildOwnerId = null, pndOwnerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) } = {}) {

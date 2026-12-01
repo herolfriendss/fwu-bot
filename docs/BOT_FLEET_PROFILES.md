@@ -1,5 +1,7 @@
 # Registre des profils de la flotte FWU
 
+> Historique de compatibilité du code de la PR #138. Le déploiement prioritaire actuel est le monobot décrit dans [DECISION_ARCHITECTURE_MONOBOT.md](architecture/DECISION_ARCHITECTURE_MONOBOT.md); « actif/pris en charge » ne signifie pas qu’un profil doit être installé ou démarré.
+
 Ce registre distingue les applications réellement prises en charge des profils réservés pour une phase future. Un profil présent dans le code ne signifie pas qu'une application Discord a été créée.
 
 ## Applications actives / prises en charge

@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   BOT_PROFILE_IDS,
   BOT_PROFILES,
+  RETIRED_MUSIC_SLASH_ROOTS,
+  RETIRED_SLASH_COMMANDS,
   SHARED_SLASH_COMMANDS,
   claimDomainLease,
   createDomainGate,
@@ -46,7 +48,10 @@ test("owner decisions of 2026-11-24 are encoded (FWU = staff + embeds, GUARD = b
   for (const name of ["afk", "ticket", "ia", "live", "giveaway", "profil", "sondage"]) assert.equal(slashCommandOwner(name), "suckme", name);
   for (const name of ["dice", "coinflip", "trivia", "cards", "pack", "trade"]) assert.equal(slashCommandOwner(name), "fisc", name);
   assert.equal(slashCommandOwner("music"), "fdpdlavoc");
-  for (const name of ["play", "recherche", "pause", "resume", "skip", "stop", "queue", "nowplaying", "volume", "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel"]) assert.equal(slashCommandOwner(name), "fdpdlavoc", name);
+  for (const name of ["play", "recherche", "pause", "resume", "skip", "stop", "queue", "nowplaying", "volume", "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel"]) {
+    assert.equal(slashCommandOwner(name), null, `${name} reste disponible sous /music player, mais n'est plus une racine`);
+    assert.ok(RETIRED_SLASH_COMMANDS.includes(name), `/${name} sera supprimée au prochain enregistrement`);
+  }
   assert.equal(slashCommandOwner("voice"), "fdpdlavoc");
   for (const retired of ["access", "unaccess"]) assert.equal(slashCommandOwner(retired), null, retired);
   for (const name of ["pv", "unpv"]) assert.equal(slashCommandOwner(name), "fdpdlavoc", `/${name} rétablie (27/11)`);
@@ -56,6 +61,18 @@ test("owner decisions of 2026-11-24 are encoded (FWU = staff + embeds, GUARD = b
   for (const name of ["balance", "pay", "shop", "casino", "invest", "business"]) assert.equal(slashCommandOwner(name), "fisc", name);
   assert.equal(slashCommandOwner("mute"), null, "/mute est remplacée par /tempmute");
   assert.equal(slashCommandOwner("aide"), null);
+});
+
+test("music actions have one canonical slash route and retired roots are removed", () => {
+  const music = SLASH_COMMANDS.find((command) => command.name === "music");
+  const player = music?.options?.find((option) => option.name === "player");
+  const playerActions = new Set(player?.options?.map((option) => option.name));
+  const roots = new Set([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((command) => command.name));
+  for (const root of RETIRED_MUSIC_SLASH_ROOTS) {
+    assert.ok(RETIRED_SLASH_COMMANDS.includes(root), `/${root} is scheduled for removal`);
+    assert.ok(!roots.has(root), `/${root} is not registered as a duplicate root`);
+    assert.ok(playerActions.has(root === "musicpanel" ? "panel" : root), `/${root} remains under /music player`);
+  }
 });
 
 test("every bot registers all its commands (no more skipped /afk) and retires the others' commands", () => {
@@ -75,6 +92,13 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");
   const guard = slashRegistrationPlan({ profile: "guard", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "guildguard", "kick", "ban", "tempban", "blacklist", "wet", "unwet", "purge", "nettoyer", "slowmode", "lock", "unlock", "verify", "antinuke", "automod", "casier", "quarantaine", "bouclier", "piege", "raid", "scan", "panic", "doublecompte", "medias", "nuit"].sort());
+});
+
+test("Discord root overflow is visible in the plan instead of appearing complete", () => {
+  const plan = slashRegistrationPlan({ profile: "fwu", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 1);
+  assert.equal(plan.register.length, 1);
+  assert.ok(plan.skipped.length > 0);
+  assert.ok(plan.skipped.every((name) => !plan.register.some((command) => command.name === name)));
 });
 
 test("prefix ownership follows the first word only (canonical = form)", () => {

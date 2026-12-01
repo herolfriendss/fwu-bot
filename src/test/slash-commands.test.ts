@@ -24,10 +24,11 @@ describe("V4 slash commands", () => {
     expect(names).not.toContain("salut");
     expect(names).not.toContain("info-serveur");
     expect(names).toContain("music");
-    expect(names).toContain("musicpanel");
     expect(names).toContain("voice");
     expect(names).not.toContain("access");
     expect(names).not.toContain("unaccess");
+    expect(names).not.toContain("play");
+    expect(names).not.toContain("musicpanel");
     // /pv et /unpv rétablies le 27/11 (demande de l'owner), sur FDPDLAVOC.
     expect(names).toContain("pv");
     expect(names).toContain("unpv");
@@ -66,7 +67,7 @@ describe("V4 slash commands", () => {
     }
   });
 
-  it("keeps /music player as a compatibility alias and exposes direct player shortcuts", () => {
+  it("keeps one canonical /music player route for playback controls", () => {
     const music = SLASH_COMMANDS.find((command) => command.name === "music");
     expect(music?.requiresBotProcess).toBe(true);
     expect(music?.options).toHaveLength(1);
@@ -76,10 +77,8 @@ describe("V4 slash commands", () => {
       "loop", "shuffle", "clearqueue", "remove", "join", "leave", "panel",
     ]);
     const names = SLASH_COMMANDS.map((command) => command.name);
-    expect(names).toEqual(expect.arrayContaining([
-      "play", "recherche", "pause", "resume", "skip", "stop", "queue", "nowplaying",
-      "volume", "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel",
-    ]));
+    expect(names).not.toContain("play");
+    expect(names).not.toContain("musicpanel");
   });
 
   it("groups vocal access and private-salon controls under /voice", () => {

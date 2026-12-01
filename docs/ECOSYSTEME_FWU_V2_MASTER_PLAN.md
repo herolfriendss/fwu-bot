@@ -1,4 +1,6 @@
-# FWU V2 — plan directeur de l'écosystème (11 bots)
+# FWU V2 — plan directeur historique de l'écosystème (11 bots)
+
+> Document conservé pour l'historique. Sa cible multi-bot est remplacée par la décision monobot de FWU ULTIMATE dans `docs/architecture/DECISION_ARCHITECTURE_MONOBOT.md`.
 
 Document de référence unique du chantier FWU V2 : il ne remplace pas `docs/FEUILLE_DE_ROUTE.md`
 (fiabilité au quotidien), `docs/V2_PROGRESS.md` (journal des tâches V2) ni `DECISIONS.md`
@@ -450,12 +452,10 @@ historiques. Les prérequis de production documentés comprennent FFmpeg/libopus
 yt-dlp. La documentation des sources est contradictoire entre `bot/music/README.md`
 et `docs/modules/music-radio.md` : elle doit être unifiée après vérification du code.
 
-Travail demandé :
-- Simplifier l'usage avec des commandes directes et mémorisables : `/play`, `/pause`,
-  `/resume`, `/skip`, `/stop`, `/queue`, `/nowplaying`, `/volume`, `/loop`,
-  `/shuffle`, `/remove`, `/clearqueue`, `/join`, `/leave` et un panneau interactif.
-- Conserver les anciens chemins slash et préfixés comme compatibilité durant la migration ;
-  aucune commande ne disparaît avant que son remplacement soit testé et documenté.
+Travail historique :
+- Les contrôles canoniques sont regroupés sous `/music player` avec un panneau interactif.
+- Les chemins préfixés historiques restent compatibles et sont pontés vers les sous-commandes.
+- Les racines slash directes dupliquaient la même surface ; elles ont été retirées dans FWU ULTIMATE pour limiter la redondance et le nombre de racines.
 - Auditer le routage des commandes, les options, les réponses Discord, les permissions DJ,
   les votes skip, les files par serveur, les connexions vocales et les interactions.
 - Auditer yt-dlp, FFmpeg/libopus, les dépendances et les sources réellement autorisées ;

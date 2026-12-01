@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { HIERARCHY_MESSAGES, HIERARCHY_TARGETS, checkInteractionHierarchy, decideHierarchy } from "./hierarchy-guard.js";
+import { HIERARCHY_MESSAGES, HIERARCHY_TARGETS, checkInteractionHierarchy, commandPath, decideHierarchy } from "./hierarchy-guard.js";
 import { canModerate } from "./moderation-policy.js";
 import { roleAssignmentDecision } from "./role-policy.js";
 import { evaluateTargetHierarchy } from "./target-hierarchy-policy.js";
@@ -62,6 +62,14 @@ test("central guard refuses a SYS+ action on a higher member and lets the OWNER 
   assert.equal(await checkInteractionHierarchy(interaction({ path: "balance", actorId: "2", targetId: "3", positions }), { pndOwnerId: OWNER }), null, "public commands untouched");
 });
 
+test("the valid /sysp group layout keeps legacy hierarchy keys for sensitive targets", () => {
+  assert.equal(commandPath(interaction({ path: "sysp staff add", actorId: "2", targetId: "3", positions: {} })), "sysp add");
+  assert.equal(commandPath(interaction({ path: "sysp staff remove", actorId: "2", targetId: "3", positions: {} })), "sysp remove");
+  assert.equal(commandPath(interaction({ path: "sysp staff incident", actorId: "2", targetId: "3", positions: {} })), "sysp incident");
+  assert.equal(commandPath(interaction({ path: "sysp staff supervisor-set", actorId: "2", targetId: "3", positions: {} })), "sysp staff supervisor-set");
+  assert.equal(commandPath(interaction({ path: "sysp whitelist whitelist-add", actorId: "2", targetId: "3", positions: {} })), "sysp whitelist whitelist-add");
+});
+
 test("central guard fails closed when the target cannot be read, but allows a target absent from the server", async () => {
   const positions = { 2: 10, 3: 5 };
   const rateLimited = Object.assign(new Error("rate limited"), { status: 429 });
@@ -99,7 +107,13 @@ test("every targeted path exists in the slash catalogue with that member option"
     }
   };
   for (const c of [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS]) walk(c, [c.name]);
-  for (const [path, option] of Object.entries(HIERARCHY_TARGETS)) assert.ok(paths.has(`${path}|${option}`), `${path} (${option})`);
+  for (const [path, option] of Object.entries(HIERARCHY_TARGETS)) {
+    const root = path.split(" ")[0];
+    const leaf = path.split(" ").at(-1);
+    const exists = paths.has(`${path}|${option}`)
+      || (root === "sysp" && paths.has(`sysp staff ${leaf}|${option}`));
+    assert.ok(exists, `${path} (${option})`);
+  }
 });
 
 test("module policies also give the OWNER full access", () => {

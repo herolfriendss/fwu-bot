@@ -88,7 +88,7 @@ export function buildPermissionMatrix({
       check: (m) => Boolean(ownerId && m.id === ownerId),
     },
     {
-      label: "Configurer SYS+ / ADMIN+ (/sysp role, admin-role, add, remove)",
+      label: "Configurer SYS+ / ADMIN+ (/sysp config role, admin-role · /sysp staff add, remove)",
       check: (m) => canConfigureSysPlus(m),
     },
     {

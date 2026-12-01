@@ -1,6 +1,6 @@
-// SYS+ — SYS+ temporaire et période d'essai (options de /sysp add).
-//   /sysp add membre duree:7j  → le rôle SYS+ est retiré tout seul à la fin (1 h à 90 jours).
-//   /sysp add membre essai:true → période d'essai de 14 jours : 2 jours avant la fin, l'owner reçoit une alerte avec
+// SYS+ — SYS+ temporaire et période d'essai (options de /sysp staff add).
+//   /sysp staff add membre duree:7j  → le rôle SYS+ est retiré tout seul à la fin (1 h à 90 jours).
+//   /sysp staff add membre essai:true → période d'essai de 14 jours : 2 jours avant la fin, l'owner reçoit une alerte avec
 //   un bouton « Confirmer » ; sans confirmation, le rôle est retiré à l'échéance. Le retrait automatique ne donne
 //   jamais de droit : seul le sens « moins de privilèges » est automatique. Tout est journalisé dans l'audit SYS+.
 import { db } from "../../database.js";
