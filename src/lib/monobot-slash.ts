@@ -1,5 +1,5 @@
 import type { SlashCommandDef, SlashOption } from "./slash-commands.ts";
-import { EXTRA_SLASH_COMMANDS, SLASH_COMMANDS } from "./slash-commands.ts";
+import { EXTRA_SLASH_COMMANDS, MIXED_ROOT_COMMAND_NAMES, SLASH_COMMANDS, SYNTHETIC_DIRECT_SUBCOMMAND_GROUP } from "./slash-commands.ts";
 import { SHARED_SLASH_COMMANDS, slashCommandOwner } from "./bot-profiles.ts";
 
 export type MonobotSlashRoute = {
@@ -53,6 +53,9 @@ function monobotComplexRoot(command: SlashCommandDef): { command: SlashCommandDe
   const options = command.options ?? [];
   const direct = options.filter((option) => option.type === 1);
   const groups = options.filter((option) => option.type === 2);
+  if (MIXED_ROOT_COMMAND_NAMES.has(command.name)) {
+    return { command, syntheticGroupName: SYNTHETIC_DIRECT_SUBCOMMAND_GROUP };
+  }
   if (!direct.length || !groups.length) return { command, syntheticGroupName: null };
   if (direct.length > 25) throw new Error(`/${command.name} : trop de sous-commandes à normaliser.`);
   return {

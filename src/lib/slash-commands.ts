@@ -1998,7 +1998,36 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
 ];
 
 const RETIRED_MUSIC_ROOT_SET = new Set(RETIRED_MUSIC_SLASH_ROOTS);
-export const SLASH_COMMANDS: SlashCommandDef[] = DECLARED_SLASH_COMMANDS.filter((command) => !RETIRED_MUSIC_ROOT_SET.has(command.name));
+export const SYNTHETIC_DIRECT_SUBCOMMAND_GROUP = "commandes";
+export const MIXED_ROOT_COMMAND_NAMES = new Set<string>();
+
+/** Discord forbids mixing direct subcommands and groups at a command root. */
+function normalizeMixedRoot(command: SlashCommandDef): SlashCommandDef {
+  const options = command.options ?? [];
+  const direct = options.filter((option) => option.type === 1);
+  const groups = options.filter((option) => option.type === 2);
+  if (!direct.length || !groups.length) return command;
+  if (groups.some((group) => group.name === SYNTHETIC_DIRECT_SUBCOMMAND_GROUP)) {
+    throw new Error(`/${command.name} utilise déjà le groupe réservé « ${SYNTHETIC_DIRECT_SUBCOMMAND_GROUP} ».`);
+  }
+  if (direct.length > DISCORD_MAX_OPTIONS || groups.length + 1 > DISCORD_MAX_OPTIONS) {
+    throw new Error(`/${command.name} ne peut pas être normalisée dans les limites Discord.`);
+  }
+  MIXED_ROOT_COMMAND_NAMES.add(command.name);
+  return {
+    ...command,
+    options: [...groups, {
+      type: 2,
+      name: SYNTHETIC_DIRECT_SUBCOMMAND_GROUP,
+      description: "Commandes générales",
+      options: direct,
+    }],
+  };
+}
+
+export const SLASH_COMMANDS: SlashCommandDef[] = DECLARED_SLASH_COMMANDS
+  .filter((command) => !RETIRED_MUSIC_ROOT_SET.has(command.name))
+  .map(normalizeMixedRoot);
 
 /**
  * Additional command definitions used by the shared command catalogue.
@@ -3620,7 +3649,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     requiresBotProcess: true,
     options: [opt(4, "numero", "Numéro du dossier", { required: true, min_value: 1 })],
   },
-];
+].map(normalizeMixedRoot);
 
 const slashRootNames = SLASH_COMMANDS.map((command) => command.name);
 // Discord's 100-root-command cap applies per application, not to the shared

@@ -84,7 +84,7 @@ export function weeklyPeriodKey(now = Date.now()) {
 }
 
 function weeklyPeriodEnd(weekKey) {
-  if (typeof weekKey !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(weekKey)) return null;
+  if (typeof weekKey !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(weekKey)) return null;
   const start = Date.parse(weekKey + "T00:00:00.000Z");
   if (!Number.isSafeInteger(start) || weeklyPeriodKey(start) !== weekKey) return null;
   return start + 7 * DAY_MS;

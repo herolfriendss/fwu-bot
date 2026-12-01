@@ -185,8 +185,9 @@ describe("V4 slash commands", () => {
 
   it("registers ADMIN+ permission controls with a finite module choice list", () => {
     const sysp = SLASH_COMMANDS.find((command) => command.name === "sysp");
-    const permissions = sysp?.options?.find((option) => option.name === "permissions");
-    const edit = sysp?.options?.find((option) => option.name === "permissions-edit");
+    const config = sysp?.options?.find((option) => option.name === "config");
+    const permissions = config?.options?.find((option) => option.name === "permissions");
+    const edit = config?.options?.find((option) => option.name === "permissions-edit");
     const moduleChoices = edit?.options?.find((option) => option.name === "module")?.choices;
     expect(permissions).toBeDefined();
     expect(moduleChoices?.map((choice) => choice.value)).toEqual(["roles", "voice", "lockname", "tickets"]);
@@ -194,22 +195,28 @@ describe("V4 slash commands", () => {
 
   it("registers the profession subcommands and fixed profession choices", () => {
     const job = SLASH_COMMANDS.find((command) => command.name === "job");
-    expect(job?.options?.map((option) => option.name)).toEqual(["list", "status", "choose", "mission", "contract"]);
-    expect(job?.options?.[2]?.options?.[0]?.choices?.map((choice) => choice.value)).toEqual([
+    const commands = job?.options?.find((option) => option.name === "commandes");
+    const choose = commands?.options?.find((option) => option.name === "choose");
+    const mission = job?.options?.find((option) => option.name === "mission");
+    const contract = job?.options?.find((option) => option.name === "contract");
+    expect(commands?.options?.map((option) => option.name)).toEqual(["list", "status", "choose"]);
+    expect(choose?.options?.[0]?.choices?.map((choice) => choice.value)).toEqual([
       "artisan", "explorer", "host", "mechanic", "courier",
     ]);
-    expect(job?.options?.[3]).toMatchObject({
+    expect(mission).toMatchObject({
       type: 2,
       options: [{ name: "status" }, { name: "claim" }],
     });
     const payload = toDiscordCommand(job!);
-    expect(payload.options?.[3]).toMatchObject({
+    expect(payload.options?.find((option) => option.name === "mission")).toMatchObject({
       type: 2,
       name: "mission",
       options: [{ type: 1, name: "status" }, { type: 1, name: "claim" }],
     });
-    expect((payload as unknown as CommandPayload).options?.[4]?.name).toBe("contract");
-    expect((payload as unknown as CommandPayload).options?.[4]?.options?.map((option) => option.name)).toEqual([
+    expect(contract?.options?.map((option) => option.name)).toEqual([
+      "create", "list", "claim", "submit", "approve", "cancel",
+    ]);
+    expect((payload as unknown as CommandPayload).options?.find((option) => option.name === "contract")?.options?.map((option) => option.name)).toEqual([
       "create", "list", "claim", "submit", "approve", "cancel",
     ]);
   });

@@ -68,6 +68,7 @@ test("the valid /sysp group layout keeps legacy hierarchy keys for sensitive tar
   assert.equal(commandPath(interaction({ path: "sysp staff incident", actorId: "2", targetId: "3", positions: {} })), "sysp incident");
   assert.equal(commandPath(interaction({ path: "sysp staff supervisor-set", actorId: "2", targetId: "3", positions: {} })), "sysp staff supervisor-set");
   assert.equal(commandPath(interaction({ path: "sysp whitelist whitelist-add", actorId: "2", targetId: "3", positions: {} })), "sysp whitelist whitelist-add");
+  assert.equal(commandPath(interaction({ path: "staff commandes promouvoir", actorId: "2", targetId: "3", positions: {} })), "staff promouvoir");
 });
 
 test("central guard fails closed when the target cannot be read, but allows a target absent from the server", async () => {
@@ -111,7 +112,8 @@ test("every targeted path exists in the slash catalogue with that member option"
     const root = path.split(" ")[0];
     const leaf = path.split(" ").at(-1);
     const exists = paths.has(`${path}|${option}`)
-      || (root === "sysp" && paths.has(`sysp staff ${leaf}|${option}`));
+      || (root === "sysp" && paths.has(`sysp staff ${leaf}|${option}`))
+      || (root === "staff" && paths.has(`staff commandes ${leaf}|${option}`));
     assert.ok(exists, `${path} (${option})`);
   }
 });
