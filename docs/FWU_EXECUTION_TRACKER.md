@@ -31,11 +31,13 @@ Dernière mise à jour : 2026-12-03.
 | T6b | P1 | `/aide` en mode monobot affiche le chemin réellement enregistré | ✅ | `monobotSlashPaths` + test |
 | T6c | P1 | Boutons décoratifs / « bientôt » dans le dashboard | ✅ aucun | scan script (0 `<Button>` sans action hors bibliothèque) |
 | T6d | P1 | Migrations Supabase sur PostgreSQL 16 isolé | ✅ partiel | schéma Drizzle puis 16 migrations dans l'ordre : toutes passent sauf `bot_outage_alerts` (pg_cron/pg_net, Supabase seulement) ; 12/12 tables publiques avec RLS |
+| T6e | P1 | Monobot : préfixes de tous les domaines, aide, menu « Signaler au staff » | ✅ | 24a7d1a ; `prefixCommandDomain` (pur, testé) ; menu contextuel enregistré en monobot |
+| T6f | P1 | LE FISC : source unique des soldes | ✅ existant vérifié | table `wallets` seule source ; 11 modules en SQL atomique conditionnel ; chacun écrit `economy_ledger` |
 | T7 | P2 | Contrôle du pack GIF + thème dashboard (résidus rouge/violet) | ✅ | 50aa2bf ; 25 bannières conformes ; jetons `styles.css`, GIF ville et favicon passés en gris |
 
 ## Résultats des tests (dernier passage complet)
 
-- Bot : **1515/1515** (Node 24 + PostgreSQL 16).
+- Bot : **1517/1517** (Node 24 + PostgreSQL 16).
 - Dashboard : **346/346** (51 fichiers), `tsc` 0 erreur, ESLint 0 erreur (6 avertissements préexistants), build Vite/Nitro OK.
 - `audit:commands` OK, `audit:replies` 0 non sûr, smoke 0 anomalie, Python 9/9.
 - `npm audit` : dashboard 0, bot 0.
@@ -57,3 +59,25 @@ Dernière mise à jour : 2026-12-03.
 - Recette staging du monobot (`FWU_MONOBOT=1` sur une application de test) puis décision d'activation.
 - Vérifier que `DISCORD_CLIENT_ID` est défini côté site (nécessaire aux preuves d'interaction OWNER).
 - Fusion de cette branche vers `main` (déclenche la synchronisation Lovable).
+
+## Rapport de fin de session (2026-12-03)
+
+**Architecture obtenue.** Monorepo inchangé : dashboard TanStack Start (site + API `bot-sync`), bot Node 24 dans `bot/`, catalogue partagé `src/lib/slash-commands.ts`. Le mode monobot est complet côté code : une application, un processus `fwu`, projection de 190 commandes historiques en 29 racines et 762 routes exactes, handlers historiques réutilisés sans duplication, préfixes de tous les domaines servis. Les profils de flotte restent fonctionnels tant que `FWU_MONOBOT` vaut 0. SOCIAL, EVENT, DISPATCH, ARCADE et AUTHORITY restent des profils réservés (`planned`) refusés au démarrage.
+
+**Commandes.** `audit:commands` (aucune commande sans propriétaire ni collision), smoke 4 929 exécutions, 0 anomalie, `audit:replies` 0 réponse non sûre. Les cinq racines mixtes normalisées gardent leurs anciens chemins (préfixe, hiérarchie, journaux).
+
+**Sécurité.** Session OWNER du site : OAuth Discord + PKCE, `state` à usage unique, un seul OWNER (`PND_OWNER_DISCORD_ID`), cookie scellé `httpOnly`/`secure`/`SameSite=Lax`. Toutes les fonctions serveur appellent `requireOwner` (sauf `logout`). Routes publiques : bearer par profil comparé en temps constant, allowlist de serveurs par profil. **Nouveau :** les mutations OWNER via bot-sync exigent une preuve relue auprès de Discord. Dépendances : 0 vulnérabilité (bot et dashboard). RLS active sur les 12 tables publiques du schéma de test.
+
+**Permissions et délégations.** AUTHORITY (dérogations temporaires signées, validées par l'OWNER, révocables, historisées) et matrice de permissions existantes et testées. Aucune action OWNER n'est délégable. Le niveau « asministrearjo » n'existe pas dans le code : décision OWNER requise sur son rattachement (ADMIN+ ou palier `/quota palier`).
+
+**Dashboard.** Thème monochrome (jetons globaux), aucun bouton décoratif détecté, build OK. Les panneaux dédiés Guardian, membres, tickets, Flow et Backup restent à créer (voir le backlog #138, toujours valable).
+
+**Agents / FWU CORE.** Non traités dans cette session (P3) : l'état décrit dans `docs/V2_AGENTS_AUTOMATIQUES.md` et le backlog #138 est inchangé.
+
+**Non vérifié faute d'accès externe.** Comportement réel sur Discord (staging), lecture audio, Supabase réel (pg_cron/pg_net), CI GitHub de cette branche (déclenchée seulement par une PR vers `main`).
+
+**Mise en production (OWNER).**
+1. Ouvrir une PR de `claude/fwu-finalisation-2026-12-03` vers `main` et laisser la CI tourner.
+2. Côté site, vérifier `DISCORD_CLIENT_ID` (preuves OWNER).
+3. Staging : bot de test avec `FWU_MONOBOT=1`, puis contrôler `/aide`, une commande regroupée (`/moderation ban run`), une commande à permission (membre sans droit → refus), un préfixe de chaque domaine, et `/sysp role` (preuve OWNER).
+4. Fusionner, puis mettre à jour le VPS (`/maj lancer`) ; activer `FWU_MONOBOT=1` seulement après la recette.

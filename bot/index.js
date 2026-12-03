@@ -1862,7 +1862,7 @@ client.once("clientReady", () => {
       }
     }
     // GUARD : menu clic droit « Signaler au staff » (commande de message, hors catalogue slash).
-    if (RUNTIME.profile === "guard") {
+    if (RUNTIME.profile === "guard" || MONOBOT) {
       const menu = byName.get(REPORT_CONTEXT_COMMAND.name);
       try {
         if (menu) await rest.patch(`${commandRoute}/${menu.id}`, { body: REPORT_CONTEXT_COMMAND });
