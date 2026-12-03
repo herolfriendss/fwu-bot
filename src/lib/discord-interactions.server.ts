@@ -207,7 +207,7 @@ async function serverInfo(i: Interaction): Promise<InteractionResponse> {
 
 async function clean(i: Interaction): Promise<InteractionResponse> {
   if (!i.guild_id || !i.channel_id) return ephemeral("Cette commande s'utilise dans un salon d'un serveur.");
-  let perms = 0n;
+  let perms: bigint;
   try {
     perms = BigInt(String(i.member?.permissions ?? "0") || "0");
   } catch {

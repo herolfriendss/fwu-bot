@@ -229,7 +229,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (!modules.has(module) || !isDiscordSnowflake(guildId) || !isDiscordSnowflake(actorId)) {
             return json({ error: "invalid module or actor" }, 400);
           }
-          let actorAuthorized = false;
+          let actorAuthorized: boolean;
           try {
             actorAuthorized = await verifyGuildModuleSettingsActor(guildId, actorId);
           } catch (error) {
