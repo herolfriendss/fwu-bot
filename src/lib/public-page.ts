@@ -5,7 +5,7 @@ import type { BotSettings } from "./bot-settings";
 import type { EconomySnapshot } from "./economy";
 import { activityTotals, type ActivitySnapshot } from "./activity";
 import { ACTIVE_BOT_PROFILE_IDS, BOT_PROFILES, slashCommandOwner, SHARED_SLASH_COMMANDS, type BotProfileId } from "./bot-profiles";
-import { SLASH_COMMANDS } from "./slash-commands";
+import { registeredMemberPermissions, SLASH_COMMANDS } from "./slash-commands";
 
 export type PublicGuildCounts = { name: string; icon: string | null; members: number | null; online: number | null; boosts: number | null; boostTier: number | null };
 export type PublicBotState = { connected: boolean; lastSeen: string } | null;
@@ -36,7 +36,8 @@ export function publicCommandList() {
   const groups = new Map<string, { name: string; description: string; bot: string }[]>();
   for (const command of SLASH_COMMANDS) {
     if (!allowed.has(command.category)) continue;
-    if (command.defaultMemberPermissions && command.defaultMemberPermissions !== "0") continue;
+    const permission = registeredMemberPermissions(command);
+    if (permission && permission !== "0") continue;
     const bot = SHARED_SLASH_COMMANDS.includes(command.name) ? "Tous les bots" : BOT_PROFILES[slashCommandOwner(command.name) ?? "fwu"].label;
     groups.set(command.category, [...(groups.get(command.category) ?? []), { name: command.name, description: command.description, bot }]);
   }

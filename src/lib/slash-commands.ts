@@ -3686,12 +3686,58 @@ if (new Set([...slashRootNames, ...EXTRA_SLASH_COMMANDS.map((command) => command
   throw new Error("Catalogue Discord invalide : noms de commandes racine dupliqués.");
 }
 
+// Visibilité des commandes de staff (décision OWNER du 03/12) : Discord masque une commande
+// aux membres qui n'ont pas la permission indiquée. C'est un filtre d'affichage seulement :
+// le bot garde ses propres contrôles (paliers, quotas, SYS+) et ne les remplace jamais par
+// cette permission. Le propriétaire du serveur et les administrateurs voient tout ; le
+// réglage rôle par rôle se fait dans Paramètres du serveur → Intégrations.
+// Les commandes réservées à l'identifiant OWNER configuré (/maj, /quota, /pnd, /wet…)
+// restent visibles : ce compte n'est pas forcément administrateur et ne doit pas les perdre.
+const P_KICK = "2";
+const P_BAN = "4";
+const P_MANAGE_CHANNELS = "16";
+const P_MANAGE_GUILD = "32";
+const P_MUTE = "4194304";
+const P_MOVE = "16777216";
+const P_NICKNAMES = "134217728";
+const P_ROLES = "268435456";
+const P_WEBHOOKS = "536870912";
+const P_MODERATE = "1099511627776";
+export const STAFF_COMMAND_VISIBILITY: Readonly<Record<string, string>> = Object.freeze({
+  // Modération et dossiers du staff
+  warn: P_MODERATE, tempmute: P_MODERATE, unmute: P_MODERATE, sanction: P_MODERATE, snipe: P_MODERATE,
+  archive: P_MODERATE, casier: P_MODERATE, quarantaine: P_MODERATE, doublecompte: P_MODERATE,
+  dossier: P_MODERATE, staffhistory: P_MODERATE, vocalpresence: P_MODERATE, courante: P_MODERATE,
+  charte: P_MODERATE, logs: P_MODERATE, radar: P_MODERATE, staff: P_MODERATE, outils: P_MODERATE,
+  kick: P_KICK, ban: P_BAN, tempban: P_BAN, blacklist: P_BAN,
+  // Rôles et pseudos : uniquement par le bot
+  rank: P_ROLES, removerole: P_ROLES, rankall: P_ROLES, roletemp: P_ROLES, rolepanel: P_ROLES,
+  pseudo: P_NICKNAMES, lockname: P_NICKNAMES,
+  // Vocal de masse
+  mvall: P_MOVE, mvrole: P_MOVE, pull: P_MOVE, swap: P_MOVE, vclear: P_MOVE, undo: P_MOVE,
+  muteall: P_MUTE, unmuteall: P_MUTE,
+  // Administration du serveur
+  "aide-publier": P_MANAGE_GUILD, setup: P_MANAGE_GUILD, sysp: P_MANAGE_GUILD, "sanction-type": P_MANAGE_GUILD,
+  embed: P_MANAGE_GUILD, reglement: P_MANAGE_GUILD, screening: P_MANAGE_GUILD, piege: P_MANAGE_GUILD,
+  raid: P_MANAGE_GUILD, scan: P_MANAGE_GUILD, panic: P_MANAGE_GUILD, antinuke: P_MANAGE_GUILD,
+  automod: P_MANAGE_GUILD, bouclier: P_MANAGE_GUILD, stabilite: P_MANAGE_GUILD, presence: P_MANAGE_GUILD,
+  annonce: P_MANAGE_GUILD, agents: P_MANAGE_GUILD, sante: P_MANAGE_GUILD, live: P_MANAGE_GUILD,
+  garde: P_MANAGE_GUILD, malus: P_MANAGE_GUILD, dogall: P_MANAGE_GUILD, undogall: P_MANAGE_GUILD, wouaf: P_MANAGE_GUILD,
+  "salon-temp": P_MANAGE_CHANNELS, webhook: P_WEBHOOKS,
+});
+
+/** Permission Discord envoyée à l'enregistrement : celle de la commande, sinon le filtre de visibilité. */
+export function registeredMemberPermissions(c: Pick<SlashCommandDef, "name" | "defaultMemberPermissions">, { hideStaff = true }: { hideStaff?: boolean } = {}): string | undefined {
+  if (c.defaultMemberPermissions) return c.defaultMemberPermissions;
+  return hideStaff ? STAFF_COMMAND_VISIBILITY[c.name] : undefined;
+}
+
 /** Valid Discord application command payload, including nested subcommands. */
-export const toDiscordCommand = (c: SlashCommandDef) => ({
+export const toDiscordCommand = (c: SlashCommandDef, { hideStaff = true }: { hideStaff?: boolean } = {}) => ({
   name: c.name,
   description: c.description,
   type: 1,
-  ...(c.defaultMemberPermissions ? { default_member_permissions: c.defaultMemberPermissions } : {}),
+  ...(registeredMemberPermissions(c, { hideStaff }) ? { default_member_permissions: registeredMemberPermissions(c, { hideStaff }) } : {}),
   ...(c.dmPermission === false ? { dm_permission: false } : {}),
   ...(c.options?.length ? { options: c.options.map(toDiscordOption) } : {}),
 });
