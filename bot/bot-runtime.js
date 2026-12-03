@@ -388,3 +388,19 @@ export function formatBotsDiagnostic(now = Date.now()) {
   lines.push(pending > 50 ? `🟧 ${pending} logs en attente de publication par le bot principal : vérifie qu'il est en ligne.` : `🟢 Logs relayés en attente : ${pending}.`);
   return lines.join("\n");
 }
+
+/** PND_HIDE_STAFF_COMMANDS=false : les commandes de staff redeviennent visibles de tous. */
+export function staffCommandsHidden(env = process.env) {
+  return String(env.PND_HIDE_STAFF_COMMANDS ?? "true").toLowerCase() !== "false";
+}
+
+/**
+ * Corps envoyé à Discord pour une commande. Quand le masquage est coupé, la permission de
+ * visibilité est remise explicitement à null : un PATCH sans le champ garderait l'ancienne.
+ */
+export function slashRegistrationBody(command, toDiscordCommand, visibility = {}, env = process.env) {
+  const hide = staffCommandsHidden(env);
+  const body = toDiscordCommand(command, { hideStaff: hide });
+  if (!hide && !command.defaultMemberPermissions && visibility[command.name]) body.default_member_permissions = null;
+  return body;
+}
