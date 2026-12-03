@@ -208,7 +208,7 @@ describe("V4 slash commands", () => {
       options: [{ name: "status" }, { name: "claim" }],
     });
     const payload = toDiscordCommand(job!);
-    expect(payload.options?.find((option) => option.name === "mission")).toMatchObject({
+    expect(payload.options?.find((option) => option["name"] === "mission")).toMatchObject({
       type: 2,
       name: "mission",
       options: [{ type: 1, name: "status" }, { type: 1, name: "claim" }],
@@ -245,7 +245,10 @@ describe("V4 slash commands", () => {
     const shop = SLASH_COMMANDS.find((command) => command.name === "shop");
     const payload = toDiscordCommand(shop!);
     expect(payload["name"]).toBe("shop");
-    expect(payload.options?.map((option) => option["name"])).toEqual(["voir", "ajouter", "retirer", "market", "auction"]);
+    expect(payload.options?.map((option) => option["name"])).toEqual(["market", "auction", "commandes"]);
+    // Discord interdit de mélanger sous-commandes directes et groupes : les directes passent sous « commandes ».
+    const direct = payload.options?.find((option) => option["name"] === "commandes") as { options?: Array<Record<string, unknown>> } | undefined;
+    expect(direct?.options?.map((option) => option["name"])).toEqual(["voir", "ajouter", "retirer"]);
 
     const pnd = toDiscordCommand(SLASH_COMMANDS.find((command) => command.name === "pnd")!);
     expect((pnd as unknown as CommandPayload).default_member_permissions).toBeUndefined();

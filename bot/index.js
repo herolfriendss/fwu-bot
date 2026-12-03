@@ -1,4 +1,5 @@
 // Bot Discord 24h/24 — à lancer sur ton VPS. Les réglages viennent du site (onglet « Bot 24h/24 »).
+import { unwrapSyntheticGroup } from "./synthetic-group.js";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, Partials, PermissionFlagsBits, REST } from "discord.js";
 import { applyBotDescription, handlePresenceInteraction, startPresence } from "./presence.js";
 import { currentlyPlayingTitle } from "./music/music.js";
@@ -2329,6 +2330,7 @@ function slashifyInteractionReplies(interaction) {
 }
 
 client.on("interactionCreate", (interaction) => {
+  unwrapSyntheticGroup(interaction);
   armSlowCommandWatchdog(interaction);
   slashifyInteractionReplies(interaction);
   runAsActor(interaction.user?.id, async () => {

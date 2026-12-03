@@ -81,19 +81,19 @@ Catégorie : Général · Utilisation : `/heure voir [membre] | regler fuseau`
 Owner : quotas de modération partagés entre les 5 bots  
 Catégorie : Modération · Utilisation : `/quota moi · voir · definir · reinitialiser · palier · paliers · exemption … · bot … · journal`
 
-- `/quota moi` — Ce qu'il te reste pour chaque commande, et quand la suivante se libère
-- `/quota voir` — Affiche les quotas en vigueur (et ton palier)<br>`commande` (texte, facultatif, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Limiter à une commande
-- `/quota definir` — Modifie un quota à chaud (sans redéploiement)<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande de modération<br>`palier` (nombre entier, obligatoire, choix : 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test) — Palier de rôle<br>`valeur` (texte, obligatoire, 10 caractères max) — Nombre d'utilisations (0 = interdit, « illimite » = sans limite)<br>`fenetre` (texte, obligatoire, 20 caractères max) — Fenêtre de temps : 30m, 1h, 1j…
-- `/quota reinitialiser` — Revient à la valeur par défaut pour ce serveur<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande de modération<br>`palier` (nombre entier, obligatoire, choix : 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test) — Palier de rôle
-- `/quota palier` — Associe un rôle à un palier (0 %, 1 %, 5 %, 10 %, 50 %, 70 %, 80 %, 100 %)<br>`role` (rôle, obligatoire) — Rôle Discord<br>`palier` (nombre entier, obligatoire, choix : 0 % · Owner, 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test, 70 %, 80 %, 100 %, Retirer l'association) — Palier (−1 = retirer l'association)
-- `/quota paliers` — Affiche les rôles associés à chaque palier (staff)
 - `/quota exemption ajouter` — Exempte un utilisateur de tous les quotas<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID<br>`raison` (texte, facultatif, 200 caractères max) — Raison
 - `/quota exemption retirer` — Retire une exemption<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID
 - `/quota exemption liste` — Liste les utilisateurs exemptés
 - `/quota bot ajouter` — Ajoute un bot à la whitelist<br>`bot` (texte, obligatoire, 40 caractères max) — Mention ou ID du bot
 - `/quota bot retirer` — Retire un bot de la whitelist<br>`bot` (texte, obligatoire, 40 caractères max) — Mention ou ID du bot
 - `/quota bot liste` — Liste les bots whitelistés
-- `/quota journal` — Dernières modifications de configuration (qui, quoi, avant, après)
+- `/quota commandes moi` — Ce qu'il te reste pour chaque commande, et quand la suivante se libère
+- `/quota commandes voir` — Affiche les quotas en vigueur (et ton palier)<br>`commande` (texte, facultatif, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Limiter à une commande
+- `/quota commandes definir` — Modifie un quota à chaud (sans redéploiement)<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande de modération<br>`palier` (nombre entier, obligatoire, choix : 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test) — Palier de rôle<br>`valeur` (texte, obligatoire, 10 caractères max) — Nombre d'utilisations (0 = interdit, « illimite » = sans limite)<br>`fenetre` (texte, obligatoire, 20 caractères max) — Fenêtre de temps : 30m, 1h, 1j…
+- `/quota commandes reinitialiser` — Revient à la valeur par défaut pour ce serveur<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande de modération<br>`palier` (nombre entier, obligatoire, choix : 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test) — Palier de rôle
+- `/quota commandes palier` — Associe un rôle à un palier (0 %, 1 %, 5 %, 10 %, 50 %, 70 %, 80 %, 100 %)<br>`role` (rôle, obligatoire) — Rôle Discord<br>`palier` (nombre entier, obligatoire, choix : 0 % · Owner, 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test, 70 %, 80 %, 100 %, Retirer l'association) — Palier (−1 = retirer l'association)
+- `/quota commandes paliers` — Affiche les rôles associés à chaque palier (staff)
+- `/quota commandes journal` — Dernières modifications de configuration (qui, quoi, avant, après)
 
 ### /reglement
 
@@ -817,19 +817,19 @@ Catégorie : Général · Utilisation : `/authority demander · mes-demandes · 
 Configure les rôles automatiques, MP de bienvenue et messages planifiés  
 Catégorie : Automatisation · Utilisation : `/automation status | autorole | welcome | schedule`
 
-- `/automation status` — Affiche la configuration d’automatisation · préfixe `sautomation status`
-- `/automation autorole-add` — Ajoute un rôle automatique à l’arrivée · préfixe `sautomation autorole-add`<br>`role` (rôle, obligatoire) — Rôle à attribuer
-- `/automation autorole-remove` — Retire un rôle automatique · préfixe `sautomation autorole-remove`<br>`role` (rôle, obligatoire) — Rôle à retirer
-- `/automation autorole-list` — Liste les rôles automatiques · préfixe `sautomation autorole-list`
-- `/automation welcome` — Active ou désactive le MP de bienvenue · préfixe `sautomation welcome`<br>`etat` (texte, obligatoire, choix : Activer, Désactiver) — Nouvel état<br>`message` (texte, facultatif, 2000 caractères max) — Message personnalisé ({user}, {server})
-- `/automation schedule-add` — Planifie un message récurrent · préfixe `sautomation schedule-add`<br>`salon` (salon, obligatoire) — Salon d’envoi<br>`intervalle` (nombre entier, obligatoire) — Intervalle en minutes (5–10080)<br>`message` (texte, obligatoire, 2000 caractères max) — Message à envoyer
-- `/automation schedule-remove` — Supprime un message planifié · préfixe `sautomation schedule-remove`<br>`id` (nombre entier, obligatoire) — Identifiant du message planifié
 - `/automation regles salon` — Salon où le staff valide les déclenchements · préfixe `sautomation regles salon`<br>`salon` (salon, obligatoire) — Salon de validation
 - `/automation regles creer` — Crée une règle (aperçu puis confirmation staff à chaque déclenchement) · préfixe `sautomation regles creer`<br>`declencheur` (texte, obligatoire, choix : Arrivée d’un membre, Départ d’un membre, Message envoyé, Entrée en vocal, Sortie de vocal, Planifiée) — Quand la règle se déclenche<br>`nom` (texte, obligatoire, 80 caractères max) — Nom de la règle<br>`action` (texte, obligatoire, choix : Envoyer un message, Ajouter un rôle, Retirer un rôle) — Ce que fait la règle<br>`salon` (salon, facultatif) — Salon du message (action « message »)<br>`texte` (texte, facultatif, 1500 caractères max) — Texte du message (action « message »)<br>`role` (rôle, facultatif) — Rôle (actions sur les rôles)<br>`intervalle` (nombre entier, facultatif) — Minutes entre deux déclenchements (planifiée, 60 minimum)
 - `/automation regles liste` — Liste les règles · préfixe `sautomation regles liste`
 - `/automation regles desactiver` — Désactive une règle · préfixe `sautomation regles desactiver`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de la règle
 - `/automation regles confirmer` — Confirme un déclenchement en attente · préfixe `sautomation regles confirmer`<br>`run` (texte, obligatoire, 36 caractères max) — Identifiant du déclenchement
-- `/automation schedule-list` — Liste les messages planifiés · préfixe `sautomation schedule-list`
+- `/automation commandes status` — Affiche la configuration d’automatisation · préfixe `sautomation commandes status`
+- `/automation commandes autorole-add` — Ajoute un rôle automatique à l’arrivée · préfixe `sautomation commandes autorole-add`<br>`role` (rôle, obligatoire) — Rôle à attribuer
+- `/automation commandes autorole-remove` — Retire un rôle automatique · préfixe `sautomation commandes autorole-remove`<br>`role` (rôle, obligatoire) — Rôle à retirer
+- `/automation commandes autorole-list` — Liste les rôles automatiques · préfixe `sautomation commandes autorole-list`
+- `/automation commandes welcome` — Active ou désactive le MP de bienvenue · préfixe `sautomation commandes welcome`<br>`etat` (texte, obligatoire, choix : Activer, Désactiver) — Nouvel état<br>`message` (texte, facultatif, 2000 caractères max) — Message personnalisé ({user}, {server})
+- `/automation commandes schedule-add` — Planifie un message récurrent · préfixe `sautomation commandes schedule-add`<br>`salon` (salon, obligatoire) — Salon d’envoi<br>`intervalle` (nombre entier, obligatoire) — Intervalle en minutes (5–10080)<br>`message` (texte, obligatoire, 2000 caractères max) — Message à envoyer
+- `/automation commandes schedule-remove` — Supprime un message planifié · préfixe `sautomation commandes schedule-remove`<br>`id` (nombre entier, obligatoire) — Identifiant du message planifié
+- `/automation commandes schedule-list` — Liste les messages planifiés · préfixe `sautomation commandes schedule-list`
 
 ### /award
 
@@ -1390,18 +1390,6 @@ Catégorie : Administration & sécurité · Utilisation : `/stabilite commande-o
 SUCK ME : échelle, promotions, absences, disponibilités, astreintes, planning, passation  
 Catégorie : SYS+ · Utilisation : `/staff centre · liste · echelle · promouvoir · retrograder · absence · retour · dispo · astreinte · disponibles · planning · passation · intervention · mission · reunion · formation`
 
-- `/staff liste` — Le staff par rang, avec les absences · préfixe `sstaff liste`
-- `/staff echelle` — Définit l'échelle des rôles du staff (du plus bas au plus haut) · préfixe `sstaff echelle`<br>`role1` (rôle, obligatoire) — Rôle<br>`role2` (rôle, facultatif) — Rôle<br>`role3` (rôle, facultatif) — Rôle<br>`role4` (rôle, facultatif) — Rôle<br>`role5` (rôle, facultatif) — Rôle<br>`role6` (rôle, facultatif) — Rôle
-- `/staff promouvoir` — Fait monter un membre d'un rang · préfixe `sstaff promouvoir`<br>`membre` (membre, obligatoire) — Membre
-- `/staff retrograder` — Fait descendre un membre d'un rang · préfixe `sstaff retrograder`<br>`membre` (membre, obligatoire) — Membre
-- `/staff absence` — Déclare ton absence · préfixe `sstaff absence`<br>`raison` (texte, facultatif, 200 caractères max) — Raison<br>`duree` (texte, facultatif, 20 caractères max) — Durée : 3j, 1j12h…
-- `/staff retour` — Met fin à ton absence · préfixe `sstaff retour`
-- `/staff dispo` — Tes créneaux habituels (heure de Paris), ex. lun-ven 18-23, sam 14-2 · préfixe `sstaff dispo`<br>`creneaux` (texte, facultatif, 200 caractères max) — Ex. « lun-ven 18-23, sam 14-2 » ; « aucun » pour effacer ; vide pour voir
-- `/staff astreinte` — Prendre, terminer ou voir les astreintes (aucun rôle donné) · préfixe `sstaff astreinte`<br>`action` (texte, facultatif, choix : Prendre, Terminer, Voir) — Action<br>`duree` (texte, facultatif, 20 caractères max) — Durée si tu prends : 4h, 12h, 1j (12 h par défaut, 7 j maximum)
-- `/staff disponibles` — Staff joignable maintenant : astreinte, créneaux, absences · préfixe `sstaff disponibles`
-- `/staff centre` — Centre de commandement : staff joignable, dossiers, tickets, alertes, bots · préfixe `sstaff centre`
-- `/staff planning` — Couverture de la semaine par tranche horaire, et les trous · préfixe `sstaff planning`
-- `/staff passation` — Laisse une note de relève à l'équipe suivante, ou lis les dernières · préfixe `sstaff passation`<br>`note` (texte, facultatif, 1500 caractères max) — Ce que l'équipe suivante doit savoir (vide pour lire)
 - `/staff intervention ouvrir` — Ouvre un dossier d'intervention · préfixe `sstaff intervention ouvrir`<br>`titre` (texte, obligatoire, 120 caractères max) — De quoi s'agit-il ?<br>`membre` (membre, facultatif) — Membre concerné<br>`priorite` (texte, facultatif, choix : Basse, Normale, Haute) — Priorité (haute = clôture validée par un autre responsable)
 - `/staff intervention liste` — Dossiers en cours, à valider ou clos · préfixe `sstaff intervention liste`<br>`statut` (texte, facultatif, choix : En cours, À valider, Clos, Tous) — Lesquels
 - `/staff intervention voir` — Affiche un dossier et son historique · préfixe `sstaff intervention voir`<br>`numero` (nombre entier, obligatoire) — Numéro du dossier
@@ -1422,6 +1410,18 @@ Catégorie : SYS+ · Utilisation : `/staff centre · liste · echelle · promouv
 - `/staff formation reponse` — Réponds à un exercice · préfixe `sstaff formation reponse`<br>`id` (texte, obligatoire, 12 caractères max) — Identifiant de l'exercice<br>`reponses` (texte, obligatoire, 30 caractères max) — Tes lettres, ex. B,A,C,B
 - `/staff formation valider` — SYS+ : certifie un parcours Academy terminé (aucun rôle donné) · préfixe `sstaff formation valider`<br>`membre` (membre, obligatoire) — Membre<br>`parcours` (texte, obligatoire, 40 caractères max) — Identifiant du parcours (/academy liste)
 - `/staff formation certifications` — Parcours certifiés et exercices d'un membre · préfixe `sstaff formation certifications`<br>`membre` (membre, facultatif) — Membre (vide = toi)
+- `/staff commandes liste` — Le staff par rang, avec les absences · préfixe `sstaff commandes liste`
+- `/staff commandes echelle` — Définit l'échelle des rôles du staff (du plus bas au plus haut) · préfixe `sstaff commandes echelle`<br>`role1` (rôle, obligatoire) — Rôle<br>`role2` (rôle, facultatif) — Rôle<br>`role3` (rôle, facultatif) — Rôle<br>`role4` (rôle, facultatif) — Rôle<br>`role5` (rôle, facultatif) — Rôle<br>`role6` (rôle, facultatif) — Rôle
+- `/staff commandes promouvoir` — Fait monter un membre d'un rang · préfixe `sstaff commandes promouvoir`<br>`membre` (membre, obligatoire) — Membre
+- `/staff commandes retrograder` — Fait descendre un membre d'un rang · préfixe `sstaff commandes retrograder`<br>`membre` (membre, obligatoire) — Membre
+- `/staff commandes absence` — Déclare ton absence · préfixe `sstaff commandes absence`<br>`raison` (texte, facultatif, 200 caractères max) — Raison<br>`duree` (texte, facultatif, 20 caractères max) — Durée : 3j, 1j12h…
+- `/staff commandes retour` — Met fin à ton absence · préfixe `sstaff commandes retour`
+- `/staff commandes dispo` — Tes créneaux habituels (heure de Paris), ex. lun-ven 18-23, sam 14-2 · préfixe `sstaff commandes dispo`<br>`creneaux` (texte, facultatif, 200 caractères max) — Ex. « lun-ven 18-23, sam 14-2 » ; « aucun » pour effacer ; vide pour voir
+- `/staff commandes astreinte` — Prendre, terminer ou voir les astreintes (aucun rôle donné) · préfixe `sstaff commandes astreinte`<br>`action` (texte, facultatif, choix : Prendre, Terminer, Voir) — Action<br>`duree` (texte, facultatif, 20 caractères max) — Durée si tu prends : 4h, 12h, 1j (12 h par défaut, 7 j maximum)
+- `/staff commandes disponibles` — Staff joignable maintenant : astreinte, créneaux, absences · préfixe `sstaff commandes disponibles`
+- `/staff commandes centre` — Centre de commandement : staff joignable, dossiers, tickets, alertes, bots · préfixe `sstaff commandes centre`
+- `/staff commandes planning` — Couverture de la semaine par tranche horaire, et les trous · préfixe `sstaff commandes planning`
+- `/staff commandes passation` — Laisse une note de relève à l'équipe suivante, ou lis les dernières · préfixe `sstaff commandes passation`<br>`note` (texte, facultatif, 1500 caractères max) — Ce que l'équipe suivante doit savoir (vide pour lire)
 
 ### /staffhistory
 
@@ -1727,9 +1727,6 @@ Catégorie : Jeux & événements · Utilisation : `/jeu morpion @adversaire [mis
 Choisis et suis ton métier PND sur ce serveur  
 Catégorie : Économie PND · Utilisation : `/job list | status | choose métier`
 
-- `/job list` — Affiche les métiers disponibles · préfixe `fjob list`
-- `/job status` — Affiche ton métier et ta progression · préfixe `fjob status`
-- `/job choose` — Choisis ou changes de métier · préfixe `fjob choose`<br>`metier` (texte, obligatoire, choix : Artisane, Explorateur, Hôte communautaire, Mécanicien, Coursier) — Métier choisi
 - `/job mission status` — Affiche ta progression du jour · préfixe `fjob mission status`
 - `/job mission claim` — Réclame les récompenses terminées · préfixe `fjob mission claim`
 - `/job contract create` — Publie une mission rémunérée · préfixe `fjob contract create`<br>`titre` (texte, obligatoire, 80 caractères max) — Titre du contrat<br>`description` (texte, obligatoire, 500 caractères max) — Travail demandé<br>`recompense` (nombre entier, obligatoire) — Récompense réservée en PND
@@ -1738,6 +1735,9 @@ Catégorie : Économie PND · Utilisation : `/job list | status | choose métier
 - `/job contract submit` — Soumets le compte rendu du travail · préfixe `fjob contract submit`<br>`id` (nombre entier, obligatoire) — Identifiant du contrat<br>`compte-rendu` (texte, obligatoire, 500 caractères max) — Compte rendu à valider
 - `/job contract approve` — Valide un compte rendu et libère la récompense · préfixe `fjob contract approve`<br>`id` (nombre entier, obligatoire) — Identifiant du contrat
 - `/job contract cancel` — Annule un contrat encore ouvert et récupère l’escrow · préfixe `fjob contract cancel`<br>`id` (nombre entier, obligatoire) — Identifiant du contrat
+- `/job commandes list` — Affiche les métiers disponibles · préfixe `fjob commandes list`
+- `/job commandes status` — Affiche ton métier et ta progression · préfixe `fjob commandes status`
+- `/job commandes choose` — Choisis ou changes de métier · préfixe `fjob commandes choose`<br>`metier` (texte, obligatoire, choix : Artisane, Explorateur, Hôte communautaire, Mécanicien, Coursier) — Métier choisi
 
 ### /largage
 
@@ -1833,9 +1833,6 @@ Catégorie : Économie PND · Utilisation : `/roulette mise choix`
 Affiche ou gère la boutique de rôles PND  
 Catégorie : Économie PND · Utilisation : `/shop voir | ajouter | retirer`
 
-- `/shop voir` — Affiche les rôles en vente · préfixe `fshop voir`
-- `/shop ajouter` — Ajoute un rôle à la boutique (administration) · préfixe `fshop ajouter`<br>`role` (rôle, obligatoire) — Rôle à vendre<br>`prix` (nombre entier, obligatoire) — Prix en PND
-- `/shop retirer` — Retire un rôle de la boutique (administration) · préfixe `fshop retirer`<br>`role` (rôle, obligatoire) — Rôle à retirer
 - `/shop market list` — Affiche les annonces ouvertes · préfixe `fshop market list`
 - `/shop market sell` — Met un rôle de boutique que tu possèdes en vente · préfixe `fshop market sell`<br>`role` (rôle, obligatoire) — Rôle à vendre<br>`prix` (nombre entier, obligatoire) — Prix en PND
 - `/shop market buy` — Achète et reçois un rôle annoncé · préfixe `fshop market buy`<br>`id` (nombre entier, obligatoire) — Identifiant de l’annonce
@@ -1844,6 +1841,9 @@ Catégorie : Économie PND · Utilisation : `/shop voir | ajouter | retirer`
 - `/shop auction create` — Ouvre une enchère de 10 minutes à 7 jours · préfixe `fshop auction create`<br>`role` (rôle, obligatoire) — Rôle de boutique que tu possèdes<br>`prix-initial` (nombre entier, obligatoire) — Prix minimal en PND<br>`duree-minutes` (nombre entier, obligatoire) — Durée de l’enchère en minutes
 - `/shop auction bid` — Place une offre qui sera retenue en escrow · préfixe `fshop auction bid`<br>`id` (nombre entier, obligatoire) — Identifiant de l’enchère<br>`montant` (nombre entier, obligatoire) — Offre PND, supérieure à la meilleure offre
 - `/shop auction cancel` — Annule ta propre enchère sans offre · préfixe `fshop auction cancel`<br>`id` (nombre entier, obligatoire) — Identifiant de l’enchère
+- `/shop commandes voir` — Affiche les rôles en vente · préfixe `fshop commandes voir`
+- `/shop commandes ajouter` — Ajoute un rôle à la boutique (administration) · préfixe `fshop commandes ajouter`<br>`role` (rôle, obligatoire) — Rôle à vendre<br>`prix` (nombre entier, obligatoire) — Prix en PND
+- `/shop commandes retirer` — Retire un rôle de la boutique (administration) · préfixe `fshop commandes retirer`<br>`role` (rôle, obligatoire) — Rôle à retirer
 
 ### /trade
 

@@ -79,7 +79,8 @@ export function commandPath(interaction) {
   if (commandName === "sysp" && group === "staff" && ["add", "remove", "incident"].includes(subcommand)) {
     return `sysp ${subcommand}`;
   }
-  if (commandName === "staff" && group === "commandes") return `staff ${subcommand}`;
+  // Groupe synthétique « commandes » (racines mixtes normalisées) : ancienne clé.
+  if (group === "commandes") return `${commandName} ${subcommand}`;
   return [commandName, group, subcommand].filter(Boolean).join(" ");
 }
 

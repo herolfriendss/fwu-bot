@@ -13,6 +13,7 @@
 //   • privé    → secrets, données personnelles, écrans staff internes : éphémère.
 // Règle conservée : on édite, on ne poste pas un second message. Une édition qui ne
 // contient que du texte n'écrase jamais un panneau existant.
+import { visibleGroup } from "./synthetic-group.js";
 import { randomUUID } from "node:crypto";
 import { PermissionFlagsBits as P } from "discord.js";
 import { db } from "./database.js";
@@ -271,7 +272,7 @@ function interactionContext(interaction, bot) {
     ?? interaction.message?.interactionMetadata?.name?.split(" ")[0]
     ?? interaction.message?.interaction?.commandName?.split(" ")[0]
     ?? null;
-  const subcommand = [options?.getSubcommandGroup?.(false), options?.getSubcommand?.(false)].filter(Boolean).join(" ") || null;
+  const subcommand = [visibleGroup(options?.getSubcommandGroup?.(false)), options?.getSubcommand?.(false)].filter(Boolean).join(" ") || null;
   let targetId = null;
   try { targetId = options?.getUser?.("membre", false)?.id ?? options?.getUser?.("cible", false)?.id ?? null; } catch { targetId = null; }
   const component = interaction.isMessageComponent?.() || interaction.isModalSubmit?.();
