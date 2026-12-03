@@ -5,6 +5,7 @@ import { applyBotDescription, handlePresenceInteraction, startPresence } from ".
 import { currentlyPlayingTitle } from "./music/music.js";
 import { jackpotAmount } from "./casino/store.js";
 import { buildActivitySnapshot } from "./activity-snapshot.js";
+import { buildCoreSnapshot } from "./core-snapshot.js";
 import { existsSync } from "node:fs";
 // The dashboard and the Oracle bot share one command definition file. In the
 // repository it lives in ../src/lib; the public source archive ships a copy at
@@ -610,7 +611,7 @@ async function reportActivity() {
   try {
     const snapshots = client.guilds.cache
       .filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id))
-      .map((guild) => buildActivitySnapshot(guild.id, guild));
+      .map((guild) => ({ ...buildActivitySnapshot(guild.id, guild), core: buildCoreSnapshot(guild.id) }));
     if (!snapshots.length) return;
     const res = await fetch(ACTIVITY_API, {
       method: "POST",

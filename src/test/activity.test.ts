@@ -45,3 +45,34 @@ describe("activity snapshot", () => {
     expect(JSON.stringify(shown)).not.toContain("223456789012345678");
   });
 });
+
+describe("core figures in the activity snapshot", () => {
+  const core = {
+    agents: { counts: { pending: 1, running: 0, done: 3, partial: 1, failed: 0, cancelled: 0 }, recent: [{ number: 4, project: "sentinel", status: "done", createdAt: "2026-12-03T10:00:00.000Z", finishedAt: "2026-12-03T10:00:01.000Z" }] },
+    queue: { pending: 0, running: 0, done: 12, dead: 0 },
+    audit: { intact: true, entries: 40 },
+    authority: { pending: 1, active: 2 },
+    staff: null,
+    security7d: { warned: 2, muted: 0, kicked: 0, banned: 1, quarantined: 0 },
+  };
+
+  it("stays optional for older bots and accepts the bounded shape", () => {
+    expect(activitySnapshotSchema.safeParse(example).success).toBe(true);
+    expect(activitySnapshotSchema.parse({ ...example, core }).core?.agents?.recent[0]?.project).toBe("sentinel");
+  });
+
+  it("rejects free text, unknown projects and extra fields", () => {
+    const withObjective = { ...core, agents: { ...core.agents, recent: [{ ...core.agents.recent[0], objective: "texte libre" }] } };
+    expect(activitySnapshotSchema.safeParse({ ...example, core: withObjective }).success).toBe(false);
+    const unknownProject = { ...core, agents: { ...core.agents, recent: [{ ...core.agents.recent[0], project: "contact-everyone" }] } };
+    expect(activitySnapshotSchema.safeParse({ ...example, core: unknownProject }).success).toBe(false);
+    expect(activitySnapshotSchema.safeParse({ ...example, core: { ...core, memberIds: ["223456789012345678"] } }).success).toBe(false);
+  });
+
+  it("never reaches the public page", () => {
+    const activity = activitySnapshotSchema.parse({ ...example, core });
+    const shown = buildPublicPage({ guildId: example.guildId, settings: sanitizeSettings({ publicPage: { enabled: true, showLeaderboard: true } }), guild: { name: "PND", icon: null, members: 1, online: 1, boosts: 0, boostTier: 0 }, economy: null, activity, bots: {}, now: Date.parse("2026-11-25T05:01:00Z") });
+    expect(shown?.activity).not.toBeNull();
+    expect(JSON.stringify(shown)).not.toContain("sentinel");
+  });
+});

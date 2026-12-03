@@ -26,7 +26,7 @@ Dernière mise à jour : 2026-12-03.
 | T3 | P0 | Preuve d'identité OWNER pour les mutations bot-sync (backlog #138 « non résolu ») | ✅ | 199a9c6 ; `src/lib/actor-proof.server.ts`, 5 tests vitest (falsification, rejeu, application étrangère, péremption, message d'un autre auteur) |
 | T4 | P0 | Monobot : enregistrement de la projection + routage runtime + permissions natives réappliquées | ✅ (code) / ⏳ staging | 37637f6 ; `bot/monobot-runtime.js`, 5 tests dont toutes les routes regroupées ; activé seulement par `FWU_MONOBOT=1` |
 | T5 | P0 | Délégation de permissions | ✅ existant vérifié | `bot/authority.js` : dérogations par membre/serveur/action, durée 1 h–30 j, expiration à la lecture, suspension/révocation/prolongation, historique `authority_events`, signature HMAC, nonce à usage unique, double validation (demandeur ≠ OWNER), aucune action OWNER délégable ; matrice `permission-matrix.js` ; alertes d'abus staff. Manque : délégation par rôle (volontairement absente) |
-| T5b | P0 | Hiérarchie demandée (« asministrearjo ») | ✅ décidé : ADMIN+ (décision 63) ; ordre ADMIN+/SYS+ à confirmer | Nom absent du code ; niveaux réels : OWNER, Propriétaire Discord, SYS+, ADMIN+, WHITELIST, Admin Discord, Membre (paliers par ID de rôle, jamais par nom) |
+| T5b | P0 | Hiérarchie demandée (« asministrearjo ») | ✅ décidé : ADMIN+ (décision 63), sous SYS+ (confirmé par l'OWNER le 03/12, aucun changement de privilèges) | Nom absent du code ; niveaux réels : OWNER, Propriétaire Discord, SYS+, ADMIN+, WHITELIST, Admin Discord, Membre (paliers par ID de rôle, jamais par nom) |
 | T6 | P1 | Packaging monobot | ✅ | `monobot-slash.ts` livré dans `bot-oracle.zip` et les paquets ; `FWU_MONOBOT` documenté dans `bot/.env.example` ; 3 scripts de livraison CI exécutés localement |
 | T6b | P1 | `/aide` en mode monobot affiche le chemin réellement enregistré | ✅ | `monobotSlashPaths` + test |
 | T6c | P1 | Boutons décoratifs / « bientôt » dans le dashboard | ✅ aucun | scan script (0 `<Button>` sans action hors bibliothèque) |
@@ -34,6 +34,7 @@ Dernière mise à jour : 2026-12-03.
 | T6e | P1 | Monobot : préfixes de tous les domaines, aide, menu « Signaler au staff » | ✅ | 24a7d1a ; `prefixCommandDomain` (pur, testé) ; menu contextuel enregistré en monobot |
 | T6f | P1 | LE FISC : source unique des soldes | ✅ existant vérifié | table `wallets` seule source ; 11 modules en SQL atomique conditionnel ; chacun écrit `economy_ledger` |
 | T8 | P3 | FWU CORE : agents (8 départements, missions, contrôle des livrables, rapports) | ✅ code + tests / ⏳ staging | `bot/core-agents.js`, `/agents` ; 9 tests ; doc `docs/FWU_CORE_AGENTS.md` ; décision 64 |
+| T9 | P1 | Dashboard : panneau « Cœur et agents » (missions des agents, file de tâches, journal chaîné, AUTHORITY, missions staff, sanctions 7 j) | ✅ code + tests / ⏳ données réelles après mise à jour du VPS | `bot/core-snapshot.js` (2 tests), volet `core` optionnel et strict de l'instantané d'activité (3 tests vitest : forme bornée, texte libre/projet inconnu refusés, absent de la page publique), `src/components/CorePanel.tsx`, onglet de `/configuration`. Aucune table ni migration. |
 | T7 | P2 | Contrôle du pack GIF + thème dashboard (résidus rouge/violet) | ✅ | 50aa2bf ; 25 bannières conformes ; jetons `styles.css`, GIF ville et favicon passés en gris |
 
 ## Résultats des tests (dernier passage complet)
@@ -69,9 +70,9 @@ Dernière mise à jour : 2026-12-03.
 
 **Sécurité.** Session OWNER du site : OAuth Discord + PKCE, `state` à usage unique, un seul OWNER (`PND_OWNER_DISCORD_ID`), cookie scellé `httpOnly`/`secure`/`SameSite=Lax`. Toutes les fonctions serveur appellent `requireOwner` (sauf `logout`). Routes publiques : bearer par profil comparé en temps constant, allowlist de serveurs par profil. **Nouveau :** les mutations OWNER via bot-sync exigent une preuve relue auprès de Discord. Dépendances : 0 vulnérabilité (bot et dashboard). RLS active sur les 12 tables publiques du schéma de test.
 
-**Permissions et délégations.** AUTHORITY (dérogations temporaires signées, validées par l'OWNER, révocables, historisées) et matrice de permissions existantes et testées. Aucune action OWNER n'est délégable. Le niveau « asministrearjo » n'existe pas dans le code : décision OWNER requise sur son rattachement (ADMIN+ ou palier `/quota palier`).
+**Permissions et délégations.** AUTHORITY (dérogations temporaires signées, validées par l'OWNER, révocables, historisées) et matrice de permissions existantes et testées. Aucune action OWNER n'est délégable. « asministrearjo » = ADMIN+ (configuré par ID), placé sous SYS+ : décisions OWNER du 03/12.
 
-**Dashboard.** Thème monochrome (jetons globaux), aucun bouton décoratif détecté, build OK. Les panneaux dédiés Guardian, membres, tickets, Flow et Backup restent à créer (voir le backlog #138, toujours valable).
+**Dashboard.** Thème monochrome (jetons globaux), aucun bouton décoratif détecté, build OK. Nouveau : onglet « Cœur et agents » (lecture seule, alimenté par l'instantané d'activité authentifié). Les panneaux dédiés Guardian, tickets, Flow et Backup restent à créer (voir le backlog #138).
 
 **Agents / FWU CORE.** Livrés le 03/12 (suite) : 8 départements, 8 projets, missions décomposées, capacités figées en lecture seule, livrables contrôlés, rapports de la Direction, audit chaîné, reprise après redémarrage. Voir `docs/FWU_CORE_AGENTS.md`.
 
