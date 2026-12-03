@@ -4,7 +4,7 @@ import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanst
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { Bot, Hash, Megaphone, Shield, Users, Trash2, Plus, Volume2, Folder, Save, BarChart3, Command, UserRoundCheck, Server, SlidersHorizontal, KeyRound, Activity } from "lucide-react";
+import { Bot, Hash, Megaphone, Shield, Users, Trash2, Plus, Volume2, Folder, Save, BarChart3, Command, UserRoundCheck, Server, SlidersHorizontal, KeyRound, Activity, BrainCircuit } from "lucide-react";
 import { getOverview } from "@/lib/discord.functions";
 import { cn } from "@/lib/utils";
 import {
@@ -14,6 +14,7 @@ import {
 import { IncidentAdvisor } from "@/components/IncidentAdvisor";
 import { AccessPanel } from "@/components/AccessPanel";
 import { ActivityPanel } from "@/components/ActivityPanel";
+import { CorePanel } from "@/components/CorePanel";
 import { useConfirm } from "@/components/useConfirm";
 import { ServerAnalytics } from "@/components/ServerAnalytics";
 import { CommandManager } from "@/components/CommandManager";
@@ -53,6 +54,7 @@ const TABS = [
   { id: "profil", label: "Profil", icon: Bot },
   { id: "analyses", label: "Analyses", icon: BarChart3 },
   { id: "activite", label: "Activité et XP", icon: Activity },
+  { id: "coeur", label: "Cœur et agents", icon: BrainCircuit },
   { id: "salons", label: "Salons", icon: Hash },
   { id: "membres", label: "Rôles & membres", icon: Users },
   { id: "moderation", label: "Modération", icon: Shield },
@@ -140,6 +142,7 @@ function Config() {
           {tab !== "profil" && !guildId && <p className="text-muted-foreground">Le bot n'est sur aucun serveur.</p>}
           {tab === "analyses" && guildId && <ServerAnalytics key={guildId} guildId={guildId} />}
           {tab === "activite" && guildId && <ActivityPanel key={guildId} guildId={guildId} />}
+          {tab === "coeur" && guildId && <CorePanel key={guildId} guildId={guildId} />}
           {tab !== "profil" && tab !== "analyses" && tab !== "activite" && tab !== "commandes" && tab !== "adhesions" && guildId && admin.isLoading && <p className="text-muted-foreground">Chargement…</p>}
           {tab !== "profil" && tab !== "analyses" && tab !== "activite" && tab !== "commandes" && tab !== "adhesions" && admin.error && <p className="text-destructive">{errMsg(admin.error)}</p>}
           {admin.data && tab === "salons" && <Channels guildId={guildId} channels={admin.data.channels} />}
@@ -284,7 +287,7 @@ function Members({ guildId, admin }: { guildId: string; admin: Admin }) {
   const setRole = useServerFn(setMemberRole);
   const { busy, run } = useAction();
   const [name, setName] = useState("");
-  const [color, setColor] = useState("#5865f2");
+  const [color, setColor] = useState("#f2f2f2");
   const [q, setQ] = useState("");
   const roleById = new Map(admin.roles.map((r) => [r.id, r]));
   const assignable = admin.roles.filter((r) => !r.managed);
@@ -436,7 +439,7 @@ function Announce({ channels }: { channels: Admin["channels"] }) {
   const send = useServerFn(sendAnnouncement);
   const { busy, run } = useAction();
   const texts = channels.filter((c) => c.type === 0 || c.type === 5);
-  const empty = { content: "", title: "", description: "", color: "#5865f2", footer: "", imageUrl: "" };
+  const empty = { content: "", title: "", description: "", color: "#f2f2f2", footer: "", imageUrl: "" };
   const [f, setF] = useState(empty);
   const [chan, setChan] = useState("");
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });

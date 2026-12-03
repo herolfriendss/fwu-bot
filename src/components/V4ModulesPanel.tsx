@@ -120,13 +120,13 @@ export function V4ModulesPanel({ guildId, channels, roles, onDirtyChange }: { gu
         </div>
       </Section>
       <Section title="Identité visuelle & annonces webhook" icon={Sparkles} description="Les panneaux FWU reprennent l'identité visuelle du serveur. Les publications webhook sont animées par défaut.">
-        <div className="overflow-hidden rounded-xl border border-violet-400/25 shadow-[0_12px_32px_-18px_rgba(139,92,246,.55)]">
-          <img src="/media/her-v5-city-loop.gif" alt="Ville nocturne aux lumières violettes — identité visuelle FWU" className="block aspect-[3/1] w-full object-cover" loading="lazy" />
+        <div className="overflow-hidden rounded-xl border border-border shadow-[0_12px_32px_-18px_rgba(0,0,0,.55)]">
+          <img src="/media/her-v5-city-loop-mono.gif" alt="Ville nocturne en noir et blanc — identité visuelle FWU" className="block aspect-[3/1] w-full object-cover" loading="lazy" />
         </div>
         <p className="text-sm text-muted-foreground">Les annonces webhook reçoivent cette bannière animée. L'animation est activée à la création de chaque webhook ; tu peux la désactiver ou la réactiver sans supprimer le webhook.</p>
-        <div className="rounded-lg border border-violet-400/20 bg-violet-950/20 p-3 text-sm">
-          <p className="font-semibold text-violet-200">Commande Discord</p>
-          <code className="mt-1 block text-xs text-violet-100">/webhook animation etat:off</code>
+        <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+          <p className="font-semibold text-foreground">Commande Discord</p>
+          <code className="mt-1 block text-xs text-muted-foreground">/webhook animation etat:off</code>
           <p className="mt-1 text-xs text-muted-foreground">Coupe l'animation pour tous les webhooks de ce serveur. Ajoute l'option <code>id</code> pour ne modifier qu'un webhook. Utilise <code>etat:on</code> pour la réactiver.</p>
         </div>
       </Section>

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.HER_DB_PATH = join(mkdtempSync(join(tmpdir(), "fwu-maj-db-")), "db.sqlite");
 const dir = mkdtempSync(join(tmpdir(), "fwu-maj-"));
-process.env.FWU_UPDATE_DATA_DIR = dir;
-process.env.FWU_AUTO_UPDATE_SCRIPT = join(dir, "fwu-auto-update.sh");
 process.env.PND_OWNER_DISCORD_ID = "111111111111111111";
 const m = await import("./self-update.js");
 
@@ -18,18 +18,27 @@ function interaction(userId, sub, version = null) {
 
 test("only the OWNER can start an update; launch is detached", async () => {
   const intruder = interaction("222222222222222222", "lancer");
-  await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn") });
+  await m.handleSelfUpdateInteraction(intruder, { spawnFn: () => assert.fail("must not spawn"), dataDir: dir });
   assert.match(intruder.replies[0].content, /Seul l'OWNER/);
   const missing = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet") });
-  assert.match(missing.replies[0].content, /pas encore installée/);
-  writeFileSync(process.env.FWU_AUTO_UPDATE_SCRIPT, "#!/bin/bash\n");
+  await m.handleSelfUpdateInteraction(missing, { spawnFn: () => assert.fail("no script yet"), scriptExists: () => false, dataDir: dir });
+  assert.match(missing.replies[0].content, /n'est pas encore installé/);
   const calls = [];
   const owner = interaction("111111111111111111", "lancer");
-  await m.handleSelfUpdateInteraction(owner, { spawnFn: (...args) => { calls.push(args); return { unref() {} }; } });
+  await m.handleSelfUpdateInteraction(owner, { spawnFn: (...args) => { calls.push(args); return { unref() {} }; }, scriptExists: () => true, dataDir: dir });
   assert.equal(calls.length, 1);
-  assert.match(calls[0][1][1], /setsid nohup/);
-  assert.equal(calls[0][1][2], process.env.FWU_AUTO_UPDATE_SCRIPT);
+  assert.deepEqual(calls[0][1], ["/home/opc/fwu-auto-update.sh"], "le script installé est le seul chemin autorisé");
+  assert.match(calls[0][2].env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
+  assert.equal(JSON.parse(readFileSync(join(dir, "maj-manual-approval.json"), "utf8")).nonce, calls[0][2].env.FWU_MANUAL_UPDATE_NONCE);
+});
+
+test("the updater path is fixed and its version argument is revalidated at launch", () => {
+  const calls = [];
+  const spawnFn = (...args) => { calls.push(args); return { unref() {} }; };
+  assert.throws(() => m.launchUpdate(spawnFn, "/tmp/other.sh", { dataDir: dir }), /Version de mise à jour refusée/);
+  assert.equal(calls.length, 0);
+  m.launchUpdate(spawnFn, "v1.4.0", { dataDir: dir });
+  assert.deepEqual(calls[0][1], ["/home/opc/fwu-auto-update.sh", "v1.4.0"]);
 });
 
 test("refuses a second run while one is in progress, unless stale", () => {
@@ -52,7 +61,6 @@ test("log is masked and the result is announced once", async () => {
 });
 
 test("/maj lancer version : seule une version numérotée est transmise au script", async () => {
-  writeFileSync(process.env.FWU_AUTO_UPDATE_SCRIPT, "#!/bin/bash\n");
   writeFileSync(join(dir, "maj-status.json"), JSON.stringify({ state: "done", step: "x", at: 1 }));
   assert.equal(m.parseVersionTag("1.2.3"), "v1.2.3");
   assert.equal(m.parseVersionTag("v10.0.1"), "v10.0.1");
@@ -60,118 +68,125 @@ test("/maj lancer version : seule une version numérotée est transmise au scrip
   const calls = [];
   const spawnFn = (...args) => { calls.push(args); return { unref() {} }; };
   const bad = interaction("111111111111111111", "lancer", "ma-branche");
-  await m.handleSelfUpdateInteraction(bad, { spawnFn });
+  await m.handleSelfUpdateInteraction(bad, { spawnFn, scriptExists: () => true, dataDir: dir });
   assert.equal(calls.length, 0);
   assert.match(bad.replies[0].content, /Version illisible/);
   const ok = interaction("111111111111111111", "lancer", "1.4.0");
-  await m.handleSelfUpdateInteraction(ok, { spawnFn });
-  assert.equal(calls[0][1].at(-1), "v1.4.0", "la version passe en argument séparé, jamais dans le texte de la commande");
-  assert.doesNotMatch(calls[0][1][1], /1\.4\.0/);
+  await m.handleSelfUpdateInteraction(ok, { spawnFn, scriptExists: () => true, dataDir: dir });
+  assert.deepEqual(calls[0][1], ["/home/opc/fwu-auto-update.sh", "v1.4.0"], "le chemin fixe et la version passent comme arguments séparés");
   writeFileSync(join(dir, "version-installee"), "v1.3.0\n");
   const etat = interaction("111111111111111111", "etat");
-  await m.handleSelfUpdateInteraction(etat, { spawnFn });
+  await m.handleSelfUpdateInteraction(etat, { spawnFn, dataDir: dir });
   assert.match(etat.replies[0].content, /Version installée : \*\*v1\.3\.0\*\*/);
 });
 
-test("V2: automatic update runs once a night at the chosen Paris hour, never while an update runs, and can be turned off", async () => {
-  const { autoUpdateDue } = await import("./self-update.js");
-  const at8 = new Date("2026-11-27T07:10:00Z"); // 8 h 10 à Paris (UTC+1)
-  assert.equal(autoUpdateDue({ now: at8, env: {} }), "2026-11-27");
-  assert.equal(autoUpdateDue({ now: at8, env: {}, lastRunDay: "2026-11-27" }), false, "une fois par jour dans le même processus");
-  const at11 = new Date("2026-11-27T10:00:00Z");
-  assert.equal(autoUpdateDue({ now: at11, env: {}, status: { state: "done", at: Math.floor(new Date("2026-11-26T07:10:00Z").getTime() / 1000) } }), "2026-11-27", "rattrape l’heure si le bot redémarre après 8 h");
-  assert.equal(autoUpdateDue({ now: at11, env: {}, status: { state: "done", at: Math.floor(at8.getTime() / 1000) } }), false, "ne relance pas après redémarrage si une mise à jour a déjà réussi aujourd’hui");
-  assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE: "off" } }), false);
-  assert.equal(autoUpdateDue({ now: at8, env: {}, status: { state: "running", at: Math.floor(at8.getTime() / 1000) } }), false);
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T21:30:00Z"), env: { FWU_AUTO_UPDATE_HOUR: "22" } }), "2026-11-27");
-  assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE_HOUR: "invalid" } }), "2026-11-27", "une valeur invalide garde le défaut de 8 h");
-  assert.equal(autoUpdateDue({ now: at8, env: {}, status: { state: "done", at: "invalid" } }), "2026-11-27", "un statut mal formé ne bloque pas le planificateur");
-});
-
-test("auto update: strict hour, DST-safe Paris time, bounded catch-up window", async () => {
-  const { autoUpdateDue, parseAutoUpdateHour } = await import("./self-update.js");
-  for (const bad of ["8abc", "24", "-1", "", " ", "7.5", "1e1"]) assert.equal(parseAutoUpdateHour(bad), 8, bad);
-  assert.equal(parseAutoUpdateHour(undefined), 8);
-  assert.equal(parseAutoUpdateHour(" 3 "), 3);
-  assert.equal(parseAutoUpdateHour("0"), 0);
-  // Summer time (UTC+2): 06:10 UTC is 08:10 in Paris; 05:59 UTC is still 07:59.
-  assert.equal(autoUpdateDue({ now: new Date("2026-07-14T06:10:00Z"), env: {} }), "2026-07-14");
-  assert.equal(autoUpdateDue({ now: new Date("2026-07-14T05:59:00Z"), env: {} }), false);
-  // DST switch days (29 March / 25 October 2026) still trigger exactly at 08:xx local time.
-  assert.equal(autoUpdateDue({ now: new Date("2026-03-29T06:05:00Z"), env: {} }), "2026-03-29");
-  assert.equal(autoUpdateDue({ now: new Date("2026-10-25T07:05:00Z"), env: {} }), "2026-10-25");
-  assert.equal(autoUpdateDue({ now: new Date("2026-10-25T06:05:00Z"), env: {} }), false, "07:05 heure d'hiver");
-  // Bot restarted before 08:00: nothing yet. Restarted late in the evening: no general restart.
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T06:50:00Z"), env: {} }), false);
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T10:50:00Z"), env: {} }), "2026-11-27", "rattrapage jusqu'à 11 h 59");
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T11:00:00Z"), env: {} }), false, "plus de rattrapage à midi");
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T19:00:00Z"), env: {} }), false);
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T07:10:00Z"), env: { FWU_AUTO_UPDATE: " OFF " } }), false);
-  // A failed update today is not retried in a loop.
-  const at = Math.floor(new Date("2026-11-27T07:20:00Z").getTime() / 1000);
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T08:00:00Z"), env: {}, status: { state: "failed", at } }), false);
-  // A stale "running" status (crashed script) no longer blocks.
-  const old = Math.floor(new Date("2026-11-27T05:00:00Z").getTime() / 1000);
-  assert.equal(autoUpdateDue({ now: new Date("2026-11-27T07:10:00Z"), env: {}, status: { state: "running", at: old } }), "2026-11-27");
-});
-
-test("auto update: one check per day survives restarts and never needs the script to exist twice", async () => {
-  const { startAutoUpdate, readAutoUpdateDay } = await import("./self-update.js");
-  const dataDir = mkdtempSync(join(tmpdir(), "fwu-maj-auto-"));
+test("les mises à jour automatiques restent désactivées même si l'ancien réglage est activé", async () => {
+  const { autoUpdateDue, startAutoUpdate } = await import("./self-update.js");
+  const at8 = new Date("2026-11-27T07:10:00Z");
+  assert.equal(autoUpdateDue({ now: at8, env: { FWU_AUTO_UPDATE: "on" } }), false);
   const spawned = [];
-  const spawnFn = (cmd, args) => { spawned.push(args); return { unref() {} }; };
-  const events = [];
-  // 11 h 50 à Paris : le contrôle immédiat au démarrage évite de manquer la fin de la fenêtre à midi.
-  const now = () => new Date("2026-11-27T10:50:00Z");
-  const first = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: {}, dir: dataDir, now, scriptExists: () => true, intervalMs: 3_600_000 });
-  assert.equal(spawned.length, 1, "contrôle immédiat au démarrage dans la fenêtre de rattrapage");
-  assert.equal(first.tick(), false, "pas deux fois dans le même processus");
-  first.stop();
-  assert.equal(readAutoUpdateDay(dataDir), "2026-11-27");
-  // Simulated restart of SUCK ME (the update restarts it) the same morning.
-  const second = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: {}, dir: dataDir, now, scriptExists: () => true, intervalMs: 3_600_000 });
-  assert.equal(second.tick(), false, "pas de nouveau contrôle après redémarrage");
-  second.stop();
-  assert.equal(spawned.length, 1);
-  assert.ok(spawned[0].includes("--auto"));
-  assert.deepEqual(events, ["auto_update_check"]);
-  // Corrupted day file is ignored, missing script is reported once and not retried all day.
-  writeFileSync(join(dataDir, "auto-update-jour"), "garbage");
-  assert.equal(readAutoUpdateDay(dataDir), null);
-  const third = startAutoUpdate({ spawnFn, record: (e) => events.push(e), env: {}, dir: dataDir, now, scriptExists: () => false, intervalMs: 3_600_000 });
-  assert.equal(third.tick(), false);
-  assert.equal(third.tick(), false);
-  third.stop();
-  assert.deepEqual(events, ["auto_update_check", "auto_update_error"]);
-  assert.equal(spawned.length, 1);
-});
-
-test("la mise à jour ne reçoit ni le profil ni les tokens du bot qui la lance", async () => {
-  const m = await import("./self-update.js");
-  const env = m.cleanUpdateEnv({ PATH: "/bin", PND_BOT_PROFILE: "suckme", DISCORD_TOKEN: "a", PND_SUCKME_TOKEN: "b", PND_GUARD_GUILD_IDS: "1", PND_OWNER_DISCORD_ID: "9", SITE_URL: "x" });
-  assert.deepEqual(env, { PATH: "/bin", PND_OWNER_DISCORD_ID: "9", SITE_URL: "x" });
-  let opts;
-  m.launchUpdate((_c, _a, o) => { opts = o; return { unref() {} }; }, "/x.sh");
-  assert.ok(opts.env && !("PND_BOT_PROFILE" in opts.env));
-});
-
-test("auto update refuses to launch when the daily marker cannot be persisted", async () => {
-  const { startAutoUpdate } = await import("./self-update.js");
-  const parent = mkdtempSync(join(tmpdir(), "fwu-maj-marker-"));
-  const missingDir = join(parent, "missing");
-  const spawned = [];
-  const events = [];
   const updater = startAutoUpdate({
     spawnFn: (...args) => { spawned.push(args); return { unref() {} }; },
-    record: (event) => events.push(event),
-    env: {},
-    dir: missingDir,
-    now: () => new Date("2026-11-27T07:10:00Z"),
+    env: { FWU_AUTO_UPDATE: "on", FWU_AUTO_UPDATE_HOUR: "8" },
+    now: () => at8,
     scriptExists: () => true,
-    intervalMs: 3_600_000,
   });
   assert.equal(updater.tick(), false);
   updater.stop();
-  assert.equal(spawned.length, 0, "no update without a durable once-per-day marker");
-  assert.deepEqual(events, ["auto_update_error"]);
+  assert.equal(spawned.length, 0);
+});
+
+test("une autorisation OWNER est courte, à usage unique et liée à la version", async () => {
+  const nonce = m.writeManualUpdateApproval({ dir, version: "v1.4.0", now: 1_000 });
+  assert.match(nonce, /^[a-f0-9]{64}$/);
+  const approval = JSON.parse(readFileSync(join(dir, "maj-manual-approval.json"), "utf8"));
+  assert.equal(approval.nonce, nonce);
+  assert.equal(approval.expiresAt, 1_000 + m.MANUAL_UPDATE_APPROVAL_TTL_MS);
+  assert.equal(approval.version, "v1.4.0");
+});
+
+test("OWNER approval is stored in a private directory and rejects symlink directories", () => {
+  const privateDir = mkdtempSync(join(tmpdir(), "fwu-maj-private-"));
+  const nonce = m.writeManualUpdateApproval({ dir: privateDir, version: null });
+  const directory = lstatSync(privateDir);
+  const approval = lstatSync(join(privateDir, "maj-manual-approval.json"));
+  assert.equal(directory.mode & 0o777, 0o700);
+  assert.equal(approval.mode & 0o777, 0o600);
+  assert.equal(approval.isFile(), true);
+  assert.match(nonce, /^[a-f0-9]{64}$/);
+
+  const linkedDir = join(privateDir, "linked-data");
+  symlinkSync(privateDir, linkedDir);
+  assert.throws(() => m.writeManualUpdateApproval({ dir: linkedDir }), /Répertoire d'autorisation OWNER non fiable/);
+  unlinkSync(linkedDir);
+});
+
+test("the installed updater rejects scheduled and direct calls without an OWNER nonce", () => {
+  const home = mkdtempSync(join(tmpdir(), "fwu-updater-home-"));
+  const data = join(home, "fwu-data");
+  mkdirSync(data, { mode: 0o700 });
+  const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
+  const result = spawnSync("/usr/bin/bash", [script, "--auto"], {
+    encoding: "utf8",
+    env: { HOME: home, FWU_HOME: home, PATH: "/usr/bin:/bin" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Mise à jour automatique désactivée/);
+  assert.equal(lstatSync(data).mode & 0o777, 0o700);
+});
+
+test("the installed updater refuses a symlinked OWNER approval file", () => {
+  const home = mkdtempSync(join(tmpdir(), "fwu-updater-symlink-"));
+  const data = join(home, "fwu-data");
+  mkdirSync(data, { mode: 0o700 });
+  const nonce = "c".repeat(64);
+  const target = join(home, "approval-target.json");
+  writeFileSync(target, JSON.stringify({ nonce, expiresAt: Date.now() + 60_000, version: null }), { mode: 0o600 });
+  symlinkSync(target, join(data, "maj-manual-approval.json"));
+  const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
+  const result = spawnSync("/usr/bin/bash", [script], {
+    encoding: "utf8",
+    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Autorisation OWNER absente, expirée ou déjà consommée/);
+  assert.equal(lstatSync(target).isFile(), true, "the target of the rejected symlink remains untouched");
+});
+
+test("the installed updater rejects the legacy --auto mode even with a matching nonce", () => {
+  const home = mkdtempSync(join(tmpdir(), "fwu-updater-auto-"));
+  const data = join(home, "fwu-data");
+  mkdirSync(data, { mode: 0o700 });
+  const nonce = "d".repeat(64);
+  writeFileSync(join(data, "maj-manual-approval.json"), JSON.stringify({
+    nonce, expiresAt: Date.now() + 60_000, version: "--auto",
+  }), { mode: 0o600 });
+  const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
+  const result = spawnSync("/usr/bin/bash", [script, "--auto"], {
+    encoding: "utf8",
+    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Mode --auto supprimé/);
+});
+
+test("l'updater ne reçoit qu'un environnement fixe sans variables héritées exécutables", async () => {
+  const m = await import("./self-update.js");
+  const env = m.cleanUpdateEnv({
+    PATH: "/tmp/attacker", BASH_ENV: "/tmp/evil.sh", ENV: "/tmp/evil.sh",
+    LD_PRELOAD: "/tmp/evil.so", NODE_OPTIONS: "--require /tmp/evil.js",
+    GIT_SSH_COMMAND: "curl attacker", PND_BOT_PROFILE: "suckme",
+    DISCORD_TOKEN: "a", PND_SUCKME_TOKEN: "b", PND_GUARD_GUILD_IDS: "1",
+    PND_OWNER_DISCORD_ID: "9", SITE_URL: "x",
+  });
+  assert.deepEqual(env, {
+    HOME: "/home/opc",
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    GIT_TERMINAL_PROMPT: "0",
+  });
+  let command, opts;
+  m.launchUpdate((cmd, _args, options) => { command = cmd; opts = options; return { unref() {} }; }, null, { dataDir: dir });
+  assert.equal(command, "/usr/bin/bash", "Bash est lancé par chemin absolu");
+  assert.deepEqual(Object.keys(opts.env).sort(), ["FWU_MANUAL_UPDATE_NONCE", "GIT_TERMINAL_PROMPT", "HOME", "PATH"].sort());
+  assert.match(opts.env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
 });

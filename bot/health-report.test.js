@@ -6,6 +6,7 @@ const { evaluateHealth, buildHealthReport, collectHealthSnapshot, registerHealth
 const { runSysPlusDiagnostic } = await import("./systems/sysplus/commands.js");
 
 const okSnapshot = {
+  profile: "fwu",
   ready: true,
   wsPing: 40,
   lastSync: new Date(1_000_000).toISOString(),
@@ -141,7 +142,10 @@ test("permissions and checks are scoped to the active application", () => {
   const voiceSnapshot = collectHealthSnapshot(client, fakeGuild(noPermissions), "fdpdlavoc");
   assert.equal(voiceSnapshot.profile, "fdpdlavoc");
   assert.ok(voiceSnapshot.missingPermissions.some((p) => p.name === "Connect"));
-  assert.ok(voiceSnapshot.missingPermissions.some((p) => p.name === "BanMembers"));
+  assert.equal(voiceSnapshot.missingPermissions.some((p) => p.name === "BanMembers"), false, "BanMembers ne fait pas partie du minimum vocal");
+  const overprivilegedVoice = collectHealthSnapshot(client, fakeGuild((name) => name === "BanMembers"), "fdpdlavoc");
+  assert.ok(overprivilegedVoice.excessPermissions.some((p) => p.name === "BanMembers"));
+  assert.equal(evaluateHealth(overprivilegedVoice, 1_030_000).status, "critical");
   assert.equal(voiceSnapshot.logsHubPresent, null);
   assert.equal(voiceSnapshot.antiMoveEnabled, false);
 

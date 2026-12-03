@@ -35,7 +35,7 @@ test("every interaction and prefix reply goes through the central reply layer", 
   assert.match(index, /installReplyLayer\(interaction,/, "interactions wrapped");
   assert.match(index, /installMessageReplyLayer\(msg,/, "prefix replies wrapped");
   assert.match(index, /slashifyInteractionReplies\(interaction\);\s*\n\s*runAsActor/, "installed before any handler runs");
-  assert.match(index, /prefixifyMessageReplies\(msg, OWN_PREFIX\);/, "installed for every own prefix command");
+  assert.match(index, /prefixifyMessageReplies\(msg, (OWN_PREFIX|MONOBOT \? \(BOT_PREFIXES\[prefixed\.owner\] \?\? OWN_PREFIX\) : OWN_PREFIX)\);/, "installed for every own prefix command");
 });
 
 test("no sensitive command shows its details in public and no reply stays plain text", async () => {

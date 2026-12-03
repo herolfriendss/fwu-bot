@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { authoritySnapshotSchema, authoritySyncSchema, type AuthorityDecisionInput, type PendingDecision } from "./authority-console";
+import { authoritySnapshotSchema, authoritySyncSchema, isAuthorityResultInSyncScope, type AuthorityDecisionInput, type PendingDecision } from "./authority-console";
 
 const MISSING = "Vérifie que la migration bot_authority_console est appliquée.";
 
@@ -13,12 +13,15 @@ export async function syncAuthority(input: unknown): Promise<PendingDecision[]> 
     const { error } = await supabaseAdmin.from("bot_authority_snapshots").upsert(rows, { onConflict: "guild_id" });
     if (error) throw new Error(`Instantané AUTHORITY non enregistré. ${MISSING}`);
   }
+  const guilds = report.snapshots.map((s) => s.guildId);
   for (const r of report.results) {
+    // Legacy results without guildId are accepted during rollout but never applied.
+    // A result must belong to a guild in this sync round and match that guild in SQL.
+    if (!isAuthorityResultInSyncScope(r, guilds)) continue;
     await supabaseAdmin.from("bot_authority_decisions")
       .update({ status: r.ok ? "applied" : "refused", result: r.result, applied_at: new Date().toISOString() })
-      .eq("id", r.id).eq("status", "pending");
+      .eq("id", r.id).eq("guild_id", r.guildId).eq("status", "pending");
   }
-  const guilds = report.snapshots.map((s) => s.guildId);
   if (!guilds.length) return [];
   const { data, error } = await supabaseAdmin.from("bot_authority_decisions")
     .select("id, guild_id, number, action, nonce, duration_ms").eq("status", "pending").in("guild_id", guilds).order("requested_at").limit(20);

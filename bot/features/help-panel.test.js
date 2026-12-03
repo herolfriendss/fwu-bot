@@ -1,33 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HELP_PAGE_SIZE, HELP_TUTORIALS, botPageEmbed, commandsByBot, handleHelpComponent, helpPayload, helpViewFromInteraction, overviewEmbed, permissionsEmbed, tutorialPayload } from "./help-panel.js";
+import { HELP_PAGE_SIZE, HELP_TUTORIALS, PUBLIC_HELP_PREFIX, botPageEmbed, commandsByBot, handleHelpComponent, helpPayload, helpViewFromInteraction, overviewEmbed, permissionsEmbed, publicHelpPayload, tutorialPayload } from "./help-panel.js";
 
 const profiles = {
-  fwu: { id: "fwu", label: "Bot principal", summary: "Modération" },
+  fwu: { id: "fwu", label: "FWU PRIME", summary: "Centre général" },
   guard: { id: "guard", label: "GUARD", summary: "Sécurité" },
 };
-const prefixes = { fwu: null, guard: "+" };
+const prefixes = { fwu: "p", guard: "g" };
 const catalog = [
   { name: "aide", description: "Aide" },
   { name: "tempmute", description: "Rend muet" },
   { name: "ban", description: "Bannit", defaultMemberPermissions: "4" },
+  { name: "profil", description: "Affiche ton profil" },
+  { name: "niveau", description: "Affiche ton niveau" },
   ...Array.from({ length: 25 }, (_, i) => ({ name: `g${String(i).padStart(2, "0")}`, description: "x".repeat(120) })),
 ];
-const owners = (name) => (name === "aide" ? null : name === "tempmute" ? "fwu" : "guard");
+const owners = (name) => (name === "aide" ? null : ["tempmute", "profil", "niveau"].includes(name) ? "fwu" : "guard");
 const commands = commandsByBot(catalog, owners);
 const ctx = { profiles, prefixes, commands };
 
 test("commandes rangées par bot, aide partagée exclue, quota et permission repérés", () => {
-  assert.deepEqual(commands.fwu.map((c) => c.name), ["tempmute"]);
-  assert.equal(commands.fwu[0].quota, true);
+  assert.deepEqual(commands.fwu.map((c) => c.name), ["niveau", "profil", "tempmute"]);
+  assert.equal(commands.fwu.find((command) => command.name === "tempmute")?.quota, true);
   assert.equal(commands.guard.find((c) => c.name === "ban").permission, "Bannir");
+  assert.equal(commands.guard.find((c) => c.name === "ban").requiresDiscordPermission, true);
   assert.equal(commands.guard.length, 26);
 });
 
 test("pages : préfixe du bot, 20 par page, descriptions coupées, sous les limites Discord", () => {
   const first = botPageEmbed({ ...ctx, botId: "guard", page: 0 });
   assert.equal(first.pages, 2);
-  assert.match(first.embed.description, /`\+ban` ⏳🔒 Bannit/);
+  assert.match(first.embed.description, /`gban` ⏳🔒 Bannit/);
   assert.equal(first.embed.description.split("\n").length, HELP_PAGE_SIZE);
   assert.ok(first.embed.description.length < 4096);
   assert.match(botPageEmbed({ ...ctx, botId: "fwu" }).embed.description, /`\/tempmute` ⏳ Rend muet/);
@@ -36,11 +39,11 @@ test("pages : préfixe du bot, 20 par page, descriptions coupées, sous les limi
 
 test("vue d'ensemble et permissions : préfixes, paliers, tempmute expliqué", () => {
   const overview = overviewEmbed(ctx);
-  assert.match(overview.fields[1].name, /GUARD · préfixe `\+`/);
-  const perms = permissionsEmbed({ prefixes: { suckme: "=" } });
+  assert.match(overview.fields[1].name, /GUARD · préfixe `g`/);
+  const perms = permissionsEmbed({ prefixes: { suckme: "s" } });
   assert.match(perms.description, /Modérateur test.*tempmute 2\/30 min/);
   assert.match(perms.description, /ban ⛔/);
-  assert.match(perms.description, /`=pourquoi commande`/);
+  assert.match(perms.description, /`spourquoi commande`/);
   assert.doesNotMatch(perms.description, /FWU/);
 });
 
@@ -51,6 +54,90 @@ test("menu et boutons : la vue suit le composant, boutons seulement s'il y a plu
   assert.equal(helpPayload({ section: "guard" }, ctx).components.length, 2);
   assert.equal(helpPayload({ section: "fwu" }, ctx).components.length, 1);
   assert.equal(helpPayload({ section: "accueil" }, ctx).embeds[0].title, "📖 Aide · toutes les commandes");
+});
+
+
+test("panneau public : ne montre que les commandes de découverte et utilise des composants isolés", () => {
+  const payload = publicHelpPayload(ctx);
+  assert.match(payload.embeds[0].title, /Aide/);
+  assert.equal(payload.components[0].components[0].data.custom_id, `${PUBLIC_HELP_PREFIX}menu`);
+  const publicOptions = payload.components[0].components[0].toJSON().options.map((option) => option.value);
+  assert.ok(publicOptions.includes("fwu"));
+  assert.ok(!publicOptions.includes("guard"), "un bot sans commande de découverte n'est pas exposé");
+  assert.ok(!publicOptions.includes("permissions"), "le panneau public ne liste pas les permissions du staff");
+  const publicTutorials = tutorialPayload({ tutorialId: null, page: -1, userId: "123456789012345678" }, { ...ctx, publicMode: true }, PUBLIC_HELP_PREFIX);
+  const tutorialOptions = publicTutorials.components[1].components[0].toJSON().options.map((option) => option.value);
+  assert.deepEqual(tutorialOptions.sort(), ["start", "support", "troubleshoot"]);
+  const parsed = helpViewFromInteraction({ customId: `${PUBLIC_HELP_PREFIX}menu`, values: ["guard"] });
+  assert.deepEqual(parsed, { section: "guard", page: 0, public: true });
+  assert.equal(helpViewFromInteraction({ customId: "aide:menu", values: ["guard"] }).public, undefined);
+});
+
+
+test("panneau public : masque les profils internes et les commandes soumises à une permission sensible, y compris après un clic", async () => {
+  const sensitiveCtx = {
+    ...ctx,
+    profiles: {
+      ...profiles,
+      fwu: { ...profiles.fwu, summary: "OWNER · SYS+ · permissions staff" },
+      guard: { ...profiles.guard, summary: "Outils internes du staff" },
+    },
+    commands: {
+      ...commands,
+      fwu: [...commands.fwu, { name: "ui", description: "Outils internes", permission: null, requiresDiscordPermission: true, quota: false }],
+    },
+  };
+
+  const published = publicHelpPayload(sensitiveCtx);
+  const publishedText = JSON.stringify(published);
+  assert.doesNotMatch(publishedText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
+  const publishedOptions = published.components[0].components[0].toJSON().options.map((option) => option.value);
+  assert.deepEqual(publishedOptions, ["accueil", "fwu", "tutorials"]);
+
+  const calls = [];
+  const interaction = {
+    customId: `${PUBLIC_HELP_PREFIX}menu`,
+    values: ["accueil"],
+    user: { id: "123456789012345678" },
+    reply: async (payload) => calls.push(payload),
+    update: async () => assert.fail("le panneau public ne doit jamais être modifié par un membre"),
+  };
+  assert.equal(await handleHelpComponent(interaction, sensitiveCtx), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].ephemeral, true);
+  const followUpText = JSON.stringify(calls[0]);
+  assert.doesNotMatch(followUpText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
+  const followUpOptions = calls[0].components[0].components[0].toJSON().options.map((option) => option.value);
+  assert.deepEqual(followUpOptions, ["accueil", "fwu", "tutorials"]);
+
+  const pageCalls = [];
+  const pageInteraction = {
+    customId: `${PUBLIC_HELP_PREFIX}fwu:0`,
+    user: { id: "123456789012345678" },
+    reply: async (payload) => pageCalls.push(payload),
+    update: async () => assert.fail("une page ouverte depuis le panneau public doit rester privée"),
+  };
+  assert.equal(await handleHelpComponent(pageInteraction, sensitiveCtx), true);
+  assert.equal(pageCalls.length, 1);
+  assert.equal(pageCalls[0].ephemeral, true);
+  const pageText = JSON.stringify(pageCalls[0]);
+  assert.doesNotMatch(pageText, /OWNER|SYS\+|staff|Gérer le serveur|🔒/i);
+  assert.doesNotMatch(pageCalls[0].embeds[0].description, /Outils internes|ui/i);
+});
+
+test("un clic sur le panneau public ouvre une aide privée et ne modifie pas le message commun", async () => {
+  const calls = [];
+  const interaction = {
+    customId: `${PUBLIC_HELP_PREFIX}fwu:0`,
+    user: { id: "123456789012345678" },
+    reply: async (payload) => calls.push(payload),
+    update: async () => assert.fail("le panneau public ne doit pas être modifié par un membre"),
+  };
+  assert.equal(await handleHelpComponent(interaction, ctx), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].ephemeral, true);
+  assert.match(calls[0].embeds[0].description, /profil|niveau/);
+  assert.doesNotMatch(calls[0].embeds[0].description, /\`ban\`/);
 });
 
 test("tutoriels interactifs : choix, étapes, retour, recommencer et quitter", () => {

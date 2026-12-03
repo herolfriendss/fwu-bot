@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canConfigureGuildModuleSettings, isConfiguredPndOwner } from "../lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "../lib/bot-sync-authorization";
+import { BOT_PROFILE_IDS, BOT_PROFILES } from "../lib/bot-profiles";
 
 const GUILD = "100000000000000001";
 const OWNER = "200000000000000002";
@@ -7,6 +8,51 @@ const MANAGER = "300000000000000003";
 const MEMBER = "400000000000000004";
 
 describe("bot-sync actor authorization", () => {
+  it("uses a default-deny action matrix for every registered bot profile", () => {
+    for (const profile of BOT_PROFILE_IDS) {
+      const active = !BOT_PROFILES[profile].planned;
+      for (const action of OWNER_BOT_SYNC_ACTIONS) {
+        expect(canProfileInvokeBotSyncAction(profile, action)).toBe(profile === "fwu");
+      }
+      expect(canProfileInvokeBotSyncAction(profile, "module-settings")).toBe(profile === "fwu");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-rules")).toBe(profile === "fwu");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-memory-clear")).toBe(profile === "suckme");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-reply")).toBe(profile === "fwu");
+      expect(canProfileInvokeBotSyncAction(profile, "custom-command")).toBe(active);
+      expect(canProfileInvokeBotSyncAction(profile, "ai-translate")).toBe(profile === "suckme");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-summary")).toBe(profile === "fwu");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-help-answer")).toBe(profile === "suckme");
+      expect(canProfileInvokeBotSyncAction(profile, "ai-action-plan")).toBe(profile === "suckme");
+    }
+    expect(canProfileInvokeBotSyncAction("future-unknown-profile", "ai-summary")).toBe(false);
+    expect(canProfileInvokeBotSyncAction("fwu", "unregistered-action")).toBe(false);
+    expect(canProfileInvokeBotSyncAction("guard", null)).toBe(false);
+  });
+
+  it("reserves OWNER-only mutations to the central FWU profile", () => {
+    expect([...OWNER_BOT_SYNC_ACTIONS]).toEqual(["set-sysplus-role", "set-sysplus-intelligence", "set-whitelist-role"]);
+    for (const action of OWNER_BOT_SYNC_ACTIONS) {
+      expect(canProfilePerformOwnerBotSyncAction("fwu", action)).toBe(true);
+      for (const profile of ["guard", "fdpdlavoc", "suckme", "fisc", "investplus"]) {
+        expect(canProfilePerformOwnerBotSyncAction(profile, action)).toBe(false);
+      }
+    }
+    expect(canProfilePerformOwnerBotSyncAction("fwu", "module-settings")).toBe(false);
+    expect(canProfilePerformOwnerBotSyncAction("suckme", "set-sysplus-role")).toBe(false);
+  });
+  it("requires FWU PRIME and the configured human OWNER for every OWNER mutation", () => {
+    for (const action of OWNER_BOT_SYNC_ACTIONS) {
+      expect(canProfilePerformConfiguredOwnerAction("fwu", action, OWNER, OWNER)).toBe(true);
+      expect(canProfilePerformConfiguredOwnerAction("fwu", action, MANAGER, OWNER)).toBe(false);
+      expect(canProfilePerformConfiguredOwnerAction("fwu", action, OWNER, MANAGER)).toBe(false);
+      for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu")) {
+        expect(canProfilePerformConfiguredOwnerAction(profile, action, OWNER, OWNER)).toBe(false);
+      }
+    }
+    expect(canProfilePerformConfiguredOwnerAction("fwu", "module-settings", OWNER, OWNER)).toBe(false);
+    expect(canProfilePerformConfiguredOwnerAction("unknown-profile", "set-sysplus-role", OWNER, OWNER)).toBe(false);
+  });
+
   it("recognizes only the configured PND Owner for owner-only actions", () => {
     expect(isConfiguredPndOwner(OWNER, OWNER)).toBe(true);
     expect(isConfiguredPndOwner(MANAGER, OWNER)).toBe(false);
@@ -62,5 +108,15 @@ describe("bot-sync actor authorization", () => {
       memberRoleIds: ["manager-role"],
       roles: [{ id: "manager-role", permissions: String(1n << 5n) }],
     })).toBe(false);
+  });
+});
+
+describe("AI memory deletion authorization", () => {
+  it("allows a member to erase only their own memory", () => {
+    expect(canClearAiMemory(MEMBER, MEMBER)).toBe(true);
+    expect(canClearAiMemory(MEMBER, OWNER)).toBe(false);
+    expect(canClearAiMemory("invalid", "invalid")).toBe(false);
+    expect(canClearAiMemory(MEMBER, " ")).toBe(false);
+    expect(canClearAiMemory(OWNER, MEMBER)).toBe(false);
   });
 });

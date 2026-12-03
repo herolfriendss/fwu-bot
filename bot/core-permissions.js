@@ -34,6 +34,9 @@ export const ACTIONS = Object.freeze({
   "voice.room.extra": { level: "member", exception: true },
   "moderation.quota.extra": { level: "staff", exception: true },
   "module.beta.access": { level: "sysplus", exception: true },
+  // FWU CORE — agents (lecture seule) : missions et rapports réservés à SYS+ et à l'OWNER.
+  "agents.mission.create": { level: "sysplus" },
+  "agents.mission.view": { level: "sysplus" },
 });
 
 const rank = (level) => LEVELS.indexOf(level);

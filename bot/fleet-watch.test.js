@@ -50,8 +50,7 @@ test("the main bot watches every other bot and SUCK ME watches the main bot", ()
   assert.deepEqual(watchedProfiles("fwu", ALL), ["guard", "fdpdlavoc", "suckme", "fisc", "investplus"]);
   assert.deepEqual(watchedProfiles("suckme", ALL), ["fwu"]);
   assert.deepEqual(watchedProfiles("guard", ALL), []);
-  // Future profiles are covered automatically.
-  assert.ok(watchedProfiles("fwu", [...ALL, "authority"]).includes("authority"));
+  // Reserved profiles are not passed to the runtime watcher before activation.
 });
 
 test("alert texts: owner told only for a definitive stop, never the product name", () => {

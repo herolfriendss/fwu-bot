@@ -44,7 +44,7 @@ test("LIVE announcement embeds use the Her? animation by default and can be stat
   const animated = buildLiveAlertEmbed(creator, item);
   assert.equal(animated.title, "🔴 Créateur est en LIVE !");
   assert.equal(animated.url, item.link);
-  assert.equal(animated.image.url, "https://dashboard.example.test/media/her-v5-live-alert-main.gif");
+  assert.equal(animated.image.url, "https://dashboard.example.test/banners/monochrome/live-youtube.gif");
   const still = buildLiveAlertEmbed(creator, item, false);
   assert.equal("image" in still, false);
   if (previous === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = previous;

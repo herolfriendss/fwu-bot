@@ -1,328 +1,173 @@
 #!/usr/bin/env python3
-"""
-Generates the red-and-black category banners shown in the bots' embeds.
+"""Generate the Discord monochrome GIF pack from vector artwork.
 
-Run from the repository root:  python3 -I scripts/generate-banners.py
-Output: bot/assets/banners/<category>.gif (1024x192, looping)
-
-Everything is drawn with primitives at 3x and downsampled, so there is no font
-or asset dependency. The bots only ship the generated GIFs; Pillow is never
-needed on the VPS.
+Run from any directory with Python 3 and ffmpeg (built with librsvg). The
+original public/banners/*.gif files are preserved as the audit source; new
+artwork is written to public/banners/monochrome/*.gif.
 """
-import math
-import sys
+
+from math import cos, pi
 from pathlib import Path
-
-from PIL import Image, ImageDraw
-
-W, H = 1024, 192
-SS = 3                      # supersampling factor
-FRAMES = 16
-PERIOD = 132                # stripe repeat distance, in final pixels
-BG = (8, 8, 10)
-DOT = (36, 36, 44)
-RED = (226, 29, 47)
-RED_DIM = (168, 22, 40)
-BAR_H = 5
-ICON_CX, ICON_SIZE = 110, 94
-
-OUT = Path(__file__).resolve().parent.parent / "bot" / "assets" / "banners"
+import shutil
+import subprocess
+import sys
+import tempfile
 
 
-# ---------------------------------------------------------------- icons ----
-# Each icon draws inside a square of side `s` centred on (cx, cy), in outline
-# style with stroke width `w`. Coordinates are already supersampled.
+ROOT = Path(__file__).resolve().parent.parent
+OUTPUT = ROOT / "public" / "banners" / "monochrome"
+WIDTH, HEIGHT = 1024, 192
+FRAME_COUNT = 16
+FRAME_RATE = 12
+OUTPUT_WIDTH, OUTPUT_HEIGHT = 768, 144
 
-def _shield_path(cx, cy, s):
-    h = s / 2
-    return [(cx, cy - h), (cx + h * 0.82, cy - h * 0.62), (cx + h * 0.82, cy + h * 0.1),
-            (cx, cy + h), (cx - h * 0.82, cy + h * 0.1), (cx - h * 0.82, cy - h * 0.62)]
+CATEGORY_FAMILY = {
+    "fwu": "general",
+    "communaute": "social",
+    "social": "social",
+    "jeux": "games",
+    "casino": "games",
+    "cartes": "cards",
+    "tickets": "support",
+    "ia": "intelligence",
+    "evenements": "system",
+    "classement": "analytics",
+    "statistiques": "analytics",
+    "moderation": "moderation",
+    "securite": "guardian",
+    "verification": "guardian",
+    "verrou": "guardian",
+    "musique": "vocal",
+    "vocal": "vocal",
+    "systeme": "system",
+    "roles": "system",
+    "automatisation": "automation",
+    "economie": "economy",
+    "boutique": "economy",
+    "live-youtube": "live",
+    "live-tiktok": "live",
+}
 
-
-def icon_shield(d, cx, cy, s, c, w):
-    d.polygon(_shield_path(cx, cy, s), outline=c, width=w)
-
-
-def icon_shield_check(d, cx, cy, s, c, w):
-    d.polygon(_shield_path(cx, cy, s), outline=c, width=w)
-    d.line([(cx - s * 0.2, cy), (cx - s * 0.04, cy + s * 0.16), (cx + s * 0.23, cy - s * 0.17)],
-           fill=c, width=w, joint="curve")
-
-
-def icon_gavel(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h * 0.95, cy - h * 0.75, cx + h * 0.15, cy - h * 0.1],
-                        radius=s * 0.1, outline=c, width=w)
-    d.line([(cx - h * 0.4, cy - h * 0.1), (cx + h * 0.75, cy + h * 0.85)], fill=c, width=w)
-    d.line([(cx - h * 0.55, cy + h * 0.9), (cx + h * 0.9, cy + h * 0.9)], fill=c, width=w)
-
-
-def icon_star(d, cx, cy, s, c, w):
-    pts = []
-    for i in range(10):
-        r = s * 0.5 if i % 2 == 0 else s * 0.25
-        a = -math.pi / 2 + i * math.pi / 5
-        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    d.polygon(pts, outline=c, width=w)
-
-
-def icon_dice(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h, cy - h, cx + h, cy + h], radius=s * 0.18, outline=c, width=w)
-    r = s * 0.075
-    for px, py in ((-0.26, -0.26), (0, 0), (0.26, 0.26)):
-        d.ellipse([cx + px * s - r, cy + py * s - r, cx + px * s + r, cy + py * s + r], fill=c)
-
-
-def icon_cards(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h * 0.95, cy - h * 0.7, cx + h * 0.05, cy + h], radius=s * 0.1, outline=c, width=w)
-    d.rounded_rectangle([cx - h * 0.1, cy - h, cx + h * 0.9, cy + h * 0.7], radius=s * 0.1, outline=c, width=w)
-
-
-def icon_ticket(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h, cy - h * 0.62, cx + h, cy + h * 0.62], radius=s * 0.12, outline=c, width=w)
-    r = s * 0.13
-    d.ellipse([cx - r, cy - h * 0.62 - r, cx + r, cy - h * 0.62 + r], fill=BG, outline=c, width=w)
-    d.ellipse([cx - r, cy + h * 0.62 - r, cx + r, cy + h * 0.62 + r], fill=BG, outline=c, width=w)
-
-
-def icon_chip(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h * 0.62, cy - h * 0.62, cx + h * 0.62, cy + h * 0.62], radius=s * 0.1, outline=c, width=w)
-    d.rounded_rectangle([cx - h * 0.26, cy - h * 0.26, cx + h * 0.26, cy + h * 0.26], radius=s * 0.05, outline=c, width=w)
-    for t in (-0.34, 0, 0.34):
-        d.line([(cx + t * s, cy - h * 0.62), (cx + t * s, cy - h)], fill=c, width=w)
-        d.line([(cx + t * s, cy + h * 0.62), (cx + t * s, cy + h)], fill=c, width=w)
-        d.line([(cx - h * 0.62, cy + t * s), (cx - h, cy + t * s)], fill=c, width=w)
-        d.line([(cx + h * 0.62, cy + t * s), (cx + h, cy + t * s)], fill=c, width=w)
-
-
-def icon_calendar(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h, cy - h * 0.78, cx + h, cy + h], radius=s * 0.1, outline=c, width=w)
-    d.line([(cx - h, cy - h * 0.3), (cx + h, cy - h * 0.3)], fill=c, width=w)
-    d.line([(cx - h * 0.5, cy - h * 0.78), (cx - h * 0.5, cy - h * 1.08)], fill=c, width=w)
-    d.line([(cx + h * 0.5, cy - h * 0.78), (cx + h * 0.5, cy - h * 1.08)], fill=c, width=w)
-    r = s * 0.06
-    d.ellipse([cx - r, cy + h * 0.28 - r, cx + r, cy + h * 0.28 + r], fill=c)
-
-
-def icon_note(d, cx, cy, s, c, w):
-    h = s / 2
-    d.line([(cx - h * 0.3, cy + h * 0.6), (cx - h * 0.3, cy - h * 0.85)], fill=c, width=w)
-    d.line([(cx + h * 0.72, cy + h * 0.32), (cx + h * 0.72, cy - h)], fill=c, width=w)
-    d.line([(cx - h * 0.3, cy - h * 0.85), (cx + h * 0.72, cy - h)], fill=c, width=w)
-    d.ellipse([cx - h * 0.82, cy + h * 0.28, cx - h * 0.26, cy + h * 0.76], outline=c, width=w)
-    d.ellipse([cx + h * 0.2, cy, cx + h * 0.76, cy + h * 0.48], outline=c, width=w)
-
-
-def icon_mic(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - s * 0.17, cy - h, cx + s * 0.17, cy + h * 0.18], radius=s * 0.17, outline=c, width=w)
-    d.arc([cx - h * 0.62, cy - h * 0.3, cx + h * 0.62, cy + h * 0.62], 0, 180, fill=c, width=w)
-    d.line([(cx, cy + h * 0.62), (cx, cy + h)], fill=c, width=w)
-
-
-def icon_gear(d, cx, cy, s, c, w):
-    outer, inner = s * 0.5, s * 0.33
-    pts = []
-    for i in range(24):
-        a = i * math.pi / 12
-        r = outer if (i // 2) % 2 == 0 else inner
-        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    d.polygon(pts, outline=c, width=w)
-    r = s * 0.16
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=c, width=w)
-
-
-def icon_crown(d, cx, cy, s, c, w):
-    h = s / 2
-    d.polygon([(cx - h, cy + h * 0.45), (cx - h * 0.78, cy - h * 0.5), (cx - h * 0.34, cy + h * 0.02),
-               (cx, cy - h * 0.72), (cx + h * 0.34, cy + h * 0.02), (cx + h * 0.78, cy - h * 0.5),
-               (cx + h, cy + h * 0.45)], outline=c, width=w)
-    d.line([(cx - h * 0.92, cy + h * 0.8), (cx + h * 0.92, cy + h * 0.8)], fill=c, width=w)
-
-
-def icon_bolt(d, cx, cy, s, c, w):
-    h = s / 2
-    d.polygon([(cx + h * 0.28, cy - h), (cx - h * 0.62, cy + h * 0.12), (cx - h * 0.04, cy + h * 0.12),
-               (cx - h * 0.28, cy + h), (cx + h * 0.62, cy - h * 0.12), (cx + h * 0.04, cy - h * 0.12)],
-              outline=c, width=w)
-
-
-def icon_coin(d, cx, cy, s, c, w):
-    """Three stacked coins, read as money at a glance."""
-    h = s / 2
-    rx, ry = h * 0.92, h * 0.34
-    for i, dy in enumerate((h * 0.52, h * 0.04, -h * 0.44)):
-        d.ellipse([cx - rx, cy + dy - ry, cx + rx, cy + dy + ry], outline=c, width=w)
-        if i < 2:
-            d.line([(cx - rx, cy + dy), (cx - rx, cy + dy - h * 0.48)], fill=c, width=w)
-            d.line([(cx + rx, cy + dy), (cx + rx, cy + dy - h * 0.48)], fill=c, width=w)
-
-
-def icon_chips(d, cx, cy, s, c, w):
-    h = s / 2
-    d.ellipse([cx - h, cy - h, cx + h, cy + h], outline=c, width=w)
-    d.ellipse([cx - h * 0.42, cy - h * 0.42, cx + h * 0.42, cy + h * 0.42], outline=c, width=w)
-    for i in range(4):
-        a = i * math.pi / 4 + math.pi / 8
-        dx, dy = math.cos(a), math.sin(a)
-        d.line([(cx + dx * h * 0.46, cy + dy * h * 0.46), (cx + dx * h, cy + dy * h)], fill=c, width=w)
-        d.line([(cx - dx * h * 0.46, cy - dy * h * 0.46), (cx - dx * h, cy - dy * h)], fill=c, width=w)
-
-
-def icon_bag(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h * 0.84, cy - h * 0.34, cx + h * 0.84, cy + h], radius=s * 0.12, outline=c, width=w)
-    d.arc([cx - h * 0.46, cy - h * 0.92, cx + h * 0.46, cy + h * 0.04], 180, 360, fill=c, width=w)
-
-
-def icon_hex(d, cx, cy, s, c, w):
-    h = s / 2
-    pts = [(cx + h * math.cos(math.pi / 6 + i * math.pi / 3), cy + h * math.sin(math.pi / 6 + i * math.pi / 3))
-           for i in range(6)]
-    d.polygon(pts, outline=c, width=w)
-    d.line([(cx - h * 0.3, cy + h * 0.26), (cx - h * 0.3, cy - h * 0.26), (cx, cy + h * 0.1),
-            (cx + h * 0.3, cy - h * 0.26), (cx + h * 0.3, cy + h * 0.26)], fill=c, width=w, joint="curve")
-
-
-def icon_chat(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h, cy - h * 0.84, cx + h, cy + h * 0.34], radius=s * 0.16, outline=c, width=w)
-    d.line([(cx - h * 0.34, cy + h * 0.34), (cx - h * 0.44, cy + h * 0.9), (cx + h * 0.04, cy + h * 0.34)],
-           fill=c, width=w, joint="curve")
-
-
-def icon_chart(d, cx, cy, s, c, w):
-    h = s / 2
-    d.line([(cx - h, cy + h), (cx + h, cy + h)], fill=c, width=w)
-    for i, height in enumerate((0.42, 0.82, 0.6, 1.08)):
-        x = cx - h * 0.72 + i * h * 0.48
-        d.line([(x, cy + h * 0.88), (x, cy + h * 0.88 - h * height)], fill=c, width=int(w * 1.6))
-
-
-def icon_lock(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h * 0.78, cy - h * 0.12, cx + h * 0.78, cy + h * 0.9], radius=s * 0.12, outline=c, width=w)
-    d.arc([cx - h * 0.48, cy - h * 0.92, cx + h * 0.48, cy + h * 0.1], 180, 360, fill=c, width=w)
-    r = s * 0.07
-    d.ellipse([cx - r, cy + h * 0.32 - r, cx + r, cy + h * 0.32 + r], fill=c)
-
-
-def icon_trophy(d, cx, cy, s, c, w):
-    h = s / 2
-    d.rounded_rectangle([cx - h * 0.52, cy - h * 0.9, cx + h * 0.52, cy + h * 0.1], radius=s * 0.1, outline=c, width=w)
-    d.arc([cx - h * 0.96, cy - h * 0.82, cx - h * 0.36, cy - h * 0.22], 90, 270, fill=c, width=w)
-    d.arc([cx + h * 0.36, cy - h * 0.82, cx + h * 0.96, cy - h * 0.22], 270, 90, fill=c, width=w)
-    d.line([(cx, cy + h * 0.1), (cx, cy + h * 0.52)], fill=c, width=w)
-    d.line([(cx - h * 0.56, cy + h * 0.86), (cx + h * 0.56, cy + h * 0.86)], fill=c, width=int(w * 1.4))
-
-
-# Category -> icon. Keep the keys in sync with bot/assets/banners.js.
-CATEGORIES = {
-    "fwu": icon_hex,
-    "communaute": icon_star,
-    "social": icon_chat,
-    "jeux": icon_dice,
-    "cartes": icon_cards,
-    "tickets": icon_ticket,
-    "ia": icon_chip,
-    "evenements": icon_calendar,
-    "classement": icon_trophy,
-    "statistiques": icon_chart,
-    "moderation": icon_gavel,
-    "securite": icon_shield,
-    "verification": icon_shield_check,
-    "verrou": icon_lock,
-    "musique": icon_note,
-    "vocal": icon_mic,
-    "systeme": icon_gear,
-    "roles": icon_crown,
-    "automatisation": icon_bolt,
-    "economie": icon_coin,
-    "casino": icon_chips,
-    "boutique": icon_bag,
+FAMILY_LABELS = {
+    "general": "CENTRE DE COMMANDE",
+    "guardian": "PROTECTION",
+    "moderation": "MODERATION",
+    "vocal": "VOCAL",
+    "economy": "ECONOMIE",
+    "social": "COMMUNAUTE",
+    "support": "ASSISTANCE",
+    "games": "JEUX",
+    "cards": "CARTES",
+    "intelligence": "INTELLIGENCE",
+    "automation": "AUTOMATISATION",
+    "system": "SYSTEME",
+    "analytics": "ANALYTICS",
+    "live": "EN DIRECT",
 }
 
 
-# -------------------------------------------------------------- drawing ----
-
-def dotted_background():
-    """Black field with the faint dot grid, drawn once at final size."""
-    img = Image.new("RGB", (W, H), BG)
-    d = ImageDraw.Draw(img)
-    for y in range(8, H, 16):
-        for x in range(8, W, 16):
-            d.point((x, y), fill=DOT)
-    return img
-
-
-def stripe_strip():
-    """One tileable strip of diagonal stripes, (W + PERIOD) wide. Full opacity: the fade is applied after cropping."""
-    sw, sh = (W + PERIOD) * SS, H * SS
-    layer = Image.new("L", (sw, sh), 0)
-    d = ImageDraw.Draw(layer)
-    widths = (36, 14, 24, 10)
-    x = -sh
-    i = 0
-    while x < sw + sh:
-        d.line([(x, sh), (x + sh, 0)], fill=255, width=widths[i % len(widths)] * SS)
-        x += PERIOD * SS
-        i += 1
-    return layer.resize((W + PERIOD, H), Image.LANCZOS)
+def icon(family: str) -> str:
+    """Minimal vector marks, drawn with the same grayscale stroke system."""
+    marks = {
+        "general": '<circle cx="0" cy="0" r="35"/><circle cx="0" cy="0" r="18"/><path d="M-48 0h96M0-48v96"/><circle cx="0" cy="0" r="4" fill="#f2f2f4"/>',
+        "guardian": '<path d="M0-48 40-31v29c0 25-16 42-40 54C-24 40-40 23-40-2v-29z"/><path d="m-18 0 12 13 25-29"/>',
+        "moderation": '<path d="m-36-26 20-20 36 36-20 20zM-7 0 30 37M-42 45h78"/><path d="m-28-34 20-20M-21-19l20-20"/>',
+        "vocal": '<path d="M-50 0h10m8-16v32m12-42v52m12-62v72m16-52v32m12-42v52m12-32v12m12-22v32m12-16v0"/>',
+        "economy": '<ellipse cx="0" cy="-22" rx="34" ry="13"/><path d="M-34-22v42c0 8 15 15 34 15s34-7 34-15v-42M-34-1c0 8 15 15 34 15s34-7 34-15"/><path d="M0-35v66"/>',
+        "social": '<path d="M-42-34h84v55H8L-14 40V21h-28z"/><circle cx="-20" cy="-6" r="3" fill="#ededf0"/><circle cx="0" cy="-6" r="3" fill="#ededf0"/><circle cx="20" cy="-6" r="3" fill="#ededf0"/>',
+        "support": '<path d="M-42 8v-9a42 42 0 0 1 84 0v9M-42 8h15v28h-8a7 7 0 0 1-7-7zM42 8H27v28h8a7 7 0 0 0 7-7zM27 39c-7 12-17 16-32 16"/><circle cx="-5" cy="55" r="4" fill="#ededf0"/>',
+        "games": '<rect x="-38" y="-38" width="76" height="76" rx="14"/><circle cx="-19" cy="-19" r="5" fill="#ededf0"/><circle cx="19" cy="-19" r="5" fill="#ededf0"/><circle cx="0" cy="0" r="5" fill="#ededf0"/><circle cx="-19" cy="19" r="5" fill="#ededf0"/><circle cx="19" cy="19" r="5" fill="#ededf0"/>',
+        "cards": '<rect x="-36" y="-37" width="54" height="73" rx="7" transform="rotate(-12)"/><rect x="-12" y="-37" width="54" height="73" rx="7" transform="rotate(12)"/><path d="m0-16 5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z"/>',
+        "intelligence": '<rect x="-30" y="-30" width="60" height="60" rx="8"/><rect x="-12" y="-12" width="24" height="24" rx="4"/><path d="M-18-48v18m18-18v18m18-18v18M-48-18h18m-18 18h18m-18 18h18M18-48v18m18 12H18m30 18H18m-36 0v18m18-18v18m18-18v18"/>',
+        "automation": '<path d="M-33-24 0 0l33-24M-33-24v48l33 18 33-18v-48"/><circle cx="-33" cy="-24" r="9"/><circle cx="33" cy="-24" r="9"/><circle cx="-33" cy="24" r="9"/><circle cx="33" cy="24" r="9"/><circle cx="0" cy="0" r="11" fill="#17171b"/>',
+        "system": '<path d="M-8-47h16l4 14 12 5 12-7 11 11-7 12 5 12 14 4v16l-14 4-5 12 7 12-11 11-12-7-12 5-4 14H-8l-4-14-12-5-12 7-11-11 7-12-5-12-14-4v-16l14-4 5-12-7-12 11-11 12 7 12-5z"/><circle cx="0" cy="0" r="17"/>',
+        "analytics": '<path d="M-44 42V-42M-44 42h91M-28 25V5m22 20v-42m22 42V-4m22 29v-58"/><path d="m-30-9 24-19 22 10 24-27"/><circle cx="40" cy="-45" r="5" fill="#ededf0"/>',
+        "live": '<path d="M-48 0h17l9-21 16 43 14-48 18 52 11-26h19"/><circle cx="-48" cy="0" r="4" fill="#ededf0"/><circle cx="48" cy="0" r="4" fill="#ededf0"/>',
+    }
+    return marks[family]
 
 
-def fade_mask():
-    """Stays put while the stripes scroll: nothing on the left, strongest on the right."""
-    fade = Image.new("L", (W, H), 0)
-    d = ImageDraw.Draw(fade)
-    for x in range(W):
-        t = max(0.0, min(1.0, (x / W - 0.36) / 0.64))
-        d.line([(x, 0), (x, H)], fill=int(118 * (t ** 1.5)))
-    return fade
+def frame_svg(family: str, frame: int) -> str:
+    phase = frame / FRAME_COUNT
+    glow_x = WIDTH / 2 + cos(phase * 2 * pi) * 420
+    pulse = 0.55 + 0.25 * (1 + cos(phase * 2 * pi))
+    label = FAMILY_LABELS[family]
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#09090b"/><stop offset="1" stop-color="#17171b"/></linearGradient>
+  <linearGradient id="glow"><stop stop-color="#c6c6cc" stop-opacity="0"/><stop offset=".5" stop-color="#efeff2" stop-opacity=".62"/><stop offset="1" stop-color="#c6c6cc" stop-opacity="0"/></linearGradient>
+  <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#929299" opacity=".18"/></pattern>
+  <clipPath id="round"><rect x="1" y="1" width="1022" height="190" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#round)">
+  <rect width="1024" height="192" fill="url(#bg)"/><rect width="1024" height="192" fill="url(#dots)"/>
+  <path d="M0 164H1024" stroke="#77777e" stroke-opacity=".12"/>
+  <path d="M0 166H1024" stroke="#bfc0c6" stroke-opacity=".42" stroke-width="2"/>
+  <rect x="{glow_x - 76:.1f}" y="163" width="152" height="6" fill="url(#glow)"/>
+  <circle cx="110" cy="86" r="57" fill="none" stroke="#9a9aa1" stroke-opacity=".13"/>
+  <circle cx="110" cy="86" r="48" fill="none" stroke="#d5d5da" stroke-opacity="{pulse:.2f}" stroke-width="1.5"/>
+  <g transform="translate(110 86)" fill="none" stroke="#e1e1e5" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">{icon(family)}</g>
+  <text x="204" y="89" fill="#f0f0f2" font-family="DejaVu Sans,Arial,sans-serif" font-size="29" font-weight="600" letter-spacing="3">{label}</text>
+  <text x="206" y="119" fill="#a8a8af" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" letter-spacing="2">DISCORD · MODULES</text>
+  <path d="M204 139h112" stroke="#d3d3d8" stroke-opacity=".62"/>
+  <circle cx="978" cy="35" r="2" fill="#e2e2e5" opacity=".7"/>
+  <circle cx="997" cy="35" r="2" fill="#a4a4ab" opacity=".5"/>
+  <circle cx="1016" cy="35" r="2" fill="#66666d" opacity=".4"/>
+</g>
+<rect x="1" y="1" width="1022" height="190" rx="22" fill="none" stroke="#77777e" stroke-opacity=".4"/>
+</svg>'''
 
 
-def render(category, icon, out_path):
-    base = dotted_background()
-    strip = stripe_strip()
-    stripe_color = Image.new("RGB", (W, H), RED_DIM)
+def encode_family(ffmpeg: str, family: str, directory: Path) -> Path:
+    for frame in range(FRAME_COUNT):
+        (directory / f"frame-{frame:02d}.svg").write_text(frame_svg(family, frame), encoding="utf-8")
+    output = directory / f"{family}.gif"
+    subprocess.run(
+        [
+            ffmpeg,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-framerate",
+            str(FRAME_RATE),
+            "-i",
+            str(directory / "frame-%02d.svg"),
+            "-filter_complex",
+            f"[0:v]scale={OUTPUT_WIDTH}:{OUTPUT_HEIGHT}:flags=area,format=gray,split[a][b];"
+            "[a]palettegen=max_colors=16:stats_mode=diff[p];"
+            "[b][p]paletteuse=dither=none:diff_mode=rectangle",
+            "-gifflags",
+            "+transdiff",
+            "-loop",
+            "0",
+            "-y",
+            str(output),
+        ],
+        check=True,
+    )
+    return output
 
-    icon_layer = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
-    icon(ImageDraw.Draw(icon_layer), ICON_CX * SS, (H // 2) * SS, ICON_SIZE * SS, RED + (255,), 5 * SS)
-    icon_layer = icon_layer.resize((W, H), Image.LANCZOS)
 
-    fade = fade_mask()
-    frames = []
-    for n in range(FRAMES):
-        offset = round(n * PERIOD / FRAMES)
-        mask = Image.composite(fade, Image.new("L", (W, H), 0), strip.crop((offset, 0, offset + W, H)))
-        frame = Image.composite(stripe_color, base, mask)
-        frame.paste(icon_layer, (0, 0), icon_layer)
-        ImageDraw.Draw(frame).rectangle([0, H - BAR_H, W, H], fill=RED)
-        frames.append(frame)
-
-    palette = frames[0].quantize(colors=48, method=Image.MEDIANCUT)
-    frames = [f.quantize(palette=palette, dither=Image.NONE) for f in frames]
-    frames[0].save(out_path, save_all=True, append_images=frames[1:], duration=90,
-                   loop=0, optimize=True, disposal=2)
-    return out_path.stat().st_size
-
-
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    wanted = sys.argv[1:] or list(CATEGORIES)
-    total = 0
-    for name in wanted:
-        if name not in CATEGORIES:
-            raise SystemExit(f"Catégorie inconnue : {name}")
-        size = render(name, CATEGORIES[name], OUT / f"{name}.gif")
-        total += size
-        print(f"{name:16s} {size / 1024:7.1f} Ko")
-    print(f"{'total':16s} {total / 1024:7.1f} Ko  ({len(wanted)} bannières)")
+def main() -> int:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        print("ERREUR : ffmpeg avec prise en charge GIF est requis.", file=sys.stderr)
+        return 2
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="fwu-banners-") as temporary:
+        temp = Path(temporary)
+        families = sorted(set(CATEGORY_FAMILY.values()))
+        encoded = {}
+        for family in families:
+            directory = temp / family
+            directory.mkdir()
+            encoded[family] = encode_family(ffmpeg, family, directory)
+        for category, family in sorted(CATEGORY_FAMILY.items()):
+            destination = OUTPUT / f"{category}.gif"
+            shutil.copyfile(encoded[family], destination)
+            print(f"{destination.relative_to(ROOT)} ({destination.stat().st_size} octets)")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

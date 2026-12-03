@@ -30,7 +30,7 @@ export function ActivityPanel({ guildId }: { guildId: string }) {
 
   return (
     <div className="space-y-5">
-      <p className={`text-xs ${stale ? "text-amber-300" : "text-muted-foreground"}`} role="status">
+      <p className={`text-xs ${stale ? "text-foreground font-medium" : "text-muted-foreground"}`} role="status">
         {stale ? "Données anciennes : " : "Mis à jour le "}{captured.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
       </p>
       <div className="grid gap-3 sm:grid-cols-4">

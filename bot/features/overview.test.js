@@ -8,6 +8,7 @@ process.env.HER_DB_PATH = join(mkdtempSync(join(tmpdir(), "pnd-overview-")), "ec
 const { db } = await import("../database.js");
 await import("./community.js");
 await import("./confessions.js");
+const weekly = await import("../weekly-leaderboard.js");
 const { memberOverview, overviewEmbed, botPresence, panelView } = await import("./overview.js");
 
 const GUILD = "100000000000000001";
@@ -97,9 +98,12 @@ test("presence lists the six bots and marks a stale lease offline", () => {
 test("the panel names every bot and warns about the ones that are down", () => {
   const view = panelView();
   const json = JSON.stringify(view.embeds[0].toJSON());
-  for (const label of ["Bot principal", "GUARD", "FDPDLAVOC", "SUCK ME", "LE FISC"]) assert.ok(json.includes(label), label);
+  for (const label of ["FWU PRIME", "GUARD", "FDPDLAVOC", "SUCK ME", "LE FISC"]) assert.ok(json.includes(label), label);
   assert.match(json, /Hors ligne/);
-  assert.doesNotMatch(json, /FWU/);
+  for (const reserved of ["SOCIAL", "EVENT", "DISPATCH", "ARCADE", "AUTHORITY"]) {
+    assert.equal(json.includes(reserved), false, reserved + " est réservé et ne doit pas apparaître comme bot installé");
+  }
+  assert.match(json, /FWU PRIME/);
   assert.equal(view.components.length, 1);
 });
 
@@ -128,4 +132,38 @@ test("public profiles hide trust, financial and moderation details", () => {
   assert.match(privateJson, /Confiance|Détail du score/);
   assert.match(privateJson, /15 ?.?000 PND/);
   assert.match(privateJson, /Accès suspendus/);
+});
+
+
+test("les badges hebdomadaires sont visibles sur le profil public sans révéler les données privées", () => {
+  const weekStart = Date.parse("2026-11-23T00:00:00.000Z");
+  weekly.recordWeeklyMessageActivity({
+    guildId: GUILD,
+    userId: USER,
+    messageId: "400000000000000321",
+    content: "Une participation écrite utile pour la communauté.",
+    now: weekStart + 2 * 86_400_000,
+  });
+  weekly.recordWeeklyEventParticipation({
+    guildId: GUILD,
+    userId: USER,
+    eventId: "event-profile-badge",
+    confirmed: true,
+    now: weekStart + 2 * 86_400_000,
+  });
+
+  const overview = memberOverview(GUILD, USER, {
+    now: Date.parse("2026-12-01T00:00:00.000Z"),
+    includePrivate: false,
+  });
+  assert.equal(overview.weeklyBadges.length, 2);
+  assert.ok(overview.weeklyBadges.some((badge) => badge.category === "written"));
+  assert.ok(overview.weeklyBadges.some((badge) => badge.category === "events"));
+  const profile = overviewEmbed(overview, { username: "Ryan" }).toJSON();
+  const badgeField = profile.fields.find((field) => field.name === "🏆 Distinctions hebdomadaires");
+  assert.ok(badgeField?.value.includes("\n"), "les distinctions doivent être séparées sur plusieurs lignes");
+  const publicJson = JSON.stringify(profile);
+  assert.match(publicJson, /Distinctions hebdomadaires/);
+  assert.match(publicJson, /Plume de la semaine/);
+  assert.doesNotMatch(publicJson, /Confiance|Détail du score|Casier|Accès suspendus|Casino/);
 });

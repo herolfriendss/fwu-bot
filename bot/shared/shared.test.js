@@ -11,13 +11,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 
-import { closeSharedDb, initSharedDb, sharedDbAvailable, sharedQuery } from "./db.js";
+import { closeSharedDb, initSharedDb, resolveSharedDatabaseConfig, sharedDbAvailable, sharedDbErrorLabel, sharedDbStatus, sharedDbTlsConfig, sharedDbTlsMode, sharedQuery } from "./db.js";
 import { runSharedMigrations } from "./migrate.js";
 import { effectiveQuotaLimit, quotaStatusForUser, formatQuotaStatus, consumeQuota, formatDurationFr, formatQuotaRefusal, refundQuota, setQuota, resetQuota, addExemption, removeExemption, addWhitelistedBot, removeWhitelistedBot, listQuotas } from "./quotas.js";
 import { resolveTier, setRoleTier, loadRoleTiers, canUseModeration } from "./tiers.js";
 import { listSanctionTypes, addSanctionType, updateSanctionType, deleteSanctionType, listMemberSanctions, parseDurationToSeconds } from "./sanctions.js";
 import { flushOutbox, logCommandUsage, pendingOutboxEntries, recordSanction, setOutboxPathForTests } from "./audit.js";
-import { SHARED_DB_ALERTS, createSharedDbAlerter, formatSharedDbLine } from "./index.js";
+import { SHARED_DB_ALERTS, canRunSharedMigrations, createSharedDbAlerter, formatSharedDbLine } from "./index.js";
 
 const TEST_URL = process.env.SHARED_DATABASE_URL_TEST;
 const pgTest = TEST_URL ? test : test.skip;
@@ -26,6 +26,193 @@ const OWNER = "100000000000000001";
 const G = "200000000000000001";
 const outboxDir = mkdtempSync(join(tmpdir(), "fwu-outbox-"));
 
+test("la connexion PostgreSQL accepte le fallback historique uniquement pour FWU PRIME", () => {
+  const legacy = "postgres://legacy:secret@127.0.0.1:5432/fwu";
+  const guard = "postgres://guard:secret@127.0.0.1:5432/fwu";
+  const fisc = "postgres://fisc:secret@127.0.0.1:5432/fwu";
+
+  const primary = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "fwu" });
+  assert.equal(primary.connectionString, legacy);
+  assert.equal(primary.credentialScope, "legacy-primary");
+
+  const scoped = resolveSharedDatabaseConfig({
+    SHARED_DATABASE_URL: legacy,
+    SHARED_DATABASE_URL_GUARD: guard,
+    SHARED_DATABASE_URL_FISC: fisc,
+    PND_BOT_PROFILE: "guard",
+  });
+  assert.equal(scoped.connectionString, guard);
+  assert.equal(scoped.credentialScope, "profile");
+  assert.equal(scoped.envName, "SHARED_DATABASE_URL_GUARD");
+
+  const duplicateSpecialised = resolveSharedDatabaseConfig({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: guard,
+    SHARED_DATABASE_URL_FISC: guard,
+  });
+  assert.equal(duplicateSpecialised.connectionString, "");
+  assert.equal(duplicateSpecialised.credentialScope, "duplicate-profile");
+  assert.equal(duplicateSpecialised.conflictWith, "SHARED_DATABASE_URL_FISC");
+
+  const duplicateLegacy = resolveSharedDatabaseConfig({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: guard,
+    SHARED_DATABASE_URL: guard,
+  });
+  assert.equal(duplicateLegacy.connectionString, "");
+  assert.equal(duplicateLegacy.credentialScope, "duplicate-profile");
+  assert.equal(duplicateLegacy.conflictWith, "SHARED_DATABASE_URL");
+
+  const duplicatePrimary = resolveSharedDatabaseConfig({
+    PND_BOT_PROFILE: "fwu",
+    SHARED_DATABASE_URL: legacy,
+    SHARED_DATABASE_URL_GUARD: legacy,
+  });
+  assert.equal(duplicatePrimary.connectionString, "");
+  assert.equal(duplicatePrimary.credentialScope, "duplicate-profile");
+  assert.equal(duplicatePrimary.conflictWith, "SHARED_DATABASE_URL_GUARD");
+
+  for (const flag of [undefined, "0", "1"]) {
+    const legacyFallback = resolveSharedDatabaseConfig({
+      SHARED_DATABASE_URL: legacy,
+      PND_BOT_PROFILE: "guard",
+      ...(flag === undefined ? {} : { FWU_REQUIRE_PROFILE_DATABASE_URLS: flag }),
+    });
+    assert.equal(legacyFallback.connectionString, "");
+    assert.equal(legacyFallback.credentialScope, "missing-profile");
+    assert.equal(legacyFallback.envName, "SHARED_DATABASE_URL_GUARD");
+  }
+
+  const strictMissing = resolveSharedDatabaseConfig({
+    SHARED_DATABASE_URL: legacy,
+    PND_BOT_PROFILE: "guard",
+    FWU_REQUIRE_PROFILE_DATABASE_URLS: "1",
+  });
+  assert.equal(strictMissing.connectionString, "");
+  assert.equal(strictMissing.credentialScope, "missing-profile");
+  assert.equal(strictMissing.envName, "SHARED_DATABASE_URL_GUARD");
+
+  const strictConfigured = resolveSharedDatabaseConfig({
+    SHARED_DATABASE_URL: legacy,
+    SHARED_DATABASE_URL_GUARD: guard,
+    PND_BOT_PROFILE: "guard",
+    FWU_REQUIRE_PROFILE_DATABASE_URLS: "1",
+  });
+  assert.equal(strictConfigured.connectionString, guard);
+
+  const unknown = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "authority" });
+  assert.equal(unknown.connectionString, "");
+  assert.equal(unknown.credentialScope, "invalid-profile");
+});
+
+test("la configuration TLS refuse les valeurs invalides et exige une autorisation explicite pour no-verify", () => {
+  assert.deepEqual(sharedDbTlsConfig({ SHARED_DATABASE_SSL: "require" }), { rejectUnauthorized: true });
+  assert.equal(sharedDbTlsConfig({}), null);
+  assert.throws(
+    () => sharedDbTlsConfig({ SHARED_DATABASE_SSL: "no-verify" }),
+    /FWU_ALLOW_INSECURE_DATABASE_TLS=1/,
+  );
+  assert.deepEqual(
+    sharedDbTlsConfig({ SHARED_DATABASE_SSL: "no-verify", FWU_ALLOW_INSECURE_DATABASE_TLS: "1" }),
+    { rejectUnauthorized: false },
+  );
+  assert.throws(
+    () => sharedDbTlsConfig({ SHARED_DATABASE_SSL: "requrie" }),
+    /SHARED_DATABASE_SSL invalide/,
+  );
+});
+
+test("le diagnostic TLS distingue le certificat vérifié, le mode non vérifié et les valeurs invalides sans exposer l'URL", () => {
+  assert.equal(sharedDbTlsMode({ SHARED_DATABASE_SSL: "require" }), "verified");
+  assert.equal(sharedDbTlsMode({ SHARED_DATABASE_SSL: "no-verify" }), "verification-disabled");
+  assert.equal(sharedDbTlsMode({ SHARED_DATABASE_SSL: "requrie" }), "invalid");
+  assert.equal(sharedDbTlsMode({}), "connection-string-or-default");
+
+  const secretUrl = "postgres://tls_user:never-print-this-password@db.example/fwu";
+  const insecure = sharedDbStatus({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: secretUrl,
+    SHARED_DATABASE_SSL: "no-verify",
+  });
+  assert.equal(insecure.tlsMode, "verification-disabled");
+  const insecureLine = formatSharedDbLine({ ...insecure, available: true });
+  assert.match(insecureLine, /sans vérification du certificat/);
+  assert.doesNotMatch(insecureLine, /never-print-this-password|postgres:\/\//);
+
+  const invalid = sharedDbStatus({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: secretUrl,
+    SHARED_DATABASE_SSL: "requrie",
+  });
+  assert.equal(invalid.tlsMode, "invalid");
+  assert.match(formatSharedDbLine({ ...invalid, available: true }), /valeur non reconnue/);
+  assert.doesNotMatch(JSON.stringify(invalid), /never-print-this-password|postgres:\/\//);
+});
+
+test("les erreurs PostgreSQL ne conservent jamais les messages de connexion", () => {
+  assert.equal(sharedDbErrorLabel({ code: "ECONNRESET", message: "postgres://user:password@db.example/fwu" }), "ECONNRESET");
+  assert.equal(sharedDbErrorLabel({ message: "postgres://user:password@db.example/fwu" }), "SHARED_DB_ERROR");
+  assert.equal(sharedDbErrorLabel({ code: "password-in-error", message: "secret" }), "SHARED_DB_ERROR");
+  assert.equal(sharedDbErrorLabel(null), "inconnu");
+});
+
+test("le diagnostic PostgreSQL refuse le credential partagé pour les profils spécialisés sans exposer l'URL", () => {
+  const legacy = "postgres://guard:never-print-this-password@127.0.0.1:5432/fwu";
+  const dedicated = "postgres://guard_scoped:another-secret@127.0.0.1:5432/fwu";
+
+  const missing = sharedDbStatus({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL: legacy,
+    FWU_REQUIRE_PROFILE_DATABASE_URLS: "0",
+  });
+  assert.equal(missing.configured, false);
+  assert.equal(missing.profile, "guard");
+  assert.equal(missing.credentialScope, "missing-profile");
+  assert.equal(missing.recommendedEnv, "SHARED_DATABASE_URL_GUARD");
+  assert.equal(missing.strictProfileUrlsRequired, true);
+  assert.doesNotMatch(JSON.stringify(missing), /never-print-this-password|postgres:\/\//);
+  const warning = formatSharedDbLine(missing);
+  assert.match(warning, /SHARED_DATABASE_URL_GUARD/);
+  assert.match(warning, /aucun fallback/);
+  assert.doesNotMatch(warning, /never-print-this-password|postgres:\/\//);
+
+  const scoped = sharedDbStatus({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL: legacy,
+    SHARED_DATABASE_URL_GUARD: dedicated,
+    FWU_REQUIRE_PROFILE_DATABASE_URLS: "0",
+  });
+  assert.equal(scoped.credentialScope, "profile");
+  assert.equal(scoped.strictProfileUrlsRequired, true);
+  const healthy = formatSharedDbLine({ ...scoped, available: true });
+  assert.match(healthy, /🟢 Base centrale : joignable/);
+  assert.doesNotMatch(healthy, /credential partagé|another-secret|postgres:\/\//);
+
+  const duplicate = sharedDbStatus({
+    PND_BOT_PROFILE: "guard",
+    SHARED_DATABASE_URL_GUARD: dedicated,
+    SHARED_DATABASE_URL_FISC: dedicated,
+  });
+  assert.equal(duplicate.configured, false);
+  assert.equal(duplicate.credentialScope, "duplicate-profile");
+  assert.equal(duplicate.credentialConflictWith, "SHARED_DATABASE_URL_FISC");
+  assert.doesNotMatch(JSON.stringify(duplicate), /another-secret|postgres:\/\//);
+  const duplicateLine = formatSharedDbLine(duplicate);
+  assert.match(duplicateLine, /même credential que SHARED_DATABASE_URL_FISC/);
+  assert.doesNotMatch(duplicateLine, /another-secret|postgres:\/\//);
+
+  const primaryLegacy = sharedDbStatus({ PND_BOT_PROFILE: "fwu", SHARED_DATABASE_URL: legacy });
+  assert.equal(primaryLegacy.credentialScope, "legacy-primary");
+  assert.equal(primaryLegacy.strictProfileUrlsRequired, false);
+  assert.match(formatSharedDbLine({ ...primaryLegacy, available: true }), /fallback historique/);
+});
+test("seul le profil central FWU PRIME peut appliquer les migrations PostgreSQL partagées", () => {
+  assert.equal(canRunSharedMigrations("fwu"), true);
+  for (const profile of ["guard", "fdpdlavoc", "suckme", "fisc", "investplus", "social", "event", "dispatch", "arcade", "authority", "unknown", null, undefined]) {
+    assert.equal(canRunSharedMigrations(profile), false, `profil refusé : ${String(profile)}`);
+  }
+});
+
 before(async () => {
   setOutboxPathForTests(join(outboxDir, "outbox.jsonl"));
   if (!TEST_URL) return;
@@ -33,7 +220,7 @@ before(async () => {
   await admin.connect();
   await admin.query(`CREATE SCHEMA ${schema}`);
   await admin.end();
-  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "test" });
+  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "fwu" });
   await runSharedMigrations();
 });
 
@@ -233,7 +420,7 @@ pgTest("base injoignable : refus propre, owner toujours servi, logs mis en file 
   assert.equal((await consumeQuota({ guildId: G, userId: OWNER, command: "ban", tier: 0, bot: "guard" })).allowed, true);
   await logCommandUsage({ guildId: G, userId: "u", bot: "fwu", command: "tempmute", outcome: "unavailable" });
   assert.equal(pendingOutboxEntries(), 1);
-  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "test" });
+  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "fwu" });
   assert.equal(await flushOutbox(), 1);
   assert.equal(pendingOutboxEntries(), 0);
   const { rows } = await sharedQuery("SELECT count(*)::int AS n FROM command_usage WHERE outcome = 'unavailable'");
@@ -246,7 +433,7 @@ pgTest("connexion à une base éteinte : aucun crash, état indisponible", async
   assert.equal(sharedDbAvailable(), false);
   assert.equal((await consumeQuota({ guildId: G, userId: "u", command: "kick", tier: 1, bot: "guard" })).reason, "unavailable");
   await closeSharedDb();
-  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "test" });
+  await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "fwu" });
   assert.equal(sharedDbAvailable(), true);
   assert.ok(!existsSync(join(outboxDir, "outbox.jsonl")) || readFileSync(join(outboxDir, "outbox.jsonl"), "utf8").trim() === "");
 });

@@ -23,7 +23,7 @@ Si les exécutables ne sont pas dans le PATH du processus PM2, définir `PND_FFM
 
 ## Utilisation
 
-- `/play recherche: lien YouTube ou titre`
+- `/music player play recherche: lien YouTube ou titre`
 - `=play lien YouTube ou titre`
 
 Les liens YouTube et SoundCloud HTTPS sont pris en charge. Une recherche textuelle est effectuée sur YouTube. Les URL audio directes déjà autorisées restent disponibles pour les radios et les flux compatibles. Les liens Spotify ne donnent pas accès au flux audio Spotify : ils ne sont pas lus directement.
@@ -32,4 +32,4 @@ Les vidéos privées, géobloquées, soumises à restriction ou nécessitant une
 
 ## Sécurité
 
-Le résolveur n'accepte que des pages YouTube/SoundCloud HTTPS et vérifie que le média retourné est servi depuis les domaines CDN attendus. L'ouverture du flux repasse par la politique HTTPS, la résolution DNS IPv4 publique épinglée et le contrôle du type de contenu. Les URL signées conservent leurs paramètres de requête, nécessaires aux CDN, mais ne peuvent pas changer d'hôte autorisé.
+Le résolveur n'accepte que des pages YouTube/SoundCloud HTTPS et vérifie que le média retourné est servi depuis les domaines CDN attendus. L'ouverture du flux repasse par la politique HTTPS, la résolution DNS IPv4 publique épinglée et le contrôle du type de contenu. Les URL signées conservent leurs paramètres de requête, nécessaires aux CDN, mais ne peuvent pas changer d'hôte autorisé. Les processus yt-dlp et FFmpeg ne reçoivent qu'un environnement minimal (PATH, répertoires temporaires, locale et certificats) ; les fichiers de configuration et plugins yt-dlp locaux sont désactivés pour empêcher une configuration de l'hôte de modifier le comportement du résolveur.

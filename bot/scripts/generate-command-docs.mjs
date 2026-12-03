@@ -1,5 +1,5 @@
 // Centre d'aide 4.1 — documentation des commandes générée depuis leurs vraies définitions
-// (src/lib/slash-commands.ts + src/lib/bot-profiles.ts). Jamais écrite à la main : une commande
+// (src/lib/slash-commands.ts + src/lib/bot-profiles.ts). PR branch automation refreshes it after catalogue changes. Jamais écrite à la main : une commande
 // ajoutée, renommée ou retirée met la page à jour, et la CI vérifie qu'elle est à jour.
 //
 //   node --experimental-strip-types bot/scripts/generate-command-docs.mjs          → écrit docs/COMMANDES.md
@@ -41,20 +41,23 @@ export function renderCommandDocs() {
     "",
     "> Ne pas modifier à la main : `node --experimental-strip-types bot/scripts/generate-command-docs.mjs`.",
     "> Source : `src/lib/slash-commands.ts` (définitions) et `src/lib/bot-profiles.ts` (bot qui porte chaque commande).",
-    "> Les mêmes commandes existent avec le préfixe du bot (ex. `=staff centre`), sauf les fenêtres de saisie.",
+    "> Préfixes : `p` (PRIME), `g` (GUARD), `v` (FDPDLAVOC), `s` (SUCK ME), `f` (LE FISC), `i` (INVEST PLUS). Les commandes PRIME hors aide restent en slash.",
     "",
     `Commandes communes à tous les bots : ${SHARED_SLASH_COMMANDS.map((n) => `\`/${n}\``).join(", ")}.`,
     "",
   ];
   for (const id of BOT_PROFILE_IDS) {
     const profile = BOT_PROFILES[id];
+    // Reserved applications are documented in BOT_FLEET_PROFILES.md, not as installed bots.
+    if (profile.planned) continue;
     const prefix = DEFAULT_PREFIXES[id] ?? null;
     const names = slashCommandNamesForProfile(id).filter((n) => !SHARED_SLASH_COMMANDS.includes(n)).sort();
     lines.push(`## ${profile.label}${prefix ? ` (préfixe \`${prefix}\`)` : ""}`, "", clean(profile.summary ?? ""), "", `${names.length} commandes.`, "");
     for (const name of names) {
       const def = catalogue.get(name);
       if (!def) continue;
-      const subs = subcommandLines(def, prefix);
+      const commandPrefix = id === "fwu" && !SHARED_SLASH_COMMANDS.includes(name) ? null : prefix;
+      const subs = subcommandLines(def, def.prefixEnabled === false ? null : commandPrefix);
       const params = subs.length ? [] : (def.options ?? []).map(optionLine);
       lines.push(`### /${def.name}`, "", `${clean(def.description)}  `, `Catégorie : ${clean(def.category)} · Utilisation : \`${clean(def.usage)}\``, "");
       if (subs.length) lines.push(...subs, "");

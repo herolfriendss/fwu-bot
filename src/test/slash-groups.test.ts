@@ -8,6 +8,7 @@ import {
   toDiscordCommand,
   type SlashOption,
 } from "@/lib/slash-commands";
+import { BOT_PROFILE_IDS, slashCommandNamesForProfile } from "@/lib/bot-profiles";
 
 type Node = { type: number; name: string; options?: Node[] };
 const sub = (name: string): SlashOption => ({ type: 1, name, description: `Sous-commande ${name}` });
@@ -46,8 +47,11 @@ describe("subcommand groups preserve every existing /sysp command", () => {
   });
 
   it("keeps the most used commands at the top level", () => {
-    const top = (sysp().options as Node[]).filter((option) => option.type === 1).map((option) => option.name);
-    expect(top).toEqual(expect.arrayContaining(["panel", "audit", "add", "remove", "permissions", "permissions-edit", "incident"]));
+    const options = sysp().options as Node[];
+    expect(options.every((option) => option.type === 2)).toBe(true);
+    const groups = new Map(options.map((option) => [option.name, option.options?.map((leaf) => leaf.name) ?? []]));
+    expect(groups.get("staff")).toEqual(expect.arrayContaining(["panel", "audit", "add", "remove", "incident"]));
+    expect(groups.get("config")).toEqual(expect.arrayContaining(["permissions", "permissions-edit"]));
   });
 });
 
@@ -73,12 +77,18 @@ describe("Discord limits", () => {
       return max;
     }, level);
     for (const command of SLASH_COMMANDS) {
+      const kinds = new Set((command.options as Node[] | undefined)?.map((option) => option.type) ?? []);
+      expect(kinds.has(1) && kinds.has(2), `/${command.name} cannot mix groups and direct subcommands`).toBe(false);
       expect(depth(command.options as Node[] | undefined, 1)).toBeLessThanOrEqual(3);
     }
   });
 
-  it("keeps the number of top-level commands within Discord's global limit", () => {
-    expect(SLASH_COMMANDS.length).toBeLessThanOrEqual(DISCORD_MAX_ROOT_COMMANDS);
+  it("keeps each bot application within Discord's 100-root-command limit", () => {
+    for (const profile of BOT_PROFILE_IDS) {
+      const names = slashCommandNamesForProfile(profile);
+      expect(names.length).toBeLessThanOrEqual(DISCORD_MAX_ROOT_COMMANDS);
+      expect(new Set(names).size).toBe(names.length);
+    }
     expect(new Set(SLASH_COMMANDS.map((command) => command.name)).size).toBe(SLASH_COMMANDS.length);
   });
 
@@ -101,12 +111,12 @@ describe("registration payload", () => {
     expect(market?.options?.every((option) => option.type === 1)).toBe(true);
   });
 
-  it("keeps top-level leaves as type 1 and does not flatten groups", () => {
+  it("keeps /sysp as groups only and does not flatten them", () => {
     const payload = toDiscordCommand(sysp());
     const topLevel = payload.options as Array<{ type: number; name: string }>;
-    expect(topLevel.find((option) => option.name === "panel")?.type).toBe(1);
+    expect(topLevel.find((option) => option.name === "staff")?.type).toBe(2);
     expect(topLevel.find((option) => option.name === "config")?.type).toBe(2);
-    expect(topLevel.find((option) => option.name === "whitelist-add")).toBeUndefined();
+    expect(topLevel.find((option) => option.name === "panel")).toBeUndefined();
   });
 
   it("market install declares the consent flag as a boolean option", () => {

@@ -77,7 +77,12 @@ export function parseBridgedCommand(definition, argsText, { prefix = "=" } = {})
   const subs = options.filter((o) => o.type === OPTION.SUB);
   if (groups.length || subs.length) {
     const first = (tokens[0] ?? "").toLowerCase();
-    const g = groups.find((o) => o.name === first);
+    let g = groups.find((o) => o.name === first);
+    // Racine mixte normalisée : « =staff dispo » reste accepté sans le groupe synthétique « commandes ».
+    if (!g && !subs.some((o) => o.name === first)) {
+      const synthetic = groups.find((o) => o.name === "commandes" && (o.options ?? []).some((s) => s.name === first));
+      if (synthetic) { g = synthetic; tokens = ["commandes", ...tokens]; }
+    }
     if (g) {
       group = g.name; pathParts.push(g.name); tokens = tokens.slice(1);
       const second = (tokens[0] ?? "").toLowerCase();

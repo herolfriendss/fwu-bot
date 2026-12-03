@@ -29,6 +29,7 @@ test("console decisions go through the registry: nonce, server, owner", () => {
     { id: "44444444-4444-4444-8444-444444444444", guildId: G, number: r.number, action: "approve", nonce: r.nonce },
   ], { guildIds: [G], db, env });
   assert.equal(results.length, 3); // the other server's decision is not touched by this bot
+  assert.deepEqual(results.map((x) => x.guildId), [G, G, G], "chaque résultat est lié à son serveur");
   assert.deepEqual(results.map((x) => x.ok), [false, true, false]);
   assert.match(results[2].result, /déjà traitée/);
   assert.equal(getRequest(G, r.number, { db }).status, "active");

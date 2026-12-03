@@ -25,17 +25,17 @@ EXCLUDED_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".log", ".zip", ".tar", ".gz"
 ALWAYS_INCLUDE = {"image/atlas.bin.gz"}
 
 BOTS = {
-    "guard": ("GUARD", "PND_GUARD_TOKEN", "Administration lourde en préfixe + : +ban, +unban, +kick, +blacklist, +purge, +lock ; GuildGuard, vérification, anti-spam, Guardian. Quotas partagés."),
-    "fdpdlavoc": ("FDPDLAVOC", "PND_FDPDLAVOC_TOKEN", "Musique, radio, vocaux temporaires, ;pv, ;access, ;voc, ;mv, ;accessall (préfixe ;)."),
-    "suckme": ("SUCK ME", "PND_SUCKME_TOKEN", "SYS+, rôles, DOG, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, automatisations, tickets, social, giveaways, AFK, IA (préfixe =)."),
-    "fisc": ("LE FISC", "PND_FISC_TOKEN", "Économie, casino, jeux et cartes (préfixe -)."),
-    "investplus": ("Invest +", "PND_INVESTPLUS_TOKEN", "Abonnements des membres, espace privé par membre, administration des formules : /abonnement, /investadmin (préfixe $)."),
+    "guard": ("GUARD", "PND_GUARD_TOKEN", "Administration lourde en préfixe g : gban, gunban, gkick, blacklist, purge, lock ; GuildGuard, vérification, anti-spam, Guardian. Quotas partagés."),
+    "fdpdlavoc": ("FDPDLAVOC", "PND_FDPDLAVOC_TOKEN", "Musique, radio, vocaux temporaires, vpv, vaccess, vvoc, vmv, vaccessall (préfixe v)."),
+    "suckme": ("SUCK ME", "PND_SUCKME_TOKEN", "SYS+, rôles, DOG, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, automatisations, tickets, social, giveaways, AFK, IA (préfixe s)."),
+    "fisc": ("LE FISC", "PND_FISC_TOKEN", "Économie, casino, jeux et cartes (préfixe f)."),
+    "investplus": ("Invest +", "PND_INVESTPLUS_TOKEN", "Abonnements des membres, espace privé par membre, administration des formules : /abonnement, /investadmin (préfixe i)."),
 }
 
 ENV_TEMPLATE = """# FWU — {label} : fichier de configuration (secrets). Ne jamais le partager.
-# L'installateur recopie automatiquement les réglages communs depuis FWU
-# (site, secret de synchronisation, OWNER, serveurs, dossier partagé…).
-# Tu n'as qu'UNE ligne à remplir : le token de {label}.
+# L'installateur recopie les réglages communs explicitement autorisés et injecte
+# le secret bot-sync propre au profil. La clé webhook est réservée à SUCK ME.
+# Tu n'as qu'une ligne à remplir : le token de {label}.
 
 PND_BOT_PROFILE={profile}
 # Token de l'application Discord « {label} » (portail développeur → Bot → Reset Token).
@@ -78,6 +78,7 @@ set -Eeuo pipefail
 HERE="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
 FWU_ROOT="${{PND_EXPECTED_ROOT:-/home/opc/her-v5-production}}"
 FWU_ENV="$FWU_ROOT/bot/.env"
+FWU_WEB_ENV="$FWU_ROOT/.env"
 ENV_FILE="$HERE/.env"
 PROFILE="{profile}"
 TOKEN_ENV="{token_env}"
@@ -92,20 +93,52 @@ command -v pm2 >/dev/null 2>&1 || fail "PM2 est introuvable."
 SHARED="$(grep -E '^PND_DATA_DIR=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '"'"'"'[:space:]' || true)"
 [[ -n "$SHARED" ]] || fail "FWU n'utilise pas encore le dossier partagé. Lance d'abord : bash $FWU_ROOT/scripts/fwu-donnees-partagees.sh"
 
-# .env : ses propres lignes (profil + token) gardées, réglages communs recopiés depuis FWU
-# (tout sauf les tokens et les réglages propres à FWU). Aucune valeur n'est affichée.
+# .env: preserve the app token; inject only this profile credential and its guild scope.
 [[ -f "$ENV_FILE" ]] || cp "$HERE/.env.example" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
-own="$(grep -E "^(PND_BOT_PROFILE|${{TOKEN_ENV}})=" "$ENV_FILE" || true)"
-grep -qE '^PND_BOT_PROFILE=' <<<"$own" || own="PND_BOT_PROFILE=$PROFILE"$'\n'"$own"
-grep -qE "^${{TOKEN_ENV}}=" <<<"$own" || own="$own"$'\n'"${{TOKEN_ENV}}=COLLER_ICI_LE_TOKEN_DE_{token_name}"
+[[ -f "$FWU_WEB_ENV" ]] || fail "Configuration web FWU introuvable ($FWU_WEB_ENV)."
+SYNC_SECRET_ENV="BOT_SYNC_SECRET_${{PROFILE^^}}"
+GUILD_ENV="PND_${{PROFILE^^}}_GUILD_IDS"
+PROFILE_SYNC_SECRET="$(grep -E "^${{SYNC_SECRET_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+PROFILE_GUILDS="$(grep -E "^${{GUILD_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+[[ "$PROFILE_SYNC_SECRET" =~ ^[A-Za-z0-9_-]{{32,256}}$ ]] || fail "Secret central absent ou invalide : $SYNC_SECRET_ENV."
+[[ -n "$PROFILE_GUILDS" ]] || fail "Allowlist centrale absente : $GUILD_ENV."
+for guild_id in ${{PROFILE_GUILDS//[,;]/ }}; do [[ "$guild_id" =~ ^[0-9]{{5,25}}$ ]] || fail "Identifiant invalide dans $GUILD_ENV."; done
+TOKEN_VALUE_OWN="$(grep -E "^${{TOKEN_ENV}}=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- || true)"
+[[ -n "$TOKEN_VALUE_OWN" ]] || TOKEN_VALUE_OWN="COLLER_ICI_LE_TOKEN_DE_{token_name}"
+own="PND_BOT_PROFILE=$PROFILE"$'\n'"${{TOKEN_ENV}}=$TOKEN_VALUE_OWN"$'\n'"BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET"$'\n'"$GUILD_ENV=$PROFILE_GUILDS"
+# Every specialised process requires its own least-privilege PostgreSQL credential.
+PROFILE_DB_ENV="SHARED_DATABASE_URL_${{PROFILE^^}}"
+PROFILE_DB_URL="$(grep -E "^${{PROFILE_DB_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+[[ "$PROFILE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "Credential PostgreSQL dédié absent ou invalide : configure $PROFILE_DB_ENV dans $FWU_WEB_ENV avant d'installer $PROFILE. Aucun fallback partagé n'est autorisé."
+# Refuse exact URL reuse across PRIME and the other specialised profiles.
+for OTHER_DB_ENV in SHARED_DATABASE_URL SHARED_DATABASE_URL_FWU SHARED_DATABASE_URL_GUARD SHARED_DATABASE_URL_FDPDLAVOC SHARED_DATABASE_URL_SUCKME SHARED_DATABASE_URL_FISC SHARED_DATABASE_URL_INVESTPLUS; do
+  [[ "$OTHER_DB_ENV" == "$PROFILE_DB_ENV" ]] && continue
+  OTHER_DB_URL="$(grep -E "^$OTHER_DB_ENV=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+  if [[ -n "$OTHER_DB_URL" && "$OTHER_DB_URL" == "$PROFILE_DB_URL" ]]; then
+    fail "Credential PostgreSQL $PROFILE_DB_ENV est identique à $OTHER_DB_ENV. Chaque profil doit utiliser un rôle et une URL distincts."
+  fi
+done
+unset OTHER_DB_ENV OTHER_DB_URL
+own+=$'\n'"$PROFILE_DB_ENV=$PROFILE_DB_URL"
+unset PROFILE_DB_URL
+# Only SUCK ME owns /webhook. Keep the encryption key out of every other bot package.
+if [[ "$PROFILE" == "suckme" ]]; then
+  WEBHOOK_KEY="$(grep -E '^WEBHOOK_ENCRYPTION_KEY=' "$FWU_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+  [[ "$WEBHOOK_KEY" =~ ^[a-fA-F0-9]{{64}}$ ]] || fail "Clé webhook centrale absente ou invalide pour SUCK ME."
+  own+=$'\n'"WEBHOOK_ENCRYPTION_KEY=$WEBHOOK_KEY"
+  unset WEBHOOK_KEY
+fi
+unset TOKEN_VALUE_OWN PROFILE_SYNC_SECRET PROFILE_GUILDS
 umask 077
 {{
   printf '# FWU — {label} : configuration (secrets). Ne jamais partager ce fichier.\n'
-  printf '# Ne modifie que la ligne %s. Le reste est recopié depuis FWU à chaque installation.\n\n' "$TOKEN_ENV"
+  printf '# Le token est propre à ce bot ; secret et serveurs sont propres à ce profil.\n\n'
   printf '%s\n' "$own" | grep -vE '^$'
-  printf '\n# --- Réglages communs recopiés depuis FWU ---\n'
-  grep -vE '^(DISCORD_TOKEN|PND_[A-Z]+_TOKEN|PND_FWU_DELEGATED|PND_BOT_PROFILE|ANTHROPIC_API_KEY)=' "$FWU_ENV" | grep -E '^[A-Z0-9_]+=' || true
+  printf '\n# --- Réglages communs non secrets recopiés depuis FWU ---\n'
+  # Explicit allowlist only: never copy dashboard OAuth, Supabase service-role,
+  # session, bot-sync profile secrets, or AI-provider secrets into a specialised bot.
+  grep -E '^({common_env_regex})=' "$FWU_ENV" || true
 }} > "$ENV_FILE.new"
 mv "$ENV_FILE.new" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
@@ -193,7 +226,7 @@ README = """# FWU — {label}
 {summary}
 
 Ce dossier est un bot complet et indépendant : son code, son token, son fichier `.env` et son processus PM2 (`fwu-{profile}`).
-Il partage la base de données de FWU (dossier partagé sur le VPS), ce qui permet aux bots de s'échanger les informations : rôles SYS+, économie, logs centralisés par FWU…
+Il utilise le stockage partagé de FWU pour les données historiques. Avant l'installation, un rôle SQL dédié avec des grants minimaux doit être créé pour ce profil et son URL doit être définie dans le .env central sous SHARED_DATABASE_URL_<PROFILE>. L'installateur refuse toute valeur absente ou invalide ; il n'existe aucun fallback vers SHARED_DATABASE_URL. Ne jamais donner service_role, BYPASSRLS, CREATEROLE ou CREATEDB à un bot spécialisé.
 
 ## Installation sur le VPS Oracle (5 minutes)
 
@@ -222,6 +255,25 @@ Dézippe la nouvelle version au même endroit (`unzip -o`), puis relance `instal
 - Arrêt d'urgence : `pm2 stop fwu-{profile}`. FWU reprend son travail en moins d'une minute.
 """
 
+COMMON_ENV_KEYS = (
+    "SITE_URL", "PND_OWNER_DISCORD_ID",
+
+    "PND_TICKET_TRANSCRIPT_DAYS",
+    "PND_TRANSFER_MIN_ACCOUNT_DAYS", "PND_TRANSFER_MIN_MEMBER_DAYS", "PND_TRANSFER_DAILY_CAP",
+    "PND_TRANSFER_DAILY_COUNT", "PND_TRANSFER_FUNNEL_SENDERS", "PND_TRANSFER_YOUNG_MEMBER_DAYS",
+    "PND_REP_MIN_ACCOUNT_DAYS", "PND_REP_MIN_MEMBER_DAYS", "PND_REP_DAILY_LIMIT",
+    "PND_RANKALL_MAX_MEMBERS", "PND_RANKALL_STEP_DELAY_MS",
+    "PND_WAKEUP_STEP_DELAY_MS", "PND_WAKEUP_COOLDOWN_MS",
+    "MARKETPLACE_ENABLED", "PND_FFMPEG_PATH",
+    "PND_DMALL_MAX_MEMBERS", "PND_DMALL_STEP_DELAY_MS", "PND_DMALL_COOLDOWN_MS",
+    "PND_PREFIX_COMMANDS", "PND_DATA_DIR", "SHARED_DATABASE_SSL",
+    "SHARED_DATABASE_POOL_MAX",
+    "PND_FWU_COLOR", "PND_FWU_FOOTER", "PND_GUARD_COLOR", "PND_GUARD_FOOTER",
+    "PND_FDPDLAVOC_COLOR", "PND_FDPDLAVOC_FOOTER", "PND_SUCKME_COLOR", "PND_SUCKME_FOOTER",
+    "PND_FISC_COLOR", "PND_FISC_FOOTER", "PND_INVESTPLUS_COLOR", "PND_INVESTPLUS_FOOTER",
+)
+COMMON_ENV_REGEX = "|".join(re.escape(key) for key in COMMON_ENV_KEYS)
+
 MEMORY = {"fdpdlavoc": "600M"}
 
 
@@ -243,7 +295,7 @@ def bot_files():
         if name.endswith(".test.js") or rel.parts[0] == "scripts":
             continue
         files.append((path, rel.as_posix()))
-    for shared in ("slash-commands.ts", "bot-profiles.ts"):
+    for shared in ("slash-commands.ts", "bot-profiles.ts", "monobot-slash.ts"):
         files.append((ROOT / "src" / "lib" / shared, shared))
     return files
 
@@ -297,7 +349,7 @@ def main():
         token_name = "_".join(plain).upper()
         top = f"fwu-{profile}"
         target = OUT / f"FWU-{zipname}.zip"
-        values = dict(profile=profile, label=label, token_env=token_env, token_name=token_name, summary=summary, zipname=zipname, memory=MEMORY.get(profile, "600M"))
+        values = dict(profile=profile, label=label, token_env=token_env, token_name=token_name, summary=summary, zipname=zipname, memory=MEMORY.get(profile, "600M"), common_env_regex=COMMON_ENV_REGEX)
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
             for source, name in sources:
                 archive.write(source, f"{top}/{name}")

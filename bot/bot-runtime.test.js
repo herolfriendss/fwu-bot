@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   BOT_PROFILE_IDS,
   BOT_PROFILES,
+  RETIRED_MUSIC_SLASH_ROOTS,
+  RETIRED_SLASH_COMMANDS,
   SHARED_SLASH_COMMANDS,
   claimDomainLease,
   createDomainGate,
@@ -33,7 +35,7 @@ test("every catalogue command has exactly one owner (or is shared by all bots)",
     const owner = slashCommandOwner(command.name);
     assert.ok(owner || SHARED_SLASH_COMMANDS.includes(command.name), `/${command.name} sans propriétaire`);
   }
-  const others = BOT_PROFILE_IDS.filter((id) => id !== "fwu");
+  const others = BOT_PROFILE_IDS.filter((id) => id !== "fwu" && !BOT_PROFILES[id].planned);
   const perProfile = BOT_PROFILE_IDS.map((id) => slashCommandNamesForProfile(id, id === "fwu" ? others : []).filter((n) => !SHARED_SLASH_COMMANDS.includes(n)));
   const all = perProfile.flat();
   assert.equal(new Set(all).size, all.length, "commande attribuée à deux bots");
@@ -42,20 +44,35 @@ test("every catalogue command has exactly one owner (or is shared by all bots)",
 
 test("owner decisions of 2026-11-24 are encoded (FWU = staff + embeds, GUARD = ban/kick)", () => {
   for (const name of ["tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota", "embed", "reglement", "screening"]) assert.equal(slashCommandOwner(name), "fwu", name);
-  for (const name of ["ban", "kick", "blacklist", "guildguard", "purge", "nettoyer", "lock", "unlock", "verify"]) assert.equal(slashCommandOwner(name), "guard", name);
+  for (const name of ["ban", "kick", "blacklist", "wet", "unwet", "guildguard", "purge", "nettoyer", "lock", "unlock", "verify"]) assert.equal(slashCommandOwner(name), "guard", name);
   for (const name of ["afk", "ticket", "ia", "live", "giveaway", "profil", "sondage"]) assert.equal(slashCommandOwner(name), "suckme", name);
   for (const name of ["dice", "coinflip", "trivia", "cards", "pack", "trade"]) assert.equal(slashCommandOwner(name), "fisc", name);
   assert.equal(slashCommandOwner("music"), "fdpdlavoc");
-  assert.equal(slashCommandOwner("play"), null, "/play est regroupée sous /music player play");
-  assert.equal(slashCommandOwner("resume"), null, "/resume est regroupée sous /music player resume");
+  for (const name of ["play", "recherche", "pause", "resume", "skip", "stop", "queue", "nowplaying", "volume", "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel"]) {
+    assert.equal(slashCommandOwner(name), null, `${name} reste disponible sous /music player, mais n'est plus une racine`);
+    assert.ok(RETIRED_SLASH_COMMANDS.includes(name), `/${name} sera supprimée au prochain enregistrement`);
+  }
   assert.equal(slashCommandOwner("voice"), "fdpdlavoc");
   for (const retired of ["access", "unaccess"]) assert.equal(slashCommandOwner(retired), null, retired);
   for (const name of ["pv", "unpv"]) assert.equal(slashCommandOwner(name), "fdpdlavoc", `/${name} rétablie (27/11)`);
   assert.equal(slashCommandOwner("voc"), "fdpdlavoc");
-  for (const name of ["sysp", "dog", "menotte", "wakeup", "anti-moove", "rankall", "lockname"]) assert.equal(slashCommandOwner(name), "suckme", name);
+  assert.equal(slashCommandOwner("sysp"), "fwu", "SYS+ est centralisé sur FWU PRIME");
+  for (const name of ["dog", "menotte", "wakeup", "anti-moove", "rankall", "lockname"]) assert.equal(slashCommandOwner(name), "suckme", name);
   for (const name of ["balance", "pay", "shop", "casino", "invest", "business"]) assert.equal(slashCommandOwner(name), "fisc", name);
   assert.equal(slashCommandOwner("mute"), null, "/mute est remplacée par /tempmute");
   assert.equal(slashCommandOwner("aide"), null);
+});
+
+test("music actions have one canonical slash route and retired roots are removed", () => {
+  const music = SLASH_COMMANDS.find((command) => command.name === "music");
+  const player = music?.options?.find((option) => option.name === "player");
+  const playerActions = new Set(player?.options?.map((option) => option.name));
+  const roots = new Set([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((command) => command.name));
+  for (const root of RETIRED_MUSIC_SLASH_ROOTS) {
+    assert.ok(RETIRED_SLASH_COMMANDS.includes(root), `/${root} is scheduled for removal`);
+    assert.ok(!roots.has(root), `/${root} is not registered as a duplicate root`);
+    assert.ok(playerActions.has(root === "musicpanel" ? "panel" : root), `/${root} remains under /music player`);
+  }
 });
 
 test("every bot registers all its commands (no more skipped /afk) and retires the others' commands", () => {
@@ -71,10 +88,17 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   const suckme = slashRegistrationPlan({ profile: "suckme", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   assert.ok(suckme.register.some((c) => c.name === "afk"));
   const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  assert.deepEqual(fwu.register.map((c) => c.name).sort(), ["aide", "status", "tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota", "embed", "reglement", "screening", "snipe", "heure", "citation", "archive", "resume-salon", "salon-temp", "sante", "defi", "export-config", "ui"].sort());
+  assert.deepEqual(fwu.register.map((c) => c.name).sort(), ["aide", "aide-perm", "aide-publier", "status", "tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota", "embed", "reglement", "screening", "setup", "sysp", "snipe", "heure", "citation", "archive", "resume-salon", "salon-temp", "sante", "defi", "export-config", "ui", "agents"].sort());
   assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");
   const guard = slashRegistrationPlan({ profile: "guard", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "guildguard", "kick", "ban", "tempban", "blacklist", "purge", "nettoyer", "slowmode", "lock", "unlock", "verify", "antinuke", "automod", "casier", "quarantaine", "bouclier", "piege", "raid", "scan", "panic", "doublecompte", "medias", "nuit"].sort());
+  assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "guildguard", "kick", "ban", "tempban", "blacklist", "wet", "unwet", "purge", "nettoyer", "slowmode", "lock", "unlock", "verify", "antinuke", "automod", "casier", "quarantaine", "bouclier", "piege", "raid", "scan", "panic", "doublecompte", "medias", "nuit"].sort());
+});
+
+test("Discord root overflow is visible in the plan instead of appearing complete", () => {
+  const plan = slashRegistrationPlan({ profile: "fwu", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 1);
+  assert.equal(plan.register.length, 1);
+  assert.ok(plan.skipped.length > 0);
+  assert.ok(plan.skipped.every((name) => !plan.register.some((command) => command.name === name)));
 });
 
 test("prefix ownership follows the first word only (canonical = form)", () => {
@@ -104,7 +128,7 @@ test("prefix ownership matches the handler that really answers each command", as
     music: ["fdpdlavoc"], radio: ["fdpdlavoc"],
     social: ["suckme"], cards: ["fisc"], games: ["suckme", "fisc"], organization: ["suckme"], tickets: ["suckme"],
     dog: ["suckme"], lockname: ["suckme"], roles: ["suckme"], "staff-audit": ["suckme"], automation: ["suckme"],
-    autorules: ["suckme"], sysplus: ["suckme"],
+    autorules: ["suckme"], sysplus: ["fwu"],
   };
   const { readFileSync } = await import("node:fs");
   const snapshot = JSON.parse(readFileSync(new URL("./fixtures/prefix-handlers.json", import.meta.url), "utf8"));
@@ -125,7 +149,8 @@ test("prefix ownership matches the handler that really answers each command", as
   assert.match(source, /runCmd\("suckme", "fisc"\) && await handleGamesMessage/);
   assert.match(source, /runCmd\("guard"\) && await handleGuardPrefixCommand/);
   assert.match(source, /runCmd\("fdpdlavoc"\) && await handleVoiceMoveCommand/);
-  assert.doesNotMatch(source, /runCmd\("fwu"\)/, "FWU n'a plus aucune commande préfixe");
+  assert.match(source, /runCmd\("fwu"\) && await handleSysPlusMessage/, "SYS+ est traité par FWU PRIME");
+  assert.doesNotMatch(source, /runCmd\("suckme"\) && await handleSysPlusMessage/, "SUCK ME ne peut pas exécuter SYS+");
 });
 
 test("runtime resolution: FWU by default, dedicated bots need their own token", () => {
@@ -136,12 +161,23 @@ test("runtime resolution: FWU by default, dedicated bots need their own token", 
   assert.deepEqual(resolveBotRuntime({ DISCORD_TOKEN: "a", PND_FWU_DELEGATED: "guard, fisc" }).delegated, ["guard", "fisc"]);
   assert.throws(() => resolveBotRuntime({ PND_FWU_DELEGATED: "fwu" }));
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "core" }), /PND_BOT_PROFILE/);
+  for (const profile of BOT_PROFILE_IDS.filter((id) => BOT_PROFILES[id].planned)) {
+    assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: profile }), /profil réservé/);
+  }
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "guard", DISCORD_TOKEN: "a" }), /PND_GUARD_TOKEN/);
   assert.throws(() => resolveBotRuntime({ PND_BOT_PROFILE: "guard", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "a" }), /autre application/);
-  const guard = resolveBotRuntime({ PND_BOT_PROFILE: "GUARD", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "b", V4_ALLOWED_GUILD_IDS: "1" });
+  const guard = resolveBotRuntime({
+    PND_BOT_PROFILE: "GUARD", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "b",
+    V4_ALLOWED_GUILD_IDS: "100000000000000001", PND_GUARD_GUILD_IDS: "200000000000000002",
+  });
   assert.equal(guard.profile, "guard");
   assert.equal(guard.token, "b");
-  assert.equal(guard.guildAllowlist, "1");
+  assert.equal(guard.guildAllowlist, "200000000000000002");
+  const guardWithoutDedicatedAllowlist = resolveBotRuntime({
+    PND_BOT_PROFILE: "GUARD", DISCORD_TOKEN: "a", PND_GUARD_TOKEN: "b",
+    V4_ALLOWED_GUILD_IDS: "100000000000000001",
+  });
+  assert.equal(guardWithoutDedicatedAllowlist.guildAllowlist, "", "no global allowlist fallback for specialised bots");
   assert.deepEqual(parseDelegatedProfiles(""), []);
 });
 
@@ -270,6 +306,8 @@ test("bots diagnostic shows who handles each domain", () => {
   assert.match(text, /⚪ \*\*LE FISC\*\* — non démarré ou arrêté : \*\*le bot principal reprend les événements de ce domaine\*\*/);
   assert.doesNotMatch(text, /FWU/, "aucun nom de produit dans Discord");
   assert.match(text, /⚪ \*\*Invest \+\*\* \(facultatif\) — non démarré : aucun domaine Invest \+ actif/);
+  assert.match(text, /⚪ \*\*SOCIAL\*\* — profil réservé, application Discord non créée et commandes non activées/);
+  assert.match(text, /⚪ \*\*AUTHORITY\*\* — profil réservé, application Discord non créée et commandes non activées/);
   assert.match(text, /Logs relayés en attente : 0/);
   assert.match(formatBotsDiagnostic(2_000_000), /⚪ \*\*GUARD\*\*.*dernier signe/);
   db.exec("DELETE FROM bot_domain_leases");
@@ -293,7 +331,7 @@ test("every dedicated profile, including optional Invest+, can claim only its ow
   const fwu = createDomainGate({ profile: "fwu", holder: "fwu:matrix", now, cacheMs: 0 });
   fwu.tick();
 
-  for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu")) {
+  for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu" && !BOT_PROFILES[id].planned)) {
     const gate = createDomainGate({
       profile,
       holder: `${profile}:matrix`,
@@ -323,7 +361,7 @@ test("every dedicated profile, including optional Invest+, can claim only its ow
 
 test("every dedicated application resolves its own unique token, including optional Invest+", () => {
   const seenTokens = new Set(["main-token"]);
-  for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu")) {
+  for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu" && !BOT_PROFILES[id].planned)) {
     const token = `token-${profile}`;
     assert.equal(seenTokens.has(token), false);
     seenTokens.add(token);
@@ -342,17 +380,27 @@ test("every dedicated application resolves its own unique token, including optio
   }), /PND_INVESTPLUS_TOKEN/);
 });
 
+test("préfixes : une lettre minuscule unique pour chaque application", async () => {
+  const { DEFAULT_PREFIXES, validatePrefixes, BOT_PROFILE_IDS } = await import("./bot-runtime.js");
+  assert.deepEqual(DEFAULT_PREFIXES, { fwu: "p", guard: "g", fdpdlavoc: "v", suckme: "s", fisc: "f", investplus: "i", social: "c", event: "e", dispatch: "d", arcade: "a", authority: "h" });
+  assert.equal(new Set(Object.values(DEFAULT_PREFIXES)).size, BOT_PROFILE_IDS.length);
+  assert.deepEqual(validatePrefixes(DEFAULT_PREFIXES), DEFAULT_PREFIXES);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "+" }), /une seule lettre/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "vv" }), /une seule lettre/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "p" }), /Préfixes en conflit/);
+});
+
 test("mauvais préfixe : le bot propriétaire est trouvé, la commande n'est pas exécutée", async () => {
   const { misprefixedCommand, parsePrefixedMessage, DEFAULT_PREFIXES } = await import("./bot-runtime.js");
-  assert.deepEqual(misprefixedCommand("=pv", DEFAULT_PREFIXES), { owner: "fdpdlavoc", typedPrefix: "=", word: "pv", correct: ";pv" });
-  assert.equal(misprefixedCommand("+dog @x", DEFAULT_PREFIXES).correct, "=dog");
-  assert.equal(misprefixedCommand(";pv", DEFAULT_PREFIXES), null, "bonne forme : pas d'indication");
-  assert.equal(misprefixedCommand("=bonjour", DEFAULT_PREFIXES), null, "mot inconnu : silence");
-  assert.equal(misprefixedCommand("- liste de courses", DEFAULT_PREFIXES), null);
-  for (const [text, owner] of [["+aide", "guard"], [";help", "fdpdlavoc"], ["=commandes", "suckme"], ["-aide", "fisc"], ["$aide", "investplus"]]) {
+  assert.deepEqual(misprefixedCommand("spv", DEFAULT_PREFIXES), { owner: "fdpdlavoc", typedPrefix: "s", word: "pv", correct: "vpv" });
+  assert.equal(misprefixedCommand("gdog @x", DEFAULT_PREFIXES).correct, "sdog");
+  assert.equal(misprefixedCommand("vpv", DEFAULT_PREFIXES), null, "bonne forme : pas d'indication");
+  assert.equal(misprefixedCommand("sbonjour", DEFAULT_PREFIXES), null, "mot inconnu : silence");
+  assert.equal(misprefixedCommand("f liste de courses", DEFAULT_PREFIXES), null);
+  for (const [text, owner] of [["gaide", "guard"], ["vaide", "fdpdlavoc"], ["saide", "suckme"], ["faide", "fisc"], ["iaide", "investplus"], ["paide", "fwu"]]) {
     assert.equal(parsePrefixedMessage(text, DEFAULT_PREFIXES)?.owner, owner, text);
   }
-  assert.equal(parsePrefixedMessage(";moveall #a", DEFAULT_PREFIXES)?.owner, "fdpdlavoc");
+  assert.equal(parsePrefixedMessage("vmoveall #a", DEFAULT_PREFIXES)?.owner, "fdpdlavoc");
 });
 
 test("chain relay: SUCK ME covers GUARD only when GUARD and FWU are both gone, and the reverse", () => {

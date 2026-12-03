@@ -1,15 +1,39 @@
-// Panneau d'aide (/aide, +aide, ;aide, =aide, -aide, $aide) : un menu pour choisir un bot,
+// Panneau d'aide (/aide, p aide, g aide, v aide, s aide, f aide, i aide) : un menu pour choisir un bot,
 // la liste de ses commandes avec le bon préfixe (pages de 20), et une page « Permissions »
 // qui explique les paliers, les quotas (tempmute compris), SYS+ et où trouver le détail.
 // Le contenu est calculé depuis le catalogue et les profils : il suit les déplacements de commandes.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from "discord.js";
+import { db } from "../database.js";
 import { TIER_LABELS, MODERATION_TIERS } from "../shared/tiers.js";
 import { QUOTA_COMMANDS, formatDurationFr } from "../shared/quotas.js";
 
 export const HELP_PREFIX = "aide:";
+export const PUBLIC_HELP_PREFIX = "aidepub:";
 export const HELP_PAGE_SIZE = 20;
+
+db.exec(`CREATE TABLE IF NOT EXISTS help_panel_publications (
+  guild_id TEXT PRIMARY KEY,
+  channel_id TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+)`);
 const SHARED = new Set(["aide", "status"]);
+const PUBLIC_HELP_COMMANDS = new Set([
+  "aide", "status", "profil", "ui", "niveau", "stats", "suggestion", "anniversaire", "rappel",
+  "event", "pndevent", "jeu", "duel", "music", "play", "recherche", "pause", "resume", "skip",
+  "stop", "queue", "nowplaying", "radio", "balance", "daily", "work", "job", "bank", "history",
+  "inventory", "shop", "buy", "leaderboard", "clan", "saison", "quete", "giveaway", "wrapped",
+  "cards", "card", "pack", "trade", "blindtest", "voice", "voc", "pv", "unpv",
+]);
 const BOT_EMOJI = Object.freeze({ fwu: "🛡️", guard: "🚨", fdpdlavoc: "🎧", suckme: "✨", fisc: "💰", investplus: "📈" });
+const PUBLIC_PROFILE_SUMMARIES = Object.freeze({
+  fwu: "Centre d’aide et services du serveur",
+  guard: "Sécurité du serveur",
+  fdpdlavoc: "Musique et espaces vocaux",
+  suckme: "Services membres et communauté",
+  fisc: "Économie et jeux",
+  investplus: "Services d’abonnement",
+});
 
 /** Quotas par défaut (migration 001), affichés si la base partagée n'en donne pas d'autres. */
 export const DEFAULT_QUOTAS = Object.freeze({
@@ -26,7 +50,7 @@ export const DEFAULT_QUOTAS = Object.freeze({
 const PERMISSION_LABELS = Object.freeze({ 32: "Gérer le serveur", 8192: "Gérer les messages", 16: "Gérer les salons", 2: "Expulser", 4: "Bannir", 1099511627776: "Modérer les membres" });
 
 /** Commandes de chaque bot, triées : [{ name, description, permission, quota }]. */
-export function commandsByBot(catalog, ownerOf) {
+export function commandsByBot(catalog, ownerOf, { slashPathOf = null } = {}) {
   const out = {};
   for (const command of catalog) {
     if (SHARED.has(command.name)) continue;
@@ -36,37 +60,57 @@ export function commandsByBot(catalog, ownerOf) {
       name: command.name,
       description: String(command.description ?? ""),
       permission: PERMISSION_LABELS[command.defaultMemberPermissions] ?? null,
+      requiresDiscordPermission: command.defaultMemberPermissions !== null && command.defaultMemberPermissions !== undefined,
       quota: QUOTA_COMMANDS.includes(command.name),
+      // Monobot : chemin réellement enregistré (ex. /moderation ban run).
+      ...(slashPathOf?.(command.name) ? { slashPath: slashPathOf(command.name) } : {}),
     });
   }
   for (const list of Object.values(out)) list.sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return out;
 }
 
-const invocation = (name, botId, prefixes) => (botId === "fwu" || !prefixes[botId] ? `/${name}` : `${prefixes[botId]}${name}`);
+/** Build one safe public view for both the published panel and every follow-up interaction. */
+function publicHelpContext(ctx) {
+  const commands = Object.fromEntries(Object.entries(ctx.commands).map(([botId, list]) => [
+    botId,
+    list.filter((command) => PUBLIC_HELP_COMMANDS.has(command.name) && !command.permission && !command.requiresDiscordPermission),
+  ]));
+  const profiles = Object.fromEntries(Object.entries(ctx.profiles)
+    .filter(([botId]) => (commands[botId] ?? []).length > 0)
+    .map(([botId, profile]) => [
+      botId,
+      { ...profile, summary: PUBLIC_PROFILE_SUMMARIES[botId] ?? "Services accessibles aux membres" },
+    ]));
+  return { ...ctx, profiles, commands, publicMode: true };
+}
+
+const invocation = (name, botId, prefixes) => (botId === "fwu" && !SHARED.has(name) || !prefixes[botId] ? `/${name}` : `${prefixes[botId]}${name}`);
 
 function line(command, botId, prefixes) {
   const tags = [command.quota ? "⏳" : "", command.permission ? "🔒" : ""].filter(Boolean).join("");
   const description = command.description.length > 80 ? `${command.description.slice(0, 79)}…` : command.description;
-  return `\`${invocation(command.name, botId, prefixes)}\`${tags ? ` ${tags}` : ""} ${description}`;
+  return `\`${command.slashPath ?? invocation(command.name, botId, prefixes)}\`${tags ? ` ${tags}` : ""} ${description}`;
 }
 
 /** Page d'accueil : un bloc par bot (préfixe, rôle, nombre de commandes). */
-export function overviewEmbed({ profiles, prefixes, commands }) {
+export function overviewEmbed({ profiles, prefixes, commands, publicMode = false }) {
   const fields = Object.values(profiles).map((profile) => ({
     name: `${BOT_EMOJI[profile.id] ?? "🤖"} ${profile.label} · ${prefixes[profile.id] ? `préfixe \`${prefixes[profile.id]}\` ou /` : "commandes /"}`,
-    value: `${profile.summary}\n${(commands[profile.id] ?? []).length} commande(s)`.slice(0, 1024),
+    value: `${publicMode ? (PUBLIC_PROFILE_SUMMARIES[profile.id] ?? "Services accessibles aux membres") : profile.summary}\n${(commands[profile.id] ?? []).length} commande(s)`.slice(0, 1024),
   }));
   return {
     title: "📖 Aide · toutes les commandes",
-    description: "Choisis un bot dans le menu pour voir ses commandes, ou **Permissions** pour savoir qui peut faire quoi.\nChaque commande existe sur **un seul** bot : avec son préfixe, ou en / partout.",
+    description: publicMode
+      ? "Choisis un service dans le menu pour découvrir les commandes accessibles aux membres. Tes accès et quotas personnels sont consultables avec **/aide-perm**."
+      : "Choisis un bot dans le menu pour voir ses commandes, ou **Permissions** pour savoir qui peut faire quoi.\nChaque commande existe sur **un seul** bot : avec son préfixe, ou en / partout.",
     fields: fields.slice(0, 25),
-    footer: { text: "⏳ commande à quota · 🔒 permission Discord requise" },
+    footer: { text: publicMode ? "Commandes accessibles aux membres · consulte /aide-perm pour tes accès" : "⏳ commande à quota · 🔒 permission Discord requise" },
   };
 }
 
 /** Page des commandes d'un bot. */
-export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands }) {
+export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands, publicMode = false }) {
   const list = commands[botId] ?? [];
   const pages = Math.max(1, Math.ceil(list.length / HELP_PAGE_SIZE));
   const current = Math.min(Math.max(0, page), pages - 1);
@@ -76,7 +120,7 @@ export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands }) 
     embed: {
       title: `${BOT_EMOJI[botId] ?? "🤖"} ${profile?.label ?? botId}${pages > 1 ? ` · page ${current + 1}/${pages}` : ""}`,
       description: (slice.length ? slice.map((c) => line(c, botId, prefixes)).join("\n") : "Aucune commande.").slice(0, 4096),
-      footer: { text: `${prefixes[botId] ? `Préfixe ${prefixes[botId]} ou /` : "Slash uniquement"} · ⏳ quota · 🔒 permission Discord` },
+      footer: { text: `${prefixes[botId] ? `Préfixe ${prefixes[botId]} ou /` : "Slash uniquement"} · ⏳ quota${publicMode ? "" : " · 🔒 permission Discord"}` },
     },
     page: current,
     pages,
@@ -84,7 +128,13 @@ export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands }) 
 }
 
 /** Page « Permissions » : paliers, quotas (tempmute en tête), SYS+, liens vers le guide. */
-export function permissionsEmbed({ prefixes, quotas = DEFAULT_QUOTAS }) {
+export function permissionsEmbed({ prefixes, quotas = DEFAULT_QUOTAS, publicMode = false }) {
+  if (publicMode) {
+    return {
+      title: "🔐 Tes permissions et tes quotas",
+      description: "Chaque membre peut consulter uniquement ses propres accès avec **/aide-perm**. Le résultat tient compte de ses rôles réels, des autorisations Discord et des quotas actifs. Les permissions du personnel et de l'OWNER ne sont pas détaillées dans ce panneau public.",
+    };
+  }
   const tiers = MODERATION_TIERS.map((tier) => {
     const parts = ["tempmute", "warn", "kick", "ban"].map((command) => {
       const [max, window] = quotas[command]?.[tier] ?? [0, 0];
@@ -102,7 +152,7 @@ export function permissionsEmbed({ prefixes, quotas = DEFAULT_QUOTAS }) {
       "",
       "**Tempmute** : `/tempmute membre sanction` applique une sanction prédéfinie (durées réglées par les admins avec `/sanctions`). Il faut le palier 50 % au moins, et chaque palier a son quota par 30 min, partagé entre tous les bots.",
       "**Quotas** : les commandes ⏳ (tempmute, warn, unmute, kick, ban, unban, blacklist, mv) sont comptées pour tous les bots ensemble. `/quota moi` montre ce qu'il te reste.",
-      "**SYS+** : gestion des rôles et du système, réservée aux membres SYS+ (`/sysp permissions` pour le détail). Le gel du staff par l'owner suspend toutes les commandes ⏳.",
+      "**SYS+** : gestion des rôles et du système, réservée aux membres SYS+ (`/sysp config permissions` pour le détail). Le gel du staff par l'owner suspend toutes les commandes ⏳.",
       "**🔒 Permission Discord** : certaines commandes demandent en plus Gérer le serveur, Gérer les salons ou Gérer les messages.",
       "",
       `Guide complet des droits : \`${suck}guide\` · pourquoi une commande t'est refusée : \`${suck}pourquoi commande\`.`,
@@ -153,18 +203,19 @@ export const HELP_TUTORIALS = Object.freeze({
   }),
 });
 
-function mainHelpMenu(view, profiles) {
-  const select = new StringSelectMenuBuilder().setCustomId(`${HELP_PREFIX}menu`).setPlaceholder("Choisis un bot ou une rubrique").addOptions(
+function mainHelpMenu(view, profiles, customPrefix = HELP_PREFIX, publicMode = false) {
+  const options = [
     { label: "Vue d'ensemble", value: "accueil", emoji: "📖", default: !profiles[view.section] && view.section !== "permissions" && view.section !== "tutorials" },
     ...Object.values(profiles).map((profile) => ({ label: profile.label.slice(0, 100), value: profile.id, emoji: BOT_EMOJI[profile.id] ?? "🤖", description: profile.summary.slice(0, 100), default: view.section === profile.id })),
-    { label: "Permissions et quotas", value: "permissions", emoji: "🔐", default: view.section === "permissions" },
-    { label: "Tutoriels interactifs", value: "tutorials", emoji: "🧭", default: view.section === "tutorials" },
-  );
+  ];
+  if (!publicMode) options.push({ label: "Permissions et quotas", value: "permissions", emoji: "🔐", default: view.section === "permissions" });
+  options.push({ label: "Tutoriels interactifs", value: "tutorials", emoji: "🧭", default: view.section === "tutorials" });
+  const select = new StringSelectMenuBuilder().setCustomId(`${customPrefix}menu`).setPlaceholder("Choisis un bot ou une rubrique").addOptions(...options);
   return new ActionRowBuilder().addComponents(select);
 }
 
-function tutorialControls(userId, tutorialId, page, count, intro = false) {
-  const id = (action, targetPage = page) => `${HELP_PREFIX}tutorial:${userId}:${tutorialId}:${action}:${targetPage}`;
+function tutorialControls(userId, tutorialId, page, count, intro = false, customPrefix = HELP_PREFIX) {
+  const id = (action, targetPage = page) => `${customPrefix}tutorial:${userId}:${tutorialId}:${action}:${targetPage}`;
   if (intro) return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(id("start", 0)).setLabel("Commencer").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(id("quit", 0)).setLabel("Quitter").setStyle(ButtonStyle.Secondary),
@@ -178,11 +229,14 @@ function tutorialControls(userId, tutorialId, page, count, intro = false) {
 }
 
 /** Page de tutoriel interactive : les boutons restent liés à l'utilisateur qui a ouvert le panneau. */
-export function tutorialPayload({ tutorialId = null, page = -1, userId }, ctx) {
-  const tutorial = HELP_TUTORIALS[tutorialId] ?? null;
-  const components = [mainHelpMenu({ section: "tutorials" }, ctx.profiles)];
-  const chooser = new StringSelectMenuBuilder().setCustomId(`${HELP_PREFIX}tutorial-menu`).setPlaceholder("Choisis un tutoriel").addOptions(
-    ...Object.entries(HELP_TUTORIALS).map(([value, item]) => ({ label: item.title, value, description: item.description.slice(0, 100), emoji: "🧭", default: value === tutorialId })),
+export function tutorialPayload({ tutorialId = null, page = -1, userId }, ctx, customPrefix = HELP_PREFIX) {
+  const tutorialIds = ctx.publicMode ? ["start", "troubleshoot", "support"] : Object.keys(HELP_TUTORIALS);
+  const tutorials = Object.fromEntries(tutorialIds.map((id) => [id, HELP_TUTORIALS[id]]));
+  const safeTutorialId = tutorialIds.includes(tutorialId) ? tutorialId : null;
+  const tutorial = tutorials[safeTutorialId] ?? null;
+  const components = [mainHelpMenu({ section: "tutorials" }, ctx.profiles, customPrefix, Boolean(ctx.publicMode))];
+  const chooser = new StringSelectMenuBuilder().setCustomId(`${customPrefix}tutorial-menu`).setPlaceholder("Choisis un tutoriel").addOptions(
+    ...Object.entries(tutorials).map(([value, item]) => ({ label: item.title, value, description: item.description.slice(0, 100), emoji: "🧭", default: value === safeTutorialId })),
   );
   components.push(new ActionRowBuilder().addComponents(chooser));
   if (!tutorial) {
@@ -193,7 +247,7 @@ export function tutorialPayload({ tutorialId = null, page = -1, userId }, ctx) {
     };
   }
   if (page < 0) {
-    components.push(tutorialControls(userId, tutorialId, -1, tutorial.steps.length, true));
+    components.push(tutorialControls(userId, tutorialId, -1, tutorial.steps.length, true, customPrefix));
     return {
       embeds: [{ title: `🧭 ${tutorial.title}`, description: `${tutorial.description}\n\n**${tutorial.steps.length} étapes** · Commence quand tu es prêt.` }],
       components,
@@ -202,7 +256,7 @@ export function tutorialPayload({ tutorialId = null, page = -1, userId }, ctx) {
   }
   const current = Math.max(0, Math.min(tutorial.steps.length - 1, Number(page) || 0));
   const step = tutorial.steps[current];
-  components.push(tutorialControls(userId, tutorialId, current, tutorial.steps.length));
+  components.push(tutorialControls(userId, tutorialId, current, tutorial.steps.length, false, customPrefix));
   return {
     embeds: [{
       title: `🧭 ${tutorial.title} · étape ${current + 1}/${tutorial.steps.length}`,
@@ -215,32 +269,35 @@ export function tutorialPayload({ tutorialId = null, page = -1, userId }, ctx) {
 }
 
 /** Message complet : embed + menu (+ boutons de page ou tutoriel). */
-export function helpPayload(view, ctx) {
+export function helpPayload(view, ctx, customPrefix = HELP_PREFIX) {
   const { profiles } = ctx;
-  if (view.section === "tutorials") return tutorialPayload(view, ctx);
+  if (view.section === "tutorials") return tutorialPayload(view, ctx, customPrefix);
   let embed;
   let nav = null;
-  if (view.section === "permissions") embed = permissionsEmbed(ctx);
+  if (view.section === "permissions") embed = permissionsEmbed({ ...ctx, publicMode: Boolean(ctx.publicMode) });
   else if (profiles[view.section]) {
     const result = botPageEmbed({ ...ctx, botId: view.section, page: view.page ?? 0 });
     embed = result.embed;
     if (result.pages > 1) {
       nav = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`${HELP_PREFIX}${view.section}:${result.page - 1}`).setLabel("◀").setStyle(ButtonStyle.Secondary).setDisabled(result.page === 0),
-        new ButtonBuilder().setCustomId(`${HELP_PREFIX}${view.section}:${result.page + 1}`).setLabel("▶").setStyle(ButtonStyle.Secondary).setDisabled(result.page >= result.pages - 1),
+        new ButtonBuilder().setCustomId(`${customPrefix}${view.section}:${result.page - 1}`).setLabel("◀").setStyle(ButtonStyle.Secondary).setDisabled(result.page === 0),
+        new ButtonBuilder().setCustomId(`${customPrefix}${view.section}:${result.page + 1}`).setLabel("▶").setStyle(ButtonStyle.Secondary).setDisabled(result.page >= result.pages - 1),
       );
     }
   } else embed = overviewEmbed(ctx);
-  return { embeds: [embed], components: [mainHelpMenu(view, profiles), ...(nav ? [nav] : [])], allowedMentions: { parse: [] } };
+  return { embeds: [embed], components: [mainHelpMenu(view, profiles, customPrefix, Boolean(ctx.publicMode)), ...(nav ? [nav] : [])], allowedMentions: { parse: [] } };
 }
 
 /** Lit la vue demandée par un composant du panneau ; null si ce n'est pas le nôtre. */
 export function helpViewFromInteraction(interaction) {
-  const id = String(interaction?.customId ?? "");
+  const rawId = String(interaction?.customId ?? "");
+  const isPublic = rawId.startsWith(PUBLIC_HELP_PREFIX);
+  const id = isPublic ? HELP_PREFIX + rawId.slice(PUBLIC_HELP_PREFIX.length) : rawId;
+  const decorate = (view) => view && isPublic ? { ...view, public: true } : view;
   if (!id.startsWith(HELP_PREFIX)) return null;
-  if (id === `${HELP_PREFIX}menu`) return { section: interaction.values?.[0] ?? "accueil", page: 0 };
-  if (id === `${HELP_PREFIX}tutorial-menu`) return { section: "tutorials", tutorialId: interaction.values?.[0] ?? null, page: -1 };
-  if (id.startsWith(`${HELP_PREFIX}tutorial:`)) {
+  if (id === HELP_PREFIX + "menu") return decorate({ section: interaction.values?.[0] ?? "accueil", page: 0 });
+  if (id === HELP_PREFIX + "tutorial-menu") return decorate({ section: "tutorials", tutorialId: interaction.values?.[0] ?? null, page: -1 });
+  if (id.startsWith(HELP_PREFIX + "tutorial:")) {
     const parts = id.split(":");
     const ownerId = parts[2];
     const fourth = parts[3];
@@ -251,13 +308,36 @@ export function helpViewFromInteraction(interaction) {
     const tutorialId = actionFirst ? fifth : fourth;
     const action = actionFirst ? fourth : fifth;
     if (!ownerId || !HELP_TUTORIALS[tutorialId] || !actions.has(action)) return null;
-    return { section: "tutorials", ownerId, tutorialId, action, page: Number(page) || 0 };
+    return decorate({ section: "tutorials", ownerId, tutorialId, action, page: Number(page) || 0 });
   }
   const [, section, page] = id.split(":");
-  return { section, page: Number(page) || 0 };
+  return decorate({ section, page: Number(page) || 0 });
 }
 
-/** Composant du panneau (menu, page ou tutoriel) : met le message à jour sur place. */
+/** Génère une aide publique limitée aux commandes de découverte, sans catalogue staff. */
+export function publicHelpPayload(ctx) {
+  return helpPayload({ section: "accueil" }, publicHelpContext(ctx), PUBLIC_HELP_PREFIX);
+}
+
+/** Publie ou actualise un panneau public par serveur, sans dupliquer le message. */
+export async function publishHelpPanel(guild, channel, ctx) {
+  if (!guild?.id || !channel?.id || typeof channel.send !== "function") throw new Error("Choisis un salon textuel où le bot peut publier.");
+  const existing = db.prepare("SELECT channel_id, message_id FROM help_panel_publications WHERE guild_id=?").get(guild.id);
+  if (existing?.channel_id === channel.id) {
+    const message = await channel.messages?.fetch?.(existing.message_id).catch(() => null);
+    if (message) {
+      await message.edit(publicHelpPayload(ctx));
+      db.prepare("UPDATE help_panel_publications SET updated_at=? WHERE guild_id=?").run(Date.now(), guild.id);
+      return { messageId: message.id, updated: true };
+    }
+  }
+  const message = await channel.send(publicHelpPayload(ctx));
+  db.prepare("INSERT INTO help_panel_publications(guild_id,channel_id,message_id,updated_at) VALUES(?,?,?,?) ON CONFLICT(guild_id) DO UPDATE SET channel_id=excluded.channel_id,message_id=excluded.message_id,updated_at=excluded.updated_at")
+    .run(guild.id, channel.id, message.id, Date.now());
+  return { messageId: message.id, updated: false };
+}
+
+/** Les choix du panneau public ouvrent une réponse privée ; les panneaux perso restent édités sur place. */
 export async function handleHelpComponent(interaction, ctx) {
   const view = helpViewFromInteraction(interaction);
   if (!view) return false;
@@ -270,6 +350,9 @@ export async function handleHelpComponent(interaction, ctx) {
   else if (view.action === "start" || view.action === "restart") nextView = { section: "tutorials", tutorialId: view.tutorialId, page: 0, userId: view.ownerId };
   else if (view.action === "back" || view.action === "next") nextView = { section: "tutorials", tutorialId: view.tutorialId, page: view.page, userId: view.ownerId };
   else if (view.section === "tutorials") nextView = { ...view, userId: interaction.user?.id };
-  await interaction.update(helpPayload(nextView, ctx)).catch(() => {});
+  const publicCtx = view.public ? publicHelpContext(ctx) : ctx;
+  const payload = helpPayload(nextView, publicCtx, view.public ? PUBLIC_HELP_PREFIX : HELP_PREFIX);
+  if (view.public) await interaction.reply({ ...payload, ephemeral: true }).catch(() => {});
+  else await interaction.update(payload).catch(() => {});
   return true;
 }

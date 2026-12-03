@@ -1,0 +1,42 @@
+name: Check FWU command documentation (PR branch only)
+
+on:
+  push:
+    branches:
+      - work/fwu-ultimate-autonomous-2026-11-28
+    paths:
+      - bot/scripts/generate-command-docs.mjs
+      - src/lib/slash-commands.ts
+      - src/lib/bot-profiles.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fwu-command-docs-pr-branch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/work/fwu-ultimate-autonomous-2026-11-28'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the FWU work branch only
+        uses: actions/checkout@v7
+        with:
+          ref: work/fwu-ultimate-autonomous-2026-11-28
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Generate and verify the command catalogue
+        run: |
+          node --experimental-strip-types bot/scripts/generate-command-docs.mjs
+          git diff --exit-code -- docs/COMMANDES.md || {
+            echo "::error::docs/COMMANDES.md is stale. Regenerate it and commit the result with the FWU work changes."
+            exit 1
+          }

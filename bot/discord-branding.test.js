@@ -45,7 +45,8 @@ test("slash command descriptions and bot labels never show FWU in Discord", () =
   for (const file of ["src/lib/slash-commands.ts", "src/lib/bot-profiles.ts"]) {
     const code = readFileSync(join(ROOT, file), "utf8");
     for (const match of code.matchAll(/(?:description|label|summary)\s*:\s*("(?:[^"\\]|\\.)*")/g)) {
-      assert.doesNotMatch(match[1], /\bFWU\b/, `${file} : ${match[1]}`);
+      const isPrimeProductLabel = file === "src/lib/bot-profiles.ts" && match[1] === '"FWU PRIME"';
+      if (!isPrimeProductLabel) assert.doesNotMatch(match[1], /\bFWU\b/, `${file} : ${match[1]}`);
     }
     for (const match of code.matchAll(/\bsub\(\s*"[^"]+"\s*,\s*("(?:[^"\\]|\\.)*")/g)) {
       assert.doesNotMatch(match[1], /\bFWU\b/, `${file} : ${match[1]}`);

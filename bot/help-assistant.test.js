@@ -46,7 +46,7 @@ test("assistant sends only question, public catalogue and guild knowledge; no us
   assert.equal(request.body.prompt, "Comment utiliser le guide ?");
   assert.equal(request.body.guildId, current.guildId);
   assert.deepEqual(request.body.commands[0], { name: "guide", description: "Guide des permissions", usage: "/guide voir", bot: "suckme", prefix: "=" });
-  assert.equal("userId" in request.body, false);
+  assert.equal(request.body.userId, current.user.id, "the gateway needs the member ID for distributed per-member quotas");
   assert.equal("author" in request.body, false);
   assert.equal("history" in request.body, false);
   assert.equal(request.body.knowledge[0].content, "[contenu masqué : information sensible détectée]");

@@ -203,7 +203,7 @@ async function handleMenotteMessage(message, command, rawSettings) {
   const sysPlusRoleId = settings.sysPlus?.roleId ?? null;
   const adminPlusRoleId = configuredAdminPlusRoleId(message.guild.id, settings);
   if (!canUseAdminPlusScope(member, sysPlusRoleId, adminPlusRoleId, "voice", getAdminPlusScope(message.guild.id, "voice"))) {
-    throw new Error("⛔ MENOTTE est réservé à l’OWNER et aux membres ADMIN+ dont le scope vocal est activé (/sysp permissions-edit). Le rôle SYS+ seul ne suffit pas.");
+    throw new Error("⛔ MENOTTE est réservé à l’OWNER et aux membres ADMIN+ dont le scope vocal est activé (/sysp config permissions-edit). Le rôle SYS+ seul ne suffit pas.");
   }
 
   const parts = message.content.trim().split(/\s+/);
@@ -403,7 +403,7 @@ async function prepareWakeup(guild, actorId, targetId, announcement, rawSettings
   const sysPlusRoleId = settings?.sysPlus?.roleId ?? null;
   const adminPlusRoleId = configuredAdminPlusRoleId(guild.id, settings);
   if (!canUseAdminPlusScope(actor, sysPlusRoleId, adminPlusRoleId, "voice", getAdminPlusScope(guild.id, "voice"))) {
-    throw new Error("⛔ WAKEUP est réservé à l’OWNER et aux membres ADMIN+ dont le scope vocal est activé (/sysp permissions-edit). Le rôle SYS+ seul ne suffit pas.");
+    throw new Error("⛔ WAKEUP est réservé à l’OWNER et aux membres ADMIN+ dont le scope vocal est activé (/sysp config permissions-edit). Le rôle SYS+ seul ne suffit pas.");
   }
   if (!actor.permissions.has(PermissionFlagsBits.MoveMembers) && !actor.permissions.has(PermissionFlagsBits.Administrator) && guild.ownerId !== actorId) {
     throw new Error("La permission Discord « Déplacer des membres » est requise pour WAKEUP.");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildConsoleState, eventCategory, eventSeverity, type RuntimeRow } from "@/lib/console-state";
-import { BOT_PROFILE_IDS, SLASH_COMMAND_OWNERS } from "@/lib/bot-profiles";
+import { ACTIVE_BOT_PROFILE_IDS, SLASH_COMMAND_OWNERS } from "@/lib/bot-profiles";
 import { EVENT_LABELS, runtimeEventCodes } from "@/lib/bot-status";
 import type { BotCommand } from "@/lib/bot-control";
 
@@ -14,15 +14,15 @@ const row = (id: string, over: Partial<RuntimeRow> = {}): RuntimeRow => ({
 describe("état de la console", () => {
   it("montre les six bots même sans aucun rapport, sans inventer d'état", () => {
     const state = buildConsoleState({ rows: [], activity: [], commands: [], now });
-    expect(state.bots.map((b) => b.id)).toEqual([...BOT_PROFILE_IDS]);
+    expect(state.bots.map((b) => b.id)).toEqual([...ACTIVE_BOT_PROFILE_IDS]);
     expect(state.bots.every((b) => b.state === "unknown" && !b.reachable && b.uptimeSeconds === null)).toBe(true);
   });
 
   it("lit le bot principal dans la ligne « primary » et les autres dans leur propre ligne", () => {
     const state = buildConsoleState({ rows: [row("primary"), row("guard", { connected: false })], activity: [], commands: [], now });
-    expect(state.bots.find((b) => b.id === "fwu")).toMatchObject({ state: "online", uptimeSeconds: 3600, prefix: null });
+    expect(state.bots.find((b) => b.id === "fwu")).toMatchObject({ state: "online", uptimeSeconds: 3600, prefix: "p" });
     // Discord déconnecté mais le processus répond encore : hors ligne, et il peut lire un ordre.
-    expect(state.bots.find((b) => b.id === "guard")).toMatchObject({ state: "offline", reachable: true, prefix: "+" });
+    expect(state.bots.find((b) => b.id === "guard")).toMatchObject({ state: "offline", reachable: true, prefix: "g" });
   });
 
   it("passe un bot hors ligne et injoignable après 70 secondes sans signal", () => {
@@ -33,8 +33,8 @@ describe("état de la console", () => {
   it("expose les vraies commandes de chaque bot, tirées du fichier de profils", () => {
     const state = buildConsoleState({ rows: [], activity: [], commands: [], now });
     for (const bot of state.bots) expect(bot.commands.slash).toEqual([...SLASH_COMMAND_OWNERS[bot.id]]);
-    expect(state.bots.find((b) => b.id === "fwu")?.commands.prefix).toEqual([]);
-    expect(state.bots.find((b) => b.id === "investplus")?.prefix).toBe("$");
+    expect(state.bots.find((b) => b.id === "fwu")?.commands.prefix).toEqual(["sysp"]);
+    expect(state.bots.find((b) => b.id === "investplus")?.prefix).toBe("i");
     expect(state.bots.find((b) => b.id === "fdpdlavoc")?.commands.prefix).toEqual(expect.arrayContaining(["mv", "accessall", "mvall"]));
   });
 

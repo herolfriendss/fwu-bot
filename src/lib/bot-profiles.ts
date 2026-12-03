@@ -1,50 +1,53 @@
 // FWU multi-bot ownership map, shared by the dashboard and every bot process.
-// Five core applications plus optional Invest +. FWU keeps its existing
-// application and token; each specialised application owns one command domain.
+// FWU PRIME is the new central profile. The historical Discord application may be
+// quarantined/replaced; its new token is an OWNER setup requirement, not assumed here.
+// Six historical profiles are supported by the current packages; five future profiles stay dormant until OWNER setup.
 // Plain, erasable TypeScript only: the Oracle bot imports this file directly.
 
-export type BotProfileId = "fwu" | "guard" | "fdpdlavoc" | "suckme" | "fisc" | "investplus";
+export type BotProfileId = "fwu" | "guard" | "fdpdlavoc" | "suckme" | "fisc" | "investplus" | "social" | "event" | "dispatch" | "arcade" | "authority";
 
 export type BotProfile = {
   id: BotProfileId;
   label: string;
   /** Environment variable holding this application's token. */
   tokenEnv: string;
-  /** Optional per-bot guild allowlist (falls back to V4_ALLOWED_GUILD_IDS). */
+  /** Mandatory per-profile guild allowlist; specialised profiles never inherit the primary scope. */
   guildAllowlistEnv: string;
   summary: string;
   /** True when this application may be absent without degrading the five core FWU bots. */
   optional?: boolean;
+  /** Planned profile: recognised in catalogues but cannot start or authenticate yet. */
+  planned?: boolean;
 };
 
 export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
   fwu: {
     id: "fwu",
-    label: "Bot principal",
+    label: "FWU PRIME",
     tokenEnv: "DISCORD_TOKEN",
     guildAllowlistEnv: "V4_ALLOWED_GUILD_IDS",
-    summary: "Modération staff (tempmute, warn, sanctions, quotas) et embeds — slash uniquement",
+    summary: "Centre général, OWNER, SYS+, permissions, supervision et outils staff — slash en priorité",
   },
   guard: {
     id: "guard",
     label: "GUARD",
     tokenEnv: "PND_GUARD_TOKEN",
     guildAllowlistEnv: "PND_GUARD_GUILD_IDS",
-    summary: "Administration lourde (+ban, +kick, blacklist), GuildGuard, vérification, anti-spam",
+    summary: "Protection du serveur, sécurité et prévention des abus",
   },
   fdpdlavoc: {
     id: "fdpdlavoc",
     label: "FDPDLAVOC",
     tokenEnv: "PND_FDPDLAVOC_TOKEN",
     guildAllowlistEnv: "PND_FDPDLAVOC_GUILD_IDS",
-    summary: "Musique, radio, vocaux temporaires, accès vocaux, ;mv et ;accessall",
+    summary: "Musique, radio, vocaux temporaires, accès vocaux, vmv et vaccessall",
   },
   suckme: {
     id: "suckme",
     label: "SUCK ME",
     tokenEnv: "PND_SUCKME_TOKEN",
     guildAllowlistEnv: "PND_SUCKME_GUILD_IDS",
-    summary: "SYS+, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)",
+    summary: "Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)",
   },
   fisc: {
     id: "fisc",
@@ -62,31 +65,97 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     summary: "Abonnements des membres, espace privé par membre, administration des formules",
     optional: true,
   },
+  // Future applications: dormant profiles only. Discord applications, tokens,
+  // command domains and packages require explicit OWNER setup.
+  social: {
+    id: "social",
+    label: "SOCIAL",
+    tokenEnv: "PND_SOCIAL_TOKEN",
+    guildAllowlistEnv: "PND_SOCIAL_GUILD_IDS",
+    summary: "Profils sociaux, relations, réputation et groupes",
+    optional: true,
+    planned: true,
+  },
+  event: {
+    id: "event",
+    label: "EVENT",
+    tokenEnv: "PND_EVENT_TOKEN",
+    guildAllowlistEnv: "PND_EVENT_GUILD_IDS",
+    summary: "Calendrier, inscriptions, événements et saisons",
+    optional: true,
+    planned: true,
+  },
+  dispatch: {
+    id: "dispatch",
+    label: "DISPATCH",
+    tokenEnv: "PND_DISPATCH_TOKEN",
+    guildAllowlistEnv: "PND_DISPATCH_GUILD_IDS",
+    summary: "Routage des demandes, dossiers et coordination staff",
+    optional: true,
+    planned: true,
+  },
+  arcade: {
+    id: "arcade",
+    label: "ARCADE",
+    tokenEnv: "PND_ARCADE_TOKEN",
+    guildAllowlistEnv: "PND_ARCADE_GUILD_IDS",
+    summary: "Mini-jeux, duels, tournois et activités",
+    optional: true,
+    planned: true,
+  },
+  authority: {
+    id: "authority",
+    label: "AUTHORITY",
+    tokenEnv: "PND_AUTHORITY_TOKEN",
+    guildAllowlistEnv: "PND_AUTHORITY_GUILD_IDS",
+    summary: "Acheminement des demandes de dérogation vers l'OWNER",
+    optional: true,
+    planned: true,
+  },
 };
 
 export const BOT_PROFILE_IDS = Object.keys(BOT_PROFILES) as BotProfileId[];
 
+/** Applications that are actually provisioned and may appear in runtime controls. */
+export const ACTIVE_BOT_PROFILE_IDS = ["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus"] as const satisfies readonly BotProfileId[];
+export type ActiveBotProfileId = (typeof ACTIVE_BOT_PROFILE_IDS)[number];
+
+const ACTIVE_BOT_PROFILE_ID_SET = new Set<string>(ACTIVE_BOT_PROFILE_IDS);
+export function isActiveBotProfileId(value: unknown): value is ActiveBotProfileId {
+  return typeof value === "string" && ACTIVE_BOT_PROFILE_ID_SET.has(value);
+}
+
 /** Registered on every application: each bot answers for itself. */
 export const SHARED_SLASH_COMMANDS: readonly string[] = ["aide", "status"];
 
+/** Player actions are retained under /music player, not as duplicate roots. */
+export const RETIRED_MUSIC_SLASH_ROOTS: readonly string[] = Object.freeze([
+  "play", "recherche", "pause", "resume", "skip", "stop", "queue", "nowplaying",
+  "volume", "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel",
+]);
+
 /**
  * Explicit slash ownership (never derived from help categories, which change).
- * Migration du 24/11/2026 : FWU = modération staff + embeds (slash uniquement) ;
- * GUARD = administration lourde (ban, kick…) ; les autres commandes de FWU sont
- * réparties entre SUCK ME (communauté) et LE FISC (jeux). Une commande n'existe
- * que sur son bot : aucune application n'enregistre les commandes d'une autre.
+ * FWU PRIME centralise OWNER, SYS+, configuration des modules et modération staff ;
+ * GUARD garde les sanctions lourdes ; les autres domaines restent spécialisés.
+ * Une commande n'existe que sur son bot : aucune application n'enregistre les
+ * commandes d'une autre.
  */
 export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
   fwu: [
     "tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota",
     "embed", "reglement", "screening", "heure", "citation", "archive", "resume-salon", "salon-temp", "sante", "defi", "export-config",
     // 27/11 : dernier message supprimé ou modifié (staff)
-    "snipe",
+    "snipe", "sysp", "setup",
+    // 30/11 : aide publique et aperçu personnel des droits
+    "aide-publier", "aide-perm",
     // 28/11 : fiche d'un membre
     "ui",
+    // 03/12 : FWU CORE, agents en lecture seule
+    "agents",
   ],
   guard: [
-    "guildguard", "kick", "ban", "tempban", "blacklist", "purge", "nettoyer", "slowmode", "lock", "unlock", "verify",
+    "guildguard", "kick", "ban", "tempban", "blacklist", "wet", "unwet", "purge", "nettoyer", "slowmode", "lock", "unlock", "verify",
     "antinuke", "automod", "casier", "quarantaine", "bouclier",
     // V2 (26/11) : anti-raid
     "piege", "raid", "scan", "panic",
@@ -102,7 +171,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "vocal-plus",
   ],
   suckme: [
-    "sysp", "panel", "setup", "knowledge", "rank", "rankall", "removerole", "rolepanel",
+    "panel", "knowledge", "rank", "rankall", "removerole", "rolepanel",
     "staffhistory", "vocalpresence", "lockname", "webhook", "automation",
     "anti-moove", "wakeup", "malus", "garde", "dog", "dogall", "undog", "doginfo", "wouaf", "menotte", "unmenotte", "menotteinfo",
     "dmall", "undogall", "roletemp", "annonce", "staff", "pseudo", "maj",
@@ -133,16 +202,21 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "braquage", "prime", "largage",
   ],
   investplus: ["abonnement", "investadmin"],
+  social: [],
+  event: [],
+  dispatch: [],
+  arcade: [],
+  authority: [],
 };
 
 /**
  * Prefix commands: the first word decides which bot answers. Each bot reads
  * them with its own prefix (bot/config/bots.json); the handlers themselves
  * still parse the historical "=" form, the runtime rewrites the prefix.
- * FWU has no prefix command: slash only.
+ * Préfixes d’une seule lettre, mémorisables, distincts et non ambigus.
  */
 export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
-  fwu: [],
+  fwu: ["sysp"],
   guard: [
     "ban", "tempban", "unban", "kick", "blacklist", "purge", "nettoyer", "slowmode", "lock", "unlock",
     "guardian-review", "verification", "piege", "raid", "scan", "panic", "doublecompte",
@@ -154,7 +228,7 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel", "radio",
   ],
   suckme: [
-    "sysp", "rank", "addrole", "removerole", "rankall", "rolepanel", "staffhistory", "vocalpresence",
+    "rank", "addrole", "removerole", "rankall", "rolepanel", "staffhistory", "vocalpresence",
     "lockname", "unlockname", "locknamelist", "automation", "autorule", "knowledge",
     "dog", "dogall", "undog", "doginfo", "doglist", "dogfix", "menotte", "unmenotte", "menotteinfo", "wakeup",
     "anti-moove", "anti-move", "wouaf", "waouf", "dmall", "logs", "dossier", "blr", "guide", "pourquoi",
@@ -171,22 +245,32 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "dice", "coinflip", "trivia", "card", "cards", "pack", "trade", "trades",
   ],
   investplus: ["abonnement", "abo"],
+  social: [],
+  event: [],
+  dispatch: [],
+  arcade: [],
+  authority: [],
 };
 
 /**
- * Answered by every prefix bot with its own prefix ("+aide", ";aide", "=help"…):
+ * Answered by every prefix bot with its own one-letter prefix (p aide, g aide, v aide, etc.):
  * each bot lists its own commands. Not owned by any single bot.
  */
 export const SHARED_PREFIX_COMMANDS: readonly string[] = ["aide", "help", "commandes"];
 
-/** Default prefixes (overridable in bot/config/bots.json). null = slash only. */
+/** Default one-letter prefixes (overridable in bot/config/bots.json); domain slash-only commands stay slash-only. */
 export const DEFAULT_PREFIXES: Record<BotProfileId, string | null> = {
-  fwu: null,
-  guard: "+",
-  fdpdlavoc: ";",
-  suckme: "=",
-  fisc: "-",
-  investplus: "$",
+  fwu: "p",
+  guard: "g",
+  fdpdlavoc: "v",
+  suckme: "s",
+  fisc: "f",
+  investplus: "i",
+  social: "c",
+  event: "e",
+  dispatch: "d",
+  arcade: "a",
+  authority: "h",
 };
 
 function invert(map: Record<BotProfileId, readonly string[]>): Map<string, BotProfileId> {
@@ -204,18 +288,21 @@ const slashOwners = invert(SLASH_COMMAND_OWNERS);
 const prefixOwners = invert(PREFIX_COMMAND_OWNERS);
 
 /**
- * V2 (26/11) : toute commande slash d'un bot à préfixe fonctionne aussi avec ce préfixe
- * (pont générique bot/prefix-slash-bridge.js). FWU reste en slash uniquement (décision 21).
- * Un nom déjà pris par une commande préfixe d'un autre bot n'est jamais réattribué.
+ * V2 (26/11) : slash commands on specialized profiles bridge to the same one-letter prefix
+ * unless the name is already owned by a native prefix command. FWU PRIME keeps domain
+ * administration commands slash-only; its "p" prefix is for shared help shortcuts.
  */
+const SLASH_ONLY_COMMANDS = new Set(["wet", "unwet"]);
+
 export const BRIDGED_PREFIX_COMMANDS: Record<BotProfileId, readonly string[]> = Object.fromEntries(
-  BOT_PROFILE_IDS.map((id) => [id, id === "fwu" ? [] : SLASH_COMMAND_OWNERS[id].filter((name) => !prefixOwners.has(name))]),
+  BOT_PROFILE_IDS.map((id) => [id, id === "fwu" ? [] : SLASH_COMMAND_OWNERS[id].filter((name) => !prefixOwners.has(name) && !SLASH_ONLY_COMMANDS.has(name))]),
 ) as unknown as Record<BotProfileId, readonly string[]>;
 for (const id of BOT_PROFILE_IDS) for (const name of BRIDGED_PREFIX_COMMANDS[id]) prefixOwners.set(name, id);
 
 /** True when `name` reaches the slash handler through the prefix bridge on `profile`. */
 export function isBridgedPrefixCommand(profile: BotProfileId, name: string): boolean {
-  return profile !== "fwu" && SLASH_COMMAND_OWNERS[profile].includes(String(name ?? "").toLowerCase());
+  const command = String(name ?? "").toLowerCase();
+  return profile !== "fwu" && !SLASH_ONLY_COMMANDS.has(command) && SLASH_COMMAND_OWNERS[profile].includes(command);
 }
 
 export function isBotProfileId(value: unknown): value is BotProfileId {
@@ -261,21 +348,16 @@ export function slashCommandNamesDelegatedAway(_delegated: readonly BotProfileId
 }
 
 /**
- * Validate a prefix map: 1 to 3 non-alphanumeric characters, no "/" (slash
- * commands), all different, FWU without prefix. Throws with a clear message.
+ * Validate a prefix map: exactly one lowercase letter, unique for every bot.
+ * FWU PRIME also has a one-letter help prefix; slash commands remain preferred.
  */
 export function validatePrefixes(prefixes: Record<string, unknown>): Record<BotProfileId, string | null> {
   const out = { ...DEFAULT_PREFIXES };
   const seen = new Map<string, BotProfileId>();
   for (const id of BOT_PROFILE_IDS) {
     const value = Object.prototype.hasOwnProperty.call(prefixes ?? {}, id) ? prefixes[id] : DEFAULT_PREFIXES[id];
-    if (id === "fwu") {
-      if (value !== null && value !== undefined && value !== "") throw new Error("FWU fonctionne en commandes slash uniquement : son préfixe doit être null.");
-      out.fwu = null;
-      continue;
-    }
-    if (typeof value !== "string" || !/^[^\p{L}\p{N}\s/@#<>`]{1,3}$/u.test(value)) {
-      throw new Error(`Préfixe invalide pour ${BOT_PROFILES[id].label} : 1 à 3 symboles (pas de lettre, chiffre, espace, / @ # < > \`).`);
+    if (typeof value !== "string" || !/^[a-z]$/.test(value)) {
+      throw new Error(`Préfixe invalide pour ${BOT_PROFILES[id].label} : une seule lettre minuscule est requise.`);
     }
     for (const [other, owner] of seen) {
       if (other === value || other.startsWith(value) || value.startsWith(other)) {

@@ -1,14 +1,11 @@
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 
-const SNOWFLAKE = /^\d{5,25}$/;
-
 /**
  * Validate the OWNER-related environment before the bot connects to Discord.
  *
- * 1942 has exactly one technical OWNER (PND_OWNER_DISCORD_ID). Cofounders
- * (PND_COFOUNDER_DISCORD_IDS) are staff: they never become OWNER. Any
- * contradictory configuration must fail closed at startup instead of silently
- * granting (or silently dropping) the owner role.
+ * FWU has exactly one technical OWNER (PND_OWNER_DISCORD_ID). Cofounder
+ * privileges are disabled; any non-empty PND_COFOUNDER_DISCORD_IDS is rejected.
+ * Contradictory configuration fails closed before the bot connects.
  *
  * Returns { ok, errors, warnings }. Never includes the raw ID values in messages.
  */
@@ -47,20 +44,9 @@ export function validateOwnerConfig(env = process.env) {
       ? env.PND_COFOUNDER_DISCORD_IDS.trim()
       : "";
   if (rawCofounders) {
-    const ids = rawCofounders
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
-    if (ids.some((id) => !SNOWFLAKE.test(id)))
-      errors.push(
-        "PND_COFOUNDER_DISCORD_IDS contient un identifiant Discord invalide.",
-      );
-    if (new Set(ids).size !== ids.length)
-      errors.push("PND_COFOUNDER_DISCORD_IDS contient des doublons.");
-    if (owner && ids.includes(owner))
-      errors.push(
-        "Un cofondateur ne peut pas être l'OWNER : retire-le de PND_COFOUNDER_DISCORD_IDS.",
-      );
+    errors.push(
+      "PND_COFOUNDER_DISCORD_IDS est désactivé : retire tous les identifiants de cofondateurs.",
+    );
   }
 
   return { ok: errors.length === 0, errors, warnings };

@@ -181,6 +181,7 @@ describe("bot wiring", () => {
       read("bot/systems/sysplus/auto-freeze.js"),
       read("bot/systems/sysplus/vote.js"),
       read("bot/features/authority-commands.js"),
+      read("bot/features/agents-commands.js"),
       read("bot/features/user-card.js"),
       read("bot/systems/sysplus/double-validation.js"),
       read("bot/systems/sysplus/staff-log.js"),
@@ -193,6 +194,7 @@ describe("bot wiring", () => {
       read("bot/systems/garde/commands.js"),
       read("bot/features/fwu-plus.js"),
       read("bot/features/voice-plus.js"),
+      read("bot/wet.js"),
     ]) {
       for (const name of commandNameChecks(source)) add(name);
     }

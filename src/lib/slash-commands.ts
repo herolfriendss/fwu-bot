@@ -1,4 +1,6 @@
-// Shared, client-safe definitions of the bot's slash commands (1942).
+import { BOT_PROFILE_IDS, RETIRED_MUSIC_SLASH_ROOTS, slashCommandNamesForProfile } from "./bot-profiles.ts";
+
+// Shared, client-safe definitions of the bot's slash commands.
 // No secrets here: imported by the panel UI, the interactions server module and
 // the standalone Oracle bot. Keeping one list guarantees that the dashboard and
 // the bot always register and document the exact same command surface.
@@ -31,6 +33,8 @@ export type SlashCommandDef = {
   dmPermission?: boolean;
   /** Informational: commands backed by the SQLite/Oracle bot need the gateway process. */
   requiresBotProcess?: boolean;
+  /** Some commands are slash-only even when their bot has a prefix bridge. */
+  prefixEnabled?: boolean;
 };
 
 const opt = (type: number, name: string, description: string, extra: Partial<SlashOption> = {}): SlashOption => ({
@@ -79,14 +83,12 @@ export const DISCORD_MAX_ROOT_COMMANDS = 100;
 export type SubcommandLayoutEntry = string | { group: string; description: string; members: string[] };
 
 /**
- * Layout of /sysp: some subcommands stay at the top level (the most used ones),
- * the others are nested in Discord subcommand groups (type 2). Every subcommand
- * must appear exactly once; groupSubcommands() throws at load time otherwise.
+ * Layout of /sysp. Discord does not permit direct subcommands and groups on the
+ * same root, so every path belongs to exactly one group.
  */
 export const SYSP_LAYOUT: SubcommandLayoutEntry[] = [
-  "panel", "audit", "add", "annuler", "remove", "permissions", "permissions-edit", "incident",
-  { group: "config", description: "Rôles, ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle"] },
-  { group: "staff", description: "Responsables et hiérarchie du staff", members: ["supervisor-set", "supervisor-remove", "supervisor-list"] },
+  { group: "config", description: "Rôles, permissions ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle", "permissions", "permissions-edit"] },
+  { group: "staff", description: "Centre SYS+, gestion du staff et incidents", members: ["panel", "audit", "add", "annuler", "remove", "incident", "supervisor-set", "supervisor-remove", "supervisor-list"] },
   { group: "whitelist", description: "Exemption WHITELIST (propriétaire)", members: ["whitelist-add", "whitelist-remove", "whitelist-list"] },
   { group: "outils", description: "Ghost, composer, recherche, blueprints, clone, studio, packs", members: ["ghost", "composer", "search", "blueprint", "clone", "studio", "pack"] },
   { group: "diagnostic", description: "Audit ACL, santé du bot et couverture des logs (lecture seule)", members: ["acl", "sante", "logs-couverture", "matrice", "economie", "bots", "installation"] },
@@ -134,9 +136,28 @@ const kickMembers = "2"; // KICK_MEMBERS
 const banMembers = "4"; // BAN_MEMBERS
 const manageChannels = "16"; // MANAGE_CHANNELS
 
-export const SLASH_COMMANDS: SlashCommandDef[] = [
+const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   // ── Général ────────────────────────────────────────────────────────────────
   { name: "aide", description: "Affiche la liste des commandes du bot", usage: "/aide", category: "Général" },
+  {
+    name: "aide-publier",
+    description: "Publie ou actualise le panneau d'aide public dans un salon",
+    usage: "/aide-publier salon:#aide",
+    category: "Général",
+    dmPermission: false,
+    prefixEnabled: false,
+    requiresBotProcess: true,
+    options: [opt(7, "salon", "Salon textuel où publier le panneau d'aide", { required: true, channel_types: [0, 5] })],
+  },
+  {
+    name: "aide-perm",
+    description: "Explique tes propres rôles, permissions et quotas réellement actifs",
+    usage: "/aide-perm",
+    category: "Général",
+    dmPermission: false,
+    prefixEnabled: false,
+    requiresBotProcess: true,
+  },
   {
     name: "ia", description: "Gère ta mémoire et pose des questions sur le fonctionnement du serveur", usage: "/ia memoire etat:activer|desactiver · /ia oublier · /ia question question", category: "Général", dmPermission: false, requiresBotProcess: true,
     options: [
@@ -442,7 +463,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "sysp",
     description: "Gestion du système SYS+",
-    usage: "/sysp panel|audit|role|add|remove|permissions|whitelist-*|supervisor-*|diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation",
+    usage: "/sysp staff panel|audit|add|remove|incident · /sysp config role|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation",
     category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
@@ -1761,11 +1782,11 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
 
-  // ── Musique — une seule racine, toutes les actions conservées ───────────────
+  // ── Musique — /music player conservé comme alias historique ─────────────────
   {
     name: "music",
     description: "Contrôle la lecture, la file et le lecteur vocal",
-    usage: "/music player play|pause|resume|skip|stop|queue|nowplaying|volume|loop|shuffle|clearqueue|remove|join|leave|panel",
+    usage: "/music player play|recherche|pause|resume|skip|stop|queue|nowplaying|volume|loop|shuffle|clearqueue|remove|join|leave|panel",
     category: "Musique & radio",
     dmPermission: false,
     requiresBotProcess: true,
@@ -1799,6 +1820,146 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
         "loop", "shuffle", "clearqueue", "remove", "join", "leave", "panel",
       ] },
     ]),
+  },
+
+  // ── Raccourcis directs du lecteur (l'ancien /music player reste compatible) ──
+  {
+    name: "play",
+    description: "Recherche ou lance une musique dans ton salon vocal",
+    usage: "/play recherche",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(3, "recherche", "Lien YouTube/SoundCloud ou titre à rechercher", { required: true, max_length: 500 })],
+  },
+  {
+    name: "recherche",
+    description: "Cherche un titre et propose cinq résultats",
+    usage: "/recherche titre",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(3, "titre", "Titre ou artiste à rechercher", { required: true, max_length: 200 })],
+  },
+  {
+    name: "pause",
+    description: "Met la musique en pause",
+    usage: "/pause",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "resume",
+    description: "Reprend la lecture",
+    usage: "/resume",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "skip",
+    description: "Passe au morceau suivant",
+    usage: "/skip",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "stop",
+    description: "Arrête la lecture et vide la file",
+    usage: "/stop",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "queue",
+    description: "Affiche la file d'attente",
+    usage: "/queue",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "nowplaying",
+    description: "Affiche le morceau en cours",
+    usage: "/nowplaying",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "shuffle",
+    description: "Mélange la file d'attente",
+    usage: "/shuffle",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "clearqueue",
+    description: "Vide la file d'attente",
+    usage: "/clearqueue",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "join",
+    description: "Connecte le bot à ton salon vocal",
+    usage: "/join",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "leave",
+    description: "Déconnecte le bot du salon vocal",
+    usage: "/leave",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+  },
+  {
+    name: "volume",
+    description: "Règle le volume du lecteur musical",
+    usage: "/volume niveau",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(4, "niveau", "Volume entre 0 et 100", { required: true, min_value: 0, max_value: 100 })],
+  },
+  {
+    name: "loop",
+    description: "Change le mode de répétition",
+    usage: "/loop [mode]",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(3, "mode", "Mode de répétition", { choices: [
+      { name: "Désactivée", value: "off" },
+      { name: "Titre", value: "track" },
+      { name: "File", value: "queue" },
+      { name: "Auto", value: "auto" },
+    ] })],
+  },
+  {
+    name: "remove",
+    description: "Retire un morceau de la file d'attente",
+    usage: "/remove position",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(4, "position", "Position du morceau dans /queue", { required: true, min_value: 1, max_value: 100 })],
+  },
+  {
+    name: "musicpanel",
+    description: "Affiche le panneau de contrôle musical",
+    usage: "/musicpanel",
+    category: "Musique & radio",
+    dmPermission: false,
+    requiresBotProcess: true,
   },
 
   // ── Radio PND ──────────────────────────────────────────────────────────────
@@ -1836,11 +1997,40 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   },
 ];
 
+const RETIRED_MUSIC_ROOT_SET = new Set(RETIRED_MUSIC_SLASH_ROOTS);
+export const SYNTHETIC_DIRECT_SUBCOMMAND_GROUP = "commandes";
+export const MIXED_ROOT_COMMAND_NAMES = new Set<string>();
+
+/** Discord forbids mixing direct subcommands and groups at a command root. */
+function normalizeMixedRoot(command: SlashCommandDef): SlashCommandDef {
+  const options = command.options ?? [];
+  const direct = options.filter((option) => option.type === 1);
+  const groups = options.filter((option) => option.type === 2);
+  if (!direct.length || !groups.length) return command;
+  if (groups.some((group) => group.name === SYNTHETIC_DIRECT_SUBCOMMAND_GROUP)) {
+    throw new Error(`/${command.name} utilise déjà le groupe réservé « ${SYNTHETIC_DIRECT_SUBCOMMAND_GROUP} ».`);
+  }
+  if (direct.length > DISCORD_MAX_OPTIONS || groups.length + 1 > DISCORD_MAX_OPTIONS) {
+    throw new Error(`/${command.name} ne peut pas être normalisée dans les limites Discord.`);
+  }
+  MIXED_ROOT_COMMAND_NAMES.add(command.name);
+  return {
+    ...command,
+    options: [...groups, {
+      type: 2,
+      name: SYNTHETIC_DIRECT_SUBCOMMAND_GROUP,
+      description: "Commandes générales",
+      options: direct,
+    }],
+  };
+}
+
+export const SLASH_COMMANDS: SlashCommandDef[] = DECLARED_SLASH_COMMANDS
+  .filter((command) => !RETIRED_MUSIC_ROOT_SET.has(command.name))
+  .map(normalizeMixedRoot);
+
 /**
- * Commands that live only on a dedicated FWU application. They are kept out of
- * SLASH_COMMANDS so the historical single application (already 100/100) and the
- * dashboard's "register all" button stay within Discord's limit. Each bot
- * registers them when its own application has room (see bot-profiles.ts).
+ * Additional command definitions used by the shared command catalogue.
  */
 /** Commandes soumises aux quotas (doit rester identique à bot/shared/quotas.js). */
 export const QUOTA_COMMAND_NAMES = ["tempmute", "unmute", "warn", "kick", "ban", "unban", "blacklist", "mv"] as const;
@@ -2007,6 +2197,44 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "flux", "Adresse HTTPS du flux RSS/Atom", { required: true, max_length: 1000 }),
       ]),
       sub("retirer", "Arrête de suivre un créateur", [opt(3, "nom", "Nom du créateur", { required: true, max_length: 80 })]),
+    ],
+  },
+  {
+    name: "wet",
+    description: "OWNER : registre de sanctions durables et de comptes liés sur preuve",
+    prefixEnabled: false,
+    usage: "/wet ajouter|lier|verifier|liste",
+    category: "Modération",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("ajouter", "Place un compte dans le registre WET et le bannit des serveurs autorisés", [
+        opt(3, "id", "Identifiant Discord du compte", { required: true, max_length: 25 }),
+        opt(3, "raison", "Motif détaillé de la décision", { required: true, max_length: 300 }),
+        opt(3, "preuve", "Lien HTTPS vers les éléments de preuve", { required: true, max_length: 1000 }),
+      ]),
+      sub("lier", "Relie un compte alternatif après vérification humaine et preuve", [
+        opt(3, "source", "Identifiant du compte déjà en WET", { required: true, max_length: 25 }),
+        opt(3, "compte", "Identifiant du compte alternatif confirmé", { required: true, max_length: 25 }),
+        opt(3, "raison", "Éléments établissant le lien", { required: true, max_length: 300 }),
+        opt(3, "preuve", "Lien HTTPS vers les éléments de preuve", { required: true, max_length: 1000 }),
+      ]),
+      sub("verifier", "Vérifie le statut WET d'un compte", [
+        opt(3, "id", "Identifiant Discord du compte", { required: true, max_length: 25 }),
+      ]),
+      sub("liste", "Affiche les dossiers WET actifs des serveurs autorisés"),
+    ],
+  },
+  {
+    name: "unwet",
+    description: "OWNER : lève un dossier WET et débannit les comptes qui lui sont liés",
+    usage: "/unwet id raison",
+    category: "Modération",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      opt(3, "id", "Identifiant Discord de l'un des comptes du dossier", { required: true, max_length: 25 }),
+      opt(3, "raison", "Motif obligatoire de la levée", { required: true, max_length: 300 }),
     ],
   },
   {
@@ -2818,6 +3046,28 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "agents",
+    description: "Entreprise virtuelle : départements, missions des agents et rapports (lecture seule)",
+    usage: "/agents departements · mission projet objectif · missions · rapport numero · annuler numero",
+    category: "SYS+",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("departements", "Départements, agents, capacités et projets"),
+      sub("mission", "Confie une mission aux agents et reçois leur rapport", [
+        opt(3, "projet", "Projet", { required: true, choices: [
+          { name: "Bilan général", value: "bilan" }, { name: "GROWTH OS", value: "growth-os" }, { name: "INSIGHT", value: "insight" },
+          { name: "STAFF CENTER", value: "staff-center" }, { name: "FLOW", value: "flow" }, { name: "AUTHORITY", value: "authority" },
+          { name: "SENTINEL", value: "sentinel" }, { name: "RECOVERY", value: "recovery" },
+        ] }),
+        opt(3, "objectif", "Ce que tu attends de la mission", { required: true, max_length: 300 }),
+      ]),
+      sub("missions", "Dernières missions de ce serveur"),
+      sub("rapport", "Rapport d'une mission", [opt(4, "numero", "Numéro", { required: true, min_value: 1 })]),
+      sub("annuler", "Annule une mission en attente", [opt(4, "numero", "Numéro", { required: true, min_value: 1 })]),
+    ],
+  },
+  {
     name: "authority",
     description: "Demandes d'autorisation exceptionnelle, décidées par l'OWNER",
     usage: "/authority demander · mes-demandes · statut · historique · panneau · decider",
@@ -3197,8 +3447,8 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     options: [
       sub("commande-off", "Coupe une commande sur les 6 bots sans redémarrer", [opt(3, "commande", "Nom de la commande", { required: true, max_length: 32 }), opt(3, "raison", "Raison affichée", { max_length: 200 })]),
       sub("commande-on", "Rétablit une commande", [opt(3, "commande", "Nom de la commande", { required: true, max_length: 32 })]),
-      sub("maintenance-on", "Met un bot en maintenance (message clair aux membres)", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "Bot principal", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }), opt(3, "raison", "Message", { max_length: 200 })]),
-      sub("maintenance-off", "Termine la maintenance d'un bot", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "Bot principal", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] })]),
+      sub("maintenance-on", "Met un bot en maintenance (message clair aux membres)", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }), opt(3, "raison", "Message", { max_length: 200 })]),
+      sub("maintenance-off", "Termine la maintenance d'un bot", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] })]),
       sub("maintenance-global-on", "OWNER : suspend les commandes sur tous les bots", [opt(3, "raison", "Message affiché aux membres", { max_length: 200 }), opt(7, "salon", "Salon où publier l'annonce de maintenance")]),
       sub("maintenance-global-off", "OWNER : rétablit les commandes sur tous les bots", [opt(7, "salon", "Salon où publier l'annonce de fin de maintenance")]),
       sub("etat", "Commandes coupées et maintenance"),
@@ -3213,17 +3463,17 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     requiresBotProcess: true,
     options: [
       sub("definir", "Impose un statut (prioritaire sur la rotation)", [
-        opt(3, "bot", "Bot", { required: true, choices: [{ name: "Bot principal", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
+        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
         opt(3, "texte", "Texte affiché (120 caractères)", { required: true, max_length: 120 }),
         opt(3, "type", "Type d'activité", { choices: [{ name: "Statut personnalisé", value: "custom" }, { name: "Joue à", value: "playing" }, { name: "Regarde", value: "watching" }, { name: "Écoute", value: "listening" }, { name: "Participe à", value: "competing" }] }),
         opt(3, "statut", "Pastille", { choices: [{ name: "En ligne", value: "online" }, { name: "Absent", value: "idle" }, { name: "Ne pas déranger", value: "dnd" }] }),
         opt(3, "duree", "Durée : 30m, 2h, 1j (vide = jusqu'au retrait)", { max_length: 10 }),
       ]),
       sub("retirer", "Rétablit le statut automatique", [
-        opt(3, "bot", "Bot", { required: true, choices: [{ name: "Bot principal", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
+        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
       ]),
       sub("description", "Texte « À propos » du bot", [
-        opt(3, "bot", "Bot", { required: true, choices: [{ name: "Bot principal", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
+        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
         opt(3, "texte", "Description (400 caractères)", { required: true, max_length: 400 }),
       ]),
     ],
@@ -3421,11 +3671,16 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     requiresBotProcess: true,
     options: [opt(4, "numero", "Numéro du dossier", { required: true, min_value: 1 })],
   },
-];
+].map(normalizeMixedRoot);
 
 const slashRootNames = SLASH_COMMANDS.map((command) => command.name);
-if (slashRootNames.length > DISCORD_MAX_ROOT_COMMANDS) {
-  throw new Error(`Catalogue Discord invalide : ${slashRootNames.length} commandes racine (maximum ${DISCORD_MAX_ROOT_COMMANDS}).`);
+// Discord's 100-root-command cap applies per application, not to the shared
+// catalogue that contains the commands for every specialised FWU bot.
+for (const profile of BOT_PROFILE_IDS) {
+  const applicationCommands = slashCommandNamesForProfile(profile);
+  if (applicationCommands.length > DISCORD_MAX_ROOT_COMMANDS) {
+    throw new Error(`Catalogue Discord invalide pour ${profile} : ${applicationCommands.length} commandes racine (maximum ${DISCORD_MAX_ROOT_COMMANDS} par application).`);
+  }
 }
 if (new Set([...slashRootNames, ...EXTRA_SLASH_COMMANDS.map((command) => command.name)]).size !== slashRootNames.length + EXTRA_SLASH_COMMANDS.length) {
   throw new Error("Catalogue Discord invalide : noms de commandes racine dupliqués.");

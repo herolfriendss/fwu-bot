@@ -30,6 +30,31 @@ export const activityAnimationSchema = z.object({
   qotdPosted: count(1_000_000),
 }).strict();
 
+export const CORE_PROJECTS = ["growth-os", "insight", "staff-center", "flow", "authority", "sentinel", "recovery", "bilan"] as const;
+export const CORE_MISSION_STATUSES = ["pending", "running", "done", "partial", "failed", "cancelled"] as const;
+const big = count(1_000_000_000);
+const small = count(10_000_000);
+
+/** Read-only core figures (agents, queue, audit chain, AUTHORITY, staff, sanctions). null = source unavailable. */
+export const coreSnapshotSchema = z.object({
+  agents: z.object({
+    counts: z.object(Object.fromEntries(CORE_MISSION_STATUSES.map((s) => [s, small])) as Record<(typeof CORE_MISSION_STATUSES)[number], typeof small>).strict(),
+    /** Latest missions: number, project and status only (no objective text, no author). */
+    recent: z.array(z.object({
+      number: big,
+      project: z.enum(CORE_PROJECTS),
+      status: z.enum(CORE_MISSION_STATUSES),
+      createdAt: z.string().datetime(),
+      finishedAt: z.string().datetime().nullable(),
+    }).strict()).max(10),
+  }).strict().nullable(),
+  queue: z.object({ pending: small, running: small, done: small, dead: small }).strict().nullable(),
+  audit: z.object({ intact: z.boolean(), entries: big }).strict().nullable(),
+  authority: z.object({ pending: small, active: small }).strict().nullable(),
+  staff: z.object({ open: small, overdue: small, doneLast7Days: small }).strict().nullable(),
+  security7d: z.object({ warned: small, muted: small, kicked: small, banned: small, quarantined: small }).strict().nullable(),
+}).strict();
+
 export const activitySnapshotSchema = z.object({
   guildId: snowflake,
   guildName: z.string().min(1).max(100).nullable(),
@@ -44,6 +69,8 @@ export const activitySnapshotSchema = z.object({
     .transform((days) => [...days].sort((a, b) => a.day.localeCompare(b.day))),
   /** null until an animation is configured on this guild. */
   animation: activityAnimationSchema.nullable(),
+  /** Absent from bots older than 2026-12-03. */
+  core: coreSnapshotSchema.nullable().optional(),
   capturedAt: z.string().datetime(),
 }).strict();
 
@@ -53,6 +80,7 @@ export const activityReportSchema = z.object({
 
 export type ActivityMember = z.infer<typeof activityMemberSchema>;
 export type ActivityDay = z.infer<typeof activityDaySchema>;
+export type CoreSnapshot = z.infer<typeof coreSnapshotSchema>;
 export type ActivitySnapshot = z.infer<typeof activitySnapshotSchema>;
 
 /** Beyond this, the site shows "old data" instead of live. */

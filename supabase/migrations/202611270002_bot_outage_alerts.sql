@@ -31,7 +31,7 @@ create or replace function public.check_bot_outages()
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   cfg public.ops_alert_settings;

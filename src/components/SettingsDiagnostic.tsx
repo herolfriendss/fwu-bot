@@ -5,7 +5,7 @@ import { diagnoseSettings } from "@/lib/settings-diagnostic";
 type Chan = { id: string; name: string; type: number };
 type Role = { id: string; name: string };
 const ICONS = { error: XCircle, warning: AlertTriangle, info: Info } as const;
-const COLORS = { error: "text-destructive", warning: "text-amber-300", info: "text-muted-foreground" } as const;
+const COLORS = { error: "text-destructive", warning: "text-foreground font-medium", info: "text-muted-foreground" } as const;
 
 /** Lists what is misconfigured in the saved settings (not the unsaved edits). */
 export function SettingsDiagnostic({ settings, channels, roles }: { settings: BotSettings; channels: Chan[]; roles: Role[] }) {

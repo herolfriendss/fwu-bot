@@ -93,6 +93,7 @@ export async function handleHelpAssistantInteraction(interaction, { apiUrl, secr
         action: "ai-help-answer",
         prompt: question,
         guildId,
+        userId,
         commands: commands.slice(0, 250),
         knowledge: knowledge.slice(0, 6).map((page) => ({
           ...page,

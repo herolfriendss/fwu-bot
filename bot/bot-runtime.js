@@ -21,11 +21,13 @@ const profilesModule = await import((existsSync(sharedProfiles) ? sharedProfiles
 export const {
   BOT_PROFILES,
   BOT_PROFILE_IDS,
+  ACTIVE_BOT_PROFILE_IDS,
   DEFAULT_PREFIXES,
   PREFIX_COMMAND_OWNERS,
   BRIDGED_PREFIX_COMMANDS,
   isBridgedPrefixCommand,
   SHARED_SLASH_COMMANDS,
+  RETIRED_MUSIC_SLASH_ROOTS,
   isBotProfileId,
   parseDelegatedProfiles,
   prefixCommandOwner,
@@ -41,10 +43,9 @@ export const {
 
 /** Commands replaced by another one: removed from every application. */
 export const RETIRED_SLASH_COMMANDS = Object.freeze([
-  "mute", "vocal-panel",
-  "play", "pause", "resume", "skip", "stop", "queue", "nowplaying", "volume", "loop",
-  "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel",
-  "access", "unaccess",
+  "mute", "vocal-panel", "access", "unaccess",
+  // Music controls now have one canonical slash route: /music player <action>.
+  ...RETIRED_MUSIC_SLASH_ROOTS,
 ]);
 
 const LOCAL_BOTS_CONFIG = fileURLToPath(new URL("./config/bots.json", import.meta.url));
@@ -62,16 +63,22 @@ export function botsConfigPath(env = process.env) {
  * data folder (PND_DATA_DIR/bots.json). Missing file: defaults (bots.example.json).
  * Invalid file: the bot refuses to start.
  */
+function activePrefixMap(validated) {
+  return Object.fromEntries(ACTIVE_BOT_PROFILE_IDS.map((id) => [id, validated[id]]));
+}
+
 export function loadBotPrefixes(env = process.env) {
   const path = botsConfigPath(env);
-  if (!existsSync(path)) return validatePrefixes(DEFAULT_PREFIXES);
+  if (!existsSync(path)) return activePrefixMap(validatePrefixes(DEFAULT_PREFIXES));
   let parsed;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch {
-    throw new Error(`${path} n'est pas un JSON valide.`);
+    throw new Error(path + " n'est pas un JSON valide.");
   }
-  return validatePrefixes(parsed?.prefixes ?? {});
+  // Validate all reserved prefixes for future collisions, but expose only profiles
+  // that have an implemented runtime and can be started today.
+  return activePrefixMap(validatePrefixes(parsed?.prefixes ?? {}));
 }
 
 export const LEASE_TTL_MS = 60_000;
@@ -146,6 +153,9 @@ export function resolveBotRuntime(env = process.env) {
     throw new Error(`PND_BOT_PROFILE doit être l'un de : ${BOT_PROFILE_IDS.join(", ")}.`);
   }
   const config = BOT_PROFILES[profile];
+  if (config.planned) {
+    throw new Error(`${config.label} est un profil réservé : crée et configure son application Discord, puis valide son package avant activation.`);
+  }
   if (profile === "fwu") {
     return {
       profile,
@@ -164,7 +174,7 @@ export function resolveBotRuntime(env = process.env) {
     profile,
     config,
     token,
-    guildAllowlist: env[config.guildAllowlistEnv] || env.V4_ALLOWED_GUILD_IDS || "",
+    guildAllowlist: env[config.guildAllowlistEnv] || "",
     delegated: [],
   };
 }
@@ -352,16 +362,18 @@ export function formatBotsDiagnostic(now = Date.now()) {
   for (const id of BOT_PROFILE_IDS) {
     const profile = BOT_PROFILES[id];
     if (id === "fwu") {
-      lines.push(`🟢 **${profile.label}** — ${profile.summary}`);
+      lines.push(`🟢 **Bot principal** — ${profile.summary}`);
       continue;
     }
     const lease = leases.get(id);
-    const optional = profile.optional ? " (facultatif)" : "";
+    const optional = profile.optional && !profile.planned ? " (facultatif)" : "";
     lines.push(lease?.live
       ? `🟢 **${profile.label}**${optional} — en ligne, renouvelé <t:${Math.floor(lease.renewedAt / 1000)}:R>`
-      : profile.optional
-        ? `⚪ **${profile.label}**${optional} — non démarré : aucun domaine Invest + actif pour le moment.`
-        : `⚪ **${profile.label}** — non démarré ou arrêté : **le bot principal reprend les événements de ce domaine**${lease ? ` (dernier signe <t:${Math.floor(lease.renewedAt / 1000)}:R>)` : ""}. Les commandes propres à ce bot restent indisponibles.`);
+      : profile.planned
+        ? `⚪ **${profile.label}** — profil réservé, application Discord non créée et commandes non activées.`
+        : profile.optional
+          ? `⚪ **${profile.label}**${optional} — non démarré : aucun domaine Invest + actif pour le moment.`
+          : `⚪ **${profile.label}** — non démarré ou arrêté : **le bot principal reprend les événements de ce domaine**${lease ? ` (dernier signe <t:${Math.floor(lease.renewedAt / 1000)}:R)` : ""}. Les commandes propres à ce bot restent indisponibles.`);
   }
   // Connection failures recorded by the silent-crash guard (bot/gateway-watchdog.js).
   let failures = [];

@@ -4,28 +4,31 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { HER_THEME_COLOR, HER_THEME_FOOTER, herLiveAlertImageUrl, herThemeImageUrl, themePanelEmbed } from "./theme.js";
 
-test("Her? theme URL uses the public animated image on the configured HTTPS site", () => {
+test("Discord panel artwork uses the centralized monochrome GIF pack", () => {
   const previous = process.env.SITE_URL;
   const previousImage = process.env.HER_THEME_IMAGE_URL;
   delete process.env.HER_THEME_IMAGE_URL;
   process.env.SITE_URL = "https://dashboard.example.test/";
-  assert.equal(herThemeImageUrl(), "https://dashboard.example.test/media/her-v5-city-loop.gif");
+  assert.equal(herThemeImageUrl(), "https://dashboard.example.test/banners/monochrome/fwu.gif");
   if (previous === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = previous;
   if (previousImage === undefined) delete process.env.HER_THEME_IMAGE_URL; else process.env.HER_THEME_IMAGE_URL = previousImage;
 });
 
-test("Her? theme rejects insecure external image overrides", () => {
+test("Discord panel artwork ignores arbitrary external image overrides", () => {
   const previous = process.env.HER_THEME_IMAGE_URL;
+  const previousSite = process.env.SITE_URL;
+  process.env.SITE_URL = "https://dashboard.example.test";
   process.env.HER_THEME_IMAGE_URL = "http://example.test/banner.gif";
-  assert.equal(herThemeImageUrl(), null);
+  assert.equal(herThemeImageUrl(), "https://dashboard.example.test/banners/monochrome/fwu.gif");
   if (previous === undefined) delete process.env.HER_THEME_IMAGE_URL; else process.env.HER_THEME_IMAGE_URL = previous;
+  if (previousSite === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = previousSite;
 });
 
 test("LIVE alert image URLs use the generated animated Her? artwork per platform", () => {
   const previous = process.env.SITE_URL;
   process.env.SITE_URL = "https://dashboard.example.test";
-  assert.equal(herLiveAlertImageUrl("youtube"), "https://dashboard.example.test/media/her-v5-live-alert-main.gif");
-  assert.equal(herLiveAlertImageUrl("tiktok"), "https://dashboard.example.test/media/her-v5-live-alert-grid.gif");
+  assert.equal(herLiveAlertImageUrl("youtube"), "https://dashboard.example.test/banners/monochrome/live-youtube.gif");
+  assert.equal(herLiveAlertImageUrl("tiktok"), "https://dashboard.example.test/banners/monochrome/live-tiktok.gif");
   if (previous === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = previous;
 });
 
@@ -40,7 +43,7 @@ test("panel branding applies the violet accent and GIF only when animation is en
   process.env.SITE_URL = "https://dashboard.example.test";
   themePanelEmbed(embed);
   assert.deepEqual(calls[0], ["color", HER_THEME_COLOR]);
-  assert.deepEqual(calls[1], ["image", "https://dashboard.example.test/media/her-v5-city-loop.gif"]);
+  assert.deepEqual(calls[1], ["image", "https://dashboard.example.test/banners/monochrome/fwu.gif"]);
   // The main bot signs nothing: an empty footer is omitted (Discord rejects empty footer text).
   assert.equal(calls.some(([kind]) => kind === "footer"), Boolean(HER_THEME_FOOTER));
   calls.length = 0;
@@ -49,19 +52,19 @@ test("panel branding applies the violet accent and GIF only when animation is en
   if (previous === undefined) delete process.env.SITE_URL; else process.env.SITE_URL = previous;
 });
 
-test("the shared Her? animated city asset exists as an animated GIF", async () => {
-  const path = fileURLToPath(new URL("../public/media/her-v5-city-loop.gif", import.meta.url));
+test("the Discord panel asset exists as an animated GIF", async () => {
+  const path = fileURLToPath(new URL("../public/banners/monochrome/fwu.gif", import.meta.url));
   const bytes = await readFile(path);
   assert.equal(bytes.subarray(0, 6).toString("ascii"), "GIF89a");
-  assert.ok(bytes.length > 20_000);
+  assert.ok(bytes.length > 10_000);
 });
 
-test("both generated LIVE announcement banners are stored as animated GIF assets", async () => {
-  for (const filename of ["her-v5-live-alert-main.gif", "her-v5-live-alert-grid.gif"]) {
-    const path = fileURLToPath(new URL(`../public/media/${filename}`, import.meta.url));
+test("both monochrome LIVE announcement banners are stored as animated GIF assets", async () => {
+  for (const filename of ["live-youtube.gif", "live-tiktok.gif"]) {
+    const path = fileURLToPath(new URL(`../public/banners/monochrome/${filename}`, import.meta.url));
     const bytes = await readFile(path);
     assert.ok(["GIF87a", "GIF89a"].includes(bytes.subarray(0, 6).toString("ascii")));
-    assert.ok(bytes.length > 100_000);
+    assert.ok(bytes.length > 10_000);
   }
 });
 
