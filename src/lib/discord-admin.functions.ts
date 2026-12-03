@@ -23,7 +23,7 @@ const write = async <T,>(path: string, method: string, body?: unknown, reason?: 
 
 /* ---------- Profil ---------- */
 export const updateProfile = createServerFn({ method: "POST" })
-  .inputValidator((d: { username?: string; avatar?: string | null }) => {
+  .validator((d: { username?: string; avatar?: string | null }) => {
     const out: { username?: string; avatar?: string | null } = {};
     if (d.username) out.username = str(d.username, 32, 2);
     if (d.avatar !== undefined) {
@@ -40,7 +40,7 @@ export const updateProfile = createServerFn({ method: "POST" })
   });
 
 export const updateNickname = createServerFn({ method: "POST" })
-  .inputValidator((d: { guildId: string; nick: string }) => ({ guildId: snowflake(d.guildId), nick: str(d.nick, 32) }))
+  .validator((d: { guildId: string; nick: string }) => ({ guildId: snowflake(d.guildId), nick: str(d.nick, 32) }))
   .handler(async ({ data }) => {
     await requireOwner();
     await write(`guilds/${data.guildId}/members/@me`, "PATCH", { nick: data.nick || null });
@@ -53,7 +53,7 @@ type RawChannel = { id: string; name: string; type: number; position: number; pa
 type RawMember = { user: { id: string; username: string; global_name?: string | null; avatar: string | null; bot?: boolean }; nick?: string | null; roles: string[]; communication_disabled_until?: string | null };
 
 export const getGuildAdmin = createServerFn({ method: "GET" })
-  .inputValidator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
+  .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     const g = data.guildId;
@@ -90,7 +90,7 @@ export const getGuildAdmin = createServerFn({ method: "GET" })
   });
 
 export const createChannel = createServerFn({ method: "POST" })
-  .inputValidator((d: { guildId: string; name: string; type: number; topic?: string; parentId?: string | null }) => {
+  .validator((d: { guildId: string; name: string; type: number; topic?: string; parentId?: string | null }) => {
     if (![0, 2, 4, 5].includes(d.type)) throw new Error("Type invalide");
     return { guildId: snowflake(d.guildId), name: str(d.name, 100, 1), type: d.type, topic: str(d.topic, 1024), parentId: d.parentId ? snowflake(d.parentId) : null };
   })
@@ -103,7 +103,7 @@ export const createChannel = createServerFn({ method: "POST" })
   });
 
 export const editChannel = createServerFn({ method: "POST" })
-  .inputValidator((d: { channelId: string; name: string; topic: string }) => ({ channelId: snowflake(d.channelId), name: str(d.name, 100, 1), topic: str(d.topic, 1024) }))
+  .validator((d: { channelId: string; name: string; topic: string }) => ({ channelId: snowflake(d.channelId), name: str(d.name, 100, 1), topic: str(d.topic, 1024) }))
   .handler(async ({ data }) => {
     await requireOwner();
     await write(`channels/${data.channelId}`, "PATCH", { name: data.name, topic: data.topic });
@@ -111,7 +111,7 @@ export const editChannel = createServerFn({ method: "POST" })
   });
 
 export const deleteChannel = createServerFn({ method: "POST" })
-  .inputValidator((d: { channelId: string }) => ({ channelId: snowflake(d.channelId) }))
+  .validator((d: { channelId: string }) => ({ channelId: snowflake(d.channelId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     await write(`channels/${data.channelId}`, "DELETE");
@@ -119,7 +119,7 @@ export const deleteChannel = createServerFn({ method: "POST" })
   });
 
 export const createRole = createServerFn({ method: "POST" })
-  .inputValidator((d: { guildId: string; name: string; color: string }) => {
+  .validator((d: { guildId: string; name: string; color: string }) => {
     if (!/^#[0-9a-f]{6}$/i.test(d.color)) throw new Error("Couleur invalide");
     return { guildId: snowflake(d.guildId), name: str(d.name, 100, 1), color: parseInt(d.color.slice(1), 16) };
   })
@@ -130,7 +130,7 @@ export const createRole = createServerFn({ method: "POST" })
   });
 
 export const deleteRole = createServerFn({ method: "POST" })
-  .inputValidator((d: { guildId: string; roleId: string }) => ({ guildId: snowflake(d.guildId), roleId: snowflake(d.roleId) }))
+  .validator((d: { guildId: string; roleId: string }) => ({ guildId: snowflake(d.guildId), roleId: snowflake(d.roleId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     await write(`guilds/${data.guildId}/roles/${data.roleId}`, "DELETE");
@@ -138,7 +138,7 @@ export const deleteRole = createServerFn({ method: "POST" })
   });
 
 export const setMemberRole = createServerFn({ method: "POST" })
-  .inputValidator((d: { guildId: string; userId: string; roleId: string; add: boolean }) => ({ guildId: snowflake(d.guildId), userId: snowflake(d.userId), roleId: snowflake(d.roleId), add: !!d.add }))
+  .validator((d: { guildId: string; userId: string; roleId: string; add: boolean }) => ({ guildId: snowflake(d.guildId), userId: snowflake(d.userId), roleId: snowflake(d.roleId), add: !!d.add }))
   .handler(async ({ data }) => {
     await requireOwner();
     await write(`guilds/${data.guildId}/members/${data.userId}/roles/${data.roleId}`, data.add ? "PUT" : "DELETE");
@@ -147,7 +147,7 @@ export const setMemberRole = createServerFn({ method: "POST" })
 
 /* ---------- Modération ---------- */
 export const moderateMember = createServerFn({ method: "POST" })
-  .inputValidator((d: { guildId: string; userId: string; action: string; minutes?: number; reason?: string }) => {
+  .validator((d: { guildId: string; userId: string; action: string; minutes?: number; reason?: string }) => {
     if (!["kick", "ban", "unban", "timeout", "untimeout"].includes(d.action)) throw new Error("Action invalide");
     const minutes = Math.max(1, Math.min(40320, Math.floor(Number(d.minutes) || 10)));
     return { guildId: snowflake(d.guildId), userId: snowflake(d.userId), action: d.action, minutes, reason: str(d.reason, 400) };
@@ -167,7 +167,7 @@ export const moderateMember = createServerFn({ method: "POST" })
   });
 
 export const getBans = createServerFn({ method: "GET" })
-  .inputValidator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
+  .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     const bans = await discord<{ reason: string | null; user: { id: string; username: string } }[]>(`guilds/${data.guildId}/bans?limit=100`);
@@ -175,7 +175,7 @@ export const getBans = createServerFn({ method: "GET" })
   });
 
 export const purgeMessages = createServerFn({ method: "POST" })
-  .inputValidator((d: { channelId: string; count: number }) => ({ channelId: snowflake(d.channelId), count: Math.max(2, Math.min(100, Math.floor(Number(d.count) || 0))) }))
+  .validator((d: { channelId: string; count: number }) => ({ channelId: snowflake(d.channelId), count: Math.max(2, Math.min(100, Math.floor(Number(d.count) || 0))) }))
   .handler(async ({ data }) => {
     await requireOwner();
     const msgs = await discord<{ id: string; timestamp: string }[]>(`channels/${data.channelId}/messages?limit=${data.count}`);
@@ -187,7 +187,7 @@ export const purgeMessages = createServerFn({ method: "POST" })
   });
 
 export const deleteMessage = createServerFn({ method: "POST" })
-  .inputValidator((d: { channelId: string; messageId: string }) => ({ channelId: snowflake(d.channelId), messageId: snowflake(d.messageId) }))
+  .validator((d: { channelId: string; messageId: string }) => ({ channelId: snowflake(d.channelId), messageId: snowflake(d.messageId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     await write(`channels/${data.channelId}/messages/${data.messageId}`, "DELETE");
@@ -201,7 +201,7 @@ const AUDIT_LABELS: Record<number, string> = {
 };
 
 export const getAuditLog = createServerFn({ method: "GET" })
-  .inputValidator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
+  .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     const log = await discord<{ audit_log_entries: { id: string; action_type: number; user_id: string | null; target_id: string | null; reason?: string }[]; users: { id: string; username: string }[] }>(
@@ -220,7 +220,7 @@ export const getAuditLog = createServerFn({ method: "GET" })
 
 /* ---------- Annonces ---------- */
 export const sendAnnouncement = createServerFn({ method: "POST" })
-  .inputValidator((d: { channelId: string; content: string; title: string; description: string; color: string; footer: string; imageUrl: string }) => {
+  .validator((d: { channelId: string; content: string; title: string; description: string; color: string; footer: string; imageUrl: string }) => {
     if (!/^#[0-9a-f]{6}$/i.test(d.color)) throw new Error("Couleur invalide");
     const imageUrl = str(d.imageUrl, 500);
     if (imageUrl && !/^https:\/\//.test(imageUrl)) throw new Error("L'image doit être un lien https");

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prefixCommandFormSchema } from "./prefix-commands";
 
 export const getBotSettings = createServerFn({ method: "GET" })
-  .inputValidator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
+  .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     const { readBotSettings } = await import("./bot-settings.server");
@@ -14,7 +14,7 @@ export const getBotSettings = createServerFn({ method: "GET" })
 
 // Dashboard saves: only the changed sections, refused if one was modified elsewhere meanwhile.
 export const saveBotSettingsSections = createServerFn({ method: "POST" })
-  .inputValidator((d: { guildId: string; patch: DashboardSectionPatch; base: DashboardSectionPatch }) => {
+  .validator((d: { guildId: string; patch: DashboardSectionPatch; base: DashboardSectionPatch }) => {
     const object = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {});
     const pick = (v: unknown) => Object.fromEntries(Object.entries(object(v)).filter(([key]) => (DASHBOARD_SECTION_KEYS as readonly string[]).includes(key)));
     return { guildId: snowflake(d.guildId), patch: pick(d.patch), base: pick(d.base) };
@@ -32,7 +32,7 @@ export const getBotConnection = createServerFn({ method: "GET" }).handler(async 
 });
 
 export const savePrefixCommand = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({ guildId: z.string().regex(/^\d{5,25}$/), originalName: z.string().optional(), command: prefixCommandFormSchema }).parse(input))
+  .validator((input: unknown) => z.object({ guildId: z.string().regex(/^\d{5,25}$/), originalName: z.string().optional(), command: prefixCommandFormSchema }).parse(input))
   .handler(async ({ data }) => {
     await requireOwner();
     const { readBotSettings, writeBotSettings } = await import("./bot-settings.server");
@@ -44,7 +44,7 @@ export const savePrefixCommand = createServerFn({ method: "POST" })
   });
 
 export const deletePrefixCommand = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({ guildId: z.string().regex(/^\d{5,25}$/), name: z.string().min(1).max(32) }).parse(input))
+  .validator((input: unknown) => z.object({ guildId: z.string().regex(/^\d{5,25}$/), name: z.string().min(1).max(32) }).parse(input))
   .handler(async ({ data }) => {
     await requireOwner();
     const { readBotSettings, writeBotSettings } = await import("./bot-settings.server");

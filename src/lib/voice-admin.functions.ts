@@ -6,7 +6,7 @@ import { voiceAccessSchema } from "./voice-access";
 const guildSchema = z.object({ guildId: z.string().regex(/^\d{5,25}$/) });
 
 export const getVoiceAdmin = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => guildSchema.parse(input))
+  .validator((input: unknown) => guildSchema.parse(input))
   .handler(async ({ data }) => {
     await requireOwner();
     const { readBotSettings } = await import("./bot-settings.server");
@@ -18,7 +18,7 @@ export const getVoiceAdmin = createServerFn({ method: "GET" })
   });
 
 export const saveVoiceAdmin = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => guildSchema.extend({ access: voiceAccessSchema }).parse(input))
+  .validator((input: unknown) => guildSchema.extend({ access: voiceAccessSchema }).parse(input))
   .handler(async ({ data }) => {
     await requireOwner();
     const roles = await discord<{ id: string }[]>(`guilds/${data.guildId}/roles`);

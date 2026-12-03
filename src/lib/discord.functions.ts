@@ -1,13 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-import { useSession } from "@tanstack/react-start/server";
-import { sessionConfig, requireOwner, discord, snowflake, cache, type GateSession } from "./discord.server";
+import { requireOwner, discord, snowflake, cache } from "./discord.server";
 import { readRuntimeStatus } from "./bot-status.server";
 
 // Dashboard owner authentication is exclusively Discord OAuth2 (identify + PKCE).
 // The old shared-password endpoint is intentionally removed.
 export const logout = createServerFn({ method: "POST" }).handler(async () => {
-  const session = await useSession<GateSession>(sessionConfig());
-  await session.clear();
+  const { clearOwnerSession } = await import("./discord.server");
+  await clearOwnerSession();
   return { ok: true as const };
 });
 
@@ -39,7 +38,7 @@ export const getOverview = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 export const getChannels = createServerFn({ method: "GET" })
-  .inputValidator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
+  .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     const chans = await discord<Channel[]>(`guilds/${data.guildId}/channels`);
@@ -50,7 +49,7 @@ export const getChannels = createServerFn({ method: "GET" })
   });
 
 export const getMessages = createServerFn({ method: "GET" })
-  .inputValidator((d: { channelId: string }) => ({ channelId: snowflake(d.channelId) }))
+  .validator((d: { channelId: string }) => ({ channelId: snowflake(d.channelId) }))
   .handler(async ({ data }) => {
     await requireOwner();
     const msgs = await discord<Message[]>(`channels/${data.channelId}/messages?limit=30`);
@@ -63,7 +62,7 @@ export const getMessages = createServerFn({ method: "GET" })
   });
 
 export const sendMessage = createServerFn({ method: "POST" })
-  .inputValidator((d: { channelId: string; content: string }) => {
+  .validator((d: { channelId: string; content: string }) => {
     const content = String(d.content ?? "").trim();
     if (!content || content.length > 2000) throw new Error("Message must be 1–2000 characters");
     return { channelId: snowflake(d.channelId), content };

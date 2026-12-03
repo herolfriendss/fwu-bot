@@ -1,4 +1,4 @@
-import { useSession } from "@tanstack/react-start/server";
+import { useOwnerSession, type SessionCookieConfig } from "./owner-session.server";
 import { redirect } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 
@@ -7,7 +7,7 @@ export type GateSession = {
   oauth?: { state: string; verifier: string; expiresAt: number };
 };
 
-export const sessionConfig = () => {
+export const sessionConfig = (): SessionCookieConfig => {
   const password = process.env["SESSION_SECRET"];
   if (!password || password.length < 32) {
     throw new Error("SESSION_SECRET must contain at least 32 characters");
@@ -37,7 +37,7 @@ function constantTimeTextEqual(a: string, b: string): boolean {
 }
 
 export async function isOwner() {
-  const session = await useSession<GateSession>(sessionConfig());
+  const session = await useOwnerSession<GateSession>(sessionConfig());
   const actorId = session.data.ownerDiscordId;
   return typeof actorId === "string" && configuredPndOwners().includes(actorId);
 }
@@ -54,7 +54,7 @@ export async function consumeOAuthState(provided: string) {
     if (expiry <= now) consumedOAuthStates.delete(state);
   }
   if (consumedOAuthStates.has(provided)) return null;
-  const session = await useSession<GateSession>(sessionConfig());
+  const session = await useOwnerSession<GateSession>(sessionConfig());
   const pending = session.data.oauth;
   if (!pending || pending.expiresAt < now || !constantTimeTextEqual(pending.state, provided)) {
     return null;
@@ -146,3 +146,15 @@ export async function discordWrite(path: string, method: string, body?: unknown)
 export const invalidateCache = (prefix: string) => {
   for (const key of [...cache.keys()]) if (key.startsWith(prefix)) cache.delete(key);
 };
+
+/** Logout: drop the owner session cookie. */
+export async function clearOwnerSession() {
+  const session = await useOwnerSession<GateSession>(sessionConfig());
+  await session.clear();
+}
+
+/** Start of the OAuth flow: remember state and PKCE verifier for 10 minutes. */
+export async function rememberOAuthAttempt(oauth: NonNullable<GateSession["oauth"]>) {
+  const session = await useOwnerSession<GateSession>(sessionConfig());
+  await session.update({ oauth });
+}

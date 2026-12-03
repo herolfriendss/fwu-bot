@@ -19,7 +19,7 @@ const snapshot = {
   },
 };
 
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => snapshot, createServerFn: () => ({ validator: () => ({ handler: () => () => null }), inputValidator: () => ({ handler: () => () => null }) }) }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => snapshot, createServerFn: () => ({ validator: () => ({ handler: () => () => null }) }) }));
 
 const { CorePanel } = await import("@/components/CorePanel");
 
