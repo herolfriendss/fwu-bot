@@ -24,6 +24,7 @@ import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-mo
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
 import { handleTier0Ban, handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, primeTier0Members } from "./tier0-shield.js";
+import { handleManualRoleUpdate } from "./manual-role-guard.js";
 import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
 import { reportInteractionFailure } from "./interaction-reply.js";
 import { labelPermissions, newlyGrantedDangerous, newlyRiskyOverwrites } from "./acl-risk.js";
@@ -1298,6 +1299,11 @@ client.on("guildMemberUpdate", (oldMember, newMember) => {
   if (serves("suckme")) {
     void handleTier0MemberUpdate(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
       .catch(() => record("tier0_error"));
+    // Rangs et dérangs : seul le bot décide ; un changement de rôle au clic droit du staff est annulé.
+    if (!isLogsHub(newMember.guild.id)) {
+      void handleManualRoleUpdate(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
+        .catch(() => record("manual_role_error"));
+    }
   }
   const nicknameChanged = oldMember.nickname !== newMember.nickname;
   const rolesChanged = oldMember.roles.cache.size !== newMember.roles.cache.size
