@@ -100,8 +100,28 @@ export function launchUpdate(spawnFn = spawn, version = null, { dataDir = DATA()
   // Commande et chemin fixes : aucun argument ou chemin du script ne provient de la requête.
   const args = safeVersion ? [UPDATE_SCRIPT_PATH, safeVersion] : [UPDATE_SCRIPT_PATH];
   const env = { ...cleanUpdateEnv(), FWU_MANUAL_UPDATE_NONCE: nonce };
-  const child = spawnFn("/usr/bin/bash", args, { detached: true, stdio: "ignore", env });
-  child.unref?.();
+  // Tout ce que le script écrit avant d'ouvrir son propre journal (refus, verrou, erreur
+  // Bash) va dans maj.log, lu par /maj etat : un arrêt n'est plus jamais silencieux.
+  let output = null;
+  try { output = openSync(`${dataDir}/maj.log`, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW ?? 0), 0o600); } catch { output = null; }
+  try {
+    const stdio = output === null ? "ignore" : ["ignore", output, output];
+    const child = spawnFn("/usr/bin/bash", args, { detached: true, stdio, env });
+    child.unref?.();
+  } finally {
+    if (output !== null) { try { closeSync(output); } catch {} }
+  }
+}
+
+export const LAUNCH_CHECK_MS = 45_000;
+
+/**
+ * Pur : le script a-t-il donné signe de vie depuis le lancement ? Il écrit son état
+ * (en cours, échec, terminé) dès qu'il démarre vraiment ; un état plus ancien veut dire
+ * qu'il s'est arrêté avant.
+ */
+export function updateStartedSince(status, launchedAtMs) {
+  return Boolean(status) && Number(status.at ?? 0) * 1000 >= Math.floor(launchedAtMs / 1000) * 1000;
 }
 
 function statusText(status) {
@@ -110,7 +130,7 @@ function statusText(status) {
   return { running: `⏳ En cours : **${status.step}** (${when})`, done: `✅ ${status.step} (${when})`, failed: `❌ Échec : ${status.step} (${when})` }[status.state] ?? `État : ${status.state}`;
 }
 
-export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn, dataDir = DATA(), scriptExists = existsSync } = {}) {
+export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn, dataDir = DATA(), scriptExists = existsSync, launchCheckMs = LAUNCH_CHECK_MS } = {}) {
   if (!interaction.isChatInputCommand?.() || !SELF_UPDATE_COMMANDS.has(interaction.commandName)) return false;
   const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
   if (!ownerId || interaction.user.id !== ownerId) {
@@ -139,9 +159,20 @@ export async function handleSelfUpdateInteraction(interaction, { spawnFn = spawn
     await interaction.reply({ content: "❌ Version illisible. Exemple : `v1.2.0`. Laisse vide pour la dernière version publiée.", ephemeral: true });
     return true;
   }
+  const launchedAt = Date.now();
   launchUpdate(spawnFn, version, { dataDir });
   const target = version ? `la version **${version}**` : "la dernière version publiée (ou main s'il n'y en a pas encore)";
   await interaction.reply({ content: `🚀 Mise à jour lancée vers ${target} : le bot principal et le site, puis les 4 autres bots (10 à 30 min). Les bots vont redémarrer chacun leur tour : c'est normal.\nSuis l'avancement avec \`/maj etat\`. Je t'enverrai le résultat en message privé.`, ephemeral: true });
+  const check = async () => {
+    const after = readUpdateStatus(dataDir);
+    if (updateStartedSince(after, launchedAt) && after.state !== "failed") return;
+    const log = readUpdateLog(dataDir, 8);
+    const reason = updateStartedSince(after, launchedAt) ? `❌ La mise à jour s'est arrêtée : ${after.step}` : "⚠️ Le script de mise à jour n'a pas démarré (aucun état écrit).";
+    if (typeof interaction.followUp !== "function") return;
+    await interaction.followUp({ content: `${reason}${log ? `\n\`\`\`\n${log.replace(/`/g, "'")}\n\`\`\`` : ""}`.slice(0, 1990), ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
+  };
+  const timer = setTimeout(() => { void check(); }, launchCheckMs);
+  timer.unref?.();
   return true;
 }
 
