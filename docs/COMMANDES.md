@@ -459,7 +459,10 @@ Catégorie : Administration & sécurité · Utilisation : `/raid etat · on · o
 ### /scan
 
 Admins : audit de sécurité du serveur avec un score  
-Catégorie : Administration & sécurité · Utilisation : `/scan`
+Catégorie : Administration & sécurité · Utilisation : `/scan [lecture_seule:#salon] [retirer_lecture_seule:#salon]`
+
+- `lecture_seule` (salon, facultatif) — Ajoute un salon où @everyone ne doit pas écrire (annonces, règlement…)
+- `retirer_lecture_seule` (salon, facultatif) — Retire un salon de la liste en lecture seule
 
 ### /slowmode
 

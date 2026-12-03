@@ -120,8 +120,9 @@ import { createErrorWatch, globalMaintenanceState, maintenanceState, parseGlobal
 import { handleSmashInteraction } from "./features/smash.js";
 import { handleFamilyInteraction } from "./features/family.js";
 import { expireTempbans } from "./guard/tempban.js";
-import { checkMfa, handleBotAdded, handleRoleDrift, handleTokenLeak, handleTrapPardon, handleWebhookCreated, isRaidActive, raidAutoExit, recordJoinForRaid, springBlrTrap } from "./guard/raid-protection.js";
+import { checkMfa, handleBotAdded, handleRoleDrift, handleTokenLeak, handleTrapPardon, handleWebhookCreated, isGuardAdmin, isRaidActive, raidAutoExit, recordJoinForRaid, springBlrTrap } from "./guard/raid-protection.js";
 import { handleRaidInteraction, handleRaidPrefix } from "./guard/raid-commands.js";
+import { handleChannelAuditButton } from "./guard/channel-audit.js";
 import { handleMassButton, handleMassInteraction, handleMassMessage } from "./voice-mass.js";
 import { handlePrivateVoiceOwnerState, resetAbandonedPrivateVoices } from "./voice-private-reset.js";
 import { handleAccessAllInteraction } from "./voice-move.js";
@@ -1077,7 +1078,7 @@ async function handleMessageCreate(msg) {
       return;
     }
     // SYS+ commands are evaluated before user-defined prefix commands.
-    if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
+    if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: async (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
     // Dashboard prefix commands: SUCK ME answers them, with its own prefix.
     const customPrefix = MONOBOT ? BOT_PREFIXES.suckme : OWN_PREFIX;
     if ((RUNTIME.profile === "suckme" || MONOBOT) && customPrefix && String(msg.content).trim().startsWith(customPrefix)) {
@@ -2500,6 +2501,7 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleFamilyInteraction(interaction)) { auditSlashUsage(interaction, "Famille"); return; }
     if (await handleTrapPardon(interaction, { client, getSettings: (guildId) => settings[guildId] })) return;
     if (await handleRaidInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Anti-raid"); return; }
+    if (await handleChannelAuditButton(interaction, { isAdmin: (member) => isGuardAdmin(member), audit: async (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
     if (await handleMassButton(interaction, { settings: settings[interaction.guildId] })) return;
     if (await handleMassInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Vocal de masse"); return; }
     if (await handleAccessAllInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: (title, description) => auditLog(interaction.guild, settings[interaction.guildId], title, description) })) { auditSlashUsage(interaction, "Vocal"); return; }
