@@ -78,7 +78,34 @@ export function loadBotPrefixes(env = process.env) {
   }
   // Validate all reserved prefixes for future collisions, but expose only profiles
   // that have an implemented runtime and can be started today.
-  return activePrefixMap(validatePrefixes(parsed?.prefixes ?? {}));
+  return activePrefixMap(tolerantPrefixes(parsed?.prefixes ?? {}));
+}
+
+/**
+ * Un ancien bots.json (symboles « = », « + », « ; », ou null pour un bot sans préfixe)
+ * ne doit jamais empêcher un bot de démarrer : c'est ce qui faisait échouer /maj (le bot
+ * principal s'arrêtait, puis la mise à jour revenait en arrière). Chaque valeur invalide
+ * reprend la lettre par défaut ; si le mélange reste en conflit, toutes les lettres par
+ * défaut sont utilisées. Le fichier lui-même n'est jamais modifié.
+ */
+export function tolerantPrefixes(prefixes, warn = (text) => console.warn(text)) {
+  try {
+    return validatePrefixes(prefixes);
+  } catch (error) {
+    const repaired = {};
+    for (const id of BOT_PROFILE_IDS) {
+      const value = Object.prototype.hasOwnProperty.call(prefixes ?? {}, id) ? prefixes[id] : DEFAULT_PREFIXES[id];
+      repaired[id] = typeof value === "string" && /^[a-z]$/.test(value) ? value : DEFAULT_PREFIXES[id];
+    }
+    try {
+      const result = validatePrefixes(repaired);
+      warn(`⚠️ ${error.message} Lettre par défaut utilisée à la place (corrige config/bots.json).`);
+      return result;
+    } catch {
+      warn(`⚠️ ${error.message} Préfixes par défaut utilisés pour tous les bots (corrige config/bots.json).`);
+      return validatePrefixes(DEFAULT_PREFIXES);
+    }
+  }
 }
 
 export const LEASE_TTL_MS = 60_000;

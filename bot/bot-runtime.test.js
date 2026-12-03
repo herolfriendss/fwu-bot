@@ -430,3 +430,16 @@ test("chain relay: SUCK ME covers GUARD only when GUARD and FWU are both gone, a
   }
   db.exec("DELETE FROM bot_domain_leases");
 });
+
+test("un ancien bots.json (symboles, null) n'empêche jamais un bot de démarrer", async () => {
+  const { tolerantPrefixes, DEFAULT_PREFIXES } = await import("./bot-runtime.js");
+  const warnings = [];
+  const warn = (text) => warnings.push(text);
+  assert.deepEqual(tolerantPrefixes({ fwu: null, guard: "+", fdpdlavoc: ";", suckme: "=", fisc: "-", investplus: "$" }, warn), DEFAULT_PREFIXES);
+  assert.match(warnings[0], /FWU PRIME/);
+  // Une lettre valide est gardée, seules les valeurs invalides reprennent la lettre par défaut.
+  assert.equal(tolerantPrefixes({ ...DEFAULT_PREFIXES, fwu: null, guard: "x" }, warn).guard, "x");
+  // Conflit après réparation : toutes les lettres par défaut.
+  assert.deepEqual(tolerantPrefixes({ ...DEFAULT_PREFIXES, fwu: null, guard: "p" }, warn), DEFAULT_PREFIXES);
+  assert.deepEqual(tolerantPrefixes(DEFAULT_PREFIXES, () => assert.fail("pas d'alerte")), DEFAULT_PREFIXES);
+});
