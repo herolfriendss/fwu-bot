@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BrainCircuit, KeyRound, ListChecks, ScrollText, ShieldAlert, Workflow } from "lucide-react";
+import { BrainCircuit, KeyRound, LifeBuoy, ListChecks, ScrollText, Shield, ShieldAlert, Users, Workflow } from "lucide-react";
 import { getActivitySnapshot } from "@/lib/activity.functions";
 import { ACTIVITY_STALE_MS, type CoreSnapshot } from "@/lib/activity";
 
@@ -42,6 +42,11 @@ export function CorePanel({ guildId }: { guildId: string }) {
         <Figure icon={KeyRound} label="Dérogations AUTHORITY" value={core.authority ? n(core.authority.active) : "—"} hint={core.authority ? `actives · ${n(core.authority.pending)} en attente` : "indisponible"} alert={(core.authority?.pending ?? 0) > 0} />
         <Figure icon={Workflow} label="File de tâches" value={core.queue ? n(core.queue.pending + core.queue.running) : "—"} hint={core.queue ? `en cours · ${n(core.queue.dead)} abandonnées` : "indisponible"} alert={(core.queue?.dead ?? 0) > 0} />
         <Figure icon={ListChecks} label="Missions staff" value={core.staff ? n(core.staff.open) : "—"} hint={core.staff ? `ouvertes · ${n(core.staff.overdue)} en retard` : "indisponible"} alert={(core.staff?.overdue ?? 0) > 0} />
+      </div>
+      <Guardian guardian={core.guardian ?? null} backups={core.backups ?? null} />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Tickets tickets={core.tickets ?? null} />
+        <Flow flow={core.flow ?? null} />
       </div>
       <Agents agents={core.agents} />
       <Security security={core.security7d} />
@@ -109,4 +114,78 @@ function Figure({ icon: Icon, label, value, hint, alert }: { icon: typeof BrainC
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
     </div>
   );
+}
+
+const yesNo = (value: boolean | null, on: string, off: string) => (value === null ? "—" : value ? on : off);
+const plural = (value: number, word: string) => `${n(value)} ${word}${value > 1 ? "s" : ""}`;
+const maybe = (value: number | null) => (value === null ? "—" : n(value));
+
+function Guardian({ guardian, backups }: { guardian: CoreSnapshot["guardian"] | null; backups: CoreSnapshot["backups"] | null }) {
+  const days = backups?.lastAt ? Math.floor((Date.now() - Date.parse(backups.lastAt)) / 86_400_000) : null;
+  return (
+    <section className="console-theme-panel space-y-3 p-4">
+      <h3 className="flex items-center gap-2 font-semibold"><Shield className="h-4 w-4" /> Guardian</h3>
+      {guardian ? (
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <Item label="Anti-raid" value={yesNo(guardian.raidActive, "Raid en cours", "Calme")} alert={guardian.raidActive === true} />
+          <Item label="Verrouillage" value={yesNo(guardian.lockdownActive, "Actif", "Inactif")} alert={guardian.lockdownActive === true} />
+          <Item label="En quarantaine" value={maybe(guardian.quarantined)} />
+          <Item label="À examiner" value={guardian.reviewPending === null ? "—" : `${n(guardian.reviewPending)}${guardian.reviewHigh ? ` · ${n(guardian.reviewHigh)} élevés` : ""}`} alert={(guardian.reviewHigh ?? 0) > 0} />
+          <Item label="Incidents ouverts" value={guardian.incidentsOpen === null ? "—" : `${n(guardian.incidentsOpen)}${guardian.incidentsCritical ? ` · ${n(guardian.incidentsCritical)} critiques` : ""}`} alert={(guardian.incidentsCritical ?? 0) > 0} />
+          <Item label="Sauvegardes de structure" value={backups ? n(backups.count) : "—"} />
+          <Item label="Dernière sauvegarde" value={backups?.lastAt ? paris(backups.lastAt) : backups ? "Aucune" : "—"} alert={backups !== null && (days === null || days > 30)} />
+        </dl>
+      ) : <p className="text-sm text-muted-foreground">Indisponible.</p>}
+      <p className="text-xs text-muted-foreground">Les sauvegardes de structure (rôles et salons) se créent et se restaurent sur Discord avec les commandes GUARD.</p>
+    </section>
+  );
+}
+
+function Tickets({ tickets }: { tickets: CoreSnapshot["tickets"] | null }) {
+  return (
+    <section className="console-theme-panel space-y-3 p-4">
+      <h3 className="flex items-center gap-2 font-semibold"><LifeBuoy className="h-4 w-4" /> Tickets</h3>
+      {tickets ? (
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+          <Item label="Ouverts" value={n(tickets.open)} />
+          <Item label="Sans preneur" value={n(tickets.unclaimed)} alert={tickets.unclaimed > 0} />
+          <Item label="Ouverts · 7 j" value={n(tickets.opened7d)} />
+          <Item label="Fermés · 7 j" value={n(tickets.closed7d)} />
+          <Item label="Note moyenne · 30 j" value={tickets.averageRating30d === null ? "—" : `${tickets.averageRating30d.toLocaleString("fr-FR")} / 5`} />
+          <Item label="Notes · 30 j" value={n(tickets.ratings30d)} />
+        </dl>
+      ) : <p className="text-sm text-muted-foreground">Indisponible : aucun ticket enregistré sur ce bot.</p>}
+    </section>
+  );
+}
+
+/** Joins and leaves per hour over 24 hours: two plain bars per hour, each labelled for screen readers. */
+function Flow({ flow }: { flow: CoreSnapshot["flow"] | null }) {
+  const hours = flow?.hours ?? [];
+  const max = Math.max(1, ...hours.map((h) => Math.max(h.joins, h.leaves)));
+  const hourLabel = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+  const totals = hours.reduce((t, h) => ({ joins: t.joins + h.joins, leaves: t.leaves + h.leaves }), { joins: 0, leaves: 0 });
+  return (
+    <section className="console-theme-panel space-y-3 p-4">
+      <h3 className="flex items-center gap-2 font-semibold"><Users className="h-4 w-4" /> Flux de membres · 24 h</h3>
+      {flow && hours.length ? (
+        <>
+          <p className="text-sm text-muted-foreground">{plural(totals.joins, "arrivée")} · {plural(totals.leaves, "départ")}{flow.alerts7d !== null ? ` · ${plural(flow.alerts7d, "alerte")} de flux sur 7 jours` : ""}</p>
+          <ol className="flex h-28 items-end gap-[3px]" aria-label="Arrivées et départs par heure sur 24 heures">
+            {hours.map((h) => (
+              <li key={h.hour} className="flex h-full flex-1 items-end gap-px" aria-label={`${hourLabel(h.hour)} : ${h.joins} arrivées, ${h.leaves} départs`}>
+                <span className="block w-1/2 rounded-t-sm bg-primary/80" style={{ height: `${Math.max(h.joins ? 4 : 0, (h.joins / max) * 100)}%` }} />
+                <span className="block w-1/2 rounded-t-sm bg-muted-foreground/50" style={{ height: `${Math.max(h.leaves ? 4 : 0, (h.leaves / max) * 100)}%` }} />
+              </li>
+            ))}
+          </ol>
+          <div className="flex justify-between text-xs text-muted-foreground"><span>{hourLabel(hours[0]!.hour)}</span><span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-primary/80" />arrivées <span className="ml-2 mr-1 inline-block h-2 w-2 rounded-sm bg-muted-foreground/50" />départs</span><span>{hourLabel(hours.at(-1)!.hour)}</span></div>
+        </>
+      ) : <p className="text-sm text-muted-foreground">Indisponible.</p>}
+    </section>
+  );
+}
+
+function Item({ label, value, alert = false }: { label: string; value: string; alert?: boolean }) {
+  return <div><dt className="text-muted-foreground">{label}</dt><dd className={`mt-1 font-mono text-lg ${alert ? "font-semibold text-foreground underline decoration-dotted underline-offset-4" : ""}`}>{value}</dd></div>;
 }

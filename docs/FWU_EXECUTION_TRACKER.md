@@ -35,6 +35,8 @@ Dernière mise à jour : 2026-12-03.
 | T6f | P1 | LE FISC : source unique des soldes | ✅ existant vérifié | table `wallets` seule source ; 11 modules en SQL atomique conditionnel ; chacun écrit `economy_ledger` |
 | T8 | P3 | FWU CORE : agents (8 départements, missions, contrôle des livrables, rapports) | ✅ code + tests / ⏳ staging | `bot/core-agents.js`, `/agents` ; 9 tests ; doc `docs/FWU_CORE_AGENTS.md` ; décision 64 |
 | T9 | P1 | Dashboard : panneau « Cœur et agents » (missions des agents, file de tâches, journal chaîné, AUTHORITY, missions staff, sanctions 7 j) | ✅ code + tests / ⏳ données réelles après mise à jour du VPS | `bot/core-snapshot.js` (2 tests), volet `core` optionnel et strict de l'instantané d'activité (3 tests vitest : forme bornée, texte libre/projet inconnu refusés, absent de la page publique), `src/components/CorePanel.tsx`, onglet de `/configuration`. Aucune table ni migration. |
+| T10 | P1 | Dashboard : tickets, Guardian (anti-raid, verrouillage, quarantaine, file d'examen, incidents), sauvegardes de structure, flux de membres 24 h | ✅ code + tests / ⏳ données réelles après mise à jour du VPS | `bot/core-snapshot.js` (sections optionnelles, null si la table manque, aucun sujet de ticket ni identifiant), schéma strict + 1 test vitest, test de rendu `src/test/core-panel.test.tsx`. Onglet renommé « Cœur, Guardian et tickets ». |
+| T11 | P1 | Dépendances | ✅ | #151 : ai, @ai-sdk/openai, @tailwindcss/vite, prettier, react-day-picker 10. Lot suivant : ESLint 10, `@types/node` aligné sur Node 24 (Dependabot ignore les majeures). **Reporté** : TanStack Start 1.169 supprime `useSession`, dont dépend le cookie de session OWNER (migration de sécurité à part). |
 | T7 | P2 | Contrôle du pack GIF + thème dashboard (résidus rouge/violet) | ✅ | 50aa2bf ; 25 bannières conformes ; jetons `styles.css`, GIF ville et favicon passés en gris |
 
 ## Résultats des tests (dernier passage complet)
@@ -72,7 +74,7 @@ Dernière mise à jour : 2026-12-03.
 
 **Permissions et délégations.** AUTHORITY (dérogations temporaires signées, validées par l'OWNER, révocables, historisées) et matrice de permissions existantes et testées. Aucune action OWNER n'est délégable. « asministrearjo » = ADMIN+ (configuré par ID), placé sous SYS+ : décisions OWNER du 03/12.
 
-**Dashboard.** Thème monochrome (jetons globaux), aucun bouton décoratif détecté, build OK. Nouveau : onglet « Cœur et agents » (lecture seule, alimenté par l'instantané d'activité authentifié). Les panneaux dédiés Guardian, tickets, Flow et Backup restent à créer (voir le backlog #138).
+**Dashboard.** Thème monochrome (jetons globaux), aucun bouton décoratif détecté, build OK. Nouveau : onglet « Cœur et agents » (lecture seule, alimenté par l'instantané d'activité authentifié). Les panneaux Guardian, tickets, flux et sauvegardes sont livrés dans le même onglet. Reste : migration TanStack Start 1.169 (session OWNER).
 
 **Agents / FWU CORE.** Livrés le 03/12 (suite) : 8 départements, 8 projets, missions décomposées, capacités figées en lecture seule, livrables contrôlés, rapports de la Direction, audit chaîné, reprise après redémarrage. Voir `docs/FWU_CORE_AGENTS.md`.
 

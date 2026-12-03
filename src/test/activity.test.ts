@@ -61,6 +61,19 @@ describe("core figures in the activity snapshot", () => {
     expect(activitySnapshotSchema.parse({ ...example, core }).core?.agents?.recent[0]?.project).toBe("sentinel");
   });
 
+  it("accepts the second-batch sections and bounds them", () => {
+    const full = {
+      ...core,
+      tickets: { open: 2, unclaimed: 1, opened7d: 3, closed7d: 1, ratings30d: 1, averageRating30d: 4 },
+      guardian: { raidActive: false, lockdownActive: null, quarantined: 1, reviewPending: 1, reviewHigh: 1, incidentsOpen: 0, incidentsCritical: 0 },
+      backups: { count: 1, lastAt: "2026-12-03T09:00:00.000Z" },
+      flow: { hours: [{ hour: "2026-12-03T09:00:00.000Z", joins: 3, leaves: 1 }], alerts7d: null },
+    };
+    expect(activitySnapshotSchema.parse({ ...example, core: full }).core?.tickets?.open).toBe(2);
+    expect(activitySnapshotSchema.safeParse({ ...example, core: { ...full, tickets: { ...full.tickets, subject: "privé" } } }).success).toBe(false);
+    expect(activitySnapshotSchema.safeParse({ ...example, core: { ...full, flow: { ...full.flow, hours: Array(25).fill(full.flow.hours[0]) } } }).success).toBe(false);
+  });
+
   it("rejects free text, unknown projects and extra fields", () => {
     const withObjective = { ...core, agents: { ...core.agents, recent: [{ ...core.agents.recent[0], objective: "texte libre" }] } };
     expect(activitySnapshotSchema.safeParse({ ...example, core: withObjective }).success).toBe(false);

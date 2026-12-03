@@ -53,6 +53,23 @@ export const coreSnapshotSchema = z.object({
   authority: z.object({ pending: small, active: small }).strict().nullable(),
   staff: z.object({ open: small, overdue: small, doneLast7Days: small }).strict().nullable(),
   security7d: z.object({ warned: small, muted: small, kicked: small, banned: small, quarantined: small }).strict().nullable(),
+  // Added 2026-12-03 (second batch): optional so bots from the first batch are still accepted.
+  tickets: z.object({
+    open: small, unclaimed: small, opened7d: small, closed7d: small, ratings30d: small,
+    averageRating30d: z.number().min(1).max(5).nullable(),
+  }).strict().nullable().optional(),
+  /** Each field null when its table does not exist on the bot. */
+  guardian: z.object({
+    raidActive: z.boolean().nullable(), lockdownActive: z.boolean().nullable(), quarantined: small.nullable(),
+    reviewPending: small.nullable(), reviewHigh: small.nullable(), incidentsOpen: small.nullable(), incidentsCritical: small.nullable(),
+  }).strict().nullable().optional(),
+  /** Structure snapshots (GUARD), not data backups. */
+  backups: z.object({ count: small, lastAt: z.string().datetime().nullable() }).strict().nullable().optional(),
+  /** Hourly joins/leaves over the last 24 hours, oldest first. */
+  flow: z.object({
+    hours: z.array(z.object({ hour: z.string().datetime(), joins: count(1_000_000), leaves: count(1_000_000) }).strict()).max(24),
+    alerts7d: small.nullable(),
+  }).strict().nullable().optional(),
 }).strict();
 
 export const activitySnapshotSchema = z.object({

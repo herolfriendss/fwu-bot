@@ -54,7 +54,7 @@ const TABS = [
   { id: "profil", label: "Profil", icon: Bot },
   { id: "analyses", label: "Analyses", icon: BarChart3 },
   { id: "activite", label: "Activité et XP", icon: Activity },
-  { id: "coeur", label: "Cœur et agents", icon: BrainCircuit },
+  { id: "coeur", label: "Cœur, Guardian et tickets", icon: BrainCircuit },
   { id: "salons", label: "Salons", icon: Hash },
   { id: "membres", label: "Rôles & membres", icon: Users },
   { id: "moderation", label: "Modération", icon: Shield },

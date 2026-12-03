@@ -8,6 +8,10 @@ updates:
       time: "08:00"
       timezone: Europe/Paris
     open-pull-requests-limit: 10
+    ignore:
+      # Runtime is Node 24 (CI and VPS): node types follow the runtime major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /bot
@@ -17,6 +21,10 @@ updates:
       time: "08:15"
       timezone: Europe/Paris
     open-pull-requests-limit: 10
+    ignore:
+      # Runtime is Node 24 (CI and VPS): node types follow the runtime major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
