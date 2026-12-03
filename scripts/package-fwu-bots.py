@@ -295,7 +295,7 @@ def bot_files():
         if name.endswith(".test.js") or rel.parts[0] == "scripts":
             continue
         files.append((path, rel.as_posix()))
-    for shared in ("slash-commands.ts", "bot-profiles.ts"):
+    for shared in ("slash-commands.ts", "bot-profiles.ts", "monobot-slash.ts"):
         files.append((ROOT / "src" / "lib" / shared, shared))
     return files
 

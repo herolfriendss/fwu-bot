@@ -14,6 +14,9 @@ const localSlashCommands = new URL("./slash-commands.ts", import.meta.url);
 const slashCommandsModule = await import((existsSync(sharedSlashCommands) ? sharedSlashCommands : localSlashCommands).href);
 const { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand } = slashCommandsModule;
 const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
+const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
+const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
+import { isMonobotEnabled, monobotRegistrationPlan, routeMonobotInteraction } from "./monobot-runtime.js";
 import { resolvePrefixCommand } from "./prefix-commands.js";
 import { handleVoiceMessage, handleVoiceInteraction, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, forgetVoicePanels, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
@@ -103,7 +106,7 @@ import { handleVoicePresenceMessage, reconcileActiveVoiceSessions, trackVoiceSta
 import { handleStaffMemberHistoryMessage } from "./staff-audit.js";
 import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, takeRelayedLogs, requeueRelayedLog, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
+import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
 import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
 import { SLASH_FOR_PREFIX, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
@@ -222,6 +225,15 @@ if (!/^[A-Za-z0-9_-]{32,256}$/.test(BOT_SYNC_SECRET)) {
   process.exit(1);
 }
 const IS_FWU = RUNTIME.profile === "fwu";
+// Monobot (FWU_MONOBOT=1, profil fwu) : une application, la projection ≤ 100 racines, tous les domaines.
+const MONOBOT = isMonobotEnabled(process.env, RUNTIME.profile);
+const MONOBOT_DEPS = {
+  routes: monobotModule.MONOBOT_SLASH_ROUTES,
+  rootNames: new Set(monobotModule.MONOBOT_SLASH_COMMANDS.map((command) => command.name)),
+  resolve: monobotModule.resolveMonobotSlashRoute,
+  facade: monobotModule.legacyInteractionFacade,
+};
+if (MONOBOT) console.log(`[bot] Mode monobot : ${monobotModule.MONOBOT_SLASH_COMMANDS.length} racines slash, ${monobotModule.MONOBOT_SLASH_ROUTES.size} routes.`);
 // Chaque application possède un préfixe minuscule d'une lettre (bot/config/bots.json).
 // Le préfixe p du profil PRIME sert aux raccourcis d'aide ; les commandes d'administration
 // restent slash-only. Une commande métier n'est traitée que par son propriétaire.
@@ -1804,7 +1816,9 @@ client.once("clientReady", () => {
     // Validate the full plan before deleting or changing existing commands. A
     // catalogue over Discord's root limit must keep the last known-good surface
     // intact instead of silently publishing a partial set.
-    const plan = slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+    const plan = MONOBOT
+      ? monobotRegistrationPlan({ monobotCommands: monobotModule.MONOBOT_SLASH_COMMANDS, legacyCommands: [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS], retired: RETIRED_SLASH_COMMANDS })
+      : slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
     if (plan.skipped.length) {
       record("slash_commands_over_limit");
       console.error(`❌ ${BOT_LABEL} : enregistrement slash annulé ; ${plan.skipped.length} commande(s) dépassent la limite Discord de 100 : ${plan.skipped.join(", ")}`);
@@ -2329,11 +2343,23 @@ function slashifyInteractionReplies(interaction) {
   installReplyLayer(interaction, { bot: RUNTIME.profile, transform: slashifyPayload });
 }
 
-client.on("interactionCreate", (interaction) => {
+client.on("interactionCreate", (rawInteraction) => {
+  // Monobot : chemin enregistré → forme historique, avant tout autre traitement.
+  let interaction = rawInteraction;
+  let monobotRefusal = null;
+  if (MONOBOT && (rawInteraction.isChatInputCommand?.() || rawInteraction.isAutocomplete?.())) {
+    ({ interaction, refusal: monobotRefusal } = routeMonobotInteraction(rawInteraction, MONOBOT_DEPS));
+  }
   unwrapSyntheticGroup(interaction);
   armSlowCommandWatchdog(interaction);
   slashifyInteractionReplies(interaction);
   runAsActor(interaction.user?.id, async () => {
+    if (monobotRefusal) {
+      record("monobot_route_refused");
+      if (interaction.isAutocomplete?.()) await interaction.respond([]).catch(() => {});
+      else await interaction.reply({ content: monobotRefusal, ephemeral: true }).catch(() => {});
+      return;
+    }
     if (interaction.guildId && (!guildAllowed(interaction.guildId, ALLOWED_GUILDS)
       || (isLogsHub(interaction.guildId) && !interaction.customId?.startsWith("moderation:appeal-review:") && !interaction.customId?.startsWith("trap:pardon:")))) return;
     // Boutons de maintenance globale : visibles uniquement dans la session éphémère de l'OWNER.
@@ -2421,7 +2447,7 @@ client.on("interactionCreate", (interaction) => {
     }
     if (interaction.isChatInputCommand?.() || interaction.isAutocomplete?.()) {
       const owner = slashCommandOwner(interaction.commandName);
-      if (owner && owner !== RUNTIME.profile) {
+      if (owner && owner !== RUNTIME.profile && !MONOBOT) {
         if (interaction.isChatInputCommand()) {
           await interaction.reply({ content: `Cette commande est désormais gérée par **${BOT_PROFILES[owner].label}**.`, ephemeral: true }).catch(() => {});
         }

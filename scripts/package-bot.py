@@ -53,6 +53,11 @@ profiles = ROOT / "src" / "lib" / "bot-profiles.ts"
 if not profiles.is_file():
     raise SystemExit("Répartition partagée src/lib/bot-profiles.ts absente.")
 files.append((profiles, "bot-profiles.ts"))
+# Monobot projection (FWU_MONOBOT=1), also shared with the dashboard.
+monobot = ROOT / "src" / "lib" / "monobot-slash.ts"
+if not monobot.is_file():
+    raise SystemExit("Projection partagée src/lib/monobot-slash.ts absente.")
+files.append((monobot, "monobot-slash.ts"))
 
 names = [name for _, name in files]
 if len(names) != len(set(names)):
