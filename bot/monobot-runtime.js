@@ -68,3 +68,13 @@ export function routeMonobotInteraction(interaction, { routes, rootNames, resolv
   }
   return { interaction: facade(interaction, route), refusal: null };
 }
+
+/** Pur : nom historique → chemin slash à taper en mode monobot (seulement pour les commandes regroupées). */
+export function monobotSlashPaths(routes) {
+  const paths = new Map();
+  for (const route of routes.values()) {
+    if (!route.grouped || paths.has(route.canonicalName)) continue;
+    paths.set(route.canonicalName, `/${route.registeredName} ${route.groupName}${route.hasLegacySubcommands ? "" : " run"}`);
+  }
+  return paths;
+}

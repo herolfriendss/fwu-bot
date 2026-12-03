@@ -25,9 +25,13 @@ Dernière mise à jour : 2026-12-03.
 | T2 | P0 | Racines mixtes normalisées (`/staff`, `/quota`, `/shop`, `/job`, `/automation` → groupe `commandes`) cassaient `=staff dispo` et les clés de hiérarchie | ✅ | 032f0d2 ; `bot/synthetic-group.js` + tests ; COMMANDES.md régénéré |
 | T3 | P0 | Preuve d'identité OWNER pour les mutations bot-sync (backlog #138 « non résolu ») | ✅ | 199a9c6 ; `src/lib/actor-proof.server.ts`, 5 tests vitest (falsification, rejeu, application étrangère, péremption, message d'un autre auteur) |
 | T4 | P0 | Monobot : enregistrement de la projection + routage runtime + permissions natives réappliquées | ✅ (code) / ⏳ staging | 37637f6 ; `bot/monobot-runtime.js`, 5 tests dont toutes les routes regroupées ; activé seulement par `FWU_MONOBOT=1` |
-| T5 | P0 | Délégation de permissions (membre/rôle/module/commande/durée, expiration, révocation, historique, matrice, double validation) | voir section dédiée | |
-| T6 | P1 | Installateur/packaging monobot unique | ⏳ | |
-| T7 | P2 | Contrôle du pack GIF monochrome (résidus rouge/violet) | ⏳ | |
+| T5 | P0 | Délégation de permissions | ✅ existant vérifié | `bot/authority.js` : dérogations par membre/serveur/action, durée 1 h–30 j, expiration à la lecture, suspension/révocation/prolongation, historique `authority_events`, signature HMAC, nonce à usage unique, double validation (demandeur ≠ OWNER), aucune action OWNER délégable ; matrice `permission-matrix.js` ; alertes d'abus staff. Manque : délégation par rôle (volontairement absente) |
+| T5b | P0 | Hiérarchie demandée (« asministrearjo ») | ⚠️ décision OWNER | Nom absent du code ; niveaux réels : OWNER, Propriétaire Discord, SYS+, ADMIN+, WHITELIST, Admin Discord, Membre (paliers par ID de rôle, jamais par nom) |
+| T6 | P1 | Packaging monobot | ✅ | `monobot-slash.ts` livré dans `bot-oracle.zip` et les paquets ; `FWU_MONOBOT` documenté dans `bot/.env.example` ; 3 scripts de livraison CI exécutés localement |
+| T6b | P1 | `/aide` en mode monobot affiche le chemin réellement enregistré | ✅ | `monobotSlashPaths` + test |
+| T6c | P1 | Boutons décoratifs / « bientôt » dans le dashboard | ✅ aucun | scan script (0 `<Button>` sans action hors bibliothèque) |
+| T6d | P1 | Migrations Supabase sur PostgreSQL 16 isolé | ✅ partiel | schéma Drizzle puis 16 migrations dans l'ordre : toutes passent sauf `bot_outage_alerts` (pg_cron/pg_net, Supabase seulement) ; 12/12 tables publiques avec RLS |
+| T7 | P2 | Contrôle du pack GIF + thème dashboard (résidus rouge/violet) | ✅ | 50aa2bf ; 25 bannières conformes ; jetons `styles.css`, GIF ville et favicon passés en gris |
 
 ## Résultats des tests (dernier passage complet)
 

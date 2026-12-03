@@ -16,7 +16,7 @@ const { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand } = slashComma
 const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
 const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
-import { isMonobotEnabled, monobotRegistrationPlan, routeMonobotInteraction } from "./monobot-runtime.js";
+import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths, routeMonobotInteraction } from "./monobot-runtime.js";
 import { resolvePrefixCommand } from "./prefix-commands.js";
 import { handleVoiceMessage, handleVoiceInteraction, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, forgetVoicePanels, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
@@ -2066,7 +2066,10 @@ async function reportToStaff(guild, report) {
 let helpCommands = null;
 /** Données du panneau d'aide : profils, préfixes réels, commandes de chaque bot. */
 function helpContext() {
-  helpCommands ??= commandsByBot([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS], slashCommandOwner);
+  if (!helpCommands) {
+    const paths = MONOBOT ? monobotSlashPaths(monobotModule.MONOBOT_SLASH_ROUTES) : null;
+    helpCommands = commandsByBot([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS], slashCommandOwner, { slashPathOf: paths ? (name) => paths.get(name) ?? null : null });
+  }
   return { profiles: BOT_PROFILES, prefixes: BOT_PREFIXES, commands: helpCommands };
 }
 

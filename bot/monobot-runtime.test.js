@@ -65,3 +65,13 @@ test("unknown monobot paths fail closed; legacy names pass through untouched", (
   const legacy = fake("une-commande-legacy", null, null);
   assert.equal(routeMonobotInteraction(legacy, deps).interaction, legacy);
 });
+
+test("help shows the registered monobot path for grouped commands", async () => {
+  const { monobotSlashPaths } = await import("./monobot-runtime.js");
+  const { commandsByBot } = await import("./features/help-panel.js");
+  const paths = monobotSlashPaths(MONOBOT_SLASH_ROUTES);
+  const grouped = [...MONOBOT_SLASH_ROUTES.values()].find((r) => r.grouped && !r.hasLegacySubcommands);
+  assert.equal(paths.get(grouped.canonicalName), `/${grouped.registeredName} ${grouped.canonicalName} run`);
+  const byBot = commandsByBot([grouped.command], () => "fwu", { slashPathOf: (n) => paths.get(n) ?? null });
+  assert.equal(byBot.fwu[0].slashPath, paths.get(grouped.canonicalName));
+});

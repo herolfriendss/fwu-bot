@@ -50,7 +50,7 @@ export const DEFAULT_QUOTAS = Object.freeze({
 const PERMISSION_LABELS = Object.freeze({ 32: "Gérer le serveur", 8192: "Gérer les messages", 16: "Gérer les salons", 2: "Expulser", 4: "Bannir", 1099511627776: "Modérer les membres" });
 
 /** Commandes de chaque bot, triées : [{ name, description, permission, quota }]. */
-export function commandsByBot(catalog, ownerOf) {
+export function commandsByBot(catalog, ownerOf, { slashPathOf = null } = {}) {
   const out = {};
   for (const command of catalog) {
     if (SHARED.has(command.name)) continue;
@@ -62,6 +62,8 @@ export function commandsByBot(catalog, ownerOf) {
       permission: PERMISSION_LABELS[command.defaultMemberPermissions] ?? null,
       requiresDiscordPermission: command.defaultMemberPermissions !== null && command.defaultMemberPermissions !== undefined,
       quota: QUOTA_COMMANDS.includes(command.name),
+      // Monobot : chemin réellement enregistré (ex. /moderation ban run).
+      ...(slashPathOf?.(command.name) ? { slashPath: slashPathOf(command.name) } : {}),
     });
   }
   for (const list of Object.values(out)) list.sort((a, b) => a.name.localeCompare(b.name, "fr"));
@@ -88,7 +90,7 @@ const invocation = (name, botId, prefixes) => (botId === "fwu" && !SHARED.has(na
 function line(command, botId, prefixes) {
   const tags = [command.quota ? "⏳" : "", command.permission ? "🔒" : ""].filter(Boolean).join("");
   const description = command.description.length > 80 ? `${command.description.slice(0, 79)}…` : command.description;
-  return `\`${invocation(command.name, botId, prefixes)}\`${tags ? ` ${tags}` : ""} ${description}`;
+  return `\`${command.slashPath ?? invocation(command.name, botId, prefixes)}\`${tags ? ` ${tags}` : ""} ${description}`;
 }
 
 /** Page d'accueil : un bloc par bot (préfixe, rôle, nombre de commandes). */
