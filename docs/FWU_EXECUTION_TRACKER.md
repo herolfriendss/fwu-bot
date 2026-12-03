@@ -1,0 +1,55 @@
+# FWU — suivi d'exécution (reprise de session)
+
+Branche : `claude/fwu-finalisation-2026-12-03` (créée depuis `main` 70d05e4, jamais poussée sur `main`).
+Dernière mise à jour : 2026-12-03.
+
+## Source de référence (décision d'audit)
+
+| Source | Constat | Décision |
+|---|---|---|
+| `main` 70d05e4 | Console sécurisée, dépendances patchées. 1 commit après la base de #138. | Base. |
+| PR #138 `work/fwu-ultimate-autonomous-2026-11-28` e146767 | 524 commits d'avance (WET/UNWET, musique durcie, SENTINEL, projection monobot, pack GIF monochrome, isolation PostgreSQL par profil). CI rouge : 2 tests bot, 1 test vitest, 1 erreur TS, audit npm. | **Fusionnée dans cette branche** (merge 095d3a1, seul conflit : `package-lock.json`, régénéré depuis celui de `main`). |
+| `codex/fwu-hardening-2026-11-26` | Historique sans ancêtre commun avec `main` (`git merge-base` vide). | **Non fusionnée** (règle : ne pas copier un historique V3/V4). Consultable au cas par cas. |
+| Dependabot #139–#148 | Montées de version isolées. | Non traitées ici (risque de rupture, à valider séparément). |
+
+## Environnement de vérification local
+
+- Node 24.23.0 (`/opt/node24`, archive officielle vérifiée par SHA-256), PostgreSQL 16 local (`fwu_test`), comme la CI.
+- Commandes : `PATH=/opt/node24/bin:$PATH SHARED_DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/fwu_test npm --prefix bot test` ; `npx vitest run` ; `npx tsc --noEmit` ; `npx eslint .` ; `npm run build` ; `npm --prefix bot run audit:commands|audit:replies|smoke` ; `python3 -m unittest scripts/test_*.py`.
+
+## Tâches
+
+| # | Prio | Tâche | État | Preuve |
+|---|---|---|---|---|
+| T1 | P0 | Branche, préservation, fusion de #138 | ✅ | 095d3a1 ; `npm audit` dashboard 0 vulnérabilité |
+| T2 | P0 | Racines mixtes normalisées (`/staff`, `/quota`, `/shop`, `/job`, `/automation` → groupe `commandes`) cassaient `=staff dispo` et les clés de hiérarchie | ✅ | 032f0d2 ; `bot/synthetic-group.js` + tests ; COMMANDES.md régénéré |
+| T3 | P0 | Preuve d'identité OWNER pour les mutations bot-sync (backlog #138 « non résolu ») | ✅ | 199a9c6 ; `src/lib/actor-proof.server.ts`, 5 tests vitest (falsification, rejeu, application étrangère, péremption, message d'un autre auteur) |
+| T4 | P0 | Monobot : enregistrement de la projection + routage runtime + permissions natives réappliquées | ✅ (code) / ⏳ staging | 37637f6 ; `bot/monobot-runtime.js`, 5 tests dont toutes les routes regroupées ; activé seulement par `FWU_MONOBOT=1` |
+| T5 | P0 | Délégation de permissions (membre/rôle/module/commande/durée, expiration, révocation, historique, matrice, double validation) | voir section dédiée | |
+| T6 | P1 | Installateur/packaging monobot unique | ⏳ | |
+| T7 | P2 | Contrôle du pack GIF monochrome (résidus rouge/violet) | ⏳ | |
+
+## Résultats des tests (dernier passage complet)
+
+- Bot : **1515/1515** (Node 24 + PostgreSQL 16).
+- Dashboard : **346/346** (51 fichiers), `tsc` 0 erreur, ESLint 0 erreur (6 avertissements préexistants), build Vite/Nitro OK.
+- `audit:commands` OK, `audit:replies` 0 non sûr, smoke 0 anomalie, Python 9/9.
+- `npm audit` : dashboard 0, bot 0.
+
+## Décisions prises dans cette session
+
+1. Le mode monobot est **opt-in** (`FWU_MONOBOT=1`) : il change la surface slash publiée sur Discord, donc son activation en production reste une action OWNER.
+2. Les preuves d'acteur s'appliquent aux trois mutations OWNER (`set-sysplus-role`, `set-sysplus-intelligence`, `set-whitelist-role`). `module-settings` et `ai-rules` revérifient déjà les droits Discord de l'acteur côté serveur ; `ai-memory-clear` est limité à soi-même. Risque résiduel documenté ci-dessous.
+3. La preuve d'interaction épingle l'application du profil (`DISCORD_CLIENT_ID` pour `fwu`) : si elle n'est pas configurée, les mutations OWNER échouent fermées.
+
+## Risques résiduels connus
+
+- `module-settings` / `ai-rules` : l'acteur déclaré n'a pas de preuve Discord indépendante (ses droits réels sont revérifiés). Un détenteur de `BOT_SYNC_SECRET` pourrait agir au nom d'un administrateur réel.
+- Anti-rejeu des preuves en mémoire du processus web (fenêtre courte : 14 min pour une interaction, 5 min pour un message). Une seule instance web est supposée.
+- Monobot non validé sur Discord réel (staging requis).
+
+## Actions nécessitant l'OWNER
+
+- Recette staging du monobot (`FWU_MONOBOT=1` sur une application de test) puis décision d'activation.
+- Vérifier que `DISCORD_CLIENT_ID` est défini côté site (nécessaire aux preuves d'interaction OWNER).
+- Fusion de cette branche vers `main` (déclenche la synchronisation Lovable).
