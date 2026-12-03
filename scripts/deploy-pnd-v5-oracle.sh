@@ -60,43 +60,66 @@ const parse = (file) => {
 };
 const web = parse('.env');
 const bot = parse('bot/.env');
+const SHIPPED = ['FWU','GUARD','FDPDLAVOC','SUCKME','FISC','INVESTPLUS'];
+const validSecret = (value) => /^[A-Za-z0-9_-]{32,256}$/.test(String(value ?? ''));
+const validScope = (value) => /^\d{5,25}(?:[,;\s]+\d{5,25})*$/.test(String(value ?? ''));
+// Compatibility mode (OWNER decision 2026-12-03): a VPS installed before the per-profile
+// hardening keeps working with its shared BOT_SYNC_SECRET and the FWU guild list. Every
+// dedicated value, once added, takes precedence and is validated strictly.
+if (!web.FWU_ALLOWED_GUILD_IDS && !web.V4_ALLOWED_GUILD_IDS && validScope(bot.V4_ALLOWED_GUILD_IDS)) {
+  const current = fs.readFileSync('.env', 'utf8');
+  fs.appendFileSync('.env', `${current.endsWith('\n') || current === '' ? '' : '\n'}FWU_ALLOWED_GUILD_IDS=${bot.V4_ALLOWED_GUILD_IDS}\n`);
+  web.FWU_ALLOWED_GUILD_IDS = bot.V4_ALLOWED_GUILD_IDS;
+  console.log('Compatibilité : FWU_ALLOWED_GUILD_IDS ajouté au .env web depuis V4_ALLOWED_GUILD_IDS de bot/.env (liste de serveurs, non secrète).');
+}
+web.FWU_ALLOWED_GUILD_IDS = web.FWU_ALLOWED_GUILD_IDS || web.V4_ALLOWED_GUILD_IDS;
 const requiredWeb = [
   'VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','SUPABASE_URL',
   'SUPABASE_PUBLISHABLE_KEY','SUPABASE_SERVICE_ROLE_KEY','DISCORD_CLIENT_ID',
   'DISCORD_CLIENT_SECRET','DISCORD_OAUTH_REDIRECT_URI','DISCORD_BOT_TOKEN',
-  'PND_OWNER_DISCORD_ID','SESSION_SECRET','FWU_ALLOWED_GUILD_IDS','PND_GUARD_GUILD_IDS','PND_FDPDLAVOC_GUILD_IDS','PND_SUCKME_GUILD_IDS','PND_FISC_GUILD_IDS','PND_INVESTPLUS_GUILD_IDS','BOT_SYNC_SECRET_FWU','BOT_SYNC_SECRET_GUARD','BOT_SYNC_SECRET_FDPDLAVOC','BOT_SYNC_SECRET_SUCKME','BOT_SYNC_SECRET_FISC','BOT_SYNC_SECRET_INVESTPLUS',
+  'PND_OWNER_DISCORD_ID','SESSION_SECRET','FWU_ALLOWED_GUILD_IDS',
 ];
 const requiredBot = ['DISCORD_TOKEN','SITE_URL','BOT_SYNC_SECRET','V4_ALLOWED_GUILD_IDS','PND_OWNER_DISCORD_ID','WEBHOOK_ENCRYPTION_KEY'];
 const placeholder = /^(?:REPLACE_|YOUR_|OWNER_DISCORD_ID|sb_(?:publishable|secret)_REPLACE|https:\/\/(?:YOUR_|REPLACE))/i;
+const legacyShared = validSecret(web.BOT_SYNC_SECRET) && !placeholder.test(web.BOT_SYNC_SECRET) ? web.BOT_SYNC_SECRET : '';
+const missingSecrets = SHIPPED.filter((p) => !web[`BOT_SYNC_SECRET_${p}`]);
+if (missingSecrets.length && !legacyShared) requiredWeb.push(...missingSecrets.map((p) => `BOT_SYNC_SECRET_${p}`));
 const missing = [
   ...requiredWeb.filter(k => !web[k] || placeholder.test(web[k])).map(k => `.env:${k}`),
   ...requiredBot.filter(k => !bot[k] || placeholder.test(bot[k])).map(k => `bot/.env:${k}`),
 ];
 if (missing.length) { console.error(`Configuration incomplète : ${missing.join(', ')}`); process.exit(2); }
-const profileSecrets = [
-  web.BOT_SYNC_SECRET_FWU, web.BOT_SYNC_SECRET_GUARD, web.BOT_SYNC_SECRET_FDPDLAVOC,
-  web.BOT_SYNC_SECRET_SUCKME, web.BOT_SYNC_SECRET_FISC, web.BOT_SYNC_SECRET_INVESTPLUS,
-];
+const dedicated = SHIPPED.map((p) => web[`BOT_SYNC_SECRET_${p}`]).filter(Boolean);
+const effective = SHIPPED.map((p) => web[`BOT_SYNC_SECRET_${p}`] || legacyShared);
 if (web.SESSION_SECRET.length < 32
-  || profileSecrets.some((secret) => !/^[A-Za-z0-9_-]{32,256}$/.test(String(secret ?? "")))
-  || new Set(profileSecrets).size !== profileSecrets.length
-  || profileSecrets.includes(web.SESSION_SECRET)) {
-  console.error('SESSION_SECRET et les six BOT_SYNC_SECRET_<PROFILE> doivent être valides et tous distincts.'); process.exit(2);
+  || effective.some((secret) => !validSecret(secret))
+  || new Set(dedicated).size !== dedicated.length
+  || (legacyShared && dedicated.includes(legacyShared))
+  || effective.includes(web.SESSION_SECRET)) {
+  console.error('SESSION_SECRET et les BOT_SYNC_SECRET (dédiés ou partagé) doivent être valides ; les secrets dédiés doivent être distincts entre eux, du secret partagé et de SESSION_SECRET.'); process.exit(2);
 }
-if (bot.BOT_SYNC_SECRET !== web.BOT_SYNC_SECRET_FWU) {
-  console.error('BOT_SYNC_SECRET de bot/.env doit correspondre uniquement à BOT_SYNC_SECRET_FWU du .env web.');
+if (missingSecrets.length) {
+  console.warn(`Mode compatible : ${missingSecrets.length} bot(s) utilisent encore le BOT_SYNC_SECRET partagé (${missingSecrets.join(', ')}). Ajoute BOT_SYNC_SECRET_<PROFIL> pour activer le durcissement.`);
+}
+const fwuEffective = web.BOT_SYNC_SECRET_FWU || legacyShared;
+if (bot.BOT_SYNC_SECRET !== fwuEffective) {
+  console.error(web.BOT_SYNC_SECRET_FWU
+    ? 'BOT_SYNC_SECRET de bot/.env doit correspondre à BOT_SYNC_SECRET_FWU du .env web.'
+    : 'BOT_SYNC_SECRET de bot/.env doit correspondre au BOT_SYNC_SECRET du .env web.');
   process.exit(2);
 }
-const guildScopes = [
-  web.FWU_ALLOWED_GUILD_IDS, web.PND_GUARD_GUILD_IDS, web.PND_FDPDLAVOC_GUILD_IDS,
-  web.PND_SUCKME_GUILD_IDS, web.PND_FISC_GUILD_IDS, web.PND_INVESTPLUS_GUILD_IDS,
-];
-const validScope = (value) => /^\d{5,25}(?:[,;\s]+\d{5,25})*$/.test(String(value ?? ""));
-if (guildScopes.some((scope) => !validScope(scope))) {
-  console.error('Chaque bot doit avoir une allowlist de serveurs explicite et composée uniquement de Snowflakes.');
+const dedicatedScopes = SHIPPED.slice(1).filter((p) => web[`PND_${p}_GUILD_IDS`]);
+if (!validScope(web.FWU_ALLOWED_GUILD_IDS) || dedicatedScopes.some((p) => !validScope(web[`PND_${p}_GUILD_IDS`]))) {
+  console.error('Chaque allowlist de serveurs doit être composée uniquement de Snowflakes.');
   process.exit(2);
 }
-if (web.FWU_ALLOWED_GUILD_IDS !== bot.V4_ALLOWED_GUILD_IDS) {
+const scopeMissing = SHIPPED.slice(1).filter((p) => !web[`PND_${p}_GUILD_IDS`]);
+if (scopeMissing.length) {
+  console.warn(`Mode compatible : ${scopeMissing.join(', ')} utilisent la liste de serveurs de FWU (ajoute PND_<PROFIL>_GUILD_IDS pour la restreindre).`);
+}
+const sameServers = (a, b) => [...new Set(String(a).split(/[\s,;]+/).filter(Boolean))].sort().join(',')
+  === [...new Set(String(b).split(/[\s,;]+/).filter(Boolean))].sort().join(',');
+if (!sameServers(web.FWU_ALLOWED_GUILD_IDS, bot.V4_ALLOWED_GUILD_IDS)) {
   console.error('FWU_ALLOWED_GUILD_IDS et V4_ALLOWED_GUILD_IDS doivent contenir exactement les mêmes serveurs.');
   process.exit(2);
 }

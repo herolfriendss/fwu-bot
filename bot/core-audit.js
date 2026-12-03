@@ -83,6 +83,41 @@ export function verifyAuditChain(guildId, { db = defaultDb, secret = process.env
   return { ok: true, count, brokenAt: null };
 }
 
+const auditCheckpoints = new Map();
+export const AUDIT_FULL_CHECK_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Same verdict as verifyAuditChain, for periodic reports: only rows added since the last verified
+ * checkpoint are hashed, after checking that the checkpoint row itself is unchanged. A full pass
+ * still runs at least every `fullEveryMs`, and any break forgets the checkpoint (next call is full).
+ * Edits to older rows are therefore detected within `fullEveryMs` at most.
+ */
+export function verifyAuditChainIncremental(guildId, { db = defaultDb, secret = process.env.PND_AUDIT_SECRET, now = Date.now(), fullEveryMs = AUDIT_FULL_CHECK_MS, checkpoints = auditCheckpoints } = {}) {
+  ensureAuditTable(db);
+  const id = String(guildId);
+  const mark = checkpoints.get(id);
+  const remember = (result) => {
+    if (!result.ok) { checkpoints.delete(id); return result; }
+    const last = db.prepare("SELECT seq, hash FROM core_audit WHERE guild_id = ? ORDER BY seq DESC LIMIT 1").get(id);
+    checkpoints.set(id, { seq: last ? Number(last.seq) : 0, hash: last ? last.hash : GENESIS, fullAt: result.full ? now : mark.fullAt });
+    return result;
+  };
+  const anchor = mark && mark.seq > 0 ? db.prepare("SELECT hash FROM core_audit WHERE guild_id = ? AND seq = ?").get(id, mark.seq) : null;
+  const usable = mark && now - mark.fullAt < fullEveryMs && (mark.seq === 0 || anchor?.hash === mark.hash);
+  if (!usable) return remember({ ...verifyAuditChain(id, { db, secret }), full: true });
+
+  let prev = mark.hash; let expected = mark.seq + 1;
+  for (const row of db.prepare("SELECT * FROM core_audit WHERE guild_id = ? AND seq > ? ORDER BY seq").iterate(id, mark.seq)) {
+    if (Number(row.seq) !== expected || row.prev_hash !== prev || digest(prev, row, secret || null) !== row.hash) {
+      const count = Number(db.prepare("SELECT COUNT(*) AS n FROM core_audit WHERE guild_id = ? AND seq < ?").get(id, Number(row.seq)).n);
+      return remember({ ok: false, count, brokenAt: Number(row.seq), full: false });
+    }
+    prev = row.hash; expected += 1;
+  }
+  const count = Number(db.prepare("SELECT COUNT(*) AS n FROM core_audit WHERE guild_id = ?").get(id).n);
+  return remember({ ok: true, count, brokenAt: null, full: false });
+}
+
 export function listAudit(guildId, { action = null, actorId = null, limit = 50, db = defaultDb } = {}) {
   ensureAuditTable(db);
   const clauses = ["guild_id = ?"]; const args = [String(guildId)];

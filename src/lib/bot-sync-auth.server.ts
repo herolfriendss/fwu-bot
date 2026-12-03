@@ -46,9 +46,30 @@ const PROFILE_GUILD_ENV: Partial<Record<BotProfileId, string>> = {
 
 const SNOWFLAKE = /^\d{5,25}$/;
 
-/** Returns the profile-specific server secret variable; no shared-secret fallback exists. */
+/** Returns the profile-specific server secret variable. */
 export function botSyncSecretEnv(profile: BotProfileId): string {
   return PROFILE_SECRET_ENV[profile];
+}
+
+/**
+ * Compatibility mode (OWNER decision 2026-12-03): a VPS installed before the per-profile
+ * hardening only has the historical shared BOT_SYNC_SECRET. A shipped profile without its
+ * own secret is then authenticated with that shared key, still bound to the profile named
+ * in the bearer (`<profile>.<secret>`) — the same trust level as before the hardening.
+ * A dedicated BOT_SYNC_SECRET_<PROFILE> always wins once configured. A bare legacy bearer
+ * (no profile label) stays refused.
+ */
+export function profileSyncSecret(profile: BotProfileId, env: Env = process.env): string {
+  const dedicated = String(env[PROFILE_SECRET_ENV[profile]] ?? "").trim();
+  if (dedicated) return dedicated;
+  return String(env["BOT_SYNC_SECRET"] ?? "").trim();
+}
+
+/** True when at least one shipped profile relies on the shared legacy key (diagnostics). */
+export function usesLegacySharedSecret(env: Env = process.env): boolean {
+  return BOT_PROFILE_IDS.some((profile) => !BOT_PROFILES[profile].planned
+    && !String(env[PROFILE_SECRET_ENV[profile]] ?? "").trim()
+    && String(env["BOT_SYNC_SECRET"] ?? "").trim().length >= 32);
 }
 
 /** Refuse credential reuse across profiles: changing the bearer profile label must not impersonate another bot. */
@@ -71,7 +92,7 @@ export function authenticateBotProfile(request: Request, env: Env = process.env)
   const profile = profileName as BotProfileId;
   if (BOT_PROFILES[profile]?.planned) return null;
   if (!BOT_PROFILE_IDS.includes(profile)) return null;
-  const expected = String(env[PROFILE_SECRET_ENV[profile]] ?? "");
+  const expected = profileSyncSecret(profile, env);
   if (expected.length < 32 || expected.length > 256) return null;
   const received = Buffer.from(credential, "utf8");
   const wanted = Buffer.from(expected, "utf8");
@@ -79,12 +100,16 @@ export function authenticateBotProfile(request: Request, env: Env = process.env)
   return profile;
 }
 
-/** A missing or malformed allowlist is a hard denial, never an allow-all default. */
+/**
+ * A missing or malformed allowlist is a hard denial, never an allow-all default.
+ * Compatibility mode: a shipped specialised profile without its own list uses the FWU list
+ * (never broader than the servers FWU itself is allowed on).
+ */
 export function profileGuildAllowlist(profile: BotProfileId, env: Env = process.env): string[] {
   const specific = PROFILE_GUILD_ENV[profile];
-  const raw = profile === "fwu"
-    ? (env["FWU_ALLOWED_GUILD_IDS"] ?? env["V4_ALLOWED_GUILD_IDS"] ?? "")
-    : (specific ? env[specific] ?? "" : "");
+  const fwuList = String(env["FWU_ALLOWED_GUILD_IDS"] ?? env["V4_ALLOWED_GUILD_IDS"] ?? "").trim();
+  const own = specific ? String(env[specific] ?? "").trim() : "";
+  const raw = profile === "fwu" ? fwuList : (own || (BOT_PROFILES[profile].planned ? "" : fwuList));
   const ids = [...new Set(String(raw).split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean))];
   return ids.length && ids.every((id) => SNOWFLAKE.test(id)) ? ids : [];
 }

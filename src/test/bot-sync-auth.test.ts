@@ -9,7 +9,9 @@ import {
   profileCanAccessGuild,
   profileGuildAllowlist,
   profileSecretsAreDistinct,
+  profileSyncSecret,
   requireProfile,
+  usesLegacySharedSecret,
 } from "../lib/bot-sync-auth.server";
 
 const GUILD_A = "100000000000000001";
@@ -155,5 +157,39 @@ describe("profile-scoped bot sync authentication", () => {
     const env = { BOT_SYNC_SECRET_GUARD: SECRET_A };
     expect(requireProfile(request("guard", SECRET_A), ["guard"], env)).toBe("guard");
     expect(requireProfile(request("guard", SECRET_A), ["fwu"], env)).toBeNull();
+  });
+
+  describe("compatibility mode (legacy VPS configuration)", () => {
+    it("authenticates a profile-labelled bearer with the shared key when no dedicated key exists", () => {
+      const env = { BOT_SYNC_SECRET: SECRET_A };
+      expect(profileSyncSecret("guard", env)).toBe(SECRET_A);
+      expect(authenticateBotProfile(request("guard", SECRET_A), env)).toBe("guard");
+      expect(authenticateBotProfile(request("fwu", SECRET_A), env)).toBe("fwu");
+      expect(usesLegacySharedSecret(env)).toBe(true);
+    });
+
+    it("keeps refusing a bare shared bearer, planned profiles and short shared keys", () => {
+      const env = { BOT_SYNC_SECRET: SECRET_A };
+      expect(authenticateBotProfile(new Request("https://fwu.example", {
+        headers: { Authorization: `Bearer ${SECRET_A}` },
+      }), env)).toBeNull();
+      expect(authenticateBotProfile(request("social", SECRET_A), env)).toBeNull();
+      expect(authenticateBotProfile(request("guard", "c".repeat(20)), { BOT_SYNC_SECRET: "c".repeat(20) })).toBeNull();
+    });
+
+    it("lets a dedicated key take precedence over the shared one", () => {
+      const env = { BOT_SYNC_SECRET: SECRET_A, BOT_SYNC_SECRET_GUARD: SECRET_B };
+      expect(authenticateBotProfile(request("guard", SECRET_B), env)).toBe("guard");
+      expect(authenticateBotProfile(request("guard", SECRET_A), env)).toBeNull();
+      expect(authenticateBotProfile(request("fwu", SECRET_A), env)).toBe("fwu");
+    });
+
+    it("uses the FWU guild list for shipped profiles without their own list, never for planned ones", () => {
+      const env = { FWU_ALLOWED_GUILD_IDS: GUILD_A };
+      expect(profileGuildAllowlist("guard", env)).toEqual([GUILD_A]);
+      expect(profileGuildAllowlist("guard", { V4_ALLOWED_GUILD_IDS: GUILD_B })).toEqual([GUILD_B]);
+      expect(profileGuildAllowlist("guard", { ...env, PND_GUARD_GUILD_IDS: GUILD_B })).toEqual([GUILD_B]);
+      expect(profileGuildAllowlist("social", env)).toEqual([]);
+    });
   });
 });

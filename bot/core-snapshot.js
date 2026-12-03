@@ -8,6 +8,7 @@
 // Une source indisponible vaut null (jamais un zéro inventé).
 import { db as defaultDb } from "./database.js";
 import { CAPABILITIES, PROJECTS, ensureAgentTables } from "./core-agents.js";
+import { verifyAuditChainIncremental } from "./core-audit.js";
 
 export const CORE_RECENT_MISSIONS = 10;
 const MISSION_STATUSES = ["pending", "running", "done", "partial", "failed", "cancelled"];
@@ -51,7 +52,8 @@ export function buildCoreSnapshot(guildId, { db = defaultDb, now = Date.now(), e
   });
 
   const queue = capability("queue.health", ctx);
-  const audit = capability("audit.integrity", ctx);
+  // Periodic report: incremental verification (full pass at least daily), see core-audit.js.
+  const audit = section(() => (hasTable(db, "core_audit") ? verifyAuditChainIncremental(id, { db, secret: env?.PND_AUDIT_SECRET, now }) : null));
   const authority = capability("authority.pending", ctx);
   const staff = capability("staff.missions", ctx);
   const security = capability("events.security", ctx);
@@ -115,7 +117,7 @@ export function buildCoreSnapshot(guildId, { db = defaultDb, now = Date.now(), e
   return {
     agents,
     queue: queue && { pending: count(queue.pending), running: count(queue.running), done: count(queue.done), dead: count(queue.dead) },
-    audit: audit && { intact: Boolean(audit.intact), entries: count(audit.entries, 1_000_000_000) },
+    audit: audit && { intact: Boolean(audit.ok), entries: count(audit.count, 1_000_000_000) },
     authority: authority && { pending: count(authority.pending), active: count(authority.active) },
     staff: staff && { open: count(staff.open), overdue: count(staff.overdue), doneLast7Days: count(staff.doneLast7Days) },
     security7d: security && Object.fromEntries(Object.entries(SECURITY_FIELDS).map(([field, kind]) => [field, count(security.counts?.[kind])])),
