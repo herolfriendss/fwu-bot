@@ -131,7 +131,22 @@ async function findAuditActor(guild, targetId, botId, destinationChannelId) {
   });
 }
 
+// One audit lookup per relocation, shared by Anti-Move and the native moderation quota:
+// the increment is consumed once, so a second independent lookup would find nothing.
+const relocationLookups = new Map();
+export function findVoiceRelocationActor(guild, targetId, botId, fromChannelId, destinationChannelId) {
+  const key = `${guild.id}:${targetId}:${fromChannelId ?? ""}:${destinationChannelId ?? ""}`;
+  const now = Date.now();
+  for (const [k, item] of relocationLookups) if (now - item.at > 10_000) relocationLookups.delete(k);
+  const cached = relocationLookups.get(key);
+  if (cached) return cached.promise;
+  const promise = findAuditActor(guild, targetId, botId, destinationChannelId);
+  relocationLookups.set(key, { at: now, promise });
+  return promise;
+}
+
 export function resetAntiMoveRuntimeState() {
+  relocationLookups.clear();
   auditSnapshots.clear();
   guildQueues.clear();
   restoreHistory.clear();
@@ -161,7 +176,7 @@ export async function handleAntiMoveVoiceState(oldState, newState, rawSettings =
   if (!member || member.user?.bot || !oldState.channelId) return false;
 
   const destinationChannelId = newState.channelId ?? null;
-  const audit = await findAuditActor(guild, memberId, bot.id, destinationChannelId).catch(() => null);
+  const audit = await findVoiceRelocationActor(guild, memberId, bot.id, oldState.channelId, destinationChannelId).catch(() => null);
   if (!audit?.actorId || audit.actorId === memberId || audit.actorId === bot.id) return false;
   if (getExemptRow.get(guild.id, audit.actorId)) return false;
 

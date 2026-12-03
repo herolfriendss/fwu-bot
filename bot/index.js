@@ -25,6 +25,7 @@ import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
 import { handleTier0Ban, handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, primeTier0Members } from "./tier0-shield.js";
 import { handleManualRoleUpdate } from "./manual-role-guard.js";
+import { handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
 import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
 import { reportInteractionFailure } from "./interaction-reply.js";
 import { labelPermissions, newlyGrantedDangerous, newlyRiskyOverwrites } from "./acl-risk.js";
@@ -1303,6 +1304,9 @@ client.on("guildMemberUpdate", (oldMember, newMember) => {
     if (!isLogsHub(newMember.guild.id)) {
       void handleManualRoleUpdate(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
         .catch(() => record("manual_role_error"));
+      // Exclusion temporaire au clic droit : même quota que la commande du bot.
+      void handleNativeTimeout(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
+        .catch(() => record("native_quota_error"));
     }
   }
   const nicknameChanged = oldMember.nickname !== newMember.nickname;
@@ -1457,6 +1461,9 @@ client.on("voiceStateUpdate", (oldState, newState) => {
     .then(({ isProtected }) => handleAntiMoveVoiceState(oldState, newState, settings[guildIdForVoice], { force: isProtected }))
     .then((restored) => { if (restored) record("anti_move_restored"); })
     .catch(() => record("anti_move_error"));
+  // Micro, casque, déconnexion et déplacement au clic droit : mêmes quotas que les commandes.
+  void handleNativeVoiceModeration(oldState, newState, { audit: tier0Audit, record })
+    .catch(() => record("native_quota_error"));
   if (!oldState.channelId && newState.channelId) {
     const details = buildAutomationEventFromMember(newState.member);
     details.channelId = newState.channelId;
