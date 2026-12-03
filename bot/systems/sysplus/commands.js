@@ -26,7 +26,8 @@ import { buildPermissionMatrix, formatPermissionMatrix } from "../../permission-
 import { reconcileEconomyGuild } from "../../economy-integrity.js";
 import { listReconciliationReviews } from "../../economy.js";
 import { describeSignal, listFraudSignals } from "../../economy-antifraud.js";
-import { respondInPlaceSafe } from "../../interaction-reply.js";
+import { respondInPlace, respondInPlaceSafe } from "../../interaction-reply.js";
+import { interactionActorProof, messageActorProof } from "../../actor-proof.js";
 import { formatBotsDiagnostic, formatRelayLossLine } from "../../bot-runtime.js";
 import { formatSharedDbLine } from "../../shared/index.js";
 import { formatBackupLine, readBackupStatus } from "../../backup-status.js";
@@ -205,7 +206,7 @@ export async function handleSysPlusMessage(message, settings, { apiUrl, secret, 
         method: "POST",
         headers: AUTH(secret),
         signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({ action: "set-sysplus-role", guildId: message.guild.id, roleId: role.id, actorId: message.author.id }),
+        body: JSON.stringify({ action: "set-sysplus-role", guildId: message.guild.id, roleId: role.id, actorId: message.author.id, actorProof: messageActorProof(message) }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const result = await response.json();
@@ -734,9 +735,10 @@ export async function handleSysPlusInteraction(interaction, settings, { apiUrl, 
       }
     }
     try {
+      await interaction.deferReply({ ephemeral: true });
       const response = await fetch(apiUrl, {
         method: "POST", headers: AUTH(secret), signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({ action: "set-sysplus-intelligence", guildId: guild.id, actorId: interaction.user.id, intelligenceEnabled: enabled, intelligenceChannelId: channelId }),
+        body: JSON.stringify({ action: "set-sysplus-intelligence", guildId: guild.id, actorId: interaction.user.id, intelligenceEnabled: enabled, intelligenceChannelId: channelId, actorProof: interactionActorProof(interaction) }),
       });
       const payload = await readSyncResponse(response);
       if (!response.ok || payload?.ok !== true) {
@@ -749,7 +751,7 @@ export async function handleSysPlusInteraction(interaction, settings, { apiUrl, 
       record("sysplus_intelligence_configured");
       const status = enabled ? "activée" : "désactivée";
       const destination = channelId ? ` dans <#${channelId}>` : "";
-      await interaction.reply({
+      await respondInPlace(interaction, {
         content: `✅ PND Intelligence ${status}${destination}. Accès réservé au rôle SYS+ et aux propriétaires PND configurés.${payload.auditRecorded === false ? " ⚠️ La configuration est enregistrée, mais l’audit SYS+ n’a pas pu être écrit." : ""}`,
         ephemeral: true, allowedMentions: { parse: [] },
       });
@@ -1037,11 +1039,12 @@ ${reason}`, ephemeral: true });
       return true;
     }
     try {
+      await interaction.deferReply({ ephemeral: true });
       const response = await fetch(apiUrl, {
         method: "POST",
         headers: AUTH(secret),
         signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({ action: "set-whitelist-role", guildId: guild.id, roleId: role.id, actorId: member.id }),
+        body: JSON.stringify({ action: "set-whitelist-role", guildId: guild.id, roleId: role.id, actorId: member.id, actorProof: interactionActorProof(interaction) }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       settings[guild.id] ??= {};
@@ -1049,7 +1052,7 @@ ${reason}`, ephemeral: true });
       recordSysPlusAudit(guild.id, member.id, "whitelist.role.update", role.id, { name: role.name });
       record("whitelist_role_updated");
       audit(guild, "WHITELIST — rôle configuré", `Propriétaire : <@${member.id}>\nRôle : <@&${role.id}>`);
-      await interaction.reply({ content: "✅ Le rôle WHITELIST est configuré pour ce serveur. Seul son propriétaire peut attribuer ou retirer le rôle.", ephemeral: true });
+      await respondInPlace(interaction, { content: "✅ Le rôle WHITELIST est configuré pour ce serveur. Seul son propriétaire peut attribuer ou retirer le rôle.", ephemeral: true });
     } catch {
       await respondInPlaceSafe(interaction, { content: "❌ Impossible d’enregistrer le rôle WHITELIST.", ephemeral: true });
     }
@@ -1070,6 +1073,7 @@ ${reason}`, ephemeral: true });
     }
 
     try {
+      await interaction.deferReply({ ephemeral: true });
       const response = await fetch(apiUrl, {
         method: "POST",
         headers: AUTH(secret),
@@ -1079,6 +1083,7 @@ ${reason}`, ephemeral: true });
           guildId: guild.id,
           roleId: role.id,
           actorId: interaction.user.id,
+          actorProof: interactionActorProof(interaction),
         }),
       });
 
@@ -1090,7 +1095,7 @@ ${reason}`, ephemeral: true });
       recordSysPlusAudit(guild.id, interaction.user.id, "sysplus.role.update", role.id, { name: role.name });
       record("sysplus_role_updated");
 
-      await interaction.reply({
+      await respondInPlace(interaction, {
         content: `✅ Le rôle **${role.name}** est maintenant le rôle Perm SYS+.${result.auditRecorded === false ? " ⚠️ Audit non enregistré." : ""}`,
         ephemeral: true,
       });

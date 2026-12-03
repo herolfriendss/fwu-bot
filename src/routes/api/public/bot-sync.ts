@@ -6,6 +6,7 @@ import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-acc
 import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
 import { authenticateBotProfile, profileCanAccessCustomCommand, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
+import { verifyActorProof } from "@/lib/actor-proof.server";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -60,7 +61,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
       POST: async ({ request }) => {
         const profile = authenticateBotProfile(request);
         if (!profile) return json({ error: "unauthorized" }, 401);
-        let body: { action?: unknown; guildId?: unknown; userId?: unknown; memoryEnabled?: unknown; roleId?: unknown; actorId?: unknown; intelligenceEnabled?: unknown; intelligenceChannelId?: unknown; applicationId?: unknown; name?: unknown; permissions?: unknown; prompt?: unknown; instructions?: unknown; author?: unknown; guildName?: unknown; count?: unknown; transcript?: unknown; channelId?: unknown; language?: unknown; text?: unknown; module?: unknown; settings?: unknown; changes?: unknown; expected?: unknown; commands?: unknown; knowledge?: unknown };
+        let body: { action?: unknown; guildId?: unknown; userId?: unknown; memoryEnabled?: unknown; roleId?: unknown; actorId?: unknown; intelligenceEnabled?: unknown; intelligenceChannelId?: unknown; applicationId?: unknown; name?: unknown; permissions?: unknown; prompt?: unknown; instructions?: unknown; author?: unknown; guildName?: unknown; count?: unknown; transcript?: unknown; channelId?: unknown; language?: unknown; text?: unknown; module?: unknown; settings?: unknown; changes?: unknown; expected?: unknown; commands?: unknown; knowledge?: unknown; actorProof?: unknown };
         let rawBody: string | null;
         try {
           rawBody = await readBoundedText(request, 256_000);
@@ -104,6 +105,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }
+          // L'ID déclaré ne suffit pas : preuve relue auprès de Discord (interaction ou message, usage unique).
+          if (!(await verifyActorProof({ profile, proof: body.actorProof, actorId, guildId }))) {
+            return json({ error: "actor_proof_required" }, 403);
+          }
           const { readBotSettings, writeBotSettings } = await import("@/lib/bot-settings.server");
           const current = await readBotSettings(guildId);
           const next = { ...current, sysPlus: { ...(current.sysPlus ?? {}), roleId } };
@@ -140,6 +145,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           }
           if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
+          }
+          // L'ID déclaré ne suffit pas : preuve relue auprès de Discord (interaction ou message, usage unique).
+          if (!(await verifyActorProof({ profile, proof: body.actorProof, actorId, guildId }))) {
+            return json({ error: "actor_proof_required" }, 403);
           }
           try {
             const { readBotSettings, writeBotSettings } = await import("@/lib/bot-settings.server");
@@ -184,6 +193,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (![guildId, roleId, actorId].every(isDiscordSnowflake)) return json({ error: "invalid identifiers" }, 400);
           if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
+          }
+          // L'ID déclaré ne suffit pas : preuve relue auprès de Discord (interaction ou message, usage unique).
+          if (!(await verifyActorProof({ profile, proof: body.actorProof, actorId, guildId }))) {
+            return json({ error: "actor_proof_required" }, 403);
           }
           const { readBotSettings, writeBotSettings } = await import("@/lib/bot-settings.server");
           const current = await readBotSettings(guildId);
