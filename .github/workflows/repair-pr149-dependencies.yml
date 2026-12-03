@@ -66,6 +66,26 @@ jobs:
           npm ci
           npm ci --prefix bot
 
+      - name: Diagnose resolved dashboard dependency tree
+        shell: bash
+        run: |
+          npm ls drizzle-kit zod esbuild minimatch --all || true
+          npm audit --json > /tmp/fwu-dashboard-audit.json || true
+          node --input-type=commonjs <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("/tmp/fwu-dashboard-audit.json", "utf8"));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            console.log(JSON.stringify({
+              name,
+              severity: item.severity,
+              range: item.range,
+              nodes: item.nodes,
+              via: item.via,
+              fixAvailable: item.fixAvailable
+            }));
+          }
+          NODE
+
       - name: Fail on high or critical dashboard advisories
         run: npm audit --audit-level=high
 
