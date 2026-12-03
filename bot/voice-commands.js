@@ -51,6 +51,24 @@ function permittedAdminPlusRoleId(guildId, member, settings, scope = "voice") {
   return canUseAdminPlusScope(member, settings?.sysPlus?.roleId ?? null, roleId, scope, getAdminPlusScope(guildId, scope)) ? roleId : null;
 }
 
+/**
+ * Staff allowed to manage any voice channel (temporary ones included): configured OWNER,
+ * Discord server owner, Administrator or Manage Channels, the SYS+ role, and ADMIN+ when
+ * its voice scope is enabled. Roles are read from the freshly fetched member.
+ */
+export function isVoiceStaff(member, rawSettings) {
+  if (!member?.guild || !member.id) return false;
+  const settings = normalizeSettings(rawSettings);
+  const owner = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
+  if ((owner && member.id === owner) || member.id === member.guild.ownerId) return true;
+  if (member.permissions?.has?.(PermissionFlagsBits.Administrator) || member.permissions?.has?.(PermissionFlagsBits.ManageChannels)) return true;
+  const roles = member.roles?.cache;
+  const sysPlusRoleId = settings.sysPlus?.roleId ?? null;
+  if (sysPlusRoleId && roles?.has?.(sysPlusRoleId)) return true;
+  const adminPlusRoleId = permittedAdminPlusRoleId(member.guild.id, member, settings);
+  return Boolean(adminPlusRoleId && roles?.has?.(adminPlusRoleId));
+}
+
 const serialOverwrites = (channel) => [...channel.permissionOverwrites.cache.values()].map((overwrite) => ({
   id: overwrite.id,
   type: overwrite.type,
