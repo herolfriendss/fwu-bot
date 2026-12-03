@@ -3624,8 +3624,12 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "scan",
     description: "Admins : audit de sécurité du serveur avec un score",
-    usage: "/scan",
+    usage: "/scan [lecture_seule:#salon] [retirer_lecture_seule:#salon]",
     category: "Administration & sécurité",
+    options: [
+      opt(7, "lecture_seule", "Ajoute un salon où @everyone ne doit pas écrire (annonces, règlement…)", { channel_types: [0, 5, 15] }),
+      opt(7, "retirer_lecture_seule", "Retire un salon de la liste en lecture seule", { channel_types: [0, 5, 15] }),
+    ],
     dmPermission: false,
     requiresBotProcess: true,
   },

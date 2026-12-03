@@ -1,21 +1,25 @@
 // FWU V2 — GUARD : /piege, /raid, /scan, /panic et leurs formes à préfixe (+piege, +raid, +scan, +panic).
 // Administrateur Discord, propriétaire du serveur ou OWNER.
 import { addTrapChannel, isGuardAdmin, panic, raidConfig, removeTrapChannel, saveRaidSettings, scanGuild, setRaidMode, trapChannels } from "./raid-protection.js";
+import { addReadOnlyChannel, channelAuditSection, removeReadOnlyChannel } from "./channel-audit.js";
 
 export const RAID_COMMANDS = new Set(["piege", "raid", "scan", "panic"]);
 const REFUSAL = "⛔ Réservé aux administrateurs du serveur.";
 
-async function scanPayload(guild) {
+async function scanPayload(guild, actorId) {
   // Only counted when Discord answered (needs "Gérer le serveur"); otherwise not judged.
   const rules = await guild.autoModerationRules?.fetch?.().catch(() => null);
   const result = scanGuild(guild, { automodRuleCount: rules ? rules.size : null });
   const level = result.score >= 80 ? "🟢 bon" : result.score >= 50 ? "🟠 moyen" : "🔴 faible";
+  const channels = channelAuditSection(guild, actorId);
+  const summary = result.findings.length ? result.findings.join("\n") : "Aucun point faible détecté.";
   return {
     visibility: "private",
     embeds: [{
       title: `🔍 Audit de sécurité — ${result.score}/100 (${level})`,
-      description: result.findings.length ? result.findings.join("\n").slice(0, 4000) : "Aucun point faible détecté.",
+      description: `${summary}\n\n${channels.text}`.slice(0, 4000),
     }],
+    components: channels.components,
   };
 }
 
@@ -75,7 +79,10 @@ export async function runRaidCommand(request, { env = process.env } = {}) {
       case "raid etat": return { visibility: "private", content: raidText(guild.id) };
       case "raid purge": return await purgeRaid(request);
       case "raid seuils": saveRaidSettings(guild.id, request); return { content: `✅ Seuils enregistrés.\n${raidText(guild.id)}` };
-      case "scan": return await scanPayload(guild);
+      case "scan":
+        if (request.readOnlyAdd) addReadOnlyChannel(guild.id, request.readOnlyAdd, member.id);
+        if (request.readOnlyRemove) removeReadOnlyChannel(guild.id, request.readOnlyRemove);
+        return await scanPayload(guild, member.id);
       case "panic": {
         const { locked } = await panic(guild, { actorId: member.id, settings, reason: request.reason ?? "Verrouillage d'urgence" });
         return { content: `🚨 Verrouillage d'urgence : ${locked} salon(s) fermé(s), mode raid actif. Rouvre avec \`/bouclier deverrouiller\` puis \`/raid off\`.` };
@@ -98,13 +105,14 @@ export async function handleRaidInteraction(interaction, settings) {
     guild: interaction.guild, member: interaction.member, sub, settings,
     channelId: o.getChannel?.("salon", false)?.id ?? null, reason: o.getString?.("raison", false) ?? null,
     threshold: o.getInteger?.("arrivees", false), windowSeconds: o.getInteger?.("secondes", false), calmMinutes: o.getInteger?.("calme", false),
+    readOnlyAdd: o.getChannel?.("lecture_seule", false)?.id ?? null, readOnlyRemove: o.getChannel?.("retirer_lecture_seule", false)?.id ?? null,
     purgeMinutes: o.getInteger?.("minutes", false), purgeAccountDays: o.getInteger?.("anciennete_jours", false), purgeAction: o.getString?.("action", false), confirm: o.getBoolean?.("confirmer", false),
   });
   await interaction.editReply({ ...payload, allowedMentions: { parse: [] } });
   return true;
 }
 
-/** +piege configurer #salon · +piege retirer #salon · +piege liste · +raid on|off|etat · +scan · +panic [raison] */
+/** +piege configurer #salon · +piege retirer #salon · +piege liste · +raid on|off|etat · +scan [lecture|normal #salon] · +panic [raison] */
 export async function handleRaidPrefix(message, settings) {
   const match = String(message?.content ?? "").trim().match(/^=(piege|raid|scan|panic)\b\s*(.*)$/i);
   if (!match || !message.guild) return false;
@@ -115,8 +123,12 @@ export async function handleRaidPrefix(message, settings) {
   if (name === "piege") sub = `piege ${(words[0] ?? "liste").toLowerCase()}`;
   if (name === "raid") sub = `raid ${(words[0] ?? "etat").toLowerCase()}`;
   const reason = name === "panic" ? match[2] || null : words.slice(1).join(" ") || null;
-  const payload = await runRaidCommand({ guild: message.guild, member: message.member, sub, settings, channelId, reason });
+  const scanWord = name === "scan" ? (words[0] ?? "").toLowerCase() : "";
+  const payload = await runRaidCommand({ guild: message.guild, member: message.member, sub, settings, channelId, reason,
+    readOnlyAdd: scanWord === "lecture" ? channelId : null, readOnlyRemove: scanWord === "normal" ? channelId : null });
   const { visibility, ...data } = payload;
+  // Le bouton « Corriger » a besoin du serveur : il n'est pas envoyé en message privé.
+  if (visibility === "private") delete data.components;
   if (visibility === "private") {
     const sent = await message.author.send(data).then(() => true).catch(() => false);
     await message.reply({ content: sent ? "📬 Réponse envoyée en message privé." : "❌ MP fermés : impossible d'envoyer la réponse.", allowedMentions: { parse: [] } }).catch(() => {});
