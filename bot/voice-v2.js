@@ -22,7 +22,7 @@ import {
 } from "./temp-voice-store.js";
 import { themePanelEmbed } from "./theme.js";
 import { deactivatePrivateVoiceChannel, handleVoiceAccessRequestMessage, registerPrivateVoiceChannel } from "./voice-access-requests.js";
-import { handleVoiceMessage, lockPrivateVoiceChannel, unlockPrivateVoiceChannel } from "./voice-commands.js";
+import { handleVoiceMessage, isVoiceStaff, lockPrivateVoiceChannel, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { removeVoiceAccessBlock } from "./voice-access-store.js";
 import { isTier0Protected } from "./tier0-shield.js";
 import { ownerId as configuredOwnerId } from "./shared/tiers.js";
@@ -372,8 +372,8 @@ async function freshMember(guild, userId) {
 }
 
 /** Vérifie, à chaque action, que l'auteur gère encore ce salon. */
-function requireManager(row, member) {
-  if (!canManageTempVoice({ ownerId: row.owner_id, userId: member.id, hasManageChannels: member.permissions.has(P.ManageChannels) })) {
+function requireManager(row, member, guildSettings = null) {
+  if (!canManageTempVoice({ ownerId: row.owner_id, userId: member.id, hasManageChannels: isVoiceStaff(member, guildSettings) })) {
     throw new Error("Seul le propriétaire du salon (ou le staff) peut faire cela.");
   }
 }
@@ -390,15 +390,15 @@ async function resolveTarget(guild, userId, member) {
 }
 
 const ACTIONS = {
-  async limit({ channel, row, member, value }) {
-    requireManager(row, member);
+  async limit({ channel, row, member, value, guildSettings }) {
+    requireManager(row, member, guildSettings);
     const limit = clampVoiceLimit(value);
     await channel.setUserLimit(limit, `Vocal V2 par ${member.user.tag}`);
     if (member.id === row.owner_id) savePrefs({ guildId: channel.guild.id, ownerId: row.owner_id, limit });
     return limit ? `👥 Limite réglée à ${limit} membre(s).` : "👥 Limite retirée.";
   },
-  async name({ channel, row, member, value }) {
-    requireManager(row, member);
+  async name({ channel, row, member, value, guildSettings }) {
+    requireManager(row, member, guildSettings);
     const name = String(value ?? "").trim();
     if (!tempVoiceNameIsValid(name)) throw new Error("Nom invalide (1 à 100 caractères, une seule ligne).");
     const check = renameAllowed(renameHistory.get(channel.id) ?? []);
@@ -409,25 +409,25 @@ const ACTIONS = {
     return `✏️ Salon renommé en **${name}**. Ce nom sera repris pour ton prochain salon.`;
   },
   async lock({ channel, row, member, guildSettings }) {
-    requireManager(row, member);
+    requireManager(row, member, guildSettings);
     await lockPrivateVoiceChannel(channel, member, channel.guild.members.me ?? channel.client, guildSettings?.sysPlus?.roleId ?? null);
     await applyListOverwrites(channel, row.owner_id);
     return "🔒 Salon verrouillé. Les demandes d'accès sont activées ; tes membres de confiance entrent toujours.";
   },
-  async unlock({ channel, row, member }) {
-    requireManager(row, member);
+  async unlock({ channel, row, member, guildSettings }) {
+    requireManager(row, member, guildSettings);
     await unlockPrivateVoiceChannel(channel);
     await applyListOverwrites(channel, row.owner_id);
     return "🔓 Salon déverrouillé. Les demandes en attente sont annulées ; les membres bloqués restent bloqués.";
   },
-  async invite({ channel, row, member, targetId }) {
-    requireManager(row, member);
+  async invite({ channel, row, member, targetId, guildSettings }) {
+    requireManager(row, member, guildSettings);
     const target = await resolveTarget(channel.guild, targetId, member);
     await channel.permissionOverwrites.edit(target.id, { ViewChannel: true, Connect: true }, { type: OverwriteType.Member, reason: `Vocal V2 : invitation par ${member.user.tag}` });
     return `✅ <@${target.id}> peut rejoindre ce salon.`;
   },
-  async kick({ channel, row, member, targetId }) {
-    requireManager(row, member);
+  async kick({ channel, row, member, targetId, guildSettings }) {
+    requireManager(row, member, guildSettings);
     const target = await resolveTarget(channel.guild, targetId, member);
     const refusal = await targetRefusal(channel.guild, member, target);
     if (refusal) throw new Error(refusal);
@@ -436,8 +436,8 @@ const ACTIONS = {
     if (target.voice?.channelId === channel.id) await target.voice.disconnect(`Vocal V2 : expulsion par ${member.user.tag}`).catch(() => {});
     return `👢 <@${target.id}> a été sorti du salon et ne peut plus le rejoindre.`;
   },
-  async transfer({ channel, row, member, targetId }) {
-    requireManager(row, member);
+  async transfer({ channel, row, member, targetId, guildSettings }) {
+    requireManager(row, member, guildSettings);
     const target = await resolveTarget(channel.guild, targetId, member);
     if (target.voice?.channelId !== channel.id) throw new Error("Le nouveau propriétaire doit être dans le salon.");
     if (target.id === row.owner_id) throw new Error("Ce membre est déjà propriétaire.");
@@ -452,8 +452,8 @@ const ACTIONS = {
     await transferOwnership(channel, row.owner_id, member.id, `Vocal V2 : revendiqué par ${member.user.tag}`);
     return "👑 Tu es maintenant propriétaire de ce salon.";
   },
-  async delete({ channel, row, member, record }) {
-    requireManager(row, member);
+  async delete({ channel, row, member, record, guildSettings }) {
+    requireManager(row, member, guildSettings);
     await deleteTempChannel(channel, `Vocal V2 : suppression par ${member.user.tag}`, record);
     return "🗑️ Salon supprimé.";
   },
@@ -555,7 +555,7 @@ async function handlePanelComponent(interaction, guildSettings, record) {
 
     // 1. Bouton qui demande un membre : sélecteur éphémère.
     if (interaction.isButton() && SELECT_LABELS[action]) {
-      if (isList) requireOwner(row, member); else if (action !== "claim") requireManager(row, member);
+      if (isList) requireOwner(row, member); else if (action !== "claim") requireManager(row, member, guildSettings);
       await interaction.reply({
         ephemeral: true,
         components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(buildPanelId(action, channelId)).setPlaceholder(SELECT_LABELS[action]).setMinValues(1).setMaxValues(1))],
@@ -564,7 +564,7 @@ async function handlePanelComponent(interaction, guildSettings, record) {
     }
     // 2. Bouton qui demande une valeur : formulaire.
     if (interaction.isButton() && (action === "limit" || action === "name")) {
-      requireManager(row, member);
+      requireManager(row, member, guildSettings);
       const input = action === "limit"
         ? new TextInputBuilder().setCustomId("value").setLabel("Limite (0 = illimitée, 1 à 99)").setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(2).setValue(String(channel.userLimit ?? 0))
         : new TextInputBuilder().setCustomId("value").setLabel("Nouveau nom du salon").setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(100).setValue(channel.name.slice(0, 100));
