@@ -77,6 +77,7 @@ button{cursor:pointer;background:none;border:0}
 .pill{display:flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line-2);font-size:12px;font-weight:500;letter-spacing:.02em;background:rgba(0,0,0,.4)}
 .btn-pal{display:flex;align-items:center;gap:10px;padding:6px 12px;border:1px solid var(--line-2);font-size:12px;background:rgba(0,0,0,.4);transition:background .2s,color .2s}
 .btn-pal:hover{background:var(--blanc);color:var(--noir)}
+#logout[hidden]{display:none}
 .btn-pal kbd{font:inherit;opacity:.6;border-left:1px solid currentColor;padding-left:10px}
 .lockbar{position:absolute;left:0;right:0;top:0;z-index:9;display:none;background:var(--blanc);color:var(--noir);text-align:center;font-size:12px;font-weight:500;padding:5px;letter-spacing:.03em}
 .locked .lockbar{display:block}
@@ -336,6 +337,7 @@ pre.code{font-size:12px;line-height:1.55;border:1px solid var(--line);padding:12
     </ul>
     <div class="navr" id="navr">
       <span class="pill" id="pill"><i class="dot on"></i><span id="pillt">6/6 en ligne</span></span>
+      <a class="btn-pal" id="logout" href="/connexion?logout=1" aria-label="Se déconnecter" title="Se déconnecter" hidden>Déconnexion</a>
       <button class="btn-pal" id="openPal" type="button" aria-label="Ouvrir la palette de commandes">Rechercher ou agir <kbd>Ctrl K</kbd></button>
     </div>
   </header>
@@ -537,7 +539,7 @@ function applyLive(d){
  const now=Date.now();S.hours=Array(24).fill(0);S.logs.forEach(e=>{const h=Math.floor((now-e.ts)/HOUR);if(h>=0&&h<24)S.hours[23-h]++});
  deriveAlerts(d)}
 
-function paintBadge(){const el=$('#demoBadge');if(!el)return;
+function paintBadge(){const el=$('#demoBadge'),logout=$('#logout');if(logout)logout.hidden=L.mode!=='live';if(!el)return;
  if(L.mode==='live'){const sec=Math.max(0,Math.round((Date.now()-L.at)/1000));
   const lvl=(L.data&&L.data.health&&L.data.health.level)||'ok';const lt={ok:'',warn:' · à surveiller',down:' · un bot ne répond plus'}[lvl]||'';
   el.className='demo on';el.innerHTML=L.err?`<i class="dot mt"></i>${esc(L.err)}`:`<i class="dot ${lvl==='ok'?'on':'mt'}"></i>En direct · il y a ${sec} s${lt}`;return}

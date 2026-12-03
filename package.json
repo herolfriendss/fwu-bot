@@ -21,7 +21,10 @@
     "package:bot": "python3 scripts/package-bot.py"
   },
   "overrides": {
-    "rolldown": "1.2.1"
+    "rolldown": "1.2.1",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.104",
@@ -91,7 +94,7 @@
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.2.0",
-    "drizzle-kit": "0.x",
+    "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.x",
     "eslint": "^9.32.0",
     "eslint-config-prettier": "^10.1.1",
