@@ -40,6 +40,7 @@ Dernière mise à jour : 2026-12-03.
 | T12 | P1 | Migration TanStack Start 1.169 / Router 1.170.46 (#143, #145, #147) | ✅ | `inputValidator` → `validator` ; `useSession` (retiré) remplacé par `src/lib/owner-session.server.ts` : AES-256-GCM, clé HKDF-SHA256 de `SESSION_SECRET`, expiration dans le contenu scellé, écritures visibles dans la même requête, mêmes attributs (`HttpOnly`, `Secure`, `SameSite=Lax`, 7 j). 3 tests vitest + essai du build réel : cookie posé par `/api/auth/discord/start`, `state` faux ou cookie falsifié refusés, `state` consommé puis effacé, console 401 sans session / autre membre / autre clé, accès avec la session OWNER. **Effet : les sessions existantes sont invalidées, l'OWNER se reconnecte une fois.** |
 | T13 | P1 | Synchronisation Supabase de production (projet « discord bot ») | ✅ | Seule migration manquante appliquée le 03/12 : `bot_ai_distributed_rate_limits` (ajout d'une table et d'une fonction, aucune donnée touchée), puis `202612030001_ai_slots_server_only_policy`. Vérifié : fonction refuse une entrée invalide, `anon` sans droit d'exécution, `service_role` autorisé, RLS active ; conseiller sécurité Supabase : 0 alerte. |
 | T14 | P4 | Performance : vérification du journal chaîné dans l'instantané périodique | ✅ | `verifyAuditChainIncremental` (`bot/core-audit.js`) : seules les nouvelles entrées sont hachées après contrôle du point de contrôle ; passe complète au moins toutes les 24 h ; toute rupture oublie le point de contrôle. Mesuré sur 100 000 entrées : 562 ms → 3,8 ms par envoi. Les missions d'agents gardent la vérification complète. 1 test (falsification nouvelle ligne, point de contrôle, ancienne ligne détectée par la passe quotidienne). |
+| T15 | P0 | `/maj lancer` échouait sur le VPS (« Configuration incomplète », retour automatique à l'ancienne version) | ✅ code + tests / ⏳ relancer `/maj lancer` | Mode compatible (décision 65) : `src/lib/bot-sync-auth.server.ts` (4 tests vitest), contrôle de `scripts/deploy-pnd-v5-oracle.sh` (6 tests Python qui exécutent le vrai validateur), installateur des bots spécialisés (2 tests Python). Aucun secret affiché ni copié hors du VPS. |
 | T7 | P2 | Contrôle du pack GIF + thème dashboard (résidus rouge/violet) | ✅ | 50aa2bf ; 25 bannières conformes ; jetons `styles.css`, GIF ville et favicon passés en gris |
 
 ## Résultats des tests (dernier passage complet)
@@ -63,10 +64,12 @@ Dernière mise à jour : 2026-12-03.
 - Monobot non validé sur Discord réel (staging requis).
 - Nouveau cookie de session OWNER (migration TanStack) : vérifié sur le serveur compilé, pas encore avec le vrai échange OAuth Discord.
 - TypeScript 7 (#159) en attente du support de `typescript-eslint`.
+- Mode compatible (décision 65) : tant que les valeurs dédiées manquent, un seul secret partagé authentifie tous les bots et les bots spécialisés partagent la base et la liste de serveurs de FWU (situation de production d'avant #138).
 
 ## Actions nécessitant l'OWNER
 
-- `/maj lancer` sur Discord : la mise à jour automatique de 08:00 s'arrête une fois sur les nouvelles migrations (déjà appliquées en production le 03/12).
+- `/maj lancer` sur Discord après la fusion du mode compatible, puis `/maj etat` (la mise à jour automatique de 08:00 s'arrête une fois sur les nouvelles migrations, déjà appliquées en production le 03/12).
+- Plus tard, pour le durcissement : ajouter dans le `.env` web les `BOT_SYNC_SECRET_<PROFIL>`, `PND_<PROFIL>_GUILD_IDS` et `SHARED_DATABASE_URL_<PROFIL>` (procédure `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md`).
 - Se reconnecter au dashboard (nouveau cookie de session).
 - Vérifier que `DISCORD_CLIENT_ID` est défini côté site (nécessaire aux preuves d'interaction OWNER).
 - `/sysp config admin-role` → rôle « asministrearjo ».

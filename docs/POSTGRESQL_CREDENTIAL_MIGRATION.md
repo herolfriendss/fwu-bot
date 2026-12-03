@@ -16,8 +16,13 @@ métadonnées non sensibles :
 - strictProfileUrlsRequired : vrai pour tous les profils spécialisés enregistrés ; le champ est informatif et n'est plus piloté par une variable d'environnement.
 
 Le statut ne retourne jamais l'URL, le nom d'utilisateur ni le mot de passe. Le champ lastError est limité à un code PostgreSQL/réseau connu ou à SHARED_DB_ERROR ; les messages du driver, qui peuvent contenir des détails de connexion, ne sont pas conservés.
-formatSharedDbLine() indique explicitement qu'une URL dédiée manque pour un profil spécialisé ;
-aucun chemin de compatibilité vers SHARED_DATABASE_URL n'existe pour ces profils.
+formatSharedDbLine() indique explicitement qu'une URL dédiée manque pour un profil spécialisé.
+Le processus bot lui-même n'accepte jamais SHARED_DATABASE_URL pour ces profils.
+
+Mode compatible (décision OWNER 65, 03/12) : tant que SHARED_DATABASE_URL_<PROFIL> est absent
+du .env web, l'installateur du bot spécialisé recopie l'URL partagée historique de FWU sous le
+nom SHARED_DATABASE_URL_<PROFIL> et l'annonce sans l'afficher. Dès qu'une URL dédiée est ajoutée,
+elle est utilisée et les contrôles de réutilisation entre profils s'appliquent.
 PRIME peut temporairement afficher son fallback historique dans son propre processus.
 
 ## Diagnostic TLS PostgreSQL

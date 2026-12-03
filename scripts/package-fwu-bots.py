@@ -99,28 +99,53 @@ chmod 600 "$ENV_FILE"
 [[ -f "$FWU_WEB_ENV" ]] || fail "Configuration web FWU introuvable ($FWU_WEB_ENV)."
 SYNC_SECRET_ENV="BOT_SYNC_SECRET_${{PROFILE^^}}"
 GUILD_ENV="PND_${{PROFILE^^}}_GUILD_IDS"
-PROFILE_SYNC_SECRET="$(grep -E "^${{SYNC_SECRET_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
-PROFILE_GUILDS="$(grep -E "^${{GUILD_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
-[[ "$PROFILE_SYNC_SECRET" =~ ^[A-Za-z0-9_-]{{32,256}}$ ]] || fail "Secret central absent ou invalide : $SYNC_SECRET_ENV."
-[[ -n "$PROFILE_GUILDS" ]] || fail "Allowlist centrale absente : $GUILD_ENV."
+read_env() {{ [[ -f "$2" ]] || return 0; grep -E "^$1=" "$2" | tail -n 1 | cut -d= -f2- | tr -d '"'"'"'[:space:]' || true; }}
+# Compatibility mode (OWNER decision 2026-12-03): dedicated values win; without them the
+# historical shared secret and the FWU server list are reused (same trust as before).
+PROFILE_SYNC_SECRET="$(read_env "$SYNC_SECRET_ENV" "$FWU_WEB_ENV")"
+if [[ -z "$PROFILE_SYNC_SECRET" ]]; then
+  PROFILE_SYNC_SECRET="$(read_env BOT_SYNC_SECRET "$FWU_WEB_ENV")"
+  [[ -n "$PROFILE_SYNC_SECRET" ]] || PROFILE_SYNC_SECRET="$(read_env BOT_SYNC_SECRET "$ENV_FILE")"
+  [[ -n "$PROFILE_SYNC_SECRET" ]] && info "Mode compatible : $SYNC_SECRET_ENV absent, secret partagé historique utilisé."
+fi
+PROFILE_GUILDS="$(read_env "$GUILD_ENV" "$FWU_WEB_ENV")"
+if [[ -z "$PROFILE_GUILDS" ]]; then
+  PROFILE_GUILDS="$(read_env FWU_ALLOWED_GUILD_IDS "$FWU_WEB_ENV")"
+  [[ -n "$PROFILE_GUILDS" ]] || PROFILE_GUILDS="$(read_env V4_ALLOWED_GUILD_IDS "$FWU_ENV")"
+  [[ -n "$PROFILE_GUILDS" ]] && info "Mode compatible : $GUILD_ENV absent, liste de serveurs de FWU utilisée."
+fi
+[[ "$PROFILE_SYNC_SECRET" =~ ^[A-Za-z0-9_-]{{32,256}}$ ]] || fail "Secret central absent ou invalide : $SYNC_SECRET_ENV (ni secret partagé BOT_SYNC_SECRET)."
+[[ -n "$PROFILE_GUILDS" ]] || fail "Allowlist centrale absente : $GUILD_ENV (ni liste FWU)."
 for guild_id in ${{PROFILE_GUILDS//[,;]/ }}; do [[ "$guild_id" =~ ^[0-9]{{5,25}}$ ]] || fail "Identifiant invalide dans $GUILD_ENV."; done
 TOKEN_VALUE_OWN="$(grep -E "^${{TOKEN_ENV}}=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- || true)"
 [[ -n "$TOKEN_VALUE_OWN" ]] || TOKEN_VALUE_OWN="COLLER_ICI_LE_TOKEN_DE_{token_name}"
 own="PND_BOT_PROFILE=$PROFILE"$'\n'"${{TOKEN_ENV}}=$TOKEN_VALUE_OWN"$'\n'"BOT_SYNC_SECRET=$PROFILE_SYNC_SECRET"$'\n'"$GUILD_ENV=$PROFILE_GUILDS"
-# Every specialised process requires its own least-privilege PostgreSQL credential.
+# Each specialised process should use its own least-privilege PostgreSQL credential.
 PROFILE_DB_ENV="SHARED_DATABASE_URL_${{PROFILE^^}}"
-PROFILE_DB_URL="$(grep -E "^${{PROFILE_DB_ENV}}=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
-[[ "$PROFILE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "Credential PostgreSQL dédié absent ou invalide : configure $PROFILE_DB_ENV dans $FWU_WEB_ENV avant d'installer $PROFILE. Aucun fallback partagé n'est autorisé."
-# Refuse exact URL reuse across PRIME and the other specialised profiles.
-for OTHER_DB_ENV in SHARED_DATABASE_URL SHARED_DATABASE_URL_FWU SHARED_DATABASE_URL_GUARD SHARED_DATABASE_URL_FDPDLAVOC SHARED_DATABASE_URL_SUCKME SHARED_DATABASE_URL_FISC SHARED_DATABASE_URL_INVESTPLUS; do
-  [[ "$OTHER_DB_ENV" == "$PROFILE_DB_ENV" ]] && continue
-  OTHER_DB_URL="$(grep -E "^$OTHER_DB_ENV=" "$FWU_WEB_ENV" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]' || true)"
-  if [[ -n "$OTHER_DB_URL" && "$OTHER_DB_URL" == "$PROFILE_DB_URL" ]]; then
-    fail "Credential PostgreSQL $PROFILE_DB_ENV est identique à $OTHER_DB_ENV. Chaque profil doit utiliser un rôle et une URL distincts."
+PROFILE_DB_URL="$(read_env "$PROFILE_DB_ENV" "$FWU_WEB_ENV")"
+if [[ -n "$PROFILE_DB_URL" ]]; then
+  [[ "$PROFILE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "Credential PostgreSQL dédié invalide : $PROFILE_DB_ENV dans $FWU_WEB_ENV."
+  # Refuse exact URL reuse across PRIME and the other specialised profiles.
+  for OTHER_DB_ENV in SHARED_DATABASE_URL SHARED_DATABASE_URL_FWU SHARED_DATABASE_URL_GUARD SHARED_DATABASE_URL_FDPDLAVOC SHARED_DATABASE_URL_SUCKME SHARED_DATABASE_URL_FISC SHARED_DATABASE_URL_INVESTPLUS; do
+    [[ "$OTHER_DB_ENV" == "$PROFILE_DB_ENV" ]] && continue
+    OTHER_DB_URL="$(read_env "$OTHER_DB_ENV" "$FWU_WEB_ENV")"
+    if [[ -n "$OTHER_DB_URL" && "$OTHER_DB_URL" == "$PROFILE_DB_URL" ]]; then
+      fail "Credential PostgreSQL $PROFILE_DB_ENV est identique à $OTHER_DB_ENV. Chaque profil doit utiliser un rôle et une URL distincts."
+    fi
+  done
+  unset OTHER_DB_ENV OTHER_DB_URL
+else
+  # Compatibility mode: reuse FWU's historical shared credential until a dedicated one exists.
+  PROFILE_DB_URL="$(read_env SHARED_DATABASE_URL "$FWU_ENV")"
+  [[ -n "$PROFILE_DB_URL" ]] || PROFILE_DB_URL="$(read_env SHARED_DATABASE_URL "$FWU_WEB_ENV")"
+  if [[ "$PROFILE_DB_URL" =~ ^postgres(ql)?:// ]]; then
+    info "Mode compatible : $PROFILE_DB_ENV absent, base partagée historique de FWU utilisée."
+  else
+    PROFILE_DB_URL=""
+    info "Aucune base PostgreSQL configurée pour $PROFILE : les fonctions de base centrale resteront désactivées."
   fi
-done
-unset OTHER_DB_ENV OTHER_DB_URL
-own+=$'\n'"$PROFILE_DB_ENV=$PROFILE_DB_URL"
+fi
+[[ -n "$PROFILE_DB_URL" ]] && own+=$'\n'"$PROFILE_DB_ENV=$PROFILE_DB_URL"
 unset PROFILE_DB_URL
 # Only SUCK ME owns /webhook. Keep the encryption key out of every other bot package.
 if [[ "$PROFILE" == "suckme" ]]; then
