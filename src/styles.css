@@ -66,32 +66,32 @@
 
 :root {
   --radius: 0.5rem;
-  --background: oklch(0.13 0.018 300);
-  --foreground: oklch(0.95 0.012 300);
-  --card: oklch(0.18 0.025 300);
+  --background: oklch(0.13 0 0);
+  --foreground: oklch(0.95 0 0);
+  --card: oklch(0.18 0 0);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.205 0.028 300);
+  --popover: oklch(0.205 0 0);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.74 0.17 300);
-  --primary-foreground: oklch(0.16 0.025 300);
-  --secondary: oklch(0.235 0.025 300);
+  --primary: oklch(0.93 0 0);
+  --primary-foreground: oklch(0.14 0 0);
+  --secondary: oklch(0.235 0 0);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.22 0.02 300);
-  --muted-foreground: oklch(0.72 0.025 300);
-  --accent: oklch(0.27 0.08 300);
-  --accent-foreground: oklch(0.88 0.12 300);
-  --destructive: oklch(0.65 0.22 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.31 0.045 300);
-  --input: oklch(0.29 0.035 300);
+  --muted: oklch(0.22 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.27 0 0);
+  --accent-foreground: oklch(0.95 0 0);
+  --destructive: oklch(0.72 0 0);
+  --destructive-foreground: oklch(0.12 0 0);
+  --border: oklch(0.31 0 0);
+  --input: oklch(0.29 0 0);
   --ring: var(--primary);
   --chart-1: var(--primary);
-  --chart-2: oklch(0.72 0.16 285);
-  --chart-3: oklch(0.75 0.14 330);
-  --chart-4: oklch(0.65 0.2 20);
-  --chart-5: oklch(0.7 0.1 280);
-  --sidebar: oklch(0.12 0.025 300);
-  --sidebar-surface: oklch(0.18 0.035 300);
+  --chart-2: oklch(0.78 0 0);
+  --chart-3: oklch(0.62 0 0);
+  --chart-4: oklch(0.5 0 0);
+  --chart-5: oklch(0.38 0 0);
+  --sidebar: oklch(0.12 0 0);
+  --sidebar-surface: oklch(0.18 0 0);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -99,7 +99,7 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --signal: oklch(0.81 0.15 145);
+  --signal: oklch(0.88 0 0);
   --glow: 0 0 0 1px color-mix(in oklab, var(--primary) 24%, transparent), 0 8px 28px -12px color-mix(in oklab, var(--primary) 36%, transparent);
 }
 
@@ -150,26 +150,26 @@
 }
 
 
-/* Her? V5 identity: black night city, restrained violet glow and glass surfaces. */
+/* FWU identity: black, white and grays; restrained glow and glass surfaces. */
 .console-shell {
   position: relative;
   isolation: isolate;
   background-color: var(--background);
   background-image:
     linear-gradient(180deg, color-mix(in oklab, var(--background) 84%, transparent), color-mix(in oklab, var(--background) 96%, transparent)),
-    url("/media/her-v5-city-loop.gif");
+    url("/media/her-v5-city-loop-mono.gif");
   background-size: cover, cover;
   background-position: center top;
   background-attachment: fixed;
 }
 .console-header {
-  background: linear-gradient(105deg, rgba(8, 5, 15, .96), rgba(24, 10, 39, .93) 58%, rgba(8, 5, 15, .96));
+  background: linear-gradient(105deg, rgba(6, 6, 6, .96), rgba(15, 15, 15, .93) 58%, rgba(6, 6, 6, .96));
   border-color: color-mix(in oklab, var(--primary) 24%, var(--border));
-  box-shadow: 0 12px 36px -28px rgba(168, 85, 247, .7);
+  box-shadow: 0 12px 36px -28px rgba(114, 114, 114, .7);
   backdrop-filter: blur(18px);
 }
 .console-nav {
-  background: linear-gradient(180deg, rgba(9, 6, 17, .96), rgba(16, 8, 25, .94));
+  background: linear-gradient(180deg, rgba(7, 7, 7, .96), rgba(11, 11, 11, .94));
   border-color: color-mix(in oklab, var(--primary) 20%, var(--border));
   backdrop-filter: blur(18px);
 }
@@ -180,8 +180,8 @@
   overflow: hidden;
   border: 1px solid color-mix(in oklab, var(--primary) 24%, var(--border));
   border-radius: 1rem;
-  background: linear-gradient(135deg, rgba(30, 13, 47, .91), rgba(12, 8, 19, .96) 66%, rgba(23, 10, 34, .92));
-  box-shadow: 0 12px 34px -28px rgba(168, 85, 247, .62), inset 0 1px rgba(255,255,255,.035);
+  background: linear-gradient(135deg, rgba(19, 19, 19, .91), rgba(10, 10, 10, .96) 66%, rgba(14, 14, 14, .92));
+  box-shadow: 0 12px 34px -28px rgba(114, 114, 114, .62), inset 0 1px rgba(255,255,255,.035);
   backdrop-filter: blur(14px);
   transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
 }
@@ -191,29 +191,29 @@
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(196, 132, 252, .75), rgba(124, 58, 237, .18), transparent);
+  background: linear-gradient(90deg, transparent, rgba(154, 154, 154, .75), rgba(85, 85, 85, .18), transparent);
   opacity: .65;
 }
 .console-theme-panel:hover {
   border-color: color-mix(in oklab, var(--primary) 42%, var(--border));
-  box-shadow: 0 16px 42px -26px rgba(168, 85, 247, .68), inset 0 1px rgba(255,255,255,.05);
+  box-shadow: 0 16px 42px -26px rgba(114, 114, 114, .68), inset 0 1px rgba(255,255,255,.05);
 }
 .console-nav-item[aria-pressed="true"] {
-  background: linear-gradient(100deg, rgba(109, 40, 217, .22), rgba(48, 20, 68, .58));
-  border-color: rgba(168, 85, 247, .32);
-  box-shadow: inset 0 0 24px rgba(124, 58, 237, .08);
+  background: linear-gradient(100deg, rgba(67, 67, 67, .22), rgba(29, 29, 29, .58));
+  border-color: rgba(114, 114, 114, .32);
+  box-shadow: inset 0 0 24px rgba(85, 85, 85, .08);
 }
 .console-main input:not([type="checkbox"]):not([type="file"]):not([type="color"]),
 .console-main select,
 .console-main textarea {
-  border-color: rgba(139, 92, 246, .22);
-  background-color: rgba(12, 8, 20, .78);
+  border-color: rgba(113, 113, 113, .22);
+  background-color: rgba(10, 10, 10, .78);
 }
 .console-main input:focus, .console-main select:focus, .console-main textarea:focus {
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, .14);
+  box-shadow: 0 0 0 3px rgba(113, 113, 113, .14);
 }
 @media (prefers-reduced-motion: reduce) {
-  .console-shell { background-image: linear-gradient(180deg, rgba(9, 6, 16, .95), rgba(9, 6, 16, .98)); }
+  .console-shell { background-image: linear-gradient(180deg, rgba(7, 7, 7, .95), rgba(7, 7, 7, .98)); }
 }
 
 /* Save bar of the settings tabs stays reachable at the bottom of long forms. */
@@ -234,7 +234,7 @@
 /* Liquid glass (from the bot-dashboard theme): translucent panels, bevelled light edge,
    inner highlight. Violet accent kept as the FWU identity. */
 :root {
-  --glass-bg: rgba(22, 12, 36, 0.55);
+  --glass-bg: rgba(16, 16, 16, 0.55);
   --glass-border: rgba(255, 255, 255, 0.09);
   --glass-highlight: rgba(255, 255, 255, 0.16);
 }
@@ -271,5 +271,5 @@
 .console-glass-tile { border-radius: 0.75rem; }
 .console-theme-panel:hover { border-color: color-mix(in oklab, var(--primary) 35%, var(--glass-border)); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .console-theme-panel, .console-glass-tile, .dashboard-workspace > section { background: rgba(18, 10, 30, 0.94); }
+  .console-theme-panel, .console-glass-tile, .dashboard-workspace > section { background: rgba(13, 13, 13, 0.94); }
 }

@@ -29,3 +29,12 @@ Les anciennes images LIVE `public/media/her-v5-live-alert-main.gif` et `public/m
 Les GIF combinent fond noir, trames grises, icône vectorielle dédiée, titre lisible et reflet animé en boucle. Les palettes générées ne contiennent que des gris. La taille est de 768 × 144 pixels pour tous les assets Discord, avec 16 images en boucle; le générateur quantifie la palette et encode les différences entre images pour limiter le poids. Le générateur `scripts/generate-banners.py` utilise Python standard et FFmpeg/librsvg, sans dépendance d'exécution sur le VPS.
 
 Vérifications automatisées dans `bot/banners.test.js` et `bot/theme.test.js` : signature GIF, dimensions, images multiples, palette monochrome, URL centralisée et références LIVE. La planche [FWU_GIF_PREVIEW.png](FWU_GIF_PREVIEW.png) montre les 14 familles visuelles à taille réduite. Les originaux ne sont pas supprimés.
+
+## Contrôle du 3 décembre 2026 (chroma par pixel, script Pillow)
+
+- `public/banners/monochrome/*.gif` (25 bannières utilisées par `bot/banners.js`) : chroma maximale 0, conformes.
+- Dashboard : `her-v5-city-loop.gif` (violet, utilisé par `V4ModulesPanel` et `styles.css`) remplacé par `her-v5-city-loop-mono.gif` (niveaux de gris, 245 Ko contre 358 Ko) ; l'original reste dans le dépôt.
+- `favicon.ico` converti en niveaux de gris.
+- Jetons de thème `src/styles.css` (primaire violet, dégradés et ombres violets) passés en noir, blanc et gris ; classes `violet-*` et `amber-*` retirées des composants.
+- Non utilisés par le code, laissés en l'état : `public/media/her-v5-live-alert-*.gif`, `her-v5-city-preview.png` et les anciennes bannières colorées `public/banners/*.gif` (originaux conservés).
+- Les embeds Discord restent couverts à l'envoi par `bot/monochrome-theme.js` (couleurs et boutons).

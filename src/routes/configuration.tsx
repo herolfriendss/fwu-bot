@@ -284,7 +284,7 @@ function Members({ guildId, admin }: { guildId: string; admin: Admin }) {
   const setRole = useServerFn(setMemberRole);
   const { busy, run } = useAction();
   const [name, setName] = useState("");
-  const [color, setColor] = useState("#5865f2");
+  const [color, setColor] = useState("#f2f2f2");
   const [q, setQ] = useState("");
   const roleById = new Map(admin.roles.map((r) => [r.id, r]));
   const assignable = admin.roles.filter((r) => !r.managed);
@@ -436,7 +436,7 @@ function Announce({ channels }: { channels: Admin["channels"] }) {
   const send = useServerFn(sendAnnouncement);
   const { busy, run } = useAction();
   const texts = channels.filter((c) => c.type === 0 || c.type === 5);
-  const empty = { content: "", title: "", description: "", color: "#5865f2", footer: "", imageUrl: "" };
+  const empty = { content: "", title: "", description: "", color: "#f2f2f2", footer: "", imageUrl: "" };
   const [f, setF] = useState(empty);
   const [chan, setChan] = useState("");
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });

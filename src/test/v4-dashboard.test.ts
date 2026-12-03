@@ -31,10 +31,10 @@ describe("V4 dashboard wiring", () => {
 
   it("previews the branded animated webhook art and explains its Discord switch", () => {
     const css = read("src/styles.css");
-    expect(panel).toContain("/media/her-v5-city-loop.gif");
+    expect(panel).toContain("/media/her-v5-city-loop-mono.gif");
     expect(panel).toContain("/webhook animation etat:off");
     expect(css).toContain(".console-theme-panel");
-    expect(css).toContain("her-v5-city-loop.gif");
+    expect(css).toContain("her-v5-city-loop-mono.gif");
     expect(css).toContain("prefers-reduced-motion: reduce");
   });
 
