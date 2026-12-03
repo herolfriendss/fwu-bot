@@ -44,8 +44,9 @@ Dernière mise à jour : 2026-12-03.
 
 ## Résultats des tests (dernier passage complet)
 
-- Bot : **1526/1526** (Node 24 + PostgreSQL 16).
-- Dashboard : **346/346** (51 fichiers), `tsc` 0 erreur, ESLint 0 erreur (6 avertissements préexistants), build Vite/Nitro OK.
+- Bot : **1530/1530** (Node 24 + PostgreSQL 16).
+- Dashboard : **354/354** (53 fichiers), `tsc` 0 erreur, ESLint 10 0 erreur (6 avertissements préexistants), build Vite/Nitro OK (TanStack Start 1.170).
+- CI GitHub verte sur chaque PR fusionnée (#150 à #164).
 - `audit:commands` OK, `audit:replies` 0 non sûr, smoke 0 anomalie, Python 9/9.
 - `npm audit` : dashboard 0, bot 0.
 
@@ -60,12 +61,17 @@ Dernière mise à jour : 2026-12-03.
 - `module-settings` / `ai-rules` : l'acteur déclaré n'a pas de preuve Discord indépendante (ses droits réels sont revérifiés). Un détenteur de `BOT_SYNC_SECRET` pourrait agir au nom d'un administrateur réel.
 - Anti-rejeu des preuves en mémoire du processus web (fenêtre courte : 14 min pour une interaction, 5 min pour un message). Une seule instance web est supposée.
 - Monobot non validé sur Discord réel (staging requis).
+- Nouveau cookie de session OWNER (migration TanStack) : vérifié sur le serveur compilé, pas encore avec le vrai échange OAuth Discord.
+- TypeScript 7 (#159) en attente du support de `typescript-eslint`.
 
 ## Actions nécessitant l'OWNER
 
-- Recette staging du monobot (`FWU_MONOBOT=1` sur une application de test) puis décision d'activation.
+- `/maj lancer` sur Discord : la mise à jour automatique de 08:00 s'arrête une fois sur les nouvelles migrations (déjà appliquées en production le 03/12).
+- Se reconnecter au dashboard (nouveau cookie de session).
 - Vérifier que `DISCORD_CLIENT_ID` est défini côté site (nécessaire aux preuves d'interaction OWNER).
-- Fusion de cette branche vers `main` (déclenche la synchronisation Lovable).
+- `/sysp config admin-role` → rôle « asministrearjo ».
+- Recette staging (`RECETTE_STAGING.md`, points 14 à 17), puis décision d'activation du monobot.
+- ~~Fusion vers `main`~~ : faite le 03/12 (#150 à #165).
 
 ## Rapport de fin de session (2026-12-03)
 
