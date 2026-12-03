@@ -16,7 +16,7 @@ const { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand } = slashComma
 const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
 const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
-import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths, routeMonobotInteraction } from "./monobot-runtime.js";
+import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths, prefixCommandDomain, routeMonobotInteraction } from "./monobot-runtime.js";
 import { resolvePrefixCommand } from "./prefix-commands.js";
 import { handleVoiceMessage, handleVoiceInteraction, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, forgetVoicePanels, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
@@ -864,12 +864,14 @@ async function handleMessageCreate(msg) {
   // The handlers parse the canonical "=" form: the content is rewritten once here.
   // Passive checks (anti-spam, Guardian…) still follow the domain leases.
   const prefixed = parsePrefixedMessage(msg.content, BOT_PREFIXES);
-  const ownCommand = Boolean(prefixed && prefixed.owner === RUNTIME.profile);
+  // Monobot : le processus unique répond à tous les préfixes de domaine.
+  const commandDomain = prefixCommandDomain({ monobot: MONOBOT, profile: RUNTIME.profile, prefixedOwner: prefixed?.owner ?? null });
+  const ownCommand = Boolean(commandDomain);
   // "=pv" alors que pv est sur FDPDLAVOC (";pv") : seul le bot propriétaire répond,
   // avec la bonne forme, sans exécuter la commande (une commande n'existe que sur son bot).
   if (!prefixed) {
     const wrong = misprefixedCommand(msg.content, BOT_PREFIXES);
-    if (wrong && wrong.owner === RUNTIME.profile && !resolvePrefixCommand(s?.prefixCommands ?? [], `=${String(msg.content).trim().slice(wrong.typedPrefix.length)}`)) {
+    if (wrong && (MONOBOT || wrong.owner === RUNTIME.profile) && !resolvePrefixCommand(s?.prefixCommands ?? [], `=${String(msg.content).trim().slice(wrong.typedPrefix.length)}`)) {
       const sent = await msg.reply({ content: misprefixHint(wrong, msg.content), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
       if (sent?.delete) setTimeout(() => { sent.delete().catch(() => {}); }, 20_000).unref?.();
       record("prefix_hint");
@@ -887,9 +889,9 @@ async function handleMessageCreate(msg) {
   if (ownCommand) {
     typedContent.set(msg, msg.content);
     msg.content = prefixed.canonical;
-    prefixifyMessageReplies(msg, OWN_PREFIX);
+    prefixifyMessageReplies(msg, MONOBOT ? (BOT_PREFIXES[prefixed.owner] ?? OWN_PREFIX) : OWN_PREFIX);
   }
-  const runCmd = (...domains) => ownCommand && domains.includes(RUNTIME.profile);
+  const runCmd = (...domains) => ownCommand && domains.includes(commandDomain);
   if (ownCommand) {
     const refusal = await freezeRefusal({ guildId: msg.guild.id, member: msg.member, prefixed: true, settings });
     if (refusal) { await msg.reply({ content: refusal, allowedMentions: { parse: [] } }).catch(() => {}); return; }
@@ -1072,8 +1074,9 @@ async function handleMessageCreate(msg) {
     // SYS+ commands are evaluated before user-defined prefix commands.
     if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
     // Dashboard prefix commands: SUCK ME answers them, with its own prefix.
-    if (RUNTIME.profile === "suckme" && OWN_PREFIX && String(msg.content).trim().startsWith(OWN_PREFIX)) {
-      const canonical = `=${String(msg.content).trim().slice(OWN_PREFIX.length)}`;
+    const customPrefix = MONOBOT ? BOT_PREFIXES.suckme : OWN_PREFIX;
+    if ((RUNTIME.profile === "suckme" || MONOBOT) && customPrefix && String(msg.content).trim().startsWith(customPrefix)) {
+      const canonical = `=${String(msg.content).trim().slice(customPrefix.length)}`;
       const command = resolvePrefixCommand(s.prefixCommands ?? [], canonical, msg.member?.permissions.bitfield.toString() ?? "0");
       if (command) {
         await msg.reply({ content: command.content, allowedMentions: { parse: [], repliedUser: false } });
@@ -1083,9 +1086,9 @@ async function handleMessageCreate(msg) {
     // V2 : toute autre commande slash de ce bot fonctionne avec son préfixe (pont générique).
     if (ownCommand && await runPrefixAsSlash(msg, {
       catalogue: [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS],
-      ownsCommand: (name) => name === "aide" || isBridgedPrefixCommand(RUNTIME.profile, name),
+      ownsCommand: (name) => name === "aide" || (MONOBOT ? BOT_PROFILE_IDS.some((profile) => isBridgedPrefixCommand(profile, name)) : isBridgedPrefixCommand(RUNTIME.profile, name)),
       dispatch: (fake) => { client.emit("interactionCreate", fake); },
-      prefix: OWN_PREFIX ?? "=",
+      prefix: (MONOBOT ? BOT_PREFIXES[prefixed.owner] : OWN_PREFIX) ?? "=",
     }).catch(() => false)) { auditPrefixUsage(msg, "Commande slash en préfixe"); return; }
     // AI mentions and keywords: FWU answers alone, never to another bot's command.
     if (!serves("fwu") || prefixed) return;

@@ -78,3 +78,15 @@ export function monobotSlashPaths(routes) {
   }
   return paths;
 }
+
+/**
+ * Pur : à quel domaine appartient une commande préfixée pour CE processus.
+ * Retourne null si le processus ne doit pas y répondre. En monobot, le domaine
+ * reste celui du préfixe tapé (« g » → GUARD) : les handlers d'un domaine ne
+ * s'exécutent jamais sur le préfixe d'un autre.
+ */
+export function prefixCommandDomain({ monobot, profile, prefixedOwner }) {
+  if (!prefixedOwner) return null;
+  if (monobot) return prefixedOwner;
+  return prefixedOwner === profile ? profile : null;
+}

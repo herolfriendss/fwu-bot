@@ -75,3 +75,11 @@ test("help shows the registered monobot path for grouped commands", async () => 
   const byBot = commandsByBot([grouped.command], () => "fwu", { slashPathOf: (n) => paths.get(n) ?? null });
   assert.equal(byBot.fwu[0].slashPath, paths.get(grouped.canonicalName));
 });
+
+test("prefix commands: one process owns every domain prefix in monobot, never crosses domains", async () => {
+  const { prefixCommandDomain } = await import("./monobot-runtime.js");
+  assert.equal(prefixCommandDomain({ monobot: false, profile: "fwu", prefixedOwner: "guard" }), null);
+  assert.equal(prefixCommandDomain({ monobot: false, profile: "guard", prefixedOwner: "guard" }), "guard");
+  assert.equal(prefixCommandDomain({ monobot: true, profile: "fwu", prefixedOwner: "guard" }), "guard");
+  assert.equal(prefixCommandDomain({ monobot: true, profile: "fwu", prefixedOwner: null }), null);
+});

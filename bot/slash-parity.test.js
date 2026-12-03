@@ -55,7 +55,9 @@ test("each bot reads its own one-letter prefix and commands answer only on their
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "/" }), /une seule lettre minuscule/);
   assert.deepEqual(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "q" }).guard, "q");
   const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
-  assert.match(source, /const runCmd = \(\.\.\.domains\) => ownCommand && domains\.includes\(RUNTIME\.profile\);/);
+  // Le domaine d'une commande préfixée vient de prefixCommandDomain (profil courant ; monobot : préfixe tapé).
+  assert.match(source, /const commandDomain = prefixCommandDomain\(\{ monobot: MONOBOT, profile: RUNTIME\.profile, prefixedOwner: prefixed\?\.owner \?\? null \}\);/);
+  assert.match(source, /const runCmd = \(\.\.\.domains\) => ownCommand && domains\.includes\(commandDomain\);/);
   assert.match(source, /const owner = slashCommandOwner\(command\.name\);/);
   assert.match(source, /slashRegistrationPlan\(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS\)/);
   assert.doesNotMatch(source, /PND_PREFIX_COMMANDS/);
