@@ -27,6 +27,14 @@ if [[ "$DATA_OWNER" != "$EUID" ]] || ! chmod 700 -- "$DATA"; then
   printf "Répertoire d'autorisation OWNER non privé : aucune mise à jour exécutée.\\n"
   exit 0
 fi
+umask 077
+# Avant la redirection complète vers le journal, chaque arrêt d'une demande /maj y laisse
+# une ligne (et un état « échec ») : sinon /maj lancer semble ne rien faire.
+early() { printf '[%s] %s\n' "$(date '+%d/%m/%Y %H:%M:%S')" "$1" >>"$LOG" 2>/dev/null || true; }
+early_failed() {
+  early "❌ $1"
+  printf '{"state":"failed","step":"%s","at":%s}\n' "$1" "$(date +%s)" > "$STATUS.tmp" 2>/dev/null && mv "$STATUS.tmp" "$STATUS" 2>/dev/null || true
+}
 # Fail closed: no cron, legacy --auto call, or direct unauthenticated invocation may deploy.
 # Only /maj, after the OWNER check, supplies a short-lived one-use nonce in the process environment.
 MANUAL_NONCE="${FWU_MANUAL_UPDATE_NONCE:-}"
@@ -35,6 +43,8 @@ APPROVAL_FILE="$DATA/maj-manual-approval.json"
 CLAIMED_APPROVAL="${APPROVAL_FILE}.claim.${BASHPID}"
 if [[ ! "$MANUAL_NONCE" =~ ^[a-f0-9]{64}$ ]] || ! mv "$APPROVAL_FILE" "$CLAIMED_APPROVAL" 2>/dev/null; then
   printf "Mise à jour automatique désactivée : seule une commande /maj lancée par l'OWNER peut autoriser une mise à jour.\n"
+  # Appel sans jeton (ancienne tâche planifiée) : silencieux. Avec un jeton, c'est un /maj raté.
+  [[ -n "$MANUAL_NONCE" ]] && early_failed "Autorisation /maj introuvable (déjà utilisée ou écrite ailleurs)"
   exit 0
 fi
 WANTED="${1:-}"
@@ -73,6 +83,7 @@ PY
 then
   rm -f "$CLAIMED_APPROVAL"
   printf 'Autorisation OWNER absente, expirée ou déjà consommée : aucune mise à jour exécutée.\n'
+  early_failed "Autorisation /maj refusée (expirée, version différente ou fichier non privé)"
   exit 0
 fi
 rm -f "$CLAIMED_APPROVAL"
@@ -114,15 +125,21 @@ if [[ "${1:-}" == "--auto" ]]; then
 fi
 WANTED="${1:-}"
 if [[ -n "$WANTED" && ! "$WANTED" =~ ^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]]; then
-  echo "Version invalide : $WANTED (format attendu : v1.2.0)."; exit 2
+  echo "Version invalide : $WANTED (format attendu : v1.2.0)."; early_failed "Version invalide : $WANTED"; exit 2
 fi
 INSTALLED_FILE="$DATA/version-installee"
 COMMIT_FILE="$DATA/commit-installe"
 
 status() { printf '{"state":"%s","step":"%s","at":%s}\n' "$1" "$2" "$(date +%s)" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"; }
 
+# Le verrou (descripteur 9) est fermé pour chaque commande lancée plus bas (9>&-) : un
+# démon PM2 démarré pendant la mise à jour le garderait sinon pour toujours.
 exec 9>"$DATA/maj.lock"
-if ! flock -n 9; then echo "Une mise à jour est déjà en cours."; exit 3; fi
+if ! flock -n 9; then
+  echo "Une mise à jour est déjà en cours."
+  early "⏳ Verrou maj.lock occupé : une mise à jour tourne déjà. Si ce n'est pas le cas, un processus garde le verrou : redémarre le VPS."
+  exit 3
+fi
 exec >>"$LOG" 2>&1
 echo
 echo "===== Mise à jour FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
@@ -223,7 +240,7 @@ if [[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]]; then echo "Essai à blanc : paquets p
 status running "Mise à jour de FWU et du site (10 à 30 min)"
 echo "==> FWU + site"
 NODE_OPTIONS=--max-old-space-size=2048 PND_SUPABASE_MIGRATIONS_APPLIED=YES \
-  bash "$H/FWU-installation/update-1942.sh" "$H/FWU-installation/FWU-maj.zip" </dev/null \
+  bash "$H/FWU-installation/update-1942.sh" "$H/FWU-installation/FWU-maj.zip" </dev/null 9>&- \
   || fail "Mise à jour de FWU échouée (l'ancienne version a été remise)."
 
 # Base centrale (quotas, sanctions, journaux) : installée une seule fois, sans question.
@@ -232,8 +249,8 @@ FWU_ENV_FILE="$H/her-v5-production/bot/.env"
 if [[ -f "$FWU_ENV_FILE" ]] && ! grep -qE '^SHARED_DATABASE_URL=postgres' "$FWU_ENV_FILE"; then
   status running "Installation de la base centrale (une seule fois)"
   echo "==> Base centrale"
-  if sudo -n true 2>/dev/null && sudo -n bash "$H/her-v5-production/deploy/oracle/install-shared-db.sh" "$FWU_ENV_FILE" </dev/null; then
-    pm2 restart her-v5-bot --update-env >/dev/null 2>&1 || true
+  if sudo -n true 2>/dev/null && sudo -n bash "$H/her-v5-production/deploy/oracle/install-shared-db.sh" "$FWU_ENV_FILE" </dev/null 9>&-; then
+    pm2 restart her-v5-bot --update-env >/dev/null 2>&1 9>&- || true
   else
     echo "⚠️ Base centrale non installée (sudo ou dnf indisponible) : relance sudo bash $H/her-v5-production/deploy/oracle/install-shared-db.sh"
   fi
@@ -253,7 +270,7 @@ broken=""; rolled=""
 for pair in GUARD:guard FDPDLAVOC:fdpdlavoc SUCK-ME:suckme LE-FISC:fisc INVEST-PLUS:investplus; do
   z="${pair%%:*}"; b="${pair##*:}"
   echo "--- $b"
-  bash "$REPO/scripts/installation/fwu-maj-un-bot.sh" "$H/FWU-installation/FWU-$z.zip" "$H/fwu-bots" "$b"
+  bash "$REPO/scripts/installation/fwu-maj-un-bot.sh" "$H/FWU-installation/FWU-$z.zip" "$H/fwu-bots" "$b" 9>&-
   case $? in
     0) ;;
     2) [[ "$b" == investplus ]] && echo "Invest + passé (pas de token, facultatif)." || broken="$broken $b(sans token)" ;;
@@ -261,8 +278,8 @@ for pair in GUARD:guard FDPDLAVOC:fdpdlavoc SUCK-ME:suckme LE-FISC:fisc INVEST-P
     *) broken="$broken $b" ;;
   esac
 done
-pm2 save >/dev/null 2>&1 || true
-pm2 ls --no-color || true
+pm2 save >/dev/null 2>&1 9>&- || true
+pm2 ls --no-color 9>&- || true
 [[ -z "$rolled" ]] || fail "Ancienne version remise pour :$rolled${broken:+ · en erreur :$broken} (détails : /maj etat)"
 [[ -z "$broken" ]] || fail "Bots en erreur :$broken"
 printf '%s\n' "$REF" > "$INSTALLED_FILE"

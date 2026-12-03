@@ -190,3 +190,73 @@ test("l'updater ne reçoit qu'un environnement fixe sans variables héritées ex
   assert.deepEqual(Object.keys(opts.env).sort(), ["FWU_MANUAL_UPDATE_NONCE", "GIT_TERMINAL_PROMPT", "HOME", "PATH"].sort());
   assert.match(opts.env.FWU_MANUAL_UPDATE_NONCE, /^[a-f0-9]{64}$/);
 });
+
+test("/maj lancer : la sortie du script va dans maj.log et l'OWNER est prévenu s'il ne démarre pas", async () => {
+  const work = mkdtempSync(join(tmpdir(), "fwu-maj-launch-"));
+  let options = null;
+  const followUps = [];
+  const owner = interaction("111111111111111111", "lancer");
+  owner.followUp = async (payload) => { followUps.push(payload); };
+  await m.handleSelfUpdateInteraction(owner, { spawnFn: (_cmd, _args, opts) => { options = opts; return { unref() {} }; }, scriptExists: () => true, dataDir: work, launchCheckMs: 5 });
+  assert.ok(Array.isArray(options.stdio), "stdout et stderr sont capturés");
+  assert.equal(options.stdio[0], "ignore");
+  assert.equal(typeof options.stdio[1], "number");
+  assert.equal(lstatSync(join(work, "maj.log")).mode & 0o777, 0o600);
+  await new Promise((resolve) => { setTimeout(resolve, 40); });
+  assert.equal(followUps.length, 1);
+  assert.match(followUps[0].content, /n'a pas démarré/);
+  assert.equal(followUps[0].ephemeral, true);
+});
+
+test("/maj lancer : pas d'alerte quand le script a écrit son état, alerte s'il a échoué", async () => {
+  const launchedAt = Date.now();
+  assert.equal(m.updateStartedSince(null, launchedAt), false);
+  assert.equal(m.updateStartedSince({ state: "failed", at: Math.floor(launchedAt / 1000) - 3600 }, launchedAt), false);
+  assert.equal(m.updateStartedSince({ state: "running", at: Math.floor(launchedAt / 1000) }, launchedAt), true);
+
+  const work = mkdtempSync(join(tmpdir(), "fwu-maj-started-"));
+  const followUps = [];
+  const owner = interaction("111111111111111111", "lancer");
+  owner.followUp = async (payload) => { followUps.push(payload); };
+  await m.handleSelfUpdateInteraction(owner, {
+    spawnFn: () => { writeFileSync(join(work, "maj-status.json"), JSON.stringify({ state: "running", step: "Téléchargement", at: Math.floor(Date.now() / 1000) })); return { unref() {} }; },
+    scriptExists: () => true, dataDir: work, launchCheckMs: 5,
+  });
+  await new Promise((resolve) => { setTimeout(resolve, 40); });
+  assert.equal(followUps.length, 0);
+});
+
+test("l'updater note dans maj.log un /maj refusé avant son journal, et l'état passe en échec", () => {
+  const home = mkdtempSync(join(tmpdir(), "fwu-updater-early-"));
+  const data = join(home, "fwu-data");
+  mkdirSync(data, { mode: 0o700 });
+  const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
+  const result = spawnSync("/usr/bin/bash", [script], {
+    encoding: "utf8",
+    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: "e".repeat(64), PATH: "/usr/bin:/bin" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(readFileSync(join(data, "maj.log"), "utf8"), /Autorisation \/maj introuvable/);
+  assert.equal(JSON.parse(readFileSync(join(data, "maj-status.json"), "utf8")).state, "failed");
+  // Sans jeton (ancienne tâche planifiée) : rien n'est écrit.
+  const quiet = mkdtempSync(join(tmpdir(), "fwu-updater-quiet-"));
+  mkdirSync(join(quiet, "fwu-data"), { mode: 0o700 });
+  spawnSync("/usr/bin/bash", [script], { encoding: "utf8", env: { HOME: quiet, FWU_HOME: quiet, PATH: "/usr/bin:/bin" } });
+  assert.throws(() => readFileSync(join(quiet, "fwu-data", "maj.log"), "utf8"));
+});
+
+test("l'updater signale un verrou déjà pris dans maj.log", () => {
+  const home = mkdtempSync(join(tmpdir(), "fwu-updater-lock-"));
+  const data = join(home, "fwu-data");
+  mkdirSync(data, { mode: 0o700 });
+  const nonce = "f".repeat(64);
+  writeFileSync(join(data, "maj-manual-approval.json"), JSON.stringify({ nonce, expiresAt: Date.now() + 60_000, version: null }), { mode: 0o600 });
+  const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
+  // Un autre processus tient le verrou pendant le lancement.
+  const result = spawnSync("/usr/bin/flock", [join(data, "maj.lock"), "/usr/bin/bash", script], {
+    encoding: "utf8",
+    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
+  });
+  assert.equal(result.status, 3, result.stdout + result.stderr);
+  assert.match(readFileSync(join(data, "maj.log"), "utf8"), /Verrou maj\.lock occupé/);
+});
