@@ -200,6 +200,8 @@ import { createFleetWatcher, describeFleetChange, profileState, watchedProfiles 
 import { pruneJobs, runJobs } from "./core-queue.js";
 import { expireDue as expireAuthorityExceptions } from "./authority.js";
 import { handleAuthorityInteraction } from "./features/authority-commands.js";
+import { handleAgentsInteraction } from "./features/agents-commands.js";
+import { recoverAgentMissions } from "./core-agents.js";
 import { runAuthoritySync } from "./authority-sync.js";
 import { handleUserCardInteraction } from "./features/user-card.js";
 import { enforcePersonalRole, handlePersonalRolePanel, publishPanel as publishPersonalRolePanel, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
@@ -2521,6 +2523,7 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleVersusInteraction(interaction)) { auditSlashUsage(interaction, "Jeux entre membres"); return; }
     if (await handleSelfUpdateInteraction(interaction)) { auditSlashUsage(interaction, "SUCK ME"); return; }
     if (await handleAuthorityInteraction(interaction)) { auditSlashUsage(interaction, "AUTHORITY"); return; }
+    if (await handleAgentsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Agents"); return; }
     if (await handleUserCardInteraction(interaction)) { auditSlashUsage(interaction, "Fiche membre"); return; }
     if (await handleSuckmeInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "SUCK ME"); return; }
     if (await handleMusicExtrasInteraction(interaction)) { auditSlashUsage(interaction, "Musique & radio"); return; }
@@ -2657,6 +2660,7 @@ async function notifySharedDb(kind) {
 }
 await startSharedLayer({ record, notify: IS_FWU ? notifySharedDb : null, profile: RUNTIME.profile });
 if (IS_FWU) startUsageRetention({ record });
+if (IS_FWU) { try { if (recoverAgentMissions() > 0) record("agents_missions_recovered"); } catch { record("agents_recovery_error"); } }
 startFreezeRefresh(() => ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)));
 if (IS_FWU) startFreezeExpiry({ client, bot: RUNTIME.profile, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description, 0x38bdf8) });
 if (IS_FWU) startNotesRetention({ record });

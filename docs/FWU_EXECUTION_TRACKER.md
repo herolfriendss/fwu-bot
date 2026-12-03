@@ -26,18 +26,19 @@ Dernière mise à jour : 2026-12-03.
 | T3 | P0 | Preuve d'identité OWNER pour les mutations bot-sync (backlog #138 « non résolu ») | ✅ | 199a9c6 ; `src/lib/actor-proof.server.ts`, 5 tests vitest (falsification, rejeu, application étrangère, péremption, message d'un autre auteur) |
 | T4 | P0 | Monobot : enregistrement de la projection + routage runtime + permissions natives réappliquées | ✅ (code) / ⏳ staging | 37637f6 ; `bot/monobot-runtime.js`, 5 tests dont toutes les routes regroupées ; activé seulement par `FWU_MONOBOT=1` |
 | T5 | P0 | Délégation de permissions | ✅ existant vérifié | `bot/authority.js` : dérogations par membre/serveur/action, durée 1 h–30 j, expiration à la lecture, suspension/révocation/prolongation, historique `authority_events`, signature HMAC, nonce à usage unique, double validation (demandeur ≠ OWNER), aucune action OWNER délégable ; matrice `permission-matrix.js` ; alertes d'abus staff. Manque : délégation par rôle (volontairement absente) |
-| T5b | P0 | Hiérarchie demandée (« asministrearjo ») | ⚠️ décision OWNER | Nom absent du code ; niveaux réels : OWNER, Propriétaire Discord, SYS+, ADMIN+, WHITELIST, Admin Discord, Membre (paliers par ID de rôle, jamais par nom) |
+| T5b | P0 | Hiérarchie demandée (« asministrearjo ») | ✅ décidé : ADMIN+ (décision 63) ; ordre ADMIN+/SYS+ à confirmer | Nom absent du code ; niveaux réels : OWNER, Propriétaire Discord, SYS+, ADMIN+, WHITELIST, Admin Discord, Membre (paliers par ID de rôle, jamais par nom) |
 | T6 | P1 | Packaging monobot | ✅ | `monobot-slash.ts` livré dans `bot-oracle.zip` et les paquets ; `FWU_MONOBOT` documenté dans `bot/.env.example` ; 3 scripts de livraison CI exécutés localement |
 | T6b | P1 | `/aide` en mode monobot affiche le chemin réellement enregistré | ✅ | `monobotSlashPaths` + test |
 | T6c | P1 | Boutons décoratifs / « bientôt » dans le dashboard | ✅ aucun | scan script (0 `<Button>` sans action hors bibliothèque) |
 | T6d | P1 | Migrations Supabase sur PostgreSQL 16 isolé | ✅ partiel | schéma Drizzle puis 16 migrations dans l'ordre : toutes passent sauf `bot_outage_alerts` (pg_cron/pg_net, Supabase seulement) ; 12/12 tables publiques avec RLS |
 | T6e | P1 | Monobot : préfixes de tous les domaines, aide, menu « Signaler au staff » | ✅ | 24a7d1a ; `prefixCommandDomain` (pur, testé) ; menu contextuel enregistré en monobot |
 | T6f | P1 | LE FISC : source unique des soldes | ✅ existant vérifié | table `wallets` seule source ; 11 modules en SQL atomique conditionnel ; chacun écrit `economy_ledger` |
+| T8 | P3 | FWU CORE : agents (8 départements, missions, contrôle des livrables, rapports) | ✅ code + tests / ⏳ staging | `bot/core-agents.js`, `/agents` ; 9 tests ; doc `docs/FWU_CORE_AGENTS.md` ; décision 64 |
 | T7 | P2 | Contrôle du pack GIF + thème dashboard (résidus rouge/violet) | ✅ | 50aa2bf ; 25 bannières conformes ; jetons `styles.css`, GIF ville et favicon passés en gris |
 
 ## Résultats des tests (dernier passage complet)
 
-- Bot : **1517/1517** (Node 24 + PostgreSQL 16).
+- Bot : **1526/1526** (Node 24 + PostgreSQL 16).
 - Dashboard : **346/346** (51 fichiers), `tsc` 0 erreur, ESLint 0 erreur (6 avertissements préexistants), build Vite/Nitro OK.
 - `audit:commands` OK, `audit:replies` 0 non sûr, smoke 0 anomalie, Python 9/9.
 - `npm audit` : dashboard 0, bot 0.
@@ -72,7 +73,7 @@ Dernière mise à jour : 2026-12-03.
 
 **Dashboard.** Thème monochrome (jetons globaux), aucun bouton décoratif détecté, build OK. Les panneaux dédiés Guardian, membres, tickets, Flow et Backup restent à créer (voir le backlog #138, toujours valable).
 
-**Agents / FWU CORE.** Non traités dans cette session (P3) : l'état décrit dans `docs/V2_AGENTS_AUTOMATIQUES.md` et le backlog #138 est inchangé.
+**Agents / FWU CORE.** Livrés le 03/12 (suite) : 8 départements, 8 projets, missions décomposées, capacités figées en lecture seule, livrables contrôlés, rapports de la Direction, audit chaîné, reprise après redémarrage. Voir `docs/FWU_CORE_AGENTS.md`.
 
 **Non vérifié faute d'accès externe.** Comportement réel sur Discord (staging), lecture audio, Supabase réel (pg_cron/pg_net), CI GitHub de cette branche (déclenchée seulement par une PR vers `main`).
 

@@ -10,7 +10,18 @@ Commandes communes à tous les bots : `/aide`, `/status`.
 
 Centre général, OWNER, SYS+, permissions, supervision et outils staff — slash en priorité
 
-24 commandes.
+25 commandes.
+
+### /agents
+
+Entreprise virtuelle : départements, missions des agents et rapports (lecture seule)  
+Catégorie : SYS+ · Utilisation : `/agents departements · mission projet objectif · missions · rapport numero · annuler numero`
+
+- `/agents departements` — Départements, agents, capacités et projets
+- `/agents mission` — Confie une mission aux agents et reçois leur rapport<br>`projet` (texte, obligatoire, choix : Bilan général, GROWTH OS, INSIGHT, STAFF CENTER, FLOW, AUTHORITY, SENTINEL, RECOVERY) — Projet<br>`objectif` (texte, obligatoire, 300 caractères max) — Ce que tu attends de la mission
+- `/agents missions` — Dernières missions de ce serveur
+- `/agents rapport` — Rapport d'une mission<br>`numero` (nombre entier, obligatoire) — Numéro
+- `/agents annuler` — Annule une mission en attente<br>`numero` (nombre entier, obligatoire) — Numéro
 
 ### /aide-perm
 

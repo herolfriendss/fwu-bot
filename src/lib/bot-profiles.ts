@@ -151,6 +151,8 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "aide-publier", "aide-perm",
     // 28/11 : fiche d'un membre
     "ui",
+    // 03/12 : FWU CORE, agents en lecture seule
+    "agents",
   ],
   guard: [
     "guildguard", "kick", "ban", "tempban", "blacklist", "wet", "unwet", "purge", "nettoyer", "slowmode", "lock", "unlock", "verify",

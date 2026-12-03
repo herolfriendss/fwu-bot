@@ -3046,6 +3046,28 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "agents",
+    description: "Entreprise virtuelle : départements, missions des agents et rapports (lecture seule)",
+    usage: "/agents departements · mission projet objectif · missions · rapport numero · annuler numero",
+    category: "SYS+",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("departements", "Départements, agents, capacités et projets"),
+      sub("mission", "Confie une mission aux agents et reçois leur rapport", [
+        opt(3, "projet", "Projet", { required: true, choices: [
+          { name: "Bilan général", value: "bilan" }, { name: "GROWTH OS", value: "growth-os" }, { name: "INSIGHT", value: "insight" },
+          { name: "STAFF CENTER", value: "staff-center" }, { name: "FLOW", value: "flow" }, { name: "AUTHORITY", value: "authority" },
+          { name: "SENTINEL", value: "sentinel" }, { name: "RECOVERY", value: "recovery" },
+        ] }),
+        opt(3, "objectif", "Ce que tu attends de la mission", { required: true, max_length: 300 }),
+      ]),
+      sub("missions", "Dernières missions de ce serveur"),
+      sub("rapport", "Rapport d'une mission", [opt(4, "numero", "Numéro", { required: true, min_value: 1 })]),
+      sub("annuler", "Annule une mission en attente", [opt(4, "numero", "Numéro", { required: true, min_value: 1 })]),
+    ],
+  },
+  {
     name: "authority",
     description: "Demandes d'autorisation exceptionnelle, décidées par l'OWNER",
     usage: "/authority demander · mes-demandes · statut · historique · panneau · decider",
