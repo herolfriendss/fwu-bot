@@ -42,6 +42,7 @@ export const GUIDE_SANCTIONS = Object.freeze([
 ]);
 
 const SECTIONS = Object.freeze([
+  { value: "hierarchie", label: "Hiérarchie et règles du staff" },
   { value: "rangs", label: "Rangs et accès" },
   { value: "paliers", label: "Paliers et quotas" },
   { value: "sanctions", label: "Sanctions" },
@@ -67,6 +68,7 @@ function quotaLines(quotas) {
 export function buildPublicGuide({ matrix, quotas = [], sanctionTypes = DEFAULT_SANCTION_TYPES, roles = {}, now = Date.now() }) {
   const role = (id, fallback) => (id ? `<@&${id}>` : fallback);
   const footer = { text: "Mis à jour automatiquement" };
+  const hierarchie = buildHierarchyEmbed({ roles, now });
   const rangs = {
     title: "📘 Guide — rangs et accès",
     description: [
@@ -111,7 +113,42 @@ export function buildPublicGuide({ matrix, quotas = [], sanctionTypes = DEFAULT_
     ].join("\n"),
     footer,
   };
-  return [rangs, paliers, sanctions, vocal];
+  return [hierarchie, rangs, paliers, sanctions, vocal];
+}
+
+/**
+ * Hiérarchie et règles (décisions OWNER du 03/12). Deux échelles distinctes : les rangs
+ * (qui décide) et les paliers (combien d'actions de modération). Rien n'est déduit d'un nom de rôle.
+ */
+export function buildHierarchyEmbed({ roles = {}, now = Date.now() } = {}) {
+  const role = (id, fallback) => (id ? `<@&${id}>` : fallback);
+  const tiers = Object.entries(TIER_LABELS).map(([, label]) => label.split(" · ")[0]).join(" → ");
+  return {
+    title: "🏛️ Guide — hiérarchie et règles du staff",
+    description: [
+      `Mis à jour le ${fmtDate(now)}.`,
+      "",
+      "**Rangs, du plus haut au plus bas**",
+      "1. **OWNER** — décision finale sur tout ; seul à pouvoir donner les rôles protégés.",
+      "2. **Propriétaire du serveur** (Discord).",
+      `3. **SYS+** (${role(roles.sysPlus, "non configuré")}) — modération et gestion du staff.`,
+      `4. **ADMIN+** (${role(roles.adminPlus, "non configuré")}) — sous SYS+, selon les portées activées par l'OWNER.`,
+      "5. **Staff** — membres de l'échelle du staff (`/staff`).",
+      "6. **Membres**.",
+      `**WHITELIST** (${role(roles.whitelist, "non configuré")}) n'est pas un rang : exemption des limites internes uniquement.`,
+      "",
+      "**Paliers de modération** (quotas, du plus fort au plus faible)",
+      `${tiers}. Le palier 0 % est intouchable. Un palier est attribué par l'OWNER avec \`/quota palier\`, jamais d'après un nom de rôle.`,
+      "",
+      "**Règles**",
+      "• **Rangs et dérangs : uniquement avec les commandes du bot** (`/rank`, `/removerole`, `/roletemp`, `/staff`). Un rôle ajouté ou retiré au clic droit est annulé aussitôt et signalé ; seuls l'OWNER et le propriétaire du serveur en sont exemptés.",
+      "• **Clic droit = même quota que la commande** : micro coupé, casque coupé ou exclusion temporaire comptent dans `/tempmute` ; déconnexion ou déplacement dans `/mv`. Au-delà du quota, l'action est annulée (une déconnexion est signalée).",
+      "• On n'agit jamais sur quelqu'un de son rang ou au-dessus.",
+      "• Les commandes de staff sont invisibles pour les membres qui n'y ont pas accès.",
+      "• Une commande refusée ? `/pourquoi <commande>` explique pourquoi ; `/aide-perm` montre tes droits réels.",
+    ].join("\n").slice(0, 4096),
+    footer: { text: "Mis à jour automatiquement" },
+  };
 }
 
 /** Embed staff : détail SYS+ et rangs staff (limites, quotas, procédures). */

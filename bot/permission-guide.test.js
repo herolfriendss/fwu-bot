@@ -51,3 +51,20 @@ test("/pourquoi explains for the person who asks", () => {
   assert.match(out, /Ton rang : SYS\+/);
   assert.match(out, /quotas/);
 });
+
+test("le panneau de hiérarchie ouvre le guide et rappelle les règles du staff", () => {
+  const embeds = guide.buildPublicGuide({ matrix, roles: { sysPlus: "3", adminPlus: "4", whitelist: "5" } });
+  assert.equal(embeds.length, 5);
+  const first = text(embeds[0]);
+  assert.match(first, /hiérarchie/);
+  // Ordre des rangs : OWNER, propriétaire, SYS+, ADMIN+, staff, membres.
+  const order = ["OWNER**", "Propriétaire du serveur", "SYS+**", "ADMIN+**", "Staff**", "Membres**"].map((word) => first.indexOf(word));
+  assert.ok(order.every((at) => at >= 0), JSON.stringify(order));
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.match(first, /<@&3>/);
+  assert.match(first, /clic droit/);
+  assert.match(first, /\/tempmute/);
+  assert.match(first, /\/mv/);
+  assert.match(first, /jamais d'après un nom de rôle/);
+  assert.doesNotMatch(first, /FWU|PND/);
+});
