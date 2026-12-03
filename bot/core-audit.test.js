@@ -69,7 +69,7 @@ test("incremental verification agrees with the full pass and still catches tampe
   db = mem(); cps = new Map();
   for (let i = 0; i < 4; i++) add(db, i);
   check(db, cps);
-  db.exec("UPDATE core_audit SET hash = 'f' || substr(hash, 2) WHERE seq = 4");
+  db.exec("UPDATE core_audit SET hash = (CASE WHEN substr(hash, 1, 1) = 'f' THEN '0' ELSE 'f' END) || substr(hash, 2) WHERE seq = 4");
   const anchorBroken = check(db, cps, NOW + 1000);
   assert.equal(anchorBroken.ok, false);
   assert.equal(anchorBroken.full, true);
