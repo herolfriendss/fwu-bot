@@ -6,7 +6,7 @@
 - Authorization Code + PKCE S256.
 - `state` aléatoire, lié à la session et expirant après 10 minutes.
 - Échange du code côté serveur, puis lecture de `/users/@me` avec le jeton Bearer.
-- Seul l’ID unique de `PND_OWNER_DISCORD_ID` est accepté pour le dashboard ; les cofondateurs ne reçoivent pas automatiquement l’accès Owner au dashboard.
+- Seul l’ID unique de `PND_OWNER_DISCORD_ID` ouvre la session propriétaire du dashboard. Aucun identifiant de cofondateur ni ancien rôle de cofondateur ne donne un accès OWNER.
 - L'identité propriétaire est revalidée contre la configuration à chaque contrôle d'accès.
 - La session pré-authentifiée est effacée avant l'établissement de la session propriétaire.
 - Le mot de passe partagé `DASHBOARD_PASSWORD` ne peut plus ouvrir le dashboard.
@@ -18,7 +18,8 @@ Définir les variables suivantes dans l'environnement du dashboard :
 ```dotenv
 SESSION_SECRET=<secret aleatoire de 32 caracteres ou plus>
 PND_OWNER_DISCORD_ID=<discord_id_proprietaire>
-PND_COFOUNDER_DISCORD_IDS=<discord_id_btk>,<discord_id_mz>
+# Variable historique de compatibilité : laisser vide, ne jamais y placer d'ID.
+PND_COFOUNDER_DISCORD_IDS=
 DISCORD_CLIENT_ID=<application_client_id>
 DISCORD_CLIENT_SECRET=<application_client_secret>
 DISCORD_OAUTH_REDIRECT_URI=https://<domaine>/api/auth/discord/callback
@@ -26,7 +27,7 @@ DISCORD_OAUTH_REDIRECT_URI=https://<domaine>/api/auth/discord/callback
 
 Dans le portail développeur Discord, ajouter exactement la valeur de `DISCORD_OAUTH_REDIRECT_URI` dans les Redirects OAuth2 de l'application. Le scope demandé est uniquement `identify`.
 
-`PND_OWNER_DISCORD_ID` doit être un seul snowflake Discord valide. `PND_COFOUNDER_DISCORD_IDS` doit contenir exactement deux snowflakes valides, distincts entre eux et différents de l’Owner. Une configuration invalide entraîne un refus fermé.
+`PND_OWNER_DISCORD_ID` doit être un seul snowflake Discord valide : c'est l'unique autorité OWNER. La variable historique `PND_COFOUNDER_DISCORD_IDS` doit rester vide ; elle n'est pas requise par OAuth et aucun ID de cofondateur ne reçoit de privilège OWNER. Ne pas réintroduire de liste multi-OWNER.
 
 ## Routes
 
@@ -36,4 +37,4 @@ Dans le portail développeur Discord, ajouter exactement la valeur de `DISCORD_O
 
 ## Limites de validation
 
-Le flux OAuth réel n'a pas encore été exécuté : les valeurs de l'application Discord et l’ID Owner et les deux IDs Cofounders doivent être fournis/configurés dans l'environnement privé. Ne pas tester avec des secrets factices et ne pas ajouter de secrets aux archives. Il faut valider le callback sur l'URL HTTPS publique configurée avant la mise en production.
+Le flux OAuth réel n'a pas encore été exécuté : les valeurs de l'application Discord et l'ID unique OWNER doivent être fournis/configurés dans l'environnement privé. Aucun ID de cofondateur n'est nécessaire ni autorisé comme OWNER. Ne pas tester avec des secrets factices et ne pas ajouter de secrets aux archives. Il faut valider le callback sur l'URL HTTPS publique configurée avant la mise en production.

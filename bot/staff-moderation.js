@@ -208,7 +208,8 @@ export function formatRoleTierList(rows, guildRoles = []) {
 }
 
 async function handleQuota(interaction, settings, tier, bot) {
-  const group = interaction.options.getSubcommandGroup(false);
+  const rawGroup = interaction.options.getSubcommandGroup(false);
+  const group = rawGroup === "commandes" ? null : rawGroup;
   const sub = interaction.options.getSubcommand();
   const guild = interaction.guild;
   const actorId = interaction.user.id;

@@ -442,7 +442,7 @@ export async function handleSysPlusMessage(message, settings, { apiUrl, secret, 
       { name: "Serveur", value: message.guild.name, inline: true },
       { name: "Rôle Perm Sys+", value: roleId ? `<@&${roleId}>` : "Non configuré", inline: true },
       { name: "Rôle ADMIN+", value: getAdminPlusRoleId(message.guild.id) ? `<@&${getAdminPlusRoleId(message.guild.id)}>` : "Non configuré", inline: true },
-      { name: "Commandes disponibles", value: "`/sysp panel` — ouvrir ce panneau\n`/sysp audit` — historique SYS+\n`/sysp add` / `/sysp remove` — gérer SYS+ (propriétaire)\n`/sysp permissions` / `/sysp permissions-edit` — scopes ADMIN+ (propriétaire ou administrateur)\n`/sysp whitelist-add|whitelist-remove|whitelist-list` — gérer WHITELIST (propriétaire)\n`=sysp role @Rôle` / `=sysp admin-role @Rôle` — configurer les rôles\n`/sysp supervisor-set` / `supervisor-remove` / `supervisor-list` — gérer les responsables staff\n`/sysp blueprint` — Time Machine : sauvegarder, comparer et exporter la structure serveur\n`/sysp incident` — Centre d’incidents SYS+\n`=sysp composer` — procédures staff réutilisables\n`=sysp search <termes>` — recherche dans les données SYS+\n`/sysp intelligence-channel` / `intelligence-toggle` — configurer PND Intelligence" },
+      { name: "Commandes disponibles", value: "`/sysp staff panel` — ouvrir ce panneau\n`/sysp staff audit` — historique SYS+\n`/sysp staff add` / `/sysp staff remove` — gérer SYS+ (propriétaire)\n`/sysp config permissions` / `/sysp config permissions-edit` — scopes ADMIN+ (propriétaire ou administrateur)\n`/sysp whitelist whitelist-add|whitelist-remove|whitelist-list` — gérer WHITELIST (propriétaire)\n`/sysp config role` / `/sysp config admin-role` — configurer les rôles\n`/sysp staff supervisor-set` / `/sysp staff supervisor-remove` / `/sysp staff supervisor-list` — gérer les responsables staff\n`/sysp outils blueprint` — Time Machine : sauvegarder, comparer et exporter la structure serveur\n`/sysp staff incident` — Centre d’incidents SYS+\n`=sysp composer` — procédures staff réutilisables\n`=sysp search <termes>` — recherche dans les données SYS+\n`/sysp config intelligence-channel` / `/sysp config intelligence-toggle` — configurer PND Intelligence" },
       { name: "Modules disponibles", value: "Tickets staff : actifs\nCommandes vocales `=access` / `=panel` / `=pv` : actives\nDOG, flux audio autorisés et mini-jeux : actifs" },
       { name: "Portée des privilèges", value: "ADMIN+ reste limité aux scopes configurés. SYS+, WHITELIST et les permissions natives Discord gardent leurs contrôles indépendants." }
     )
@@ -849,7 +849,7 @@ ${reason}`, ephemeral: true });
         const enabled = getAdminPlusScope(guild.id, scope);
         return `${enabled ? "✅" : "⛔"} **${definition.label}** — ${enabled ? "autorisée" : "refusée"}${enabled === definition.defaultEnabled ? " (valeur par défaut)" : " (personnalisée)"}`;
       });
-      await interaction.reply({ content: `**Permissions du rôle ADMIN+ — ${guild.name}**\n${lines.join("\n")}\n\nModifie un module avec \`/sysp permissions-edit\`. SYS+ et les permissions natives Discord gardent leur accès propre.`, ephemeral: true, allowedMentions: { parse: [] } });
+      await interaction.reply({ content: `**Permissions du rôle ADMIN+ — ${guild.name}**\n${lines.join("\n")}\n\nModifie un module avec \`/sysp config permissions-edit\`. SYS+ et les permissions natives Discord gardent leur accès propre.`, ephemeral: true, allowedMentions: { parse: [] } });
       return true;
     }
     const scope = interaction.options.getString("module", true);
@@ -915,7 +915,7 @@ ${reason}`, ephemeral: true });
       recordSysPlusAudit(guild.id, member.id, "sysplus.member.double_validation", null, { enabled: wanted });
     }
     const on = doubleValidationEnabled(guild.id);
-    await interaction.reply({ content: on ? "🔐 Double validation **active** : une attribution de SYS+ attend l'accord d'un autre membre SYS+ (24 h)." : "🔓 Double validation **désactivée** : `/sysp add` attribue tout de suite.", ephemeral: true });
+    await interaction.reply({ content: on ? "🔐 Double validation **active** : une attribution de SYS+ attend l'accord d'un autre membre SYS+ (24 h)." : "🔓 Double validation **désactivée** : `/sysp staff add` attribue tout de suite.", ephemeral: true });
     return true;
   }
   if (subcommand === "annuler") {
@@ -944,7 +944,7 @@ ${reason}`, ephemeral: true });
     }
     const ownerId = String(process.env.PND_OWNER_DISCORD_ID ?? "").trim();
     if (!roleId) {
-      await interaction.reply({ content: "Configure d’abord le rôle Perm SYS+ avec `/sysp role`.", ephemeral: true });
+      await interaction.reply({ content: "Configure d’abord le rôle Perm SYS+ avec `/sysp config role`.", ephemeral: true });
       return true;
     }
     const targetUser = interaction.options.getUser("membre", true);
@@ -1114,7 +1114,7 @@ ${reason}`, ephemeral: true });
         { name: "Serveur", value: guild.name, inline: true },
         { name: "Rôle Perm SYS+", value: roleId ? `<@&${roleId}>` : "Non configuré", inline: true },
         { name: "Rôle ADMIN+", value: getAdminPlusRoleId(guild.id) ? `<@&${getAdminPlusRoleId(guild.id)}>` : "Non configuré", inline: true },
-        { name: "Commandes disponibles", value: "`/ticket` · `/sysp audit` · `=sysp admin-role @Rôle` · `/sysp whitelist-role` · `/sysp supervisor-set|supervisor-remove|supervisor-list` · `/sysp whitelist-*` (propriétaire) · `=access` · `=panel` · `=pv` · DOG · MENOTTE" },
+        { name: "Commandes disponibles", value: "`/ticket` · `/sysp staff audit` · `=sysp admin-role @Rôle` · `/sysp config whitelist-role` · `/sysp staff supervisor-set|supervisor-remove|supervisor-list` · `/sysp whitelist *` (propriétaire) · `=access` · `=panel` · `=pv` · DOG · MENOTTE" },
         { name: "Modules disponibles", value: "Tickets staff, économie PND, social, cartes, vocal temporaire et jeux." }
       )
       .setFooter({ text: "Centre de contrôle SYS+" }), { thumbnailUrl: herBotAvatar(guild) });

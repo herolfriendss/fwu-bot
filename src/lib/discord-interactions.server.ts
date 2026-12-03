@@ -1,3 +1,4 @@
+import { isAllowedDiscordGuild } from "./discord-guild-access.js";
 // Server-only logic for Discord interactions (slash commands).
 // Called from src/routes/api/public/discord-interactions.ts only.
 import nacl from "tweetnacl";
@@ -24,6 +25,7 @@ type Interaction = {
 
 const MANAGE_MESSAGES = 1n << 13n;
 const EPHEMERAL = 64;
+
 
 let verifyKeyCache: { key: string; exp: number } | null = null;
 let receiptCleanupCounter = 0;
@@ -83,6 +85,9 @@ export async function handleInteraction(raw: unknown): Promise<InteractionRespon
   const i = (raw ?? {}) as Interaction;
   if (i.type === 1) return { type: 1 }; // Discord endpoint verification PING
   if (i.type !== 2 || typeof i.data?.name !== "string") return ephemeral("Interaction non gérée.");
+  // Preserve the specific DM guidance for this server-only command before the guild allowlist check.
+  if (!i.guild_id && i.data.name === "info-serveur") return serverInfo(i);
+  if (!isAllowedDiscordGuild(i.guild_id)) return ephemeral("FWU n’est pas autorisé sur ce serveur.");
   try {
     return await runCommand(i);
   } catch (e) {

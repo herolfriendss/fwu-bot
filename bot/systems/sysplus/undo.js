@@ -1,4 +1,4 @@
-// SYS+ — /sysp annuler : l'owner défait sa dernière attribution de SYS+ dans l'heure qui suit (faute de frappe,
+// SYS+ — /sysp staff annuler : l'owner défait sa dernière attribution de SYS+ dans l'heure qui suit (faute de frappe,
 // mauvais membre). Seul le sens « moins de privilèges » : on retire le rôle, on ne redonne jamais rien.
 import { listSysPlusAudit } from "./audit.js";
 

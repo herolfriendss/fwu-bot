@@ -7,6 +7,7 @@ import { filterGrantableRoleIds, roleGrantRefusal } from "../role-grant-guard.js
 import { achievementsText, announceAchievements, checkAchievements } from "./achievements.js";
 import { publishEventSafe } from "../event-bus.js";
 import { boostedXp, perkActive } from "./perks.js";
+import { getWeeklyLeaderboard, recordWeeklyMessageActivity, recordWeeklyVoiceMinute, weeklyPeriodKey } from "../weekly-leaderboard.js";
 
 export const COMMUNITY_COMMANDS = new Set(["niveau", "suggestion", "anniversaire", "rappel", "stats"]);
 
@@ -105,8 +106,21 @@ async function applyLevelUp(guild, member, before, after, fallbackChannel = null
 }
 
 /** messageCreate: 15–25 XP, at most once per minute per member. */
-export async function handleLevelMessage(message, { random = Math.random, now = Date.now() } = {}) {
+export async function handleLevelMessage(message, { random = Math.random, now = Date.now(), isCommand = false } = {}) {
   if (!message.guild || message.author?.bot || !message.member) return null;
+  // Weekly activity stores counters and IDs only; it never stores message content.
+  try {
+    recordWeeklyMessageActivity({
+      guildId: message.guild.id,
+      userId: message.author.id,
+      messageId: message.id,
+      content: message.content,
+      isCommand,
+      now,
+    });
+  } catch {
+    console.error("[weekly-activity] message counter unavailable");
+  }
   if (!getLevelConfig(message.guild.id).enabled) return null;
   const last = db.prepare("SELECT last_message_xp_at FROM community_levels WHERE guild_id=? AND user_id=?").get(message.guild.id, message.author.id)?.last_message_xp_at ?? 0;
   if (now - last < 60_000) return null;
@@ -117,16 +131,39 @@ export async function handleLevelMessage(message, { random = Math.random, now = 
 }
 
 /** Every minute: 10 XP per member in voice with at least one other human, not deafened, not AFK. */
-export async function tickVoiceXp(guilds) {
+export async function tickVoiceXp(guilds, { now = Date.now() } = {}) {
   let given = 0;
   for (const guild of guilds) {
-    if (!getLevelConfig(guild.id).enabled) continue;
+    const levelsEnabled = getLevelConfig(guild.id).enabled;
     for (const channel of guild.channels.cache.values()) {
-      if (!channel?.isVoiceBased?.() || channel.id === guild.afkChannelId) continue;
+      if (!channel?.isVoiceBased?.()) continue;
       const humans = [...channel.members.values()].filter((m) => !m.user.bot);
-      if (humans.length < 2) continue;
+      if (channel.id === guild.afkChannelId || humans.length < 2) {
+        for (const member of humans) {
+          try {
+            recordWeeklyVoiceMinute({ guildId: guild.id, userId: member.id, channelId: channel.id, eligible: false, now });
+          } catch {
+            console.error("[weekly-activity] voice presence reset unavailable");
+          }
+        }
+        continue;
+      }
       for (const member of humans) {
-        if (member.voice?.selfDeaf || member.voice?.serverDeaf) continue;
+        const weeklyEligible = !member.voice?.selfDeaf && !member.voice?.serverDeaf
+          && !member.voice?.selfMute && !member.voice?.serverMute;
+        try {
+          recordWeeklyVoiceMinute({
+            guildId: guild.id,
+            userId: member.id,
+            channelId: channel.id,
+            eligible: weeklyEligible,
+            now,
+          });
+        } catch {
+          console.error("[weekly-activity] voice counter unavailable");
+        }
+        // Keep the historical XP rule unchanged; weekly activity applies stricter AFK gates.
+        if (!levelsEnabled || member.voice?.selfDeaf || member.voice?.serverDeaf) continue;
         const result = addXp(guild.id, member.id, 10, { voiceMinutes: 1 });
         given += 1;
         await applyLevelUp(guild, member, result.before, result.after, null);
@@ -140,6 +177,83 @@ export async function tickVoiceXp(guilds) {
 function progressBar(into, needed, size = 14) {
   const filled = Math.round((into / needed) * size);
   return `${"█".repeat(filled)}${"░".repeat(size - filled)}`;
+}
+
+
+const WEEKLY_LEADERBOARD_CATEGORIES = Object.freeze({
+  levels: { label: "Niveaux", title: "🏆 Classement des niveaux", unit: "XP" },
+  written: { label: "Écrit", title: "✍️ Activité écrite cette semaine", unit: "message(s)" },
+  voice: { label: "Vocal", title: "🎙️ Temps vocal éligible", unit: "minute(s)" },
+  events: { label: "Événements", title: "🎟️ Participations confirmées", unit: "participation(s)" },
+  contribution: { label: "Contributions", title: "🤝 Contributions validées", unit: "contribution(s)" },
+});
+
+function weeklyLeaderboardComponents(activeCategory) {
+  return [new ActionRowBuilder().addComponents(
+    ...Object.entries(WEEKLY_LEADERBOARD_CATEGORIES).map(([category, definition]) =>
+      new ButtonBuilder()
+        .setCustomId(`weekly-board:${category}`)
+        .setLabel(definition.label)
+        .setStyle(activeCategory === category ? ButtonStyle.Primary : ButtonStyle.Secondary),
+    ),
+  )];
+}
+
+/** Public read-only leaderboard view; weekly boards never grant roles or access. */
+function weeklyLeaderboardView(guildId, category, now = Date.now()) {
+  if (typeof guildId !== "string" || !/^\d{5,25}$/.test(guildId)) {
+    throw new Error("Serveur invalide.");
+  }
+  const definition = WEEKLY_LEADERBOARD_CATEGORIES[category];
+  if (!definition) throw new Error("Catégorie de classement invalide.");
+
+  const medal = (index) => ["🥇", "🥈", "🥉"][index] ?? `**${index + 1}.**`;
+  let description;
+  if (category === "levels") {
+    const rows = db.prepare(
+      "SELECT user_id, xp FROM community_levels WHERE guild_id=? ORDER BY xp DESC,user_id ASC LIMIT 10",
+    ).all(guildId);
+    description = rows.map((row, index) =>
+      `${medal(index)} <@${row.user_id}> — niveau **${levelFromXp(row.xp).level}** (${row.xp} XP)`,
+    ).join("\n") || "Personne n'a encore d'XP.";
+  } else {
+    const rows = getWeeklyLeaderboard(guildId, category, now, 10);
+    description = rows.map((row, index) =>
+      `${medal(index)} <@${row.userId}> — **${row.score}** ${definition.unit}`,
+    ).join("\n") || "Aucune activité enregistrée cette semaine.";
+  }
+
+  const footer = category === "levels"
+    ? "XP cumulée · classement historique"
+    : `Semaine UTC du ${weeklyPeriodKey(now)} · Top 10 · aucun privilège d'accès`;
+  return {
+    embeds: [new EmbedBuilder().setColor(0xe21d2f).setTitle(definition.title).setDescription(description).setFooter({ text: footer })],
+    components: weeklyLeaderboardComponents(category),
+  };
+}
+
+async function handleWeeklyLeaderboardButton(interaction) {
+  if (!interaction.isButton?.() || !String(interaction.customId ?? "").startsWith("weekly-board:")) return false;
+  const category = String(interaction.customId).slice("weekly-board:".length);
+  if (!Object.hasOwn(WEEKLY_LEADERBOARD_CATEGORIES, category)) {
+    await interaction.reply({ content: "Catégorie de classement invalide.", ephemeral: true });
+    return true;
+  }
+  if (!interaction.guildId) {
+    await interaction.reply({ content: "Ce classement est disponible uniquement sur un serveur.", ephemeral: true });
+    return true;
+  }
+  try {
+    await interaction.update({
+      ...weeklyLeaderboardView(interaction.guildId, category),
+      allowedMentions: { parse: [] },
+    });
+  } catch (error) {
+    const content = `❌ ${error instanceof Error ? error.message : "Impossible d'afficher ce classement."}`;
+    if (interaction.deferred || interaction.replied) await interaction.followUp({ content, ephemeral: true }).catch(() => {});
+    else await interaction.reply({ content, ephemeral: true }).catch(() => {});
+  }
+  return true;
 }
 
 async function niveau(interaction, settings) {
@@ -159,13 +273,8 @@ async function niveau(interaction, settings) {
     const t = achievementsText(guild.id, user.id, user.username);
     return { public: true, embeds: [new EmbedBuilder().setColor(0xf59e0b).setTitle(t.title).setDescription(t.description).setFooter({ text: t.footer })] };
   }
-  if (sub === "classement") {
-    const rows = db.prepare("SELECT user_id, xp FROM community_levels WHERE guild_id=? ORDER BY xp DESC LIMIT 10").all(guild.id);
-    const medal = (i) => ["🥇", "🥈", "🥉"][i] ?? `**${i + 1}.**`;
-    return { public: true, embeds: [new EmbedBuilder().setColor(0xe21d2f).setTitle("🏆 Classement des niveaux")
-      .setDescription(rows.map((r, i) => `${medal(i)} <@${r.user_id}> — niveau **${levelFromXp(r.xp).level}** (${r.xp} XP)`).join("\n") || "Personne n'a encore d'XP.")] };
-  }
-  if (!isStaff(interaction.member, settings)) return "⛔ Réglage réservé au staff (Gérer le serveur), aux SYS+ et à l'OWNER.";
+  if (sub === "classement") return { public: true, ...weeklyLeaderboardView(guild.id, "levels") };
+    if (!isStaff(interaction.member, settings)) return "⛔ Réglage réservé au staff (Gérer le serveur), aux SYS+ et à l'OWNER.";
   const config = getLevelConfig(guild.id);
   if (sub === "activer" || sub === "desactiver") { saveLevelConfig(guild.id, { ...config, enabled: sub === "activer" }); return sub === "activer" ? "✅ Niveaux activés." : "🛑 Niveaux désactivés (l'XP est conservée)."; }
   if (sub === "salon") {
@@ -419,6 +528,7 @@ async function stats(interaction) {
 }
 
 export async function handleCommunityInteraction(interaction, settings = {}) {
+  if (await handleWeeklyLeaderboardButton(interaction)) return true;
   if (await handleSuggestionVote(interaction)) return true;
   if (!interaction.isChatInputCommand?.() || !COMMUNITY_COMMANDS.has(interaction.commandName)) return false;
   if (!interaction.guild) {

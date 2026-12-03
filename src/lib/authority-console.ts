@@ -28,9 +28,18 @@ export const authoritySnapshotSchema = z.object({
 
 export const authorityResultSchema = z.object({
   id: z.string().uuid(),
+  // Optional only for rolling compatibility with older bots; unscoped results are ignored.
+  guildId: snowflake.optional(),
   ok: z.boolean(),
   result: z.string().max(200),
 }).strict();
+
+export function isAuthorityResultInSyncScope(
+  result: { guildId?: string | undefined },
+  snapshotGuildIds: readonly string[],
+): result is { guildId: string } {
+  return typeof result.guildId === "string" && snapshotGuildIds.includes(result.guildId);
+}
 
 export const authoritySyncSchema = z.object({
   snapshots: z.array(authoritySnapshotSchema).max(10),

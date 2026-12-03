@@ -102,7 +102,7 @@ import { handleVoicePresenceMessage, reconcileActiveVoiceSessions, trackVoiceSta
 import { handleStaffMemberHistoryMessage } from "./staff-audit.js";
 import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, takeRelayedLogs, requeueRelayedLog, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
+import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, takeRelayedLogs, requeueRelayedLog, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
 import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
 import { SLASH_FOR_PREFIX, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
@@ -124,6 +124,7 @@ import { handleLogsInteraction, handleLogsMessage } from "./logs-commands.js";
 import { logEvent, startLogMaintenance } from "./log-events.js";
 import { activeSourceGuildIds } from "./logs-config.js";
 import { enforceBlacklistOnJoin, handleBlacklistInteraction, handleBlacklistMessage, isBlacklisted } from "./blacklist.js";
+import { enforceWetOnJoin, handleWetInteraction, processPendingWetBans, processPendingWetUnbans } from "./wet.js";
 import { handleDmAllInteraction, handleDmAllMessage, recoverInterruptedDmAllJobs } from "./dmall.js";
 import { handleResumeInteraction, handleResumeMessage, pruneResumeEvents, recordResumeEvent } from "./resume.js";
 import { handleStaffModerationInteraction, STAFF_COMMANDS } from "./staff-moderation.js";
@@ -136,7 +137,7 @@ import { expireBounties, handleBountyInteraction } from "./features/bounty.js";
 import { handleMediaOnlyInteraction, handleMediaOnlyMessage, removeMediaChannel } from "./guard/media-only.js";
 import { handleNightInteraction, runNightMode } from "./guard/night-mode.js";
 import { handleFlagReaction } from "./features/flag-translate.js";
-import { commandsByBot, handleHelpComponent, helpPayload } from "./features/help-panel.js";
+import { commandsByBot, handleHelpComponent, helpPayload, publishHelpPanel } from "./features/help-panel.js";
 import { REPORT_CONTEXT_COMMAND, handleReportInteraction, reportButtons } from "./guard/report-message.js";
 import { handleTicketRatingButton } from "./features/ticket-rating.js";
 import { handleVoiceMoveCommand } from "./voice-move.js";
@@ -152,6 +153,9 @@ import { checkLiveAlerts } from "./live-alerts.js";
 import { handleWebhookInteraction } from "./webhooks.js";
 import { handlePanelSetupInteraction } from "./systems/setup/panel-setup.js";
 import { getPndPrivilegedIds, parsePndOwnerId } from "./pnd-owner-policy.js";
+import { memberTier, TIER_LABELS } from "./shared/tiers.js";
+import { quotaStatusForUser, formatQuotaStatus } from "./shared/quotas.js";
+import { isSysPlus, isAdminPlus } from "./systems/sysplus/permissions.js";
 import { checkInteractionHierarchy, checkPrefixHierarchy, prefixTargetId } from "./hierarchy-guard.js";
 import { createAntiNuke, fwuBotIds, registerBotIdentity } from "./guard/anti-nuke.js";
 import { createAutomod } from "./guard/automod.js";
@@ -159,6 +163,7 @@ import { handleShieldInteraction, checkHoneypotMessage } from "./guard/shield-co
 import { runAutoconfig } from "./autoconfig.js";
 import { handleGuardInteraction } from "./guard/commands.js";
 import { communityAutoconfig, handleCommunityInteraction, handleLevelMessage, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
+import { resetWeeklyVoicePresence } from "./weekly-leaderboard.js";
 import { handleFiscInteraction, runLoanCollection, runWealthTax } from "./features/fisc.js";
 import { handleHeistInteraction } from "./features/heist.js";
 import { handleBlindtestInteraction, handleBlindtestMessage, isBlindTestRunning } from "./features/blindtest.js";
@@ -177,7 +182,7 @@ import { handleSeniorityInteraction, runSeniority } from "./features/seniority.j
 import { handleDropButton, handleDropInteraction, noteActivity, runPndDrops } from "./features/pnd-drop.js";
 import { handleModmailDm, handleToolsInteraction, onStickyChannelMessage } from "./features/tools-commands.js";
 import { handleVersusInteraction, runVersusExpiry } from "./features/versus.js";
-import { announceUpdateResult, handleSelfUpdateInteraction, startAutoUpdate } from "./features/self-update.js";
+import { announceUpdateResult, handleSelfUpdateInteraction } from "./features/self-update.js";
 import { handleSuckmeInteraction, ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, runTempRoles, saveLadder } from "./features/suckme.js";
 import { armSlowCommandWatchdog } from "./interaction-watchdog.js";
 import { STAFF_ONLY_MESSAGE, isServerStaff } from "./server-staff.js";
@@ -199,8 +204,8 @@ import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filter
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
 installDiscordCompat();
 const { SITE_URL, BOT_SYNC_SECRET } = process.env;
-// FWU multi-bot: PND_BOT_PROFILE selects the application (fwu by default, the
-// historical one). See src/lib/bot-profiles.ts and bot-runtime.js.
+// FWU multi-bot: PND_BOT_PROFILE selects the application (fwu by default).
+// FWU PRIME is the new central profile; the OWNER must supply its replacement Discord token.
 let RUNTIME;
 try { RUNTIME = resolveBotRuntime(process.env); } catch (error) {
   console.error(`❌ ${error.message}`);
@@ -211,10 +216,14 @@ if (!DISCORD_TOKEN || !SITE_URL || !BOT_SYNC_SECRET) {
   console.error(`❌ Remplis ${RUNTIME.config.tokenEnv}, SITE_URL et BOT_SYNC_SECRET dans le fichier .env`);
   process.exit(1);
 }
+if (!/^[A-Za-z0-9_-]{32,256}$/.test(BOT_SYNC_SECRET)) {
+  console.error("❌ BOT_SYNC_SECRET doit être une clé dédiée au profil courant, de 32 à 256 caractères.");
+  process.exit(1);
+}
 const IS_FWU = RUNTIME.profile === "fwu";
-// Owner decision (24/11/2026, replaces the slash-only decision of 23/11): every
-// bot has its own prefix (bot/config/bots.json); FWU stays slash only. A command
-// exists on its owning bot only: no other bot answers it, even as a fallback.
+// Chaque application possède un préfixe minuscule d'une lettre (bot/config/bots.json).
+// Le préfixe p du profil PRIME sert aux raccourcis d'aide ; les commandes d'administration
+// restent slash-only. Une commande métier n'est traitée que par son propriétaire.
 let BOT_PREFIXES;
 try { BOT_PREFIXES = loadBotPrefixes(process.env); } catch (error) {
   console.error(`❌ ${error.message}`);
@@ -251,7 +260,7 @@ setInterval(() => { tickDomainLease(); watchRelays(); }, LEASE_RENEW_MS).unref?.
 // Fleet watch (bot/fleet-watch.js): the main bot tells the staff when another bot goes down,
 // waits for its Discord connection budget, stops for good or comes back; SUCK ME does the same
 // for the main bot. Owner DM only for a definitive stop (and the return after it).
-const FLEET_WATCHED = watchedProfiles(RUNTIME.profile, BOT_PROFILE_IDS);
+const FLEET_WATCHED = watchedProfiles(RUNTIME.profile, ACTIVE_BOT_PROFILE_IDS);
 const fleetWatcher = createFleetWatcher();
 const FLEET_EVENT_CODES = { down: "fleet_bot_down", waiting: "fleet_bot_waiting", stopped: "fleet_bot_stopped", online: "fleet_bot_online" };
 function fleetStates(now = Date.now()) {
@@ -300,7 +309,7 @@ if (IS_FWU) setInterval(() => { try { pruneJobs(); } catch { record("core_job_er
 let authorityResults = [];
 setInterval(() => {
   if (!client?.isReady?.() || !serves("suckme")) return;
-  void runAuthoritySync({ apiUrl: SITE_URL, secret: BOT_SYNC_SECRET, guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), pendingResults: authorityResults })
+  void runAuthoritySync({ apiUrl: SITE_URL, secret: BOT_SYNC_CREDENTIAL, guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), pendingResults: authorityResults })
     .then((round) => { authorityResults = round.results; })
     .catch(() => record("core_job_error"));
 }, 60_000).unref?.();
@@ -326,7 +335,8 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 // Fail closed: a contradictory OWNER configuration must stop the bot before it connects.
 try { assertOwnerConfig(process.env); } catch { process.exit(1); }
 const API = `${SITE_URL.replace(/\/$/, "")}/api/public/bot-sync`;
-const AUTH = { Authorization: `Bearer ${BOT_SYNC_SECRET}` };
+const BOT_SYNC_CREDENTIAL = `${RUNTIME.profile}.${BOT_SYNC_SECRET}`;
+const AUTH = { Authorization: `Bearer ${BOT_SYNC_CREDENTIAL}` };
 
 function globalMaintenanceActionRow(ownerId, active) {
   return new ActionRowBuilder().addComponents(
@@ -374,13 +384,17 @@ function buildAiHelpContext(guildId) {
 const STATUS_API = `${SITE_URL.replace(/\/$/, "")}/api/public/bot-status`;
 const ECONOMY_API = `${SITE_URL.replace(/\/$/, "")}/api/public/economy-snapshot`;
 const ACTIVITY_API = `${SITE_URL.replace(/\/$/, "")}/api/public/activity-snapshot`;
-// Optional isolation allowlist. Empty = accept every guild, but each guild's
-// data remains isolated by guild_id in SQLite and in bot_settings.
-const CONFIGURED_GUILDS = filterInactiveSourceGuilds(
-  parseGuildAllowlist(RUNTIME.guildAllowlist),
+// Every profile must have its own explicit guild allowlist. Empty or malformed
+// configuration is a startup failure: never inherit the primary bot's server scope.
+const PARSED_PROFILE_GUILDS = parseGuildAllowlist(RUNTIME.guildAllowlist);
+if (!PARSED_PROFILE_GUILDS.length) {
+  console.error(`❌ Allowlist absente pour le profil ${RUNTIME.profile} (${RUNTIME.config.guildAllowlistEnv}). Démarrage refusé.`);
+  process.exit(1);
+}
+const ALLOWED_GUILDS = filterInactiveSourceGuilds(
+  PARSED_PROFILE_GUILDS,
   process.env.PND_MZ_ENABLED === "true",
 );
-const ALLOWED_GUILDS = CONFIGURED_GUILDS.length ? CONFIGURED_GUILDS : [...ACTIVE_SOURCE_GUILD_IDS, LOGS_HUB_GUILD_ID];
 const startedAt = new Date().toISOString();
 let lastSync = null;
 /** Dernier enregistrement des commandes slash (diagnostic : commandes refusées par Discord). */
@@ -408,7 +422,7 @@ registerHealthProvider(() => ({ events: [...events], lastSync, startedAt, slashR
 setSysPlusAuditObserver(({ guildId, actorId, action, targetId }) => {
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return;
-  auditLog(guild, settings[guildId], "🧾 Journal SYS+", `Action : \`${action}\`\nPar : <@${actorId}> (\`${actorId}\`)${targetId ? `\nCible : ${/^\d{17,20}$/.test(String(targetId)) ? `<@${targetId}> (\`${targetId}\`)` : `\`${String(targetId).slice(0, 60)}\``}` : ""}\nHistorique : \`/sysp audit\``, 0x8b5cf6);
+  auditLog(guild, settings[guildId], "🧾 Journal SYS+", `Action : \`${action}\`\nPar : <@${actorId}> (\`${actorId}\`)${targetId ? `\nCible : ${/^\d{17,20}$/.test(String(targetId)) ? `<@${targetId}> (\`${targetId}\`)` : `\`${String(targetId).slice(0, 60)}\``}` : ""}\nHistorique : \`/sysp staff audit\``, 0x8b5cf6);
 });
 // Promesses oubliées : comptées et visibles, redémarrage au-delà de 10 en 10 min (process-guard.js).
 installProcessGuard({ record });
@@ -463,7 +477,7 @@ async function reportStatus() {
 const handledRemoteCommands = new Set();
 let remoteRestartScheduled = false;
 function handleRemoteCommand(body) {
-  const decision = decideRemoteCommand(body, { now: Date.now(), seen: handledRemoteCommands, enabled: process.env.PND_REMOTE_RESTART !== "off" });
+  const decision = decideRemoteCommand(body, { now: Date.now(), seen: handledRemoteCommands, enabled: process.env.PND_REMOTE_RESTART !== "off", profile: RUNTIME.profile });
   if (!decision) return;
   if (decision.action === "ignore") { record("remote_command_ignored"); return; }
   if (remoteRestartScheduled) return;
@@ -638,7 +652,7 @@ async function clearAiMemory(guildId, userId) {
     method: "POST",
     headers: { ...AUTH, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({ action: "ai-memory-clear", guildId, userId }),
+    body: JSON.stringify({ action: "ai-memory-clear", guildId, userId, actorId: userId }),
   });
   if (!res.ok) throw new Error(`AI memory clear failed (${res.status})`);
   return true;
@@ -894,7 +908,7 @@ async function handleMessageCreate(msg) {
   }
   // GUARD automod: a removed message stops here (no XP, no other processing).
   if (serves("guard") && await automod(msg, s).catch(() => null)) return;
-  if (serves("fwu")) void handleLevelMessage(msg).catch(() => record("levels_error"));
+  if (serves("fwu")) void handleLevelMessage(msg, { isCommand: Boolean(prefixed) }).catch(() => record("levels_error"));
   if (serves("guard")) {
   const guardianNow = Date.now();
   const mentionCount = (msg.mentions?.users?.size ?? 0) + (msg.mentions?.roles?.size ?? 0) + (msg.mentions?.everyone ? 1 : 0);
@@ -974,7 +988,7 @@ async function handleMessageCreate(msg) {
   try {
     if (runCmd("suckme") && await handleResumeMessage(msg, s)) { auditPrefixUsage(msg, "RESUME"); return; }
     if (runCmd("guard") && await handleBlacklistMessage(msg, s)) { auditPrefixUsage(msg, "Blacklist"); return; }
-    if (runCmd("suckme") && await handleLiveMessage(msg, settings, { apiUrl: API, secret: BOT_SYNC_SECRET })) { auditPrefixUsage(msg, "Alertes LIVE"); return; }
+    if (runCmd("suckme") && await handleLiveMessage(msg, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditPrefixUsage(msg, "Alertes LIVE"); return; }
     if (runCmd("suckme") && await handleDmAllMessage(msg, s)) { auditPrefixUsage(msg, "DM ALL"); return; }
     if (runCmd("suckme") && await handleLogsMessage(msg, s)) { auditPrefixUsage(msg, "Journaux"); return; }
   if (runCmd("suckme") && await handleBlrMessage(msg, s)) { auditPrefixUsage(msg, "BLR"); return; }
@@ -982,7 +996,7 @@ async function handleMessageCreate(msg) {
   if (runCmd("suckme") && await handleDogCommand(msg, s)) { auditPrefixUsage(msg, "DOG"); return; }
     if (runCmd("suckme") && await handleLocknameMessage(msg, s)) { auditPrefixUsage(msg, "LOCKNAME"); return; }
     if (runCmd("suckme") && await handleKnowledgeMessage(msg)) { auditPrefixUsage(msg, "PND Knowledge"); return; }
-    if (runCmd("suckme") && await handleTicketsMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_SECRET, record })) { auditPrefixUsage(msg, "Tickets"); return; }
+    if (runCmd("suckme") && await handleTicketsMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Tickets"); return; }
     if (runCmd("suckme") && await handleCustomRolesMessage(msg, s)) { auditPrefixUsage(msg, "SYS+ rôles personnalisés"); return; }
     if (runCmd("suckme") && await handleRoleMessage(msg, s)) return;
     if (runCmd("fdpdlavoc") && await handleRadioMessage(msg)) { auditPrefixUsage(msg, "Radio"); return; }
@@ -991,7 +1005,7 @@ async function handleMessageCreate(msg) {
     if (runCmd("fdpdlavoc", "suckme") && await handleVoiceMessage(msg, s)) { auditPrefixUsage(msg, "Commandes vocales"); return; }
     if (runCmd("fisc") && await handleEconomyMessage(msg, s)) { auditPrefixUsage(msg, "Économie PND"); return; }
     if (runCmd("fisc") && await handleBusinessInvestmentMessage(msg)) { auditPrefixUsage(msg, "Entreprises et investissements"); return; }
-    if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: API, secret: BOT_SYNC_SECRET, instructions: s?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "PND Intelligence"); return; }
+    if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: s?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "PND Intelligence"); return; }
     if (runCmd("suckme") && await handleAutomationRulesMessage(msg)) { auditPrefixUsage(msg, "Règles d'automatisation"); return; }
     if (runCmd("suckme") && await handleOrganizationMessage(msg, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "Communauté / PND"); return; }
     if (runCmd("suckme") && await handleSocialMessage(msg)) { auditPrefixUsage(msg, "Social"); return; }
@@ -1000,7 +1014,7 @@ async function handleMessageCreate(msg) {
     if (runCmd("fisc") && await handleCasinoMessage(msg)) { auditPrefixUsage(msg, "PND Casino"); return; }
     if (runCmd("investplus") && await handleInvestPlusMessage(msg)) { auditPrefixUsage(msg, "Invest +"); return; }
     if (runCmd("suckme") && await handleVoicePresenceMessage(msg)) { auditPrefixUsage(msg, "Historique vocal"); return; }
-    if (runCmd("suckme") && await handleAutomationMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_SECRET, record })) { auditPrefixUsage(msg, "Automatisation"); return; }
+    if (runCmd("suckme") && await handleAutomationMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Automatisation"); return; }
   } catch { record("voice_error"); return; }
   if (!s) return;
   const text = msg.content.toLowerCase();
@@ -1043,7 +1057,7 @@ async function handleMessageCreate(msg) {
       return;
     }
     // SYS+ commands are evaluated before user-defined prefix commands.
-    if (runCmd("suckme") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_SECRET, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
+    if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
     // Dashboard prefix commands: SUCK ME answers them, with its own prefix.
     if (RUNTIME.profile === "suckme" && OWN_PREFIX && String(msg.content).trim().startsWith(OWN_PREFIX)) {
       const canonical = `=${String(msg.content).trim().slice(OWN_PREFIX.length)}`;
@@ -1089,6 +1103,7 @@ async function handleMessageCreate(msg) {
           headers: { ...AUTH, "Content-Type": "application/json" },
           signal: AbortSignal.timeout(30_000),
           body: JSON.stringify({
+            action: "ai-reply",
             prompt,
             instructions: s.ai.instructions ?? "",
             author: msg.member?.displayName ?? msg.author.username,
@@ -1152,7 +1167,7 @@ client.on("messageReactionAdd", async (reaction, user) => {
     const guildId = reaction.message.guildId ?? reaction.message.guild?.id;
     if (guildId && (!guildAllowed(guildId, ALLOWED_GUILDS) || isLogsHub(guildId))) return;
     if (guildId && serves("suckme")) void handleStarboardReaction(reaction, user).catch(() => record("starboard_error"));
-    if (guildId && serves("suckme")) void handleFlagReaction(reaction, user).catch(() => record("flag_translate_error"));
+    if (guildId && serves("suckme")) void handleFlagReaction(reaction, user, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL }).catch(() => record("flag_translate_error"));
     if (!serves("guard")) return;
     await handleReactionVerificationReaction(reaction, user);
   } catch {
@@ -1192,6 +1207,11 @@ client.on("guildMemberAdd", async (member) => {
   if (serves("suckme") && !isLogsHub(member.guild.id)) void handleBlrMemberAdd(member, { record }).catch(() => record("blr_error"));
   const s = settings[member.guild.id];
   const allDomains = gate.servesAll();
+  // WET is the network-level sanction registry; confirmed linked accounts are enforced first.
+  if (serves("guard") && await enforceWetOnJoin(member, record)) {
+    auditLog(member.guild, s, "⛔ WET — compte détecté à son arrivée (bannissement tenté)", `Compte : <@${member.id}>\nID : \`${member.id}\` · vérifier l'événement wet_reban_error en cas d'échec`, 0x991b1b);
+    return;
+  }
   // Blacklisted accounts are banned again before anything else (GUARD owns ban and the blacklist;
   // FWU takes this protection over while GUARD is offline).
   if (serves("guard") && await enforceBlacklistOnJoin(member, record)) {
@@ -1389,6 +1409,16 @@ async function handleVoiceDrop(oldState, newState) {
 client.on("voiceStateUpdate", (oldState, newState) => {
   const guildIdForVoice = newState.guild?.id ?? oldState.guild?.id;
   if (!guildAllowed(guildIdForVoice, ALLOWED_GUILDS) || isLogsHub(guildIdForVoice)) return;
+  if (serves("fwu") && (
+    oldState.channelId !== newState.channelId
+    || oldState.selfMute !== newState.selfMute
+    || oldState.serverMute !== newState.serverMute
+    || oldState.selfDeaf !== newState.selfDeaf
+    || oldState.serverDeaf !== newState.serverDeaf
+  )) {
+    try { resetWeeklyVoicePresence(guildIdForVoice, newState.id); }
+    catch { record("weekly_voice_reset_error"); }
+  }
   if (serves("guard") && VOICE_DROP_GUARD_ON) void handleVoiceDrop(oldState, newState).catch(() => record("voice_drop_guard_error"));
   if (serves("fdpdlavoc")) void handleWaitingVoiceState(oldState, newState).catch(() => record("support_waiting_error"));
   const suckme = serves("suckme");
@@ -1564,6 +1594,13 @@ client.once("clientReady", () => {
   // expiration automatique (contrôle chaque minute).
   // GUARD : double authentification non exigée → alerte ; sortie automatique du mode raid.
   if (serves("guard")) {
+    // Resume durable /unwet jobs after restarts and retry Discord permission/network failures.
+    void processPendingWetUnbans(client, { record }).catch(() => record("wet_unban_recovery_error"));
+    void processPendingWetBans(client, { record }).catch(() => record("wet_ban_recovery_error"));
+    setInterval(() => {
+      void processPendingWetUnbans(client, { record }).catch(() => record("wet_unban_recovery_error"));
+      void processPendingWetBans(client, { record }).catch(() => record("wet_ban_recovery_error"));
+    }, 60_000).unref?.();
     for (const guild of client.guilds.cache.values()) if (guardWatch(guild)) void checkMfa(guild, { settings: settings[guild.id] }).catch(() => {});
     setInterval(() => { void raidAutoExit(client, { getSettings: (guildId) => settings[guildId] }).catch(() => record("guild_guard_error")); }, 60_000).unref?.();
     // AutoMod natif de Discord, posé une seule fois par serveur (jamais recréé si le staff le supprime).
@@ -1608,8 +1645,8 @@ client.once("clientReady", () => {
   setInterval(() => { if (serves("fwu")) void runBirthdays(communityGuilds()).catch(() => record("birthdays_error")); }, 5 * 60_000).unref?.();
   // SUCK ME: tell the OWNER how the last /maj ended (checked every 2 minutes).
   setInterval(() => { if (serves("suckme")) void announceUpdateResult(client).catch(() => {}); }, 2 * 60_000).unref?.();
-  // V2 : mise à jour automatique (nuit, seulement s'il y a du nouveau sur main) ; FWU_AUTO_UPDATE=off pour la couper.
-  if (RUNTIME.profile === "suckme") startAutoUpdate({ record });
+  // Politique OWNER (2026-11-30) : aucune mise à jour automatique à 08 h.
+  // La commande /maj reste disponible, manuelle et réservée à l'OWNER.
   // SUCK ME animation: question of the day, checked every 5 minutes (Paris time).
   setInterval(() => { if (serves("suckme")) void runQotd(communityGuilds()).catch(() => record("qotd_error")); }, 5 * 60_000).unref?.();
   // LE FISC : récompenses d'invitation (invité resté 7 jours), vérifiées toutes les heures.
@@ -1763,6 +1800,15 @@ client.once("clientReady", () => {
         .filter((command) => typeof command?.name === "string" && typeof command?.id === "string")
         .map((command) => [command.name, command]),
     );
+    // Validate the full plan before deleting or changing existing commands. A
+    // catalogue over Discord's root limit must keep the last known-good surface
+    // intact instead of silently publishing a partial set.
+    const plan = slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+    if (plan.skipped.length) {
+      record("slash_commands_over_limit");
+      console.error(`❌ ${BOT_LABEL} : enregistrement slash annulé ; ${plan.skipped.length} commande(s) dépassent la limite Discord de 100 : ${plan.skipped.join(", ")}`);
+      return;
+    }
     // /vocal-panel was folded into /voc vocal-panel to make room for the new
     // /anti-moove root command without exceeding Discord's 100-root limit.
     // Retire only this known first-party duplicate; preserve dashboard commands.
@@ -1775,7 +1821,6 @@ client.once("clientReady", () => {
     }
     // Each application registers only its own commands (FWU: every domain not
     // delegated yet). Commands moved to a dedicated bot are retired one by one.
-    const plan = slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
     const failed = [];
     for (const name of plan.retire) {
       const moved = byName.get(name);
@@ -1785,7 +1830,6 @@ client.once("clientReady", () => {
         byName.delete(name);
       } catch { failed.push(`-${name}`); }
     }
-    if (plan.skipped.length) record("slash_commands_over_limit");
     // One refused command (invalid definition, rate limit…) no longer stops the
     // registration of all the commands after it (cause of a missing /tempmute).
     for (const command of plan.register) {
@@ -1983,7 +2027,9 @@ client.on("shardError", (error) => { console.error(`[discord shard] ${String(err
 
 /** Help groups limited to the commands this application registers. */
 function commandGroupsForThisBot() {
-  const registered = new Set(slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS).register.map((command) => command.name));
+  const registered = RUNTIME.profile === "fwu"
+    ? new Set([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((command) => command.name))
+    : new Set(slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS).register.map((command) => command.name));
   const groups = new Map();
   for (const group of slashCommandsByCategory()) groups.set(group.category, group.commands.filter((command) => registered.has(command.name)));
   for (const command of EXTRA_SLASH_COMMANDS) {
@@ -2021,6 +2067,108 @@ async function handleCoreSlashInteraction(interaction) {
       content: `🟢 **${BOT_LABEL} est en ligne**\nConnexion Discord : ${client.isReady() ? "Connecté" : "Déconnecté"}\nSynchronisation : ${lastSync ? "Opérationnelle" : "En attente"}\nTemps de fonctionnement : ${uptime}\n${formatRelayLossLine()}`,
       ephemeral: true,
     });
+    return true;
+  }
+
+  if (command === "aide-publier") {
+    if (!IS_FWU) {
+      await interaction.reply({ content: "⛔ La publication du panneau central est réservée au bot principal.", ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
+    const guild = interaction.guild;
+    if (!guild) {
+      await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true });
+      return true;
+    }
+    const configuredOwner = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
+    const isConfiguredOwner = Boolean(configuredOwner && interaction.user.id === configuredOwner);
+    const hasGuildAdmin = Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
+      || interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
+      || interaction.user.id === guild.ownerId);
+    if (!isConfiguredOwner && !hasGuildAdmin) {
+      await interaction.reply({ content: "⛔ Il faut être l'OWNER technique, propriétaire du serveur ou disposer de « Gérer le serveur » pour publier l'aide.", ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
+    const channel = interaction.options.getChannel("salon", true);
+    if (!channel?.isTextBased?.() || typeof channel.send !== "function" || !channel.permissionsFor) {
+      await interaction.reply({ content: "Choisis un salon textuel classique ou d'annonces.", ephemeral: true });
+      return true;
+    }
+    const botPermissions = channel.permissionsFor(client.user);
+    if (!botPermissions?.has(PermissionFlagsBits.ViewChannel)
+      || !botPermissions.has(PermissionFlagsBits.SendMessages)
+      || !botPermissions.has(PermissionFlagsBits.EmbedLinks)) {
+      await interaction.reply({ content: "Je dois avoir Voir le salon, Envoyer des messages et Intégrer des liens dans ce salon.", ephemeral: true });
+      return true;
+    }
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      const result = await publishHelpPanel(guild, channel, helpContext());
+      const url = `https://discord.com/channels/${guild.id}/${channel.id}/${result.messageId}`;
+      await interaction.editReply({ content: `✅ Panneau d'aide ${result.updated ? "actualisé" : "publié"} dans <#${channel.id}>. [Ouvrir le panneau](${url})` });
+    } catch (error) {
+      console.error("[help-panel] publication failed:", error instanceof Error ? error.message : "unknown error");
+      await interaction.editReply({ content: "❌ Publication impossible. Vérifie les permissions du salon et réessaie." });
+    }
+    return true;
+  }
+
+  if (command === "aide-perm") {
+    if (!interaction.guild) {
+      await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true });
+      return true;
+    }
+    let member = interaction.member;
+    if (!member?.roles?.cache || !member?.permissions?.has) {
+      member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+    }
+    if (!member) {
+      await interaction.reply({ content: "Impossible de lire tes rôles et permissions actuels. Réessaie dans un instant.", ephemeral: true });
+      return true;
+    }
+    const guildSettings = settings[interaction.guildId] ?? {};
+    const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
+    const isConfiguredOwner = Boolean(ownerId && interaction.user.id === ownerId);
+    const isGuildOwner = interaction.user.id === interaction.guild.ownerId;
+    const sysPlus = isSysPlus(member, guildSettings.sysPlus?.roleId ?? null);
+    const adminPlus = isAdminPlus(member, guildSettings.sysPlus?.roleId ?? null, guildSettings.adminPlus?.roleId ?? null);
+    const whitelist = Boolean(guildSettings.sysPlus?.whitelistRoleId && member.roles.cache.has(guildSettings.sysPlus.whitelistRoleId));
+    let tier = null;
+    let quotaText = "⏳ Quotas indisponibles pour le moment. Les commandes à quota restent protégées si la base est inaccessible.";
+    try {
+      tier = await memberTier(member);
+      quotaText = formatQuotaStatus(await quotaStatusForUser({ guildId: interaction.guildId, userId: interaction.user.id, tier }), tier == null ? "" : (TIER_LABELS[tier] ?? `palier ${tier}`));
+    } catch {
+      // Ne jamais inventer de quotas si la base centrale est indisponible.
+    }
+    const nativePermissions = [
+      [PermissionFlagsBits.Administrator, "Administrateur"],
+      [PermissionFlagsBits.ManageGuild, "Gérer le serveur"],
+      [PermissionFlagsBits.ManageChannels, "Gérer les salons"],
+      [PermissionFlagsBits.ManageMessages, "Gérer les messages"],
+      [PermissionFlagsBits.ModerateMembers, "Modérer les membres"],
+      [PermissionFlagsBits.KickMembers, "Expulser"],
+      [PermissionFlagsBits.BanMembers, "Bannir"],
+    ].filter(([permission]) => member.permissions.has(permission)).map(([, label]) => label);
+    const heldRoles = [...member.roles.cache.values()].filter((role) => role.id !== interaction.guildId).slice(0, 12).map((role) => `<@&${role.id}>`);
+    const identities = [
+      isConfiguredOwner ? "OWNER technique" : null,
+      isGuildOwner ? "Propriétaire du serveur" : null,
+      sysPlus ? "SYS+" : null,
+      adminPlus ? "ADMIN+" : null,
+      whitelist ? "WHITELIST" : null,
+    ].filter(Boolean);
+    const tierLabel = tier == null ? "Aucun palier de modération attribué" : (TIER_LABELS[tier] ?? `Palier ${tier}`);
+    const embed = {
+      title: "🔐 Tes rôles et permissions",
+      description: `Cette fiche ne concerne que ton compte et reflète les droits actuellement détectés sur ce serveur.\\n\\n**Accès applicatifs** : ${identities.length ? identities.join(" · ") : "Membre"}\\n**Palier de modération** : ${tierLabel}\\n**Permissions Discord natives** : ${nativePermissions.length ? nativePermissions.join(", ") : "Aucune permission spéciale détectée"}\\n**Rôles détenus** : ${heldRoles.length ? heldRoles.join(" ") : "Aucun rôle supplémentaire"}`,
+      fields: [
+        { name: "Tes quotas", value: quotaText.slice(0, 1024) },
+        { name: "À savoir", value: "Les rôles de classement et les rangs temporaires ne donnent pas de droits de modération. SYS+ et ADMIN+ restent soumis à leurs périmètres propres. Pour demander un accès, contacte le staff." },
+      ],
+      footer: { text: "Les droits sensibles ne sont jamais accordés par le classement d'activité." },
+    };
+    await interaction.reply({ embeds: [embed], ephemeral: true, allowedMentions: { parse: [] } });
     return true;
   }
 
@@ -2127,6 +2275,14 @@ async function handleCoreSlashInteraction(interaction) {
 /** Dashboard-created slash commands are answered from the shared server table. */
 async function handleSavedSlashCommand(interaction) {
   if (!interaction.isChatInputCommand() || interaction.replied || interaction.deferred) return false;
+  if (!interaction.guildId) {
+    await interaction.reply({
+      content: "Les commandes personnalisées sont disponibles uniquement dans un serveur autorisé.",
+      ephemeral: true,
+      allowedMentions: { parse: [] },
+    }).catch(() => {});
+    return true;
+  }
   let data;
   try {
     const res = await fetch(API, {
@@ -2135,6 +2291,7 @@ async function handleSavedSlashCommand(interaction) {
       signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         action: "custom-command",
+        guildId: interaction.guildId,
         applicationId: client.application.id,
         name: interaction.commandName,
         permissions: interaction.memberPermissions?.bitfield.toString() ?? "0",
@@ -2300,6 +2457,7 @@ client.on("interactionCreate", (interaction) => {
     if (await handleResumeInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "RESUME"); return; }
     if (await handleDmAllInteraction(interaction, settings[interaction.guildId])) return;
     if (await handleUndogAllInteraction(interaction, settings[interaction.guildId])) return;
+    if (await handleWetInteraction(interaction, settings[interaction.guildId], [...client.guilds.cache.values()].filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)))) { auditSlashUsage(interaction, "WET"); return; }
     if (await handleBlacklistInteraction(interaction, settings[interaction.guildId])) return;
     if (await handleAltInteraction(interaction)) { auditSlashUsage(interaction, "Doubles comptes"); return; }
     if (await handleGuardInteraction(interaction, settings[interaction.guildId], { report: guardReport })) { auditSlashUsage(interaction, "GUARD"); return; }
@@ -2332,12 +2490,12 @@ client.on("interactionCreate", (interaction) => {
     if (await handleUserCardInteraction(interaction)) { auditSlashUsage(interaction, "Fiche membre"); return; }
     if (await handleSuckmeInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "SUCK ME"); return; }
     if (await handleMusicExtrasInteraction(interaction)) { auditSlashUsage(interaction, "Musique & radio"); return; }
-    if (await handleLiveInteraction(interaction, settings, { apiUrl: API, secret: BOT_SYNC_SECRET })) { auditSlashUsage(interaction, "Alertes LIVE"); return; }
+    if (await handleLiveInteraction(interaction, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditSlashUsage(interaction, "Alertes LIVE"); return; }
     if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && ["demande", "historique"].includes(interaction.options.getSubcommand(false))) {
       // PND Intelligence (former =pndia): same engine, preview then confirmation button.
       const sub = interaction.options.getSubcommand();
       await runPrefixFromSlash(interaction, sub === "historique" ? "=pndia history" : `=pndia ${interaction.options.getString("texte", true)}`,
-        (message) => handlePndIntelligenceMessage(message, { apiUrl: API, secret: BOT_SYNC_SECRET, instructions: settings[interaction.guildId]?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) }),
+        (message) => handlePndIntelligenceMessage(message, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: settings[interaction.guildId]?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) }),
         { ephemeral: false });
       auditSlashUsage(interaction, "PND Intelligence");
       return;
@@ -2351,11 +2509,11 @@ client.on("interactionCreate", (interaction) => {
     if (await handleWaoufInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "WAOUF"); return; }
     if (await handleMalusInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "MALUS"); return; }
     if (await handleGardeInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "GARDE"); return; }
-    if (await handleFwuPlusInteraction(interaction, settings[interaction.guildId], { grant: grantPnd, record })) { auditSlashUsage(interaction, "Communauté"); return; }
+    if (await handleFwuPlusInteraction(interaction, settings[interaction.guildId], { grant: grantPnd, record, ai: { apiUrl: API, secret: BOT_SYNC_CREDENTIAL } })) { auditSlashUsage(interaction, "Communauté"); return; }
     if (await handleVoicePlusInteraction(interaction, record)) { auditSlashUsage(interaction, "Vocal"); return; }
     if (await handleSysPlusInteraction(interaction, settings, {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
       // Les handlers SYS+ appellent audit(guild, titre, description) : on ajoute les réglages du serveur.
       audit: (guild, title, description) => auditLog(guild, settings[guild?.id], title, description),
@@ -2372,7 +2530,7 @@ client.on("interactionCreate", (interaction) => {
 
     if (await handlePanelSetupInteraction(interaction, settings, {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
       audit: auditLog,
       commandGroups: commandGroupsForThisBot(),
@@ -2386,12 +2544,12 @@ client.on("interactionCreate", (interaction) => {
     if (await handleCoreSlashInteraction(interaction)) return;
     if (await handleGuildGuardInteraction(interaction, settings[interaction.guildId], {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
     })) return;
     if (await handleStaffModerationInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile })) { auditSlashUsage(interaction, "Modération staff"); return; }
-    if (await handleEmbedInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: auditLog })) return;
-    if (await handleModerationInteraction(interaction, settings[interaction.guildId], { apiUrl: API, secret: BOT_SYNC_SECRET, bot: RUNTIME.profile })) return;
+    if (await handleEmbedInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: auditLog, ai: { apiUrl: API, secret: BOT_SYNC_CREDENTIAL } })) return;
+    if (await handleModerationInteraction(interaction, settings[interaction.guildId], { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, bot: RUNTIME.profile })) return;
     if (await handleVoiceV2Interaction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "Vocal temporaire"); return; }
     // Commandes et boutons : une commande slash n'arrive qu'à son bot propriétaire (filtre en tête),
     // un bouton revient toujours au bot qui l'a publié. Aucune condition de domaine ici.
@@ -2406,7 +2564,7 @@ client.on("interactionCreate", (interaction) => {
     if (await handlePerkInteraction(interaction)) { auditSlashUsage(interaction, "Avantages"); return; }
     if (await handleGamesInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "Jeux & événements"); return; }
     if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && interaction.options.getSubcommand(false) === "question") {
-      if (await handleHelpAssistantInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_SECRET, ...buildAiHelpContext(interaction.guildId) })) {
+      if (await handleHelpAssistantInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, ...buildAiHelpContext(interaction.guildId) })) {
         auditSlashUsage(interaction, "Assistant d'aide");
         return;
       }
@@ -2414,13 +2572,13 @@ client.on("interactionCreate", (interaction) => {
     if (await handleKnowledgeInteraction(interaction)) return;
     if (await handleTicketsInteraction(interaction, settings[interaction.guildId], {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
     })) return;
     if (await handleWebhookInteraction(interaction, settings[interaction.guildId], record)) return;
     if (await handleAutomationInteraction(interaction, settings[interaction.guildId], {
       apiUrl: API,
-      secret: BOT_SYNC_SECRET,
+      secret: BOT_SYNC_CREDENTIAL,
       record,
     })) { auditSlashUsage(interaction, "Automatisation"); return; }
     if (await handleV4SlashInteraction(interaction, settings[interaction.guildId])) {
@@ -2463,7 +2621,7 @@ async function notifySharedDb(kind) {
     await owner?.send(`${alert.title}\n${alert.description}`).catch(() => {});
   }
 }
-await startSharedLayer({ record, notify: IS_FWU ? notifySharedDb : null });
+await startSharedLayer({ record, notify: IS_FWU ? notifySharedDb : null, profile: RUNTIME.profile });
 if (IS_FWU) startUsageRetention({ record });
 startFreezeRefresh(() => ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)));
 if (IS_FWU) startFreezeExpiry({ client, bot: RUNTIME.profile, record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description, 0x38bdf8) });

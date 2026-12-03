@@ -4,7 +4,7 @@
 import type { BotSettings } from "./bot-settings";
 import type { EconomySnapshot } from "./economy";
 import { activityTotals, type ActivitySnapshot } from "./activity";
-import { BOT_PROFILES, BOT_PROFILE_IDS, slashCommandOwner, SHARED_SLASH_COMMANDS, type BotProfileId } from "./bot-profiles";
+import { ACTIVE_BOT_PROFILE_IDS, BOT_PROFILES, slashCommandOwner, SHARED_SLASH_COMMANDS, type BotProfileId } from "./bot-profiles";
 import { SLASH_COMMANDS } from "./slash-commands";
 
 export type PublicGuildCounts = { name: string; icon: string | null; members: number | null; online: number | null; boosts: number | null; boostTier: number | null };
@@ -66,7 +66,8 @@ export function buildPublicPage(input: {
     online: guild.online,
     boosts: guild.boosts,
     boostTier: guild.boostTier,
-    bots: BOT_PROFILE_IDS.map((id) => {
+    // Reserved applications are not presented as installed or offline bots.
+    bots: ACTIVE_BOT_PROFILE_IDS.map((id) => {
       const state = bots[id];
       return { id, label: BOT_PROFILES[id].label, summary: BOT_PROFILES[id].summary, online: Boolean(state?.connected && now - Date.parse(state.lastSeen) <= ONLINE_MS) };
     }),

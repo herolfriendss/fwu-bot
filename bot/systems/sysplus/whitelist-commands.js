@@ -37,7 +37,7 @@ export async function handleWhitelistInteraction(interaction, settings, { audit 
   const role = roleId ? await guild.roles.fetch(roleId, { force: true }).catch(() => null) : null;
   if (!role || role.name !== WHITELIST_ROLE_NAME) {
     await interaction.reply({
-      content: "Configure d’abord le rôle exact **WHITELIST** avec `/sysp whitelist-role`.",
+      content: "Configure d’abord le rôle exact **WHITELIST** avec `/sysp config whitelist-role`.",
       ephemeral: true,
     });
     return true;

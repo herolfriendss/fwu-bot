@@ -78,6 +78,18 @@ export function evaluateHealth(snapshot, now = Date.now()) {
       "ok",
       "Toutes les permissions attendues sont présentes.",
     );
+  const excess = snapshot.excessPermissions ?? [];
+  if (excess.length) {
+    const criticalExcess = new Set([
+      "Administrator", "BanMembers", "KickMembers", "ManageGuild", "ManageRoles",
+      "ManageChannels", "ManageWebhooks", "ModerateMembers", "ManageMessages",
+    ]);
+    add(
+      "Permissions excessives",
+      excess.some((permission) => criticalExcess.has(permission.name)) ? "critical" : "warning",
+      `À retirer : ${excess.map((permission) => permission.label).join(" ; ")}.`,
+    );
+  }
 
   if (
     snapshot.profile === "suckme" &&
@@ -175,6 +187,12 @@ export function collectHealthSnapshot(client, guild, profile = "fwu") {
   const missingPermissions = required
     .filter((name) => !me?.permissions?.has?.(name))
     .map((name) => ({ name, label: PERMISSION_LABELS[name] ?? name }));
+  const hasAdministrator = Boolean(me?.permissions?.has?.("Administrator"));
+  const excessPermissions = hasAdministrator
+    ? [{ name: "Administrator", label: "Administrator (à retirer immédiatement)" }]
+    : Object.keys(PERMISSION_LABELS)
+      .filter((name) => me?.permissions?.has?.(name) && !required.includes(name))
+      .map((name) => ({ name, label: PERMISSION_LABELS[name] ?? name }));
   return {
     profile,
     ready: Boolean(client?.isReady?.() ?? client?.readyAt),
@@ -185,6 +203,7 @@ export function collectHealthSnapshot(client, guild, profile = "fwu") {
     slashRegistration,
     prefix,
     missingPermissions,
+    excessPermissions,
     antiMoveEnabled: profile === "suckme" && guild ? getAntiMoveConfig(guild.id).enabled : false,
     // Only FWU owns the central Logs Hub. Dedicated bots send their logs through its relay.
     logsHubPresent: profile === "fwu"

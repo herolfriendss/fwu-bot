@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand } from "@/lib/slash-commands";
+import { EXTRA_SLASH_COMMANDS, SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand } from "@/lib/slash-commands";
+import { BOT_PROFILE_IDS, isBridgedPrefixCommand, slashCommandNamesForProfile } from "@/lib/bot-profiles";
 
 // Leaf subcommand names of a command, looking inside Discord subcommand groups too.
 function leafNames(options: SlashOptionLike[] | undefined): string[] {
@@ -10,15 +11,24 @@ type CommandPayload = { options?: PayloadOption[]; default_member_permissions?: 
 type SlashOptionLike = { type: number; name: string; options?: SlashOptionLike[] };
 
 describe("V4 slash commands", () => {
+  it("enforces Discord's 100-root-command limit per application, not across the shared catalogue", () => {
+    for (const profile of BOT_PROFILE_IDS) {
+      const names = slashCommandNamesForProfile(profile);
+      expect(new Set(names).size).toBe(names.length);
+      expect(names.length).toBeLessThanOrEqual(100);
+    }
+  });
+
   it("keeps low-priority greeting and server-info shortcuts out of the root catalogue", () => {
     const names = SLASH_COMMANDS.map((command) => command.name);
     expect(names).not.toContain("salut");
     expect(names).not.toContain("info-serveur");
     expect(names).toContain("music");
-    expect(names).not.toContain("musicpanel");
     expect(names).toContain("voice");
     expect(names).not.toContain("access");
     expect(names).not.toContain("unaccess");
+    expect(names).not.toContain("play");
+    expect(names).not.toContain("musicpanel");
     // /pv et /unpv rétablies le 27/11 (demande de l'owner), sur FDPDLAVOC.
     expect(names).toContain("pv");
     expect(names).toContain("unpv");
@@ -28,7 +38,6 @@ describe("V4 slash commands", () => {
   it("keeps every top-level command name unique and Discord-compatible", () => {
     const names = SLASH_COMMANDS.map((command) => command.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names.length).toBeLessThanOrEqual(100);
     for (const command of SLASH_COMMANDS) {
       expect(command.name).toMatch(/^[a-z0-9_-]{1,32}$/);
       expect(command.description.length).toBeGreaterThan(0);
@@ -58,7 +67,7 @@ describe("V4 slash commands", () => {
     }
   });
 
-  it("consolidates all player actions under /music without dropping a subcommand", () => {
+  it("keeps one canonical /music player route for playback controls", () => {
     const music = SLASH_COMMANDS.find((command) => command.name === "music");
     expect(music?.requiresBotProcess).toBe(true);
     expect(music?.options).toHaveLength(1);
@@ -68,10 +77,8 @@ describe("V4 slash commands", () => {
       "loop", "shuffle", "clearqueue", "remove", "join", "leave", "panel",
     ]);
     const names = SLASH_COMMANDS.map((command) => command.name);
-    for (const retired of [
-      "play", "pause", "resume", "skip", "stop", "queue", "nowplaying", "volume", "loop",
-      "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel",
-    ]) expect(names).not.toContain(retired);
+    expect(names).not.toContain("play");
+    expect(names).not.toContain("musicpanel");
   });
 
   it("groups vocal access and private-salon controls under /voice", () => {
@@ -89,11 +96,46 @@ describe("V4 slash commands", () => {
     expect(names).not.toContain("waouf");
   });
 
+  it("registers WET and UNWET on GUARD with owner-controlled durable sanctions", () => {
+    const wet = EXTRA_SLASH_COMMANDS.find((command) => command.name === "wet");
+    const unwet = EXTRA_SLASH_COMMANDS.find((command) => command.name === "unwet");
+    expect(wet?.requiresBotProcess).toBe(true);
+    expect(wet?.prefixEnabled).toBe(false);
+    expect(wet?.dmPermission).toBe(false);
+    expect(wet?.options?.map((option) => option.name)).toEqual(["ajouter", "lier", "verifier", "liste"]);
+    expect(wet?.options?.find((option) => option.name === "ajouter")?.options?.map((option) => option.name)).toEqual(["id", "raison", "preuve"]);
+    expect(wet?.options?.find((option) => option.name === "lier")?.options?.map((option) => option.name)).toEqual(["source", "compte", "raison", "preuve"]);
+    expect(unwet?.requiresBotProcess).toBe(true);
+    expect(unwet?.options?.map((option) => option.name)).toEqual(["id", "raison"]);
+    expect(slashCommandNamesForProfile("guard")).toEqual(expect.arrayContaining(["wet", "unwet"]));
+    expect(isBridgedPrefixCommand("guard", "wet")).toBe(false);
+    expect(isBridgedPrefixCommand("guard", "unwet")).toBe(false);
+    expect(slashCommandNamesForProfile("fwu")).not.toContain("wet");
+    expect(slashCommandNamesForProfile("fwu")).not.toContain("unwet");
+    expect([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].some((command) => command.name === "whois")).toBe(false);
+  });
+
+  it("exposes member help and public panel publishing only on FWU PRIME", () => {
+    const publish = SLASH_COMMANDS.find((command) => command.name === "aide-publier");
+    const personal = SLASH_COMMANDS.find((command) => command.name === "aide-perm");
+    expect(publish).toMatchObject({ requiresBotProcess: true, dmPermission: false });
+    expect(publish?.options?.map((option) => option.name)).toEqual(["salon"]);
+    expect(publish?.options?.[0]).toMatchObject({ type: 7, required: true, channel_types: [0, 5] });
+    expect(personal).toMatchObject({ requiresBotProcess: true, dmPermission: false });
+    expect(slashCommandNamesForProfile("fwu")).toEqual(expect.arrayContaining(["aide-publier", "aide-perm"]));
+    for (const profile of BOT_PROFILE_IDS.filter((id) => id !== "fwu")) {
+      expect(slashCommandNamesForProfile(profile)).not.toContain("aide-publier");
+      expect(slashCommandNamesForProfile(profile)).not.toContain("aide-perm");
+    }
+  });
+
   it("registers WHITELIST commands and limits them to the live bot process", () => {
     const sysp = SLASH_COMMANDS.find((command) => command.name === "sysp");
     const names = leafNames(sysp?.options as SlashOptionLike[] | undefined);
     expect(names).toEqual(expect.arrayContaining(["whitelist-add", "whitelist-remove", "whitelist-list", "whitelist-role"]));
     expect(sysp?.requiresBotProcess && sysp.dmPermission === false).toBe(true);
+    expect(slashCommandNamesForProfile("fwu")).toContain("sysp");
+    expect(slashCommandNamesForProfile("suckme")).not.toContain("sysp");
   });
 
   it("registers LOCKNAME protection actions on the bot process", () => {
@@ -143,8 +185,9 @@ describe("V4 slash commands", () => {
 
   it("registers ADMIN+ permission controls with a finite module choice list", () => {
     const sysp = SLASH_COMMANDS.find((command) => command.name === "sysp");
-    const permissions = sysp?.options?.find((option) => option.name === "permissions");
-    const edit = sysp?.options?.find((option) => option.name === "permissions-edit");
+    const config = sysp?.options?.find((option) => option.name === "config");
+    const permissions = config?.options?.find((option) => option.name === "permissions");
+    const edit = config?.options?.find((option) => option.name === "permissions-edit");
     const moduleChoices = edit?.options?.find((option) => option.name === "module")?.choices;
     expect(permissions).toBeDefined();
     expect(moduleChoices?.map((choice) => choice.value)).toEqual(["roles", "voice", "lockname", "tickets"]);
@@ -152,22 +195,28 @@ describe("V4 slash commands", () => {
 
   it("registers the profession subcommands and fixed profession choices", () => {
     const job = SLASH_COMMANDS.find((command) => command.name === "job");
-    expect(job?.options?.map((option) => option.name)).toEqual(["list", "status", "choose", "mission", "contract"]);
-    expect(job?.options?.[2]?.options?.[0]?.choices?.map((choice) => choice.value)).toEqual([
+    const commands = job?.options?.find((option) => option.name === "commandes");
+    const choose = commands?.options?.find((option) => option.name === "choose");
+    const mission = job?.options?.find((option) => option.name === "mission");
+    const contract = job?.options?.find((option) => option.name === "contract");
+    expect(commands?.options?.map((option) => option.name)).toEqual(["list", "status", "choose"]);
+    expect(choose?.options?.[0]?.choices?.map((choice) => choice.value)).toEqual([
       "artisan", "explorer", "host", "mechanic", "courier",
     ]);
-    expect(job?.options?.[3]).toMatchObject({
+    expect(mission).toMatchObject({
       type: 2,
       options: [{ name: "status" }, { name: "claim" }],
     });
     const payload = toDiscordCommand(job!);
-    expect(payload.options?.[3]).toMatchObject({
+    expect(payload.options?.find((option) => option.name === "mission")).toMatchObject({
       type: 2,
       name: "mission",
       options: [{ type: 1, name: "status" }, { type: 1, name: "claim" }],
     });
-    expect((payload as unknown as CommandPayload).options?.[4]?.name).toBe("contract");
-    expect((payload as unknown as CommandPayload).options?.[4]?.options?.map((option) => option.name)).toEqual([
+    expect(contract?.options?.map((option) => option.name)).toEqual([
+      "create", "list", "claim", "submit", "approve", "cancel",
+    ]);
+    expect((payload as unknown as CommandPayload).options?.find((option) => option.name === "contract")?.options?.map((option) => option.name)).toEqual([
       "create", "list", "claim", "submit", "approve", "cancel",
     ]);
   });
@@ -180,10 +229,9 @@ describe("V4 slash commands", () => {
     expect(names).toContain("supervisor-list");
     expect(names).toContain("blueprint");
     expect(names).toContain("incident");
-    expect(SLASH_COMMANDS.length).toBeLessThanOrEqual(100);
   });
 
-  it("keeps the PND market under shop so the global catalogue cap stays stable", () => {
+  it("keeps the PND market under shop to avoid unnecessary root commands", () => {
     const shop = SLASH_COMMANDS.find((command) => command.name === "shop");
     const market = shop?.options?.find((option) => option.name === "market");
     const auction = shop?.options?.find((option) => option.name === "auction");
@@ -191,7 +239,6 @@ describe("V4 slash commands", () => {
     expect(market?.options?.map((option) => option.name)).toEqual(["list", "sell", "buy", "cancel"]);
     expect(auction?.type).toBe(2);
     expect(auction?.options?.map((option) => option.name)).toEqual(["list", "create", "bid", "cancel"]);
-    expect(SLASH_COMMANDS.length).toBeLessThanOrEqual(100);
   });
 
   it("converts nested subcommands and restricts admin-only commands", () => {
@@ -215,12 +262,12 @@ describe("V4 slash commands", () => {
     expect(slashCommandsByCategory().map((group) => group.category)).toContain("Économie PND");
   });
 
-  it("fits /aide into Discord embeds", () => {
+  it("keeps help categories within Discord embed limits", () => {
     const groups = slashCommandsByCategory();
     const descriptions = groups.map((group) => group.commands.map((c) => `**/${c.name}** — ${c.description}`).join("\n"));
     expect(groups.length).toBeLessThanOrEqual(10);
     for (const description of descriptions) expect(description.length).toBeLessThanOrEqual(4096);
-    expect(descriptions.reduce((total, description) => total + description.length, 0)).toBeLessThanOrEqual(6000);
+    // /aide is a per-bot paginated panel; the 6,000-character aggregate limit only applied to the retired all-in-one embed.
   });
 
   it("exposes Guardian human-review tools under the existing GuildGuard command", () => {
@@ -252,7 +299,6 @@ describe("V4 slash commands", () => {
     expect(byName.get("candidature")?.options?.map((option) => option.name)).toEqual(["deposer", "liste", "questions", "voir", "review", "assign", "entretien", "entretiens", "evaluation", "annuler-entretien"]);
     expect(byName.get("candidature")?.options?.find((option) => option.name === "deposer")?.options?.[0]).toMatchObject({ name: "reponses", required: true, max_length: 1000 });
     expect(SLASH_COMMANDS.some((command) => command.name === "addrole")).toBe(false);
-    expect(SLASH_COMMANDS.length).toBeLessThanOrEqual(100);
   });
 });
 
@@ -270,7 +316,6 @@ describe("PND Voice Access slash entry", () => {
       max_length: 25,
     });
     expect(command?.options?.some((option) => option.name === "debloquer")).toBe(true);
-    expect(SLASH_COMMANDS.length).toBeLessThanOrEqual(100);
   });
 });
 

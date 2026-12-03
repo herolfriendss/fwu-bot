@@ -7,13 +7,22 @@ const BTK = "100000000000000002";
 const MZ = "100000000000000003";
 const silent = { warn() {}, error() {} };
 
-test("a single owner with two distinct cofounders is valid", () => {
+test("cofounder privileges are disabled and any configured cofounder list is rejected", () => {
   const result = validateOwnerConfig({
     PND_OWNER_DISCORD_ID: OWNER,
     PND_COFOUNDER_DISCORD_IDS: `${BTK},${MZ}`,
   });
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.errors, []);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join(" "), /cofondateurs/);
+  assert.equal(validateOwnerConfig({ PND_OWNER_DISCORD_ID: OWNER, PND_COFOUNDER_DISCORD_IDS: "" }).ok, true);
+});
+
+test("MZ source opt-in does not change the configured OWNER identity", () => {
+  for (const value of ["true", "1"]) {
+    const result = validateOwnerConfig({ PND_OWNER_DISCORD_ID: OWNER, PND_MZ_ENABLED: value });
+    assert.equal(result.ok, true, value);
+    assert.equal(result.errors.length, 0);
+  }
 });
 
 test("a missing owner is only a warning: owner commands stay denied", () => {

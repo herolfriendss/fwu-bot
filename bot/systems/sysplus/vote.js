@@ -1,5 +1,5 @@
 // SYS+ — vote des membres SYS+ sur un candidat (/sysp vote). Les SYS+ donnent leur avis (pour ou contre, une voix chacun,
-// modifiable) ; l'owner voit le résultat et décide avec /sysp add. Un vote n'attribue jamais SYS+ tout seul. Valable 14 jours.
+// modifiable) ; l'owner voit le résultat et décide avec /sysp staff add. Un vote n'attribue jamais SYS+ tout seul. Valable 14 jours.
 import { db } from "../../database.js";
 
 export const SYSP_VOTE = Object.freeze({ ttlMs: 14 * 86_400_000 });
@@ -21,4 +21,4 @@ export function tally(guildId, candidateId, now = Date.now()) {
   return { pour, contre: rows.length - pour, total: rows.length };
 }
 
-export const formatTally = (candidateId, t) => `🗳️ Vote SYS+ pour <@${candidateId}> : **${t.pour}** pour, **${t.contre}** contre (${t.total} voix). L'owner décide avec \`/sysp add\` ; un vote n'attribue rien tout seul.`;
+export const formatTally = (candidateId, t) => `🗳️ Vote SYS+ pour <@${candidateId}> : **${t.pour}** pour, **${t.contre}** contre (${t.total} voix). L'owner décide avec \`/sysp staff add\` ; un vote n'attribue rien tout seul.`;

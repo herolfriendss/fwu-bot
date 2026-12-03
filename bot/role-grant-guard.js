@@ -96,7 +96,7 @@ export function accessRoleIds(guildId, settings = null) {
 export function protectedRoleReason({ role, guildId, tiers = new Map(), access = {}, removal = false }) {
   if (!role?.id) return "Rôle introuvable.";
   if (role.id === guildId || role.managed) return "Ce rôle est protégé ou géré par une intégration.";
-  if (role.id === access.sysPlus) return "Le rôle SYS+ ne se donne qu'avec /sysp add (OWNER).";
+  if (role.id === access.sysPlus) return "Le rôle SYS+ ne se donne qu'avec /sysp staff add (OWNER).";
   if (role.id === access.adminPlus) return "Le rôle ADMIN+ ne se donne que par l'OWNER.";
   if (role.id === access.whitelist) return "Le rôle WHITELIST ne se donne qu'avec /sysp whitelist (OWNER).";
   if (tiers instanceof Map && tiers.has(role.id)) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FWU — mise à jour faite par le VPS lui-même (déclenchée par /maj lancer sur Discord, ou à la main).
+# FWU — mise à jour manuelle uniquement, déclenchée par /maj après validation OWNER.
 # Télécharge la dernière version du dépôt GitHub privé avec le jeton en lecture seule
 # rangé dans /home/opc/fwu-data/.github-token (chmod 600), puis met à jour FWU, le site et les 4 bots.
 # Journal : /home/opc/fwu-data/maj.log · état : /home/opc/fwu-data/maj-status.json
@@ -12,10 +12,72 @@
 # La version installée est notée dans /home/opc/fwu-data/version-installee.
 set -uo pipefail
 H="${FWU_HOME:-/home/opc}"
-DATA="$H/fwu-data"
+DATA="${FWU_UPDATE_DATA_DIR:-$H/fwu-data}"
 TOKEN_FILE="$DATA/.github-token"
 LOG="$DATA/maj.log"
 STATUS="$DATA/maj-status.json"
+# The approval store must be a private directory owned by the updater account.
+# Refuse symlinked, foreign-owned, or non-directory paths before touching approval files.
+if [[ -L "$DATA" || ! -d "$DATA" ]]; then
+  printf "Répertoire d'autorisation OWNER absent ou non fiable : aucune mise à jour exécutée.\\n"
+  exit 0
+fi
+DATA_OWNER="$(stat -c '%u' -- "$DATA" 2>/dev/null || true)"
+if [[ "$DATA_OWNER" != "$EUID" ]] || ! chmod 700 -- "$DATA"; then
+  printf "Répertoire d'autorisation OWNER non privé : aucune mise à jour exécutée.\\n"
+  exit 0
+fi
+# Fail closed: no cron, legacy --auto call, or direct unauthenticated invocation may deploy.
+# Only /maj, after the OWNER check, supplies a short-lived one-use nonce in the process environment.
+MANUAL_NONCE="${FWU_MANUAL_UPDATE_NONCE:-}"
+unset FWU_MANUAL_UPDATE_NONCE
+APPROVAL_FILE="$DATA/maj-manual-approval.json"
+CLAIMED_APPROVAL="${APPROVAL_FILE}.claim.${BASHPID}"
+if [[ ! "$MANUAL_NONCE" =~ ^[a-f0-9]{64}$ ]] || ! mv "$APPROVAL_FILE" "$CLAIMED_APPROVAL" 2>/dev/null; then
+  printf "Mise à jour automatique désactivée : seule une commande /maj lancée par l'OWNER peut autoriser une mise à jour.\n"
+  exit 0
+fi
+WANTED="${1:-}"
+if ! python3 -I - "$CLAIMED_APPROVAL" "$MANUAL_NONCE" "$WANTED" <<'PY'
+import hmac, json, os, stat, sys, time
+descriptor = None
+try:
+    descriptor = os.open(sys.argv[1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    metadata = os.fstat(descriptor)
+    if (
+        not stat.S_ISREG(metadata.st_mode)
+        or metadata.st_uid != os.geteuid()
+        or (stat.S_IMODE(metadata.st_mode) & 0o077) != 0
+    ):
+        raise ValueError("approval file is not private")
+    with os.fdopen(descriptor, encoding="utf-8") as source:
+        descriptor = None
+        approval = json.load(source)
+    nonce, wanted = sys.argv[2], sys.argv[3] or None
+    now = int(time.time() * 1000)
+    expires = int(approval.get("expiresAt", 0))
+    valid = (
+        isinstance(approval, dict)
+        and hmac.compare_digest(str(approval.get("nonce", "")), nonce)
+        and expires >= now
+        and expires <= now + 10 * 60_000
+        and approval.get("version") == wanted
+    )
+except Exception:
+    valid = False
+finally:
+    if descriptor is not None:
+        os.close(descriptor)
+sys.exit(0 if valid else 1)
+PY
+then
+  rm -f "$CLAIMED_APPROVAL"
+  printf 'Autorisation OWNER absente, expirée ou déjà consommée : aucune mise à jour exécutée.\n'
+  exit 0
+fi
+rm -f "$CLAIMED_APPROVAL"
+unset MANUAL_NONCE
+
 # Dépôt : herolfriendss/fwu-bot (ancien nom : her-v3-). Si FWU_REPO_SLUG n'est pas fixé, le premier
 # nom accessible avec le jeton est retenu plus bas (le jeton peut viser l'ancien ou le nouveau nom).
 REPO_SLUG="${FWU_REPO_SLUG:-}"
@@ -45,10 +107,11 @@ unset NODE_ENV
 # aux processus relancés avec --update-env (FWU est devenu un second SUCK ME à cause de ça).
 for _v in DISCORD_TOKEN PND_BOT_PROFILE PND_FWU_DELEGATED $(compgen -e | grep -E '^PND_[A-Z]+_(TOKEN|GUILD_IDS)$'); do unset "$_v"; done
 
-# --auto : lancé périodiquement par SUCK ME (mise à jour automatique) ; ne fait rien si
-# la version visée (commit de main ou version publiée) est déjà installée.
-AUTO=""
-if [[ "${1:-}" == "--auto" ]]; then AUTO="1"; shift; fi
+# Legacy scheduled mode is permanently removed, even if a caller somehow supplies a nonce.
+if [[ "${1:-}" == "--auto" ]]; then
+  printf "Mode --auto supprimé : seules les mises à jour manuelles OWNER sont autorisées.\\n"
+  exit 0
+fi
 WANTED="${1:-}"
 if [[ -n "$WANTED" && ! "$WANTED" =~ ^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]]; then
   echo "Version invalide : $WANTED (format attendu : v1.2.0)."; exit 2
@@ -60,20 +123,10 @@ status() { printf '{"state":"%s","step":"%s","at":%s}\n' "$1" "$2" "$(date +%s)"
 
 exec 9>"$DATA/maj.lock"
 if ! flock -n 9; then echo "Une mise à jour est déjà en cours."; exit 3; fi
-# En mode automatique, un contrôle sans nouveauté n'écrit rien dans le journal.
-if [[ -n "$AUTO" ]]; then exec >/dev/null 2>&1; fi
-[[ -z "$AUTO" ]] && exec >>"$LOG" 2>&1
-[[ -z "$AUTO" ]] && echo
-[[ -z "$AUTO" ]] && echo "===== Mise à jour FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
-LOGGED=""; [[ -z "$AUTO" ]] && LOGGED="1"
-# En mode automatique, un échec est toujours journalisé (sinon /maj etat n'expliquerait rien).
-log_auto() {
-  if [[ -z "$LOGGED" ]]; then
-    exec >>"$LOG" 2>&1; LOGGED="1"
-    echo; echo "===== Contrôle automatique FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
-  fi
-}
-fail() { log_auto; echo "❌ $1"; status failed "$1"; exit 1; }
+exec >>"$LOG" 2>&1
+echo
+echo "===== Mise à jour FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
+fail() { echo "❌ $1"; status failed "$1"; exit 1; }
 
 [[ -s "$TOKEN_FILE" ]] || fail "Aucun jeton GitHub sur le VPS (relance FWU-MAJ-COMPLETE.sh une fois depuis un ordinateur)."
 WORK="$(mktemp -d)"
@@ -88,7 +141,7 @@ if [[ -z "$REPO_SLUG" ]]; then
   done
   [[ -n "$REPO_SLUG" ]] || fail "Dépôt GitHub inaccessible avec le jeton (réseau ou jeton expiré)."
 fi
-[[ -z "$AUTO" ]] && status running "Recherche de la dernière version"
+status running "Recherche de la dernière version"
 echo "==> Version"
 if [[ -n "$WANTED" ]]; then
   REF="$WANTED"
@@ -109,18 +162,6 @@ INSTALLED="$(tr -d '[:space:]' < "$INSTALLED_FILE" 2>/dev/null || true)"
 TARGET_COMMIT="$(gh_api "https://api.github.com/repos/$REPO_SLUG/commits/$REF" 2>/dev/null | python3 -I -c 'import json,sys
 try: print(json.load(sys.stdin).get("sha","")[:40])
 except Exception: print("")' || true)"
-INSTALLED_COMMIT="$(tr -d '[:space:]' < "$COMMIT_FILE" 2>/dev/null || true)"
-if [[ -n "$AUTO" ]]; then
-  if [[ -z "$TARGET_COMMIT" ]]; then
-    # GitHub injoignable : rien n'est installé, rien n'est redémarré ; nouvel essai demain.
-    log_auto; echo "⚠️ Commit de $REF illisible (réseau ou GitHub indisponible) : aucune mise à jour aujourd'hui."; exit 0
-  fi
-  [[ "$TARGET_COMMIT" == "$INSTALLED_COMMIT" ]] && exit 0
-  # Du nouveau : à partir d'ici, tout est journalisé comme une mise à jour manuelle.
-  exec >>"$LOG" 2>&1; LOGGED="1"
-  echo
-  echo "===== Mise à jour automatique FWU du $(date '+%d/%m/%Y %H:%M:%S') ====="
-fi
 echo "Installée : ${INSTALLED:-inconnue} · visée : $REF"
 if [[ -z "$WANTED" && "$REF" != "main" && "$REF" == "$INSTALLED" ]]; then
   echo "✅ Déjà à jour ($REF)."
@@ -146,8 +187,7 @@ if [[ -d "$INSTALLED_MIGRATIONS" && -d "$REPO/supabase/migrations" ]]; then
     <(find "$REPO/supabase/migrations" -maxdepth 1 -name '*.sql' -printf '%f\n' | sort) | paste -sd ' ' -)"
 fi
 if [[ -n "$NEW_MIGRATIONS" ]]; then
-  [[ -n "$AUTO" ]] && fail "Nouvelles migrations Supabase à appliquer d'abord : $NEW_MIGRATIONS. Applique-les dans Supabase, puis /maj lancer."
-  echo "⚠️ Nouvelles migrations Supabase dans cette version : $NEW_MIGRATIONS (mise à jour lancée à la main : elles doivent déjà être appliquées)."
+  echo "⚠️ Nouvelles migrations Supabase dans cette version : $NEW_MIGRATIONS (mise à jour manuelle : elles doivent déjà être appliquées)."
 fi
 echo "Version : $(basename "$REPO")"
 

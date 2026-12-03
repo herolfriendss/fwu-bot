@@ -1,5 +1,36 @@
 import { isIP } from "node:net";
 
+const MEDIA_PROCESS_ENV_KEYS = Object.freeze([
+  "PATH",
+  "HOME",
+  "USERPROFILE",
+  "XDG_CACHE_HOME",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "LANG",
+  "LC_ALL",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "SYSTEMROOT",
+  "WINDIR",
+]);
+
+/**
+ * Do not pass Discord tokens, bot-sync credentials, webhook keys or arbitrary
+ * process configuration into external media executables. Only runtime paths,
+ * locale, temporary directories and certificate bundle paths are inherited.
+ */
+export function sanitizeMediaProcessEnv(input = process.env) {
+  const safe = {};
+  for (const key of MEDIA_PROCESS_ENV_KEYS) {
+    const value = input?.[key];
+    if (typeof value !== "string" || value.length > 4096 || value.includes("\0") || value.includes("\r") || value.includes("\n")) continue;
+    safe[key] = value;
+  }
+  return safe;
+}
+
 export function normalizeAudioHost(input) {
   const value = String(input ?? "")
     .trim()
@@ -68,12 +99,27 @@ export function isPublicIpv4(address) {
     (a === 100 && b >= 64 && b <= 127) ||
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && (b === 168 || (b === 0 && c <= 2))) ||
+    (a === 192 && (b === 168 || b === 0 || (b === 88 && c === 99))) ||
     (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
     (a === 203 && b === 0 && c === 113)
   )
     return false;
   return true;
+}
+
+/** Keep only non-sensitive extractor headers needed by public media CDNs. */
+export function sanitizeAudioRequestHeaders(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const allowed = new Set(["user-agent", "accept", "accept-language"]);
+  const headers = {};
+  for (const [rawName, rawValue] of Object.entries(input)) {
+    const name = String(rawName).trim().toLowerCase();
+    if (!allowed.has(name) || (typeof rawValue !== "string" && typeof rawValue !== "number")) continue;
+    const value = String(rawValue).trim();
+    if (!value || value.length > 512 || /[\u0000-\u001f\u007f]/u.test(value)) continue;
+    headers[name] = value;
+  }
+  return headers;
 }
 
 export function isPlayableAudioContentType(value) {

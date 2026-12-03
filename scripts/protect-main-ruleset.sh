@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO="herolfriendss/fwu-bot"
+OWNER_GITHUB_USER_ID=350466955
+RULESET_NAME="FWU main protection"
+
+command -v gh >/dev/null 2>&1 || { echo "GitHub CLI (gh) est requis." >&2; exit 1; }
+gh auth status >/dev/null
+is_admin="$(gh api "repos/${REPO}" --jq '.permissions.admin')"
+[[ "${is_admin}" == "true" ]] || { echo "Le compte GitHub connecté doit être administrateur du dépôt." >&2; exit 1; }
+
+ruleset_id="$(gh api "repos/${REPO}/rulesets" --jq '.[] | select(.name == "FWU main protection") | .id' | head -n1 || true)"
+if [[ -n "${ruleset_id}" ]]; then
+  method="PUT"
+  endpoint="repos/${REPO}/rulesets/${ruleset_id}"
+else
+  method="POST"
+  endpoint="repos/${REPO}/rulesets"
+fi
+
+gh api --method "${method}" "${endpoint}" --input - <<JSON
+{
+  "name": "${RULESET_NAME}",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [
+    {
+      "actor_id": ${OWNER_GITHUB_USER_ID},
+      "actor_type": "User",
+      "bypass_mode": "pull_request"
+    }
+  ],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/main"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    { "type": "update" },
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "required_linear_history" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "require_code_owner_review": false,
+        "required_review_thread_resolution": true
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "do_not_enforce_on_create": false,
+        "strict_required_status_checks_policy": true,
+        "required_status_checks": [
+          { "context": "Bot tests (Node 24 + PostgreSQL 16)" },
+          { "context": "Dashboard tests, types, lint and build" },
+          { "context": "Shell and packaging checks" },
+          { "context": "Build and verify installable FWU packages" },
+          { "context": "npm audit (bot)" },
+          { "context": "npm audit (dashboard)" },
+          { "context": "CodeQL (JavaScript, TypeScript and Python)" }
+        ]
+      }
+    }
+  ]
+}
+JSON
+
+echo "Protection FWU main appliquée. Vérification :"
+gh api "repos/${REPO}/rulesets" --jq '.[] | select(.name == "FWU main protection") | {id, name, enforcement, bypass_actors, conditions, rules}'

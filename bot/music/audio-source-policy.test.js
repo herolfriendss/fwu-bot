@@ -5,6 +5,8 @@ import {
   isPlayableAudioContentType,
   isPublicIpv4,
   normalizeAudioHost,
+  sanitizeAudioRequestHeaders,
+  sanitizeMediaProcessEnv,
   validateAudioUrl,
 } from "./audio-source-policy.js";
 
@@ -47,7 +49,10 @@ test("private, loopback, link-local and reserved IPv4 destinations are rejected"
     "169.254.1.2",
     "172.20.0.1",
     "192.0.0.1",
+    "192.0.0.3",
+    "192.0.0.170",
     "192.0.2.1",
+    "192.88.99.1",
     "192.168.1.1",
     "198.18.0.1",
     "203.0.113.5",
@@ -66,4 +71,49 @@ test("FFmpeg input accepts media content but rejects nested playlists", () => {
   assert.equal(isPlayableAudioContentType("application/dash+xml"), false);
   assert.ok(ffmpegOpusArgs().includes("-protocol_whitelist"));
   assert.ok(ffmpegOpusArgs().includes("libopus"));
+});
+
+
+test("media subprocesses inherit only safe runtime paths and certificate settings", () => {
+  const safe = sanitizeMediaProcessEnv({
+    PATH: "/usr/bin:/bin",
+    HOME: "/home/fwu",
+    TMPDIR: "/tmp",
+    LANG: "fr_FR.UTF-8",
+    SSL_CERT_FILE: "/etc/ssl/certs/ca-certificates.crt",
+    DISCORD_TOKEN: "discord-secret",
+    BOT_SYNC_SECRET: "sync-secret",
+    WEBHOOK_ENCRYPTION_KEY: "webhook-secret",
+    SUPABASE_SERVICE_ROLE_KEY: "supabase-secret",
+    HTTPS_PROXY: "http://127.0.0.1:3128",
+    PYTHONPATH: "/tmp/untrusted-python",
+    LD_PRELOAD: "/tmp/untrusted.so",
+  });
+  assert.deepEqual(safe, {
+    PATH: "/usr/bin:/bin",
+    HOME: "/home/fwu",
+    TMPDIR: "/tmp",
+    LANG: "fr_FR.UTF-8",
+    SSL_CERT_FILE: "/etc/ssl/certs/ca-certificates.crt",
+  });
+  assert.deepEqual(sanitizeMediaProcessEnv({ DISCORD_TOKEN: "secret" }), {});
+  assert.deepEqual(sanitizeMediaProcessEnv({ PATH: "/usr/bin", HOME: "bad\r\nHOME=/tmp" }), { PATH: "/usr/bin" });
+  assert.deepEqual(sanitizeMediaProcessEnv({ HOME: "bad\0path" }), {});
+});
+
+test("extractor headers are reduced to a small non-sensitive allowlist", () => {
+  assert.deepEqual(sanitizeAudioRequestHeaders({
+    "User-Agent": "FWU-test/1.0",
+    Accept: "audio/*",
+    "Accept-Language": "fr-FR",
+    Cookie: "session=secret",
+    Authorization: "Bearer secret",
+    Referer: "https://www.youtube.com/watch?v=private",
+    "X-Forwarded-For": "127.0.0.1",
+  }), {
+    "user-agent": "FWU-test/1.0",
+    accept: "audio/*",
+    "accept-language": "fr-FR",
+  });
+  assert.deepEqual(sanitizeAudioRequestHeaders({ "User-Agent": "bad\r\nInjected: yes" }), {});
 });

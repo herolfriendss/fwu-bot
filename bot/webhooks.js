@@ -1,14 +1,15 @@
-// Her? V5 — gestion sécurisée des webhooks Discord.
+// FWU — gestion sécurisée des webhooks Discord, réservée au profil SUCK ME.
 // Les tokens sont chiffrés en AES-256-GCM. WEBHOOK_ENCRYPTION_KEY doit être
 // une clé hexadécimale de 32 octets (64 caractères), indépendante des tokens Discord.
 import { EmbedBuilder, PermissionFlagsBits, WebhookClient } from "discord.js";
 import { db } from "./database.js";
 import { isSysPlus } from "./systems/sysplus/permissions.js";
 import { sendCentralLog, systemLogEmbed } from "./logs.js";
-import { encryptWebhookTokenWithHexKey, decryptWebhookTokenWithHexKey } from "./webhooks-crypto.js";
+import { encryptWebhookTokenWithHexKey, decryptWebhookTokenWithHexKey, webhookEncryptionKeyForProfile, canManageWebhooksForProfile } from "./webhooks-crypto.js";
 import { HER_THEME_FOOTER, herBotAvatar, themePanelEmbed } from "./theme.js";
 
-const KEY = process.env.WEBHOOK_ENCRYPTION_KEY ?? "";
+const PROFILE = process.env.PND_BOT_PROFILE ?? "fwu";
+const KEY = webhookEncryptionKeyForProfile(PROFILE);
 
 const findWebhook = db.prepare("SELECT * FROM managed_webhooks WHERE id=? AND guild_id=?");
 const insertWebhook = db.prepare("INSERT INTO managed_webhooks(id,guild_id,channel_id,name,encrypted_token,created_by,created_at) VALUES(?,?,?,?,?,?,?)");
@@ -25,6 +26,7 @@ function webhookClient(row) {
 }
 
 export async function handleWebhookInteraction(interaction, settings = {}, record = () => {}) {
+  if (!canManageWebhooksForProfile(PROFILE)) return false;
   if (!interaction.isChatInputCommand() || interaction.commandName !== "webhook") return false;
   const guild = interaction.guild;
   if (!guild) { await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true }); return true; }

@@ -8,6 +8,8 @@ vi.mock("@/lib/discord.server", () => ({ discord: mocks.discord, discordWrite: m
 import { getVerifyKey, handleInteraction, verifySignature } from "@/lib/discord-interactions.server";
 import { SLASH_COMMANDS, toDiscordCommand } from "@/lib/slash-commands";
 
+process.env["FWU_ALLOWED_GUILD_IDS"] = "123456789012345678";
+
 const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const command = (name: string, options?: { name: string; value: unknown }[]) => ({
   type: 2,

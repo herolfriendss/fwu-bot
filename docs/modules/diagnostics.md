@@ -14,4 +14,4 @@ Toutes les 5 minutes, le bot évalue la santé de chaque serveur et publie une a
 
 ## Rapport d'incident
 
-`/sysp incident action:Rapport id:<réf>` ou `=sysp incident rapport <réf>` produit un fichier Markdown : fiche de l'incident, durée, résolution, et chronologie des actions SYS+ auditées entre l'ouverture et la résolution (200 lignes maximum). Identifiants bruts, aucun contenu de message.
+`/sysp staff incident action:Rapport id:<réf>` ou `=sysp incident rapport <réf>` produit un fichier Markdown : fiche de l'incident, durée, résolution, et chronologie des actions SYS+ auditées entre l'ouverture et la résolution (200 lignes maximum). Identifiants bruts, aucun contenu de message.

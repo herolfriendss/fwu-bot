@@ -48,9 +48,9 @@ export function applyConsoleDecisions(decisions, { guildIds, db = defaultDb, env
   for (const d of decisions ?? []) {
     if (!d?.id) continue;
     if (!served.has(String(d.guildId))) continue; // another bot or server: never touched here
-    if (!ownerId) { results.push({ id: d.id, ok: false, result: "OWNER non configuré : refusé." }); continue; }
+    if (!ownerId) { results.push({ guildId: String(d.guildId), id: d.id, ok: false, result: "OWNER non configuré : refusé." }); continue; }
     const r = decideRequest({ guildId: String(d.guildId), number: Number(d.number), actorId: ownerId, action: d.action, nonce: d.nonce ?? null, durationMs: d.durationMs ?? null }, { db, env, now });
-    results.push({ id: d.id, ok: !r.error, result: String(r.error ?? `Fait : ${r.status}`).slice(0, 200) });
+    results.push({ guildId: String(d.guildId), id: d.id, ok: !r.error, result: String(r.error ?? `Fait : ${r.status}`).slice(0, 200) });
   }
   return results;
 }

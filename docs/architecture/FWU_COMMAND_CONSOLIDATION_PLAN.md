@@ -59,6 +59,12 @@ L'audit détaillé conserve la liste complète des commandes de chaque applicati
 
 Les deux premiers lots regroupent 18 anciennes commandes racines sous `/music player` et `/voice`, sans retirer les commandes préfixées historiques. Le catalogue est maintenant à **129 racines uniques** sur les six applications ; FDPDLAVOC passe de 25 à 9 racines communes comprises. Les commandes slash historiques seront nettoyées uniquement lors d'une future synchronisation applicative, jamais par ce chantier sur le serveur en fonctionnement.
 
+## Mise à jour FWU ULTIMATE — 30/11/2026
+
+Le catalogue actuel a ensuite réintroduit 16 racines slash (`/play`, `/pause`, `/recherche`, etc.) qui dupliquaient les sous-commandes de `/music player`. Elles ont été retirées de la surface canonique dans la branche ULTIMATE ; les commandes préfixées correspondantes continuent d'être traduites vers `/music player <action>`. Le catalogue passe de 206 à **190 racines**. La cible monobot de 100 racines n'est toujours pas atteinte ; les commandes restantes nécessitent un manifeste de routage et un adaptateur validé pour conserver les chemins de handlers et permissions existants.
+
+En cas de tentative d'enregistrement dépassant la limite Discord, le runtime annule maintenant la synchronisation avant de supprimer ou modifier les commandes installées. Ce garde-fou évite une publication partielle pendant la migration ; il ne remplace pas le regroupement complet.
+
 ## Architecture de propriété
 
 Le runtime actuel utilise une table globale nom de commande → application. Les futures racines consolidées doivent donc rester uniques entre applications, même si leurs sous-commandes peuvent porter des noms identiques. Toute évolution de ce modèle devra être accompagnée d'une migration de l'audit et des tests de propriété.

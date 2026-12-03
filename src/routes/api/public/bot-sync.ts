@@ -1,17 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readBoundedText } from "@/lib/http-body";
-import { BOT_MODULE_SETTINGS_KEYS, type BotModuleKey } from "@/lib/bot-settings";
+import { BOT_MODULE_SETTINGS_KEYS, scopeBotSettingsForProfile, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
-import { canConfigureGuildModuleSettings, isConfiguredPndOwner } from "@/lib/bot-sync-authorization";
+import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
+import { authenticateBotProfile, profileCanAccessCustomCommand, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
+import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+async function requireAiRequestSlot(task: BotAiRateLimitTask, guildId: string, userId: string, limit: number): Promise<Response | null> {
+  const decision = await consumeDistributedBotAiRequestSlot({ task, guildId, userId, limit });
+  if (decision.unavailable) return json({ error: "ai_rate_limit_unavailable" }, 503);
+  if (!decision.allowed) return json({ error: "rate_limited" }, 429);
+  return null;
+}
 
 async function verifyGuildModuleSettingsActor(guildId: string, actorId: string): Promise<boolean> {
   // BOT_SYNC_SECRET authenticates the bot process, not the human actor. Resolve
   // the actor's actual guild ownership/role permissions independently at the API boundary.
   const { discord, invalidateCache } = await import("@/lib/discord.server");
-  invalidateCache(`guilds/${guildId}`);
+  // Authorization must reflect the current guild owner, membership and role grants.
+  invalidateGuildModuleAuthorizationCache(guildId, actorId, invalidateCache);
   const [guild, member, roles] = await Promise.all([
     discord<{ id: string; owner_id: string }>(`guilds/${guildId}`),
     discord<{ roles?: string[] }>(`guilds/${guildId}/members/${actorId}`),
@@ -26,20 +37,30 @@ async function verifyGuildModuleSettingsActor(guildId: string, actorId: string):
   });
 }
 
-// Called by the self-hosted bot (VPS), authenticated with BOT_SYNC_SECRET.
-// GET -> all guild settings. POST -> AI reply or trusted SYS+ role update.
+// Called by self-hosted bot processes. Every profile has a distinct secret and guild allowlist.
+// GET -> only this profile’s allowed guild settings. POST -> profile-scoped operations.
 export const Route = createFileRoute("/api/public/bot-sync")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { checkBotSecret, readAllBotSettings } = await import("@/lib/bot-settings.server");
-        if (!checkBotSecret(request)) return json({ error: "unauthorized" }, 401);
-        return json({ guilds: await readAllBotSettings() });
+        const profile = authenticateBotProfile(request);
+        if (!profile) return json({ error: "unauthorized" }, 401);
+        const allowedGuilds = profileGuildAllowlist(profile);
+        if (!allowedGuilds.length) return json({ error: "profile_guild_allowlist_missing" }, 503);
+        const { readBotSettingsForGuilds } = await import("@/lib/bot-settings.server");
+        const storedGuilds = await readBotSettingsForGuilds(allowedGuilds);
+        const guilds = Object.fromEntries(
+          Object.entries(storedGuilds).map(([guildId, settings]) => [
+            guildId,
+            scopeBotSettingsForProfile(profile, settings),
+          ]),
+        );
+        return json({ guilds, profile });
       },
       POST: async ({ request }) => {
-        const { checkBotSecret } = await import("@/lib/bot-settings.server");
-        if (!checkBotSecret(request)) return json({ error: "unauthorized" }, 401);
-        let body: { action?: unknown; guildId?: unknown; userId?: unknown; memoryEnabled?: unknown; roleId?: unknown; actorId?: unknown; intelligenceEnabled?: unknown; intelligenceChannelId?: unknown; applicationId?: unknown; name?: unknown; permissions?: unknown; prompt?: unknown; instructions?: unknown; author?: unknown; module?: unknown; settings?: unknown; changes?: unknown; expected?: unknown; commands?: unknown; knowledge?: unknown };
+        const profile = authenticateBotProfile(request);
+        if (!profile) return json({ error: "unauthorized" }, 401);
+        let body: { action?: unknown; guildId?: unknown; userId?: unknown; memoryEnabled?: unknown; roleId?: unknown; actorId?: unknown; intelligenceEnabled?: unknown; intelligenceChannelId?: unknown; applicationId?: unknown; name?: unknown; permissions?: unknown; prompt?: unknown; instructions?: unknown; author?: unknown; guildName?: unknown; count?: unknown; transcript?: unknown; channelId?: unknown; language?: unknown; text?: unknown; module?: unknown; settings?: unknown; changes?: unknown; expected?: unknown; commands?: unknown; knowledge?: unknown };
         let rawBody: string | null;
         try {
           rawBody = await readBoundedText(request, 256_000);
@@ -58,6 +79,20 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         } catch {
           return json({ error: "invalid json" }, 400);
         }
+        const action = String(body.action ?? "");
+        const scopedGuildId = String(body.guildId ?? "");
+        if (scopedGuildId && !profileCanAccessGuild(profile, scopedGuildId)) {
+          return json({ error: "guild_forbidden_for_profile" }, 403);
+        }
+        if (!scopedGuildId) {
+          return json({ error: "guild_required" }, 400);
+        }
+        // Default-deny action matrix: only registered actions and explicitly
+        // authorised profiles can proceed. Domain-specific ID/permission checks
+        // still run inside each action handler below.
+        if (!canProfileInvokeBotSyncAction(profile, action)) {
+          return json({ error: "profile_forbidden" }, 403);
+        }
         if (body.action === "set-sysplus-role") {
           const guildId = String(body.guildId ?? "");
           const roleId = String(body.roleId ?? "");
@@ -65,7 +100,8 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (![guildId, roleId, actorId].every(isDiscordSnowflake)) {
             return json({ error: "invalid identifiers" }, 400);
           }
-          if (!isConfiguredPndOwner(actorId, process.env["PND_OWNER_DISCORD_ID"])) {
+          // The profile gate above restricts this mutation to PRIME; the configured OWNER check remains defense in depth.
+          if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }
           const { readBotSettings, writeBotSettings } = await import("@/lib/bot-settings.server");
@@ -102,7 +138,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             || (intelligenceEnabled && !intelligenceChannelId)) {
             return json({ error: "invalid SYS+ Intelligence configuration" }, 400);
           }
-          if (!isConfiguredPndOwner(actorId, process.env["PND_OWNER_DISCORD_ID"])) {
+          if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }
           try {
@@ -146,7 +182,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           const roleId = String(body.roleId ?? "");
           const actorId = String(body.actorId ?? "");
           if (![guildId, roleId, actorId].every(isDiscordSnowflake)) return json({ error: "invalid identifiers" }, 400);
-          if (!isConfiguredPndOwner(actorId, process.env["PND_OWNER_DISCORD_ID"])) {
+          if (!canProfilePerformConfiguredOwnerAction(profile, action, actorId, process.env["PND_OWNER_DISCORD_ID"])) {
             return json({ error: "forbidden" }, 403);
           }
           const { readBotSettings, writeBotSettings } = await import("@/lib/bot-settings.server");
@@ -207,9 +243,13 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         if (body.action === "ai-memory-clear") {
           const guildId = String(body.guildId ?? "");
           const userId = String(body.userId ?? "");
-          if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId)) {
+          const actorId = String(body.actorId ?? "");
+          if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId) || !isDiscordSnowflake(actorId)) {
             return json({ error: "invalid AI conversation identifiers" }, 400);
           }
+          // Memory deletion is self-service only: never accept a bot-supplied
+          // target member different from the member who initiated the command.
+          if (!canClearAiMemory(actorId, userId)) return json({ error: "forbidden" }, 403);
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { error } = await supabaseAdmin.from("bot_ai_memory").delete().eq("guild_id", guildId).eq("user_id", userId);
           if (error) return json({ error: "ai memory clear failed" }, 503);
@@ -225,6 +265,9 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (!isDiscordSnowflake(applicationId) || !/^[a-z0-9_-]{1,32}$/.test(name)) {
             return json({ error: "invalid command" }, 400);
           }
+          if (!profileCanAccessCustomCommand(profile, applicationId, scopedGuildId)) {
+            return json({ error: "application_forbidden_for_profile" }, 403);
+          }
           const { findCustomCommandByName } = await import("@/lib/custom-commands.server");
           const saved = await findCustomCommandByName(applicationId, name);
           if (!saved) return json({ found: false });
@@ -236,11 +279,66 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             ephemeral: saved.ephemeral,
           });
         }
+        if (body.action === "ai-translate") {
+          const guildId = String(body.guildId ?? "");
+          const userId = String(body.userId ?? "");
+          const language = String(body.language ?? "").trim().slice(0, 40);
+          const text = String(body.text ?? "").trim().slice(0, 1_500);
+          const supportedLanguages = new Set([
+            "français", "anglais", "espagnol", "allemand", "italien", "portugais", "néerlandais",
+            "russe", "ukrainien", "polonais", "turc", "japonais", "chinois simplifié",
+            "chinois traditionnel", "coréen", "arabe", "hindi", "grec", "suédois",
+            "norvégien", "danois", "finnois", "roumain", "vietnamien", "hébreu",
+          ]);
+          if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId) || !supportedLanguages.has(language)
+            || text.length < 2) {
+            return json({ error: "invalid translation input" }, 400);
+          }
+          const rateLimit = await requireAiRequestSlot("translate", guildId, userId, 6);
+          if (rateLimit) return rateLimit;
+          const { botAiTranslate } = await import("@/lib/bot-ai.server");
+          const result = await botAiTranslate({ guildId, userId, language, text });
+          return json(result.translation !== undefined ? { translation: result.translation } : { error: result.error ?? "translation failed" }, result.status);
+        }
+        if (body.action === "ai-summary") {
+          const guildId = String(body.guildId ?? "");
+          const userId = String(body.userId ?? "");
+          const guildName = String(body.guildName ?? "").trim().slice(0, 100);
+          const channelId = String(body.channelId ?? "");
+          const transcript = String(body.transcript ?? "").trim().slice(-12_000);
+          if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId) || !isDiscordSnowflake(channelId)
+            || !guildName || transcript.length < 50) {
+            return json({ error: "invalid summary input" }, 400);
+          }
+          const rateLimit = await requireAiRequestSlot("summary", guildId, userId, 3);
+          if (rateLimit) return rateLimit;
+          const { botAiSummarise } = await import("@/lib/bot-ai.server");
+          const result = await botAiSummarise({ guildId, userId, guildName, channelId, transcript });
+          return json(result.summary !== undefined ? { summary: result.summary } : { error: result.error ?? "summary failed" }, result.status);
+        }
+        if (body.action === "ai-rules") {
+          const guildId = String(body.guildId ?? "");
+          const userId = String(body.userId ?? "");
+          const guildName = String(body.guildName ?? "").trim().slice(0, 100);
+          const instructions = String(body.instructions ?? "").trim().slice(0, 1000);
+          const count = Number(body.count ?? 10);
+          if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId) || !guildName
+            || !Number.isInteger(count) || count < 5 || count > 20) {
+            return json({ error: "invalid rules generation input" }, 400);
+          }
+          if (!(await verifyGuildModuleSettingsActor(guildId, userId))) return json({ error: "forbidden" }, 403);
+          const rateLimit = await requireAiRequestSlot("rules", guildId, userId, 2);
+          if (rateLimit) return rateLimit;
+          const { botAiGenerateRules } = await import("@/lib/bot-ai.server");
+          const result = await botAiGenerateRules({ guildId, userId, guildName, instructions, count });
+          return json(result.rules !== undefined ? { rules: result.rules } : { error: result.error ?? "rules generation failed" }, result.status);
+        }
         if (body.action === "ai-help-answer") {
           const helpPrompt = String(body.prompt ?? "").trim().slice(0, 1000);
           const helpGuildId = String(body.guildId ?? "");
+          const helpUserId = String(body.userId ?? "");
           if (!helpPrompt) return json({ error: "empty question" }, 400);
-          if (!isDiscordSnowflake(helpGuildId)) return json({ error: "invalid help guild" }, 400);
+          if (!isDiscordSnowflake(helpGuildId) || !isDiscordSnowflake(helpUserId)) return json({ error: "invalid help identifiers" }, 400);
           if (!Array.isArray(body.commands) || body.commands.length > 250 || !Array.isArray(body.knowledge) || body.knowledge.length > 6) {
             return json({ error: "invalid help context" }, 400);
           }
@@ -283,6 +381,10 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             "Contexte de commandes et de connaissance :",
             JSON.stringify({ commands, knowledge }),
           ].join("\n");
+          const memberRateLimit = await requireAiRequestSlot("help", helpGuildId, helpUserId, 3);
+          if (memberRateLimit) return memberRateLimit;
+          const guildRateLimit = await requireAiRequestSlot("help-guild", helpGuildId, helpGuildId, 20);
+          if (guildRateLimit) return guildRateLimit;
           const { botAiReply } = await import("@/lib/bot-ai.server");
           const result = await botAiReply(helpPrompt, instructions, "", []);
           return json(result.reply !== undefined ? { reply: result.reply } : { error: result.error ?? "help assistant failed" }, result.status);
@@ -295,6 +397,8 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           const planUserId = String(body.userId ?? "");
           if (!planPrompt) return json({ error: "empty prompt" }, 400);
           if (!isDiscordSnowflake(planGuildId) || !isDiscordSnowflake(planUserId)) return json({ error: "invalid AI action identifiers" }, 400);
+          const rateLimit = await requireAiRequestSlot("action", planGuildId, planUserId, 3);
+          if (rateLimit) return rateLimit;
           const { botAiActionPlan } = await import("@/lib/bot-ai.server");
           const plan = await botAiActionPlan(planPrompt, planInstructions, planAuthor);
           return json(plan.action ? { action: plan.action } : { error: plan.error ?? "action planning failed" }, plan.status);
@@ -305,14 +409,25 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         const author = String(body.author ?? "").slice(0, 80);
         const guildId = String(body.guildId ?? "");
         const userId = String(body.userId ?? "");
-        const memoryEnabled = body.memoryEnabled === true;
         if (!prompt) return json({ error: "empty prompt" }, 400);
         if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId)) return json({ error: "invalid AI conversation identifiers" }, 400);
 
+        // The API, not the bot-supplied request body, is authoritative for the
+        // guild opt-in. If settings cannot be read, fail closed to a stateless
+        // reply without deleting history based on an unknown preference.
+        let memoryEnabled = false;
+        let memorySettingKnown = false;
+        try {
+          const { readBotSettings } = await import("@/lib/bot-settings.server");
+          memoryEnabled = (await readBotSettings(guildId)).ai.memoryEnabled === true;
+          memorySettingKnown = true;
+        } catch (error) {
+          console.error("AI memory preference unavailable; continuing stateless:", error instanceof Error ? error.message : "unknown error");
+        }
+
         // Conversation memory is optional and opt-in in each guild's settings.
-        // A database outage must not disable ordinary AI replies when memory is
-        // off (or silently turn memory back on). Memory failures are logged and
-        // degrade to a stateless reply; no old history is sent when opted out.
+        // A database outage must not disable ordinary AI replies. Memory failures
+        // degrade to a stateless reply; no old history is sent without a verified opt-in.
         const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
         let memoryStore: typeof import("@/integrations/supabase/client.server").supabaseAdmin | null = null;
         try {
@@ -341,7 +456,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           } catch (error) {
             console.error("AI memory read failed; continuing without history:", error instanceof Error ? error.message : "unknown error");
           }
-        } else if (memoryStore && !memoryEnabled) {
+        } else if (memoryStore && memorySettingKnown && !memoryEnabled) {
           // Best-effort deletion enforces opt-out; this request never reads or
           // forwards the previous conversation even if the database is offline.
           try {
@@ -352,6 +467,8 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           }
         }
 
+        const rateLimit = await requireAiRequestSlot("reply", guildId, userId, 8);
+        if (rateLimit) return rateLimit;
         const { botAiReply } = await import("@/lib/bot-ai.server");
         const r = await botAiReply(prompt, instructions, author, history);
         if (r.reply !== undefined && memoryEnabled && memoryStore) {

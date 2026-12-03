@@ -1,24 +1,24 @@
 # Audit du catalogue slash FWU
 
-- Applications Discord : **6**.
-- Définitions racine : **186** commandes uniques.
-- Commandes communes à chaque application : **/aide, /status**.
+- Profils de runtime pris en charge : **6**.
+- Définitions racine : **190** commandes uniques.
+- Commandes communes à chaque profil actif : **/aide, /status**.
 - Doublons de définition : **0**.
 - Commandes attribuées à plusieurs bots : **0**.
 - Commandes sans propriétaire : **0**.
 
-## Limite Discord par application
+## Limite Discord par profil actif
 
-| Application | Commandes propres | Communes | Total | Limite |
+| Profil | Commandes propres | Communes | Total | Limite |
 |---|---:|---:|---:|---:|
-| Bot principal | 20 | 2 | 22/100 | OK |
-| GUARD | 23 | 2 | 25/100 | OK |
+| FWU PRIME | 24 | 2 | 26/100 | OK |
+| GUARD | 25 | 2 | 27/100 | OK |
 | FDPDLAVOC | 22 | 2 | 24/100 | OK |
-| SUCK ME | 82 | 2 | 84/100 | OK |
+| SUCK ME | 80 | 2 | 82/100 | OK |
 | LE FISC | 35 | 2 | 37/100 | OK |
 | Invest + | 2 | 2 | 4/100 | OK |
 
-## Bot principal
+## FWU PRIME
 
 - /tempmute
 - /unmute
@@ -39,6 +39,10 @@
 - /defi
 - /export-config
 - /snipe
+- /sysp
+- /setup
+- /aide-publier
+- /aide-perm
 - /ui
 
 ## GUARD
@@ -48,6 +52,8 @@
 - /ban
 - /tempban
 - /blacklist
+- /wet
+- /unwet
 - /purge
 - /nettoyer
 - /slowmode
@@ -94,9 +100,7 @@
 
 ## SUCK ME
 
-- /sysp
 - /panel
-- /setup
 - /knowledge
 - /rank
 - /rankall

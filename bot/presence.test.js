@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ActivityType } from "discord.js";
 import { DEFAULT_PRESENCES, loadPresence, presenceAt, presenceStats, renderPresenceText, startPresence, validatePresence } from "./presence.js";
-import { BOT_PROFILE_IDS } from "./bot-runtime.js";
+import { ACTIVE_BOT_PROFILE_IDS, BOT_PROFILE_IDS } from "./bot-runtime.js";
 
 const configFile = (content) => {
   const dir = mkdtempSync(join(tmpdir(), "fwu-presence-"));
@@ -14,8 +14,9 @@ const configFile = (content) => {
   return { PND_BOTS_CONFIG: path };
 };
 
-test("every bot profile has valid default presences", () => {
-  for (const id of BOT_PROFILE_IDS) assert.ok(DEFAULT_PRESENCES[id], `${id} sans statut par défaut`);
+test("every active bot profile has a valid default presence; reserved profiles have none", () => {
+  for (const id of ACTIVE_BOT_PROFILE_IDS) assert.ok(DEFAULT_PRESENCES[id], `${id} sans statut par défaut`);
+  for (const id of BOT_PROFILE_IDS.filter((profile) => !ACTIVE_BOT_PROFILE_IDS.includes(profile))) assert.equal(DEFAULT_PRESENCES[id], undefined, `${id} est réservé`);
   for (const [id, config] of Object.entries(DEFAULT_PRESENCES)) assert.deepEqual(validatePresence(config), config, id);
 });
 

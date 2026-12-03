@@ -7,7 +7,7 @@ import {
 } from "../../src/lib/slash-commands.ts";
 import {
   BOT_PROFILES,
-  BOT_PROFILE_IDS,
+  ACTIVE_BOT_PROFILE_IDS,
   SHARED_SLASH_COMMANDS,
   SLASH_COMMAND_OWNERS,
   slashCommandNamesForProfile,
@@ -19,8 +19,8 @@ function duplicates(values) {
 
 /**
  * Audits the complete multi-application catalogue.
- * Discord's 100-root-command limit applies to each application, not to the
- * union of all commands owned by FWU's six independent bot applications.
+ * Discord's 100-root-command limit applies to each active runtime profile, not to the
+ * union of all commands owned by FWU's six runtime-supported profiles.
  */
 export function auditCommandSurface() {
   const definitions = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
@@ -30,7 +30,7 @@ export function auditCommandSurface() {
   const owners = new Map();
   const duplicateOwnership = [];
 
-  for (const profile of BOT_PROFILE_IDS) {
+  for (const profile of ACTIVE_BOT_PROFILE_IDS) {
     for (const name of SLASH_COMMAND_OWNERS[profile] ?? []) {
       const previous = owners.get(name);
       if (previous) duplicateOwnership.push({ name, first: previous, second: profile });
@@ -38,7 +38,7 @@ export function auditCommandSurface() {
     }
   }
 
-  const bots = BOT_PROFILE_IDS.map((id) => {
+  const bots = ACTIVE_BOT_PROFILE_IDS.map((id) => {
     const owned = [...(SLASH_COMMAND_OWNERS[id] ?? [])];
     const commands = slashCommandNamesForProfile(id);
     return {
@@ -78,16 +78,16 @@ async function main() {
   const lines = [
     "# Audit du catalogue slash FWU",
     "",
-    `- Applications Discord : **${result.bots.length}**.`,
+    `- Profils de runtime pris en charge : **${result.bots.length}**.`,
     `- Définitions racine : **${result.uniqueDefinitions}** commandes uniques.`,
-    `- Commandes communes à chaque application : **${result.shared.map((name) => `/${name}`).join(", ")}**.`,
+    `- Commandes communes à chaque profil actif : **${result.shared.map((name) => `/${name}`).join(", ")}**.`,
     `- Doublons de définition : **${result.duplicateDefinitions.length}**.`,
     `- Commandes attribuées à plusieurs bots : **${result.duplicateOwnership.length}**.`,
     `- Commandes sans propriétaire : **${result.unassigned.length}**.`,
     "",
-    "## Limite Discord par application",
+    "## Limite Discord par profil actif",
     "",
-    "| Application | Commandes propres | Communes | Total | Limite |",
+    "| Profil | Commandes propres | Communes | Total | Limite |",
     "|---|---:|---:|---:|---:|",
     ...result.bots.map((bot) =>
       `| ${bot.label} | ${bot.owned.length} | ${result.shared.length} | ${bot.total}/${DISCORD_MAX_ROOT_COMMANDS} | ${bot.withinLimit ? "OK" : "DÉPASSÉE"} |`,

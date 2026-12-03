@@ -49,7 +49,9 @@ export function formatInstallationReport({ bots, extraLines = [] }) {
   let permissionProblems = 0;
   for (const bot of bots) {
     if (!bot.present) {
-      if (bot.optional) {
+      if (bot.planned) {
+        lines.push(`⚪ **${bot.label}** : profil réservé, application Discord non créée et commandes non activées.`);
+      } else if (bot.optional) {
         lines.push(`⚪ **${bot.label}** : facultatif, non installé sur ce serveur.`);
       } else {
         missingBots += 1;
@@ -57,7 +59,11 @@ export function formatInstallationReport({ bots, extraLines = [] }) {
       }
       continue;
     }
-    const problems = [...bot.missing.map((p) => `permission manquante : ${p}`), ...bot.placement];
+    const problems = [
+      ...bot.missing.map((p) => `permission manquante : ${p}`),
+      ...(bot.excess ?? []).map((p) => `permission excessive : ${p}`),
+      ...bot.placement,
+    ];
     if (!problems.length) lines.push(`✅ **${bot.label}** : permissions et place du rôle OK.`);
     else {
       permissionProblems += problems.length;
@@ -109,11 +115,18 @@ export async function buildInstallationReport(guild, {
   for (const profile of BOT_PROFILE_IDS) {
     const label = BOT_PROFILES[profile]?.label ?? profile;
     const optional = Boolean(BOT_PROFILES[profile]?.optional);
-    const member = ids[profile] ? await guild.members.fetch(ids[profile]).catch(() => null) : null;
-    if (!member) { bots.push({ profile, label, optional, present: false, missing: [], placement: [] }); continue; }
+    const planned = Boolean(BOT_PROFILES[profile]?.planned);
+    const member = !planned && ids[profile] ? await guild.members.fetch(ids[profile]).catch(() => null) : null;
+    if (!member) { bots.push({ profile, label, optional, planned, present: false, missing: [], placement: [] }); continue; }
     const perms = member.permissions;
     const admin = perms?.has?.(P.Administrator);
-    const missing = admin ? [] : REQUIRED_PERMISSIONS[profile].filter((name) => !perms?.has?.(P[name])).map((name) => PERMISSION_LABELS[name] ?? name);
+    const required = REQUIRED_PERMISSIONS[profile] ?? [];
+    const missing = admin ? [] : required.filter((name) => !perms?.has?.(P[name])).map((name) => PERMISSION_LABELS[name] ?? name);
+    const excess = admin
+      ? ["Administrator (à retirer immédiatement)"]
+      : Object.keys(PERMISSION_LABELS)
+        .filter((name) => perms?.has?.(P[name]) && !required.includes(name))
+        .map((name) => PERMISSION_LABELS[name] ?? name);
     const ownerRoleIds = new Set(owner?.roles?.cache?.keys?.() ?? []);
     const botTop = member.roles?.highest?.position;
     const placement = botPlacementIssues({
@@ -130,7 +143,7 @@ export async function buildInstallationReport(guild, {
         ownerTop: owner?.roles?.highest?.position ?? null,
       }).filter((issue) => !placement.some((existing) => existing === issue)));
     }
-    bots.push({ profile, label, optional, present: true, missing, placement });
+    bots.push({ profile, label, optional, present: true, missing, excess, placement });
   }
   const leases = listDomainLeases(now);
   const stale = leases
@@ -139,7 +152,7 @@ export async function buildInstallationReport(guild, {
   const leaseLine = stale.length
     ? `🟧 Domaines principaux repris par le bot principal (bot arrêté) : ${stale.join(", ")}.`
     : "🟢 Verrous des bots principaux : aucun arrêt détecté.";
-  const optionalProfiles = BOT_PROFILE_IDS.filter((id) => BOT_PROFILES[id]?.optional);
+  const optionalProfiles = BOT_PROFILE_IDS.filter((id) => BOT_PROFILES[id]?.optional && !BOT_PROFILES[id]?.planned);
   const optionalLine = optionalProfiles
     .filter((id) => !leases.some((lease) => lease.domain === id && lease.live))
     .map((id) => `${BOT_PROFILES[id].label} facultatif : aucun verrou actif.`);

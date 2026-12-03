@@ -1,6 +1,6 @@
-# PND Assist + — processus Discord
+# FWU — processus Discord
 
-Nécessite Node.js 24 LTS. Le bot synchronise les réglages depuis le backend, applique DOG/vocal/modération, lit les flux audio HTTPS autorisés, répond aux commandes slash et conserve le portefeuille PND dans `data/economy.sqlite`.
+Nécessite Node.js 24 LTS. Les profils FWU synchronisent leurs réglages depuis le backend, appliquent leurs modules de sécurité, vocal, musique et modération, et partagent l'économie PND ainsi que les registres réseau dans SQLite.
 
 ## Installation isolée
 
@@ -12,20 +12,28 @@ chmod 600 .env
 npm start
 ```
 
-Pour PM2, le fichier `ecosystem.v5.config.cjs` à la racine du projet démarre le dashboard et le bot ensemble. Ne lance jamais plusieurs processus bot sur la même base SQLite.
+`ecosystem.v5.config.cjs` reste le mode historique mono-bot. En mode multi-bot, utilise l'installateur inclus dans chaque paquet spécialisé. Tous les profils partagent encore le même `PND_DATA_DIR` pour la compatibilité des registres historiques ; SQLite utilise WAL et un délai d'attente pour les écritures concurrentes. C'est une dépendance de confiance résiduelle, pas une isolation forte : ne lance pas deux instances du même profil sur les mêmes serveurs. Seul FWU PRIME applique les migrations PostgreSQL partagées ; les profils spécialisés consomment le schéma déjà installé. La couche PostgreSQL utilise exclusivement `SHARED_DATABASE_URL_<PROFILE>` pour les profils spécialisés. Leur installateur exige une URL dédiée valide et refuse l'installation si elle manque ; il n'existe aucun fallback vers `SHARED_DATABASE_URL`, même si un ancien fichier d'environnement contient encore `FWU_REQUIRE_PROFILE_DATABASE_URLS=0`. PRIME seul conserve temporairement son fallback historique dans son propre processus. Le runtime et l'installateur refusent aussi les URLs exactement identiques entre profils ou réutilisant l'ancienne URL commune. Cette vérification bloque les copier-coller accidentels ; elle ne prouve pas l'identité réelle des rôles SQL. L'isolation SQL exige toujours des rôles dédiés et des permissions minimales par profil, validés en staging avant la production. `WEBHOOK_ENCRYPTION_KEY` n'est désormais injectée que dans SUCK ME, seul profil propriétaire de `/webhook`; la valeur source reste dans le `.env` privé du bot central pour l'installation.
+
+## Intelligence artificielle
+
+Les réponses de l'assistant IA passent par `/api/public/bot-sync`, authentifié avec le `BOT_SYNC_SECRET` propre au processus bot. Côté serveur web, chaque profil possède son propre `BOT_SYNC_SECRET_<PROFILE>` ; ne réutilise jamais la même valeur pour deux profils. La génération assistée du règlement et les actions OWNER SYS+ sont réservées au profil central FWU PRIME. Les clés de fournisseur
+(`LOVABLE_API_KEY` ou `AI_GATEWAY_API_KEY`) restent exclusivement côté serveur web.
+Aucune clé Anthropic/Claude personnelle n'est nécessaire dans `bot/.env` ; l'utilisation
+de l'IA est facturée par le fournisseur API configuré, indépendamment d'un abonnement
+Claude Code ou Claude.ai.
 
 ## Commandes slash V4
 
-Le bot enregistre les commandes au démarrage en fusionnant chaque définition (jamais de `PUT` global). Les commandes interactives (économie, DOG, vocal, musique, radio, SYS+) nécessitent ce processus 24/7.
+Le bot enregistre les commandes au démarrage en fusionnant chaque définition (jamais de `PUT` global). Les commandes interactives (économie, DOG, vocal, musique, radio, SYS+, WET) nécessitent le processus du profil concerné 24/7.
 
 - Économie : `/balance [membre]`, `/daily`, `/pay membre montant`, `/leaderboard`, `/shop voir|ajouter|retirer`, `/shop market list|sell|buy|cancel`, `/shop auction list|create|bid|cancel`, `/buy rôle`, `/inventory`, `/job mission ...` et `/job contract ...`. Les contrats réservent leur récompense jusqu’à validation par leur auteur; le marché revend des rôles achetés et requiert Gérer les rôles et une hiérarchie compatible côté bot. Les enchères retiennent l’offre haute puis règlent automatiquement le rôle et les PND à l’échéance. Les ajustements `/pnd`, `/pnd-add`, `/pnd-remove`, `/pnd-history` et `/pnd-audit` exigent `PND_OWNER_DISCORD_ID` dans la configuration du processus bot et refusent tout autre identifiant, y compris SYS+/ADMIN+.
 - Jeux : `/roulette mise choix`, `/blackjack mise` puis boutons **Tirer** / **Rester**.
 - DOG : `/dog membre`, `/undog membre`, `/doginfo membre`.
 - WAOUF : `/wouaf` permet aux membres SYS+ disposant aussi de la permission Discord Gérer les messages de configurer les salons/phrases, puis d’activer ou arrêter le remplacement temporaire pour un membre. Le bot supprime ses messages dans les salons configurés et applique une durée/cooldown bornés. Les activations et réglages sont isolés par serveur.
 - Vocal : `/access membre`, `/unaccess membre`, `/panel`, `/pv`, `/menotte membre [duree_minutes]`, `/unmenotte membre`, `/menotteinfo membre`. Les durées MENOTTE vont de 1 minute à 30 jours ; omettre la durée crée une menotte sans échéance, comme les entrées héritées. ANTI-MOVE : `/anti-moove config etat:on|off`, `/anti-moove proteger membre`, `/anti-moove retirer membre`, `/anti-moove liste`, `/anti-moove exception-ajouter membre` et `/anti-moove exception-retirer membre`.
-- Musique : `/play URL_HTTPS`, `/pause`, `/resume`, `/skip`, `/queue`, `/volume`, `/loop`, etc. Le flux doit provenir d’un hôte autorisé pour le serveur. File limitée à 100 entrées et cooldown utilisateur.
+- Musique : `/music player play|pause|resume|skip|queue|volume|loop|…`. Les anciens raccourcis préfixés gardent le pont vers ces sous-commandes. Le flux doit provenir d’un hôte autorisé pour le serveur. File limitée à 100 entrées et cooldown utilisateur.
 - Radio : `/radio host-add|host-remove|host-list`, `/radio set #salon URL_HTTPS`, `/radio start`, `/radio stop`, `/radio clear`, `/radio status`. Les hôtes et la configuration sont isolés par serveur dans `data/radio-config.json`.
-- SYS+ : `/sysp panel`, `/sysp role rôle`, `/sysp admin-role rôle`, `/sysp whitelist-role rôle`.
+- SYS+ : `/sysp staff panel`, `/sysp config role rôle`, `/sysp config admin-role rôle`, `/sysp config whitelist-role rôle`. `/sysp` et `/setup` sont enregistrées uniquement sur FWU PRIME ; SUCK ME ne peut plus modifier les rôles SYS+ ni les réglages de modules via bot-sync.
 - WHITELIST : `/whitelist-add membre`, `/whitelist-remove membre` et `/whitelist-list` sont réservées au propriétaire Discord du serveur. Le rôle configuré doit s’appeler exactement `WHITELIST`; il contourne le quota DOG interne de trois laisses, sans accorder SYS+/ADMIN+ ni contourner les permissions natives Discord.
 - Modération : `/warn`, `/warnings`, `/mute`, `/unmute`, `/kick`, `/ban`, `/purge`, `/slowmode`, `/lock`, `/unlock`, `/verify moi|panel`.
 - Sécurité : `/guildguard status|enable|disable|account-age|raid|quarantine|log|lockdown|review|resolve` ; file humaine `=guardian-review list|resolve`.
@@ -45,9 +53,18 @@ serveur absent de la liste ; `guildCreate` refuse les invitations suivantes.
 Les données SQLite restent indexées par `guild_id` et ne sont jamais supprimées
 lorsqu’un serveur est retiré.
 
-Les commandes préfixées `=` restent disponibles pendant la transition et partagent exactement la même logique métier.
+Les commandes préfixées `=` restent disponibles pendant la transition et partagent la même logique métier, sauf les commandes explicitement slash-only comme `/wet` et `/unwet`.
 
-MZ est exclu de l’allowlist même si son identifiant s’y trouve, sauf si `PND_MZ_ENABLED=true` est explicitement défini après validation humaine. PND demeure le serveur actif par défaut.
+## WET — registre réseau GUARD
+
+WET est un registre de sanctions durable partagé entre les profils FWU via le même dossier `PND_DATA_DIR`.
+
+- `/wet ajouter id raison preuve` crée un dossier WET et tente de bannir le compte sur les serveurs accessibles à GUARD.
+- `/wet lier source compte raison preuve` relie un compte alternatif à un dossier existant, uniquement après vérification humaine et avec une preuve HTTPS.
+- `/wet verifier id` et `/wet liste` consultent les dossiers ; OWNER et SYS+ peuvent lire, seul l'OWNER technique peut créer, relier ou lever.
+- `/unwet id raison` révoque le dossier. Il ne retire que les bannissements dont le motif Discord correspond exactement à ce dossier ; les bannissements manuels, les blacklists locales et les autres dossiers WET restent actifs.
+
+Les ressemblances de pseudo ou d'avatar détectées par GUARD ne créent jamais automatiquement un lien WET. Aucun IP, adresse MAC, identifiant matériel ou empreinte d'appareil n'est collecté. Les comptes alternatifs sont reliés manuellement sur preuve documentée.
 
 ## Export de l’économie
 
@@ -83,9 +100,13 @@ Le module `live-alerts.js` vérifie toutes les 60 secondes les flux RSS/Atom HTT
 
 Pour TikTok, Twitch ou les autres plateformes, fournir un flux RSS/Atom compatible avec les événements de démarrage LIVE (par exemple un flux produit par un service de notification que l'administrateur héberge ou auquel il fait confiance). Les flux de publications classiques ne garantissent pas le signalement du début d'un direct. Aucun scraping de pages privées ni identifiant/mot de passe de réseau social n'est utilisé.
 
+## Identité FWU
+
+Les panneaux, embeds et messages utilisent l'identité FWU rouge sombre. Les anciens pieds de page et les visuels violet historiques ne doivent plus être réintroduits.
+
 ## Gestionnaire Webhooks
 
-La commande `/webhook` permet aux membres SYS+ (ainsi qu'au propriétaire et aux administrateurs Discord) de créer, lister, supprimer, publier et modifier le dernier message d'un webhook géré par PND Assist +. Les secrets sont chiffrés avec AES-256-GCM dans SQLite.
+La commande `/webhook`, exécutée uniquement par SUCK ME, permet aux membres SYS+ (ainsi qu'au propriétaire et aux administrateurs Discord) de créer, lister, supprimer, publier et modifier le dernier message d'un webhook géré par FWU. Les secrets sont chiffrés avec AES-256-GCM dans SQLite.
 
 Avant d'activer le module, définir `WEBHOOK_ENCRYPTION_KEY` dans `bot/.env` avec une clé aléatoire de 32 octets encodée en hexadécimal :
 
@@ -97,13 +118,13 @@ openssl rand -hex 32
 
 ## Identité visuelle et animation des webhooks
 
-Les panneaux de contrôle utilisent l'identité noire/violette PND Assist + et la bannière animée publiée sur le dashboard à `/media/her-v5-city-loop.gif`. Les nouveaux webhooks sont animés par défaut.
+Les panneaux de contrôle utilisent l'identité FWU rouge sombre. Les nouveaux webhooks sont animés par défaut.
 
 - `/webhook animation etat:off` désactive l'animation pour tous les webhooks du serveur.
 - `/webhook animation etat:on` la réactive.
 - Ajoute `id:<id>` pour ne modifier qu'un webhook.
 
-Le réglage est enregistré par webhook dans SQLite et migré de façon additive. `HER_THEME_IMAGE_URL` permet de remplacer l'URL de la bannière par une autre URL HTTPS publique.
+Le réglage est enregistré par webhook dans SQLite et migré de façon additive. Les images des embeds utilisent la bibliothèque monochrome centralisée sous `public/banners/monochrome/`; aucune URL d'image arbitraire n'est transmise dans les paquets bot.
 
 ## LOCKNAME
 

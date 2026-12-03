@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { DEFAULT_PREFIXES, PREFIX_COMMAND_OWNERS, botsConfigPath, loadBotPrefixes, parsePrefixedMessage, validatePrefixes } from "./bot-runtime.js";
+import { ACTIVE_BOT_PROFILE_IDS, DEFAULT_PREFIXES, PREFIX_COMMAND_OWNERS, botsConfigPath, loadBotPrefixes, parsePrefixedMessage, validatePrefixes } from "./bot-runtime.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ function pathExists(path) {
   return Boolean(node);
 }
 
-// Commandes qui n'existent qu'en préfixe (décision du 24/11 : +unban sur GUARD, ;mv et ;accessall sur FDPDLAVOC).
+// Commandes qui n'existent qu'en préfixe (unban sur GUARD, mv et dogfix selon les profils).
 const PREFIX_ONLY = ["unban", "mv", "dogfix"];
 
 test("every prefix command has a slash equivalent, except the documented prefix-only ones", () => {
@@ -29,50 +29,61 @@ test("every prefix command has a slash equivalent, except the documented prefix-
   assert.deepEqual(broken, [], "chemin slash introuvable dans le catalogue");
 });
 
-test("each bot reads its own prefix (FWU: slash only) and a command answers on its owning bot only", () => {
+test("each bot reads its own one-letter prefix and commands answer only on their owning bot", () => {
   const prefixes = loadBotPrefixes({});
   const example = JSON.parse(readFileSync(new URL("./config/bots.example.json", import.meta.url), "utf8"));
-  assert.deepEqual(validatePrefixes(example.prefixes), prefixes, "le fichier d'exemple livré est valide et identique aux défauts");
-  assert.deepEqual(prefixes, { fwu: null, guard: "+", fdpdlavoc: ";", suckme: "=", fisc: "-", investplus: "$" });
-  assert.equal(parsePrefixedMessage("$abo", prefixes).owner, "investplus");
-  assert.equal(parsePrefixedMessage("$100 pour moi", prefixes), null, "un montant n'est pas une commande");
-  assert.deepEqual(parsePrefixedMessage("+ban 123456789012345678 spam", prefixes), { owner: "guard", prefix: "+", word: "ban", canonical: "=ban 123456789012345678 spam" });
-  assert.equal(parsePrefixedMessage(";mv <@123456789012345678>", prefixes).owner, "fdpdlavoc");
-  assert.equal(parsePrefixedMessage("-dice", prefixes).owner, "fisc");
-  assert.equal(parsePrefixedMessage("=afk on", prefixes).owner, "suckme");
-  // A command typed with another bot's prefix exists nowhere: no fallback.
-  assert.equal(parsePrefixedMessage("=ban 1", prefixes), null, "=ban n'existe pas : le ban est sur GUARD (+)");
-  assert.equal(parsePrefixedMessage("+play", prefixes), null);
-  assert.equal(parsePrefixedMessage("-_-", prefixes), null, "un smiley n'est pas une commande");
-  assert.equal(parsePrefixedMessage("; salut", prefixes), null);
-  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fwu: "!" }), /slash uniquement/);
-  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fisc: "+" }), /conflit/);
-  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fisc: "++" }), /conflit/, "« ++ » commence comme « + »");
-  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "a" }), /invalide/);
-  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "/" }), /invalide/);
-  assert.deepEqual(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "!" }).guard, "!");
+  const validatedExample = validatePrefixes(example.prefixes);
+  assert.deepEqual(validatedExample, DEFAULT_PREFIXES, "le fichier d'exemple valide aussi les préfixes réservés");
+  assert.deepEqual(prefixes, Object.fromEntries(ACTIVE_BOT_PROFILE_IDS.map((id) => [id, DEFAULT_PREFIXES[id]])));
+  assert.equal(parsePrefixedMessage("iabo", prefixes).owner, "investplus");
+  assert.equal(parsePrefixedMessage("i100 pour moi", prefixes), null, "un montant ne forme pas une commande");
+  assert.deepEqual(parsePrefixedMessage("gban 123456789012345678 spam", prefixes), { owner: "guard", prefix: "g", word: "ban", canonical: "=ban 123456789012345678 spam" });
+  assert.equal(parsePrefixedMessage("vmv <@123456789012345678>", prefixes).owner, "fdpdlavoc");
+  assert.equal(parsePrefixedMessage("fdice", prefixes).owner, "fisc");
+  assert.equal(parsePrefixedMessage("safk on", prefixes).owner, "suckme");
+  assert.equal(parsePrefixedMessage("paide", prefixes).owner, "fwu");
+  assert.equal(parsePrefixedMessage("pban 1", prefixes), null, "p ne donne pas accès aux commandes de domaine PRIME");
+  assert.equal(parsePrefixedMessage("sban 1", prefixes), null, "ban appartient à GUARD (g)");
+  assert.equal(parsePrefixedMessage("gplay", prefixes), null);
+  assert.equal(parsePrefixedMessage("f-_-", prefixes), null, "un smiley ne forme pas une commande");
+  assert.equal(parsePrefixedMessage("v salut", prefixes), null);
+  assert.equal(parsePrefixedMessage("caide", prefixes), null, "préfixe réservé SOCIAL inactif");
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fwu: "!" }), /une seule lettre minuscule/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fisc: "g" }), /conflit/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fisc: "ff" }), /une seule lettre minuscule/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "A" }), /une seule lettre minuscule/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "/" }), /une seule lettre minuscule/);
+  assert.deepEqual(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "q" }).guard, "q");
   const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
-  assert.match(source, /const runCmd = \(\.\.\.domains\) => ownCommand && domains\.includes\(RUNTIME\.profile\)/);
-  assert.match(source, /if \(owner && owner !== RUNTIME\.profile\)/, "une commande slash n'est traitée que par son bot");
+  assert.match(source, /const runCmd = \(\.\.\.domains\) => ownCommand && domains\.includes\(RUNTIME\.profile\);/);
+  assert.match(source, /const owner = slashCommandOwner\(command\.name\);/);
+  assert.match(source, /slashRegistrationPlan\(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS\)/);
   assert.doesNotMatch(source, /PND_PREFIX_COMMANDS/);
 });
-
+test("slash registration refuses an over-limit plan before retiring or mutating commands", () => {
+  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const guard = source.indexOf("if (plan.skipped.length)");
+  const retirement = source.indexOf("for (const name of plan.retire)");
+  const update = source.indexOf("for (const command of plan.register)");
+  assert.ok(guard >= 0 && retirement > guard && update > guard);
+  assert.match(source.slice(guard, retirement), /record\("slash_commands_over_limit"\)[\s\S]*?return;/);
+});
 test("the 5 bots read one shared prefix file (PND_DATA_DIR/bots.json)", () => {
   const shared = mkdtempSync(join(tmpdir(), "fwu-prefixes-"));
   assert.match(botsConfigPath({ PND_DATA_DIR: shared }), /config\/bots\.json$/, "sans fichier partagé : bot/config/bots.json");
-  writeFileSync(join(shared, "bots.json"), JSON.stringify({ prefixes: { ...DEFAULT_PREFIXES, guard: "!" } }));
+  writeFileSync(join(shared, "bots.json"), JSON.stringify({ prefixes: { ...DEFAULT_PREFIXES, guard: "q" } }));
   assert.equal(botsConfigPath({ PND_DATA_DIR: shared }), join(shared, "bots.json"));
-  assert.equal(loadBotPrefixes({ PND_DATA_DIR: shared }).guard, "!");
+  assert.equal(loadBotPrefixes({ PND_DATA_DIR: shared }).guard, "q");
   writeFileSync(join(shared, "bots.json"), "{ cassé");
   assert.throws(() => loadBotPrefixes({ PND_DATA_DIR: shared }), /JSON valide/);
   assert.equal(botsConfigPath({ PND_BOTS_CONFIG: "/x/y.json", PND_DATA_DIR: shared }), "/x/y.json");
 });
 
 test("replies of a prefix command show the bot's own prefix", () => {
-  assert.equal(prefixifyText("Utilise `=mv @membre`.", ";"), "Utilise `;mv @membre`.");
-  assert.equal(prefixifyText("`=ban ID`", "+"), "`+ban ID`");
-  assert.equal(prefixifyText("`=afk on`", "="), "`=afk on`");
-  assert.deepEqual(prefixifyPayload({ content: "`=play x`", embeds: [{ description: "`=skip`" }] }, ";"), { content: "`;play x`", embeds: [{ description: "`;skip`" }] });
+  assert.equal(prefixifyText("Utilise `=mv @membre`.", "v"), "Utilise `vmv @membre`.");
+  assert.equal(prefixifyText("`=ban ID`", "g"), "`gban ID`");
+  assert.equal(prefixifyText("`=afk on`", "s"), "`safk on`");
+  assert.deepEqual(prefixifyPayload({ content: "`=play x`", embeds: [{ description: "`=skip`" }] }, "v"), { content: "`vplay x`", embeds: [{ description: "`vskip`" }] });
 });
 
 test("help texts written for = are translated into slash commands", () => {
@@ -97,7 +108,7 @@ test("help texts written for = are translated into slash commands", () => {
 });
 
 // V2 — bot par bot, avec son préfixe : chaque commande slash d'un bot à préfixe est joignable
-// en préfixe (commande dédiée ou pont générique) et seulement sur ce bot. FWU : slash uniquement (décision 21).
+// en préfixe (commande dédiée ou pont générique) et seulement sur ce bot. FWU PRIME : préfixe p pour aide partagée, commandes de domaine uniquement en slash.
 test("V2: every slash command of a prefixed bot answers with that bot's prefix, and only there", async () => {
   const { SLASH_COMMAND_OWNERS, BRIDGED_PREFIX_COMMANDS, isBridgedPrefixCommand } = await import("./bot-runtime.js");
   const prefixes = loadBotPrefixes({});

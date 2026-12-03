@@ -1,8 +1,8 @@
 // Console du site : met en forme ce que les bots transmettent déjà (statut, événements à codes fixes, activité)
 // pour la page /console/. Fonctions pures, testées : aucune donnée sensible, aucun log brut, aucun contenu de message.
 import {
-  BOT_PROFILES, BOT_PROFILE_IDS, BRIDGED_PREFIX_COMMANDS, DEFAULT_PREFIXES, PREFIX_COMMAND_OWNERS, SLASH_COMMAND_OWNERS,
-  type BotProfileId,
+  ACTIVE_BOT_PROFILE_IDS, BOT_PROFILES, BRIDGED_PREFIX_COMMANDS, DEFAULT_PREFIXES, isActiveBotProfileId,
+  PREFIX_COMMAND_OWNERS, SLASH_COMMAND_OWNERS, type ActiveBotProfileId,
 } from "./bot-profiles";
 import { EVENT_LABELS, runtimeEventCodes, runtimeStatusRowId } from "./bot-status";
 import { ONLINE_WINDOW_MS, restartPhase, type BotCommand, type RestartPhase } from "./bot-control";
@@ -52,10 +52,10 @@ export type RuntimeRow = {
   guilds: unknown;
 };
 
-export type ConsoleEvent = { at: string; bot: BotProfileId; code: EventCode; label: string; category: EventCategory; severity: Severity };
+export type ConsoleEvent = { at: string; bot: ActiveBotProfileId; code: EventCode; label: string; category: EventCategory; severity: Severity };
 
 export type ConsoleBot = {
-  id: BotProfileId;
+  id: ActiveBotProfileId;
   label: string;
   summary: string;
   optional: boolean;
@@ -84,7 +84,7 @@ export type ConsoleActivity = {
   top: { displayName: string | null; level: number; xp: number }[];
 };
 
-export type ConsoleRestart = { at: string; bot: BotProfileId; label: string; status: BotCommand["status"]; deliveredAt: string | null };
+export type ConsoleRestart = { at: string; bot: ActiveBotProfileId; label: string; status: BotCommand["status"]; deliveredAt: string | null };
 export type ConsoleHealth = { level: "ok" | "warn" | "down"; reasons: string[] };
 export type ConsoleState = {
   generatedAt: string;
@@ -134,7 +134,7 @@ export function buildConsoleState(input: { rows: RuntimeRow[]; activity: Activit
   const now = input.now ?? Date.now();
   const iso = (value: string | null) => (value ? new Date(value).toISOString() : null);
 
-  const bots: ConsoleBot[] = BOT_PROFILE_IDS.map((id) => {
+  const bots: ConsoleBot[] = ACTIVE_BOT_PROFILE_IDS.map((id) => {
     const row = input.rows.find((r) => r.id === runtimeStatusRowId(id === "fwu" ? undefined : id)) ?? null;
     const profile = BOT_PROFILES[id];
     const age = row ? now - Date.parse(row.last_seen) : Infinity;
@@ -164,7 +164,7 @@ export function buildConsoleState(input: { rows: RuntimeRow[]; activity: Activit
   });
 
   const events: ConsoleEvent[] = [];
-  for (const id of BOT_PROFILE_IDS) {
+  for (const id of ACTIVE_BOT_PROFILE_IDS) {
     const row = input.rows.find((r) => r.id === runtimeStatusRowId(id === "fwu" ? undefined : id));
     if (!row) continue;
     for (const e of readEvents(row.events)) {
@@ -190,7 +190,10 @@ export function buildConsoleState(input: { rows: RuntimeRow[]; activity: Activit
     };
   });
 
-  const restarts: ConsoleRestart[] = input.commands.slice(0, 20).map((c) => ({
+  const restarts: ConsoleRestart[] = input.commands
+    .filter((c): c is BotCommand & { profile: ActiveBotProfileId } => isActiveBotProfileId(c.profile))
+    .slice(0, 20)
+    .map((c) => ({
     at: c.requestedAt, bot: c.profile, label: BOT_PROFILES[c.profile]?.label ?? c.profile, status: c.status, deliveredAt: c.deliveredAt,
   }));
   return { generatedAt: new Date(now).toISOString(), bots, events: events.slice(0, 300), activity, restarts, health: computeHealth(bots, events, now) };

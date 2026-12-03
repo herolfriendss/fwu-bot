@@ -100,7 +100,7 @@ export async function takePendingCommand(profile: BotProfileId): Promise<Deliver
     .select("id,requested_at")
     .maybeSingle();
   if (error || !data) return null;
-  return { id: data.id, action: "restart", issuedAt: new Date(data.requested_at).toISOString() };
+  return { id: data.id, profile, action: "restart", issuedAt: new Date(data.requested_at).toISOString() };
 }
 
 // Derniers ordres de chaque bot, pour la console (À n'appeler qu'après isOwner()).

@@ -1,6 +1,7 @@
 // Shared (browser + server + VPS bot) settings for the self-hosted 24/7 bot.
 import { prefixCommandSchema, type PrefixCommand } from "./prefix-commands";
 import { DEFAULT_VOICE_ACCESS, voiceAccessSchema, type VoiceAccess } from "./voice-access";
+import type { BotProfileId } from "./bot-profiles";
 export type KeywordRule = { trigger: string; response: string; exact: boolean };
 export type GuildGuardSettings = {
   enabled: boolean;
@@ -306,6 +307,55 @@ export function sanitizeSettings(raw: unknown): BotSettings {
     ...(r.dog === undefined ? {} : { dog: sanitizeDogSettings(r.dog) }),
     ...(r.wakeup === undefined ? {} : { wakeup: sanitizeWakeupSettings(r.wakeup) }),
   };
+}
+
+/**
+ * Settings returned by bot-sync are projected to the authenticated process profile.
+ * FWU PRIME deliberately keeps the complete guild configuration because it is the
+ * documented failover for domains whose specialised process has no live lease.
+ */
+export const BOT_PROFILE_SETTINGS_KEYS: Readonly<Record<BotProfileId, readonly (keyof BotSettings)[]>> = {
+  fwu: [
+    "logs", "sysPlus", "adminPlus", "voiceAccess", "prefixCommands", "keywords", "filter", "spam",
+    "welcome", "ai", "guildGuard", "moderation", "verification", "tickets", "tempVoice",
+    "automation", "liveAlerts", "publicPage", "dog", "wakeup",
+  ],
+  guard: ["logs", "sysPlus", "adminPlus", "filter", "spam", "guildGuard", "moderation", "verification"],
+  fdpdlavoc: ["logs", "sysPlus", "adminPlus", "voiceAccess", "tempVoice"],
+  suckme: ["logs", "sysPlus", "adminPlus", "voiceAccess", "prefixCommands", "ai", "tickets", "automation", "liveAlerts", "dog", "wakeup"],
+  fisc: ["logs", "sysPlus"],
+  investplus: ["logs"],
+  // Planned applications stay dormant and receive no guild settings.
+  social: [],
+  event: [],
+  dispatch: [],
+  arcade: [],
+  authority: [],
+};
+
+/**
+ * Return the same stable settings shape with non-owned sections reset to defaults.
+ * Shared role references remain available for local permission checks; only PRIME
+ * and SUCK ME receive SYS+ Intelligence's enabled flag and channel configuration.
+ */
+export function scopeBotSettingsForProfile(profile: BotProfileId, settings: BotSettings): BotSettings {
+  const allowed = BOT_PROFILE_SETTINGS_KEYS[profile];
+  if (allowed.length === 0) return sanitizeSettings(DEFAULT_SETTINGS);
+
+  const projected: Record<string, unknown> = {};
+  for (const key of allowed) projected[key] = settings[key];
+
+  if (profile === "fisc") {
+    // LE FISC only needs the whitelist role to apply its economy exemption.
+    projected["sysPlus"] = { whitelistRoleId: settings.sysPlus.whitelistRoleId };
+  } else if (profile !== "fwu" && profile !== "suckme" && BOT_PROFILE_SETTINGS_KEYS[profile].includes("sysPlus")) {
+    projected["sysPlus"] = {
+      roleId: settings.sysPlus.roleId,
+      whitelistRoleId: settings.sysPlus.whitelistRoleId,
+    };
+  }
+
+  return sanitizeSettings(projected);
 }
 
 /**
