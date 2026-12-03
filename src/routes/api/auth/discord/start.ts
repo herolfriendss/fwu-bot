@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash, randomBytes } from "node:crypto";
-import { useSession } from "@tanstack/react-start/server";
-import { configuredPndOwners, sessionConfig, type GateSession } from "@/lib/discord.server";
+import { configuredPndOwners, rememberOAuthAttempt } from "@/lib/discord.server";
 
 const noStore = { "Cache-Control": "no-store", Pragma: "no-cache" };
 
@@ -23,8 +22,7 @@ export const Route = createFileRoute("/api/auth/discord/start")({
       const state = randomBytes(32).toString("base64url");
       const verifier = randomBytes(32).toString("base64url");
       const challenge = createHash("sha256").update(verifier).digest("base64url");
-      const session = await useSession<GateSession>(sessionConfig());
-      await session.update({ oauth: { state, verifier, expiresAt: Date.now() + 10 * 60_000 } });
+      await rememberOAuthAttempt({ state, verifier, expiresAt: Date.now() + 10 * 60_000 });
       const url = new URL("https://discord.com/oauth2/authorize");
       url.search = new URLSearchParams({
         client_id: clientId,

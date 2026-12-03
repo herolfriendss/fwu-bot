@@ -56,7 +56,7 @@ export const registerSlashCommands = createServerFn({ method: "POST" }).handler(
 });
 
 export const saveSlashCommand = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => commandFormSchema.parse(input))
+  .validator((input: unknown) => commandFormSchema.parse(input))
   .handler(async ({ data }) => {
     await requireOwner();
     const app = await discord<{ id: string }>("applications/@me");
@@ -89,7 +89,7 @@ export const saveSlashCommand = createServerFn({ method: "POST" })
   });
 
 export const deleteSlashCommand = createServerFn({ method: "POST" })
-  .inputValidator((d: { id: string }) => ({ id: snowflake(d.id) }))
+  .validator((d: { id: string }) => ({ id: snowflake(d.id) }))
   .handler(async ({ data }) => {
     await requireOwner();
     const app = await discord<{ id: string }>("applications/@me");

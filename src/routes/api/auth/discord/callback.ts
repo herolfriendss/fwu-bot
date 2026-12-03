@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useSession } from "@tanstack/react-start/server";
-import { consumeOAuthState, sessionConfig, type GateSession } from "@/lib/discord.server";
+import { clearOwnerSession, consumeOAuthState } from "@/lib/discord.server";
 
-const clearPendingOAuth = async () => {
-  const session = await useSession<GateSession>(sessionConfig());
-  await session.clear();
-};
+const clearPendingOAuth = clearOwnerSession;
 
 const redirectToLogin = (reason: string) => new Response(null, {
   status: 303,

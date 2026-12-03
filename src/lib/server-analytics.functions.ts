@@ -4,7 +4,7 @@ import { readServerAnalytics } from "./server-analytics.server";
 import { parseAnalyticsInput } from "./server-analytics";
 
 export const getServerAnalytics = createServerFn({ method: "GET" })
-  .inputValidator(parseAnalyticsInput)
+  .validator(parseAnalyticsInput)
   .handler(async ({ data }) => {
     await requireOwner();
     return readServerAnalytics(data.guildId);
