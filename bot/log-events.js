@@ -37,7 +37,7 @@ const ACTION_LABELS = Object.freeze({
 });
 
 const SEVERITY_ICONS = Object.freeze({ info: "ℹ️", notice: "📝", warning: "⚠️", critical: "🚨" });
-const BOT_TINTS = Object.freeze({ fwu: 0, guard: 1, fdpdlavoc: 2, suckme: 3, fisc: 4, investplus: 5 });
+const BOT_TINTS = Object.freeze({ fwu: 0, guard: 1, fdpdlavoc: 2, suckme: 3, fisc: 4, investplus: 5, social: 0, event: 1, dispatch: 2, arcade: 3, authority: 4 });
 // Thème noir et blanc : la gravité se lit du blanc (info) au noir (critique), un léger écart par bot.
 const SEVERITY_BASE = Object.freeze({ info: [0xe5e5e5, 0xe0e0e0, 0xdbdbdb, 0xd6d6d6, 0xd1d1d1, 0xcccccc], notice: [0xa3a3a3, 0x9e9e9e, 0x999999, 0x949494, 0x8f8f8f, 0x8a8a8a], warning: [0x666666, 0x616161, 0x5c5c5c, 0x575757, 0x525252, 0x4d4d4d], critical: [0x1a1a1a, 0x171717, 0x141414, 0x111111, 0x0e0e0e, 0x0b0b0b] });
 

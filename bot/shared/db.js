@@ -76,7 +76,7 @@ export function onSharedDbAvailability(listener) {
   return () => listeners.delete(listener);
 }
 
-const SHARED_DB_PROFILES = new Set(["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus"]);
+const SHARED_DB_PROFILES = new Set(["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus", "social", "event", "dispatch", "arcade", "authority"]);
 
 /** Return the other profile variable that reuses the exact same connection string. */
 function findProfileCredentialConflict(profile, connectionString, env) {

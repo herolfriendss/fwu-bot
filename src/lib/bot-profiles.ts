@@ -65,8 +65,8 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     summary: "Abonnements des membres, espace privé par membre, administration des formules",
     optional: true,
   },
-  // Future applications: dormant profiles only. Discord applications, tokens,
-  // command domains and packages require explicit OWNER setup.
+  // Flotte de 11 bots (décision OWNER du 04/12) : applications créées par l'OWNER,
+  // actives dès que leur jeton est présent dans le .env du VPS.
   social: {
     id: "social",
     label: "SOCIAL",
@@ -74,7 +74,6 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_SOCIAL_GUILD_IDS",
     summary: "Profils sociaux, relations, réputation et groupes",
     optional: true,
-    planned: true,
   },
   event: {
     id: "event",
@@ -83,7 +82,6 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_EVENT_GUILD_IDS",
     summary: "Calendrier, inscriptions, événements et saisons",
     optional: true,
-    planned: true,
   },
   dispatch: {
     id: "dispatch",
@@ -92,7 +90,6 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_DISPATCH_GUILD_IDS",
     summary: "Routage des demandes, dossiers et coordination staff",
     optional: true,
-    planned: true,
   },
   arcade: {
     id: "arcade",
@@ -101,7 +98,6 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_ARCADE_GUILD_IDS",
     summary: "Mini-jeux, duels, tournois et activités",
     optional: true,
-    planned: true,
   },
   authority: {
     id: "authority",
@@ -110,14 +106,13 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     guildAllowlistEnv: "PND_AUTHORITY_GUILD_IDS",
     summary: "Acheminement des demandes de dérogation vers l'OWNER",
     optional: true,
-    planned: true,
   },
 };
 
 export const BOT_PROFILE_IDS = Object.keys(BOT_PROFILES) as BotProfileId[];
 
 /** Applications that are actually provisioned and may appear in runtime controls. */
-export const ACTIVE_BOT_PROFILE_IDS = ["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus"] as const satisfies readonly BotProfileId[];
+export const ACTIVE_BOT_PROFILE_IDS = ["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus", "social", "event", "dispatch", "arcade", "authority"] as const satisfies readonly BotProfileId[];
 export type ActiveBotProfileId = (typeof ACTIVE_BOT_PROFILE_IDS)[number];
 
 const ACTIVE_BOT_PROFILE_ID_SET = new Set<string>(ACTIVE_BOT_PROFILE_IDS);
@@ -176,38 +171,52 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "anti-moove", "wakeup", "malus", "garde", "dog", "dogall", "undog", "doginfo", "wouaf", "menotte", "unmenotte", "menotteinfo",
     "dmall", "undogall", "roletemp", "annonce", "staff", "pseudo", "maj",
     // venues de FWU
-    "ia", "ticket", "candidature", "sondage", "profil", "bio", "rep", "toprep", "color",
-    "academy", "award", "story", "radar", "wrapped", "giveaway", "event", "pndevent", "afk", "live",
-    "niveau", "suggestion", "anniversaire", "rappel", "stats", "confession", "moi", "fwu", "clan", "saison", "quete",
-    // animation (25/11) : une seule commande racine, /anim comptage|vedette|qdj
-    "anim",
-    // outils staff (25/11) : /outils sticky|modmail
-    "outils",
+    "ia", "niveau", "rappel", "stats", "fwu",
     // V2 (26/11) : journaux typés et dossiers
     "logs", "dossier", "blr", "guide", "pourquoi", "presence", "stabilite", "smash",
-    // 27/11 : relations entre membres (mariage, adoption, arbre), salons compteurs
-    "famille", "compteurs", "invitations", "membredumois", "anciennete", "decompte", "rapportstaff", "charte", "courante",
-    // 28/11 : AUTHORITY (dérogations), porté par SUCK ME jusqu'à la création du bot AUTHORITY
-    "authority",
+    // 27/11 : salons compteurs
+    "compteurs", "charte", "courante",
   ],
   fisc: [
     "balance", "daily", "work", "job", "bank", "history", "rob", "lottery", "pay", "leaderboard",
     "inventory", "shop", "buy", "pnd", "roulette", "blackjack", "business", "invest", "casino",
     "impots", "pret", "duel", "pari", "avantage",
     // venues de FWU
-    "dice", "coinflip", "trivia", "cards", "card", "pack", "trade",
-    // jeux entre membres (25/11) : une seule commande racine, /jeu morpion|puissance4|pendu
-    "jeu",
+    "cards", "card", "pack", "trade",
     // 27/11 : braquage en équipe de la caisse du serveur, prime sur un membre
     "braquage", "prime", "largage",
   ],
   investplus: ["abonnement", "investadmin"],
-  social: [],
-  event: [],
-  dispatch: [],
-  arcade: [],
-  authority: [],
+  // Flotte (04/12) : commandes reprises de SUCK ME et du FISC, mêmes handlers, même base partagée.
+  social: [
+    "profil", "bio", "rep", "toprep", "color", "afk", "moi", "confession",
+    "famille", "clan", "anniversaire", "membredumois", "anciennete", "invitations",
+  ],
+  event: [
+    "giveaway", "event", "pndevent", "academy", "award", "story", "radar", "wrapped", "live",
+    "saison", "quete", "decompte", "sondage", "anim",
+  ],
+  dispatch: ["ticket", "candidature", "suggestion", "outils", "rapportstaff"],
+  arcade: ["dice", "coinflip", "trivia", "jeu"],
+  authority: ["authority"],
 };
+
+/**
+ * Flotte (04/12) : tant qu'un nouveau bot n'est pas en ligne (pas de bail de domaine actif),
+ * son ancien bot garde ses commandes. Aucune commande ne disparaît pendant l'installation.
+ */
+export const FLEET_HOSTS: Partial<Record<BotProfileId, BotProfileId>> = Object.freeze({
+  social: "suckme",
+  event: "suckme",
+  dispatch: "suckme",
+  authority: "suckme",
+  arcade: "fisc",
+});
+
+/** Profils dont `host` porte les commandes, parce que leur bot n'est pas en ligne. */
+export function hostedProfilesFor(host: BotProfileId, isLive: (profile: BotProfileId) => boolean): BotProfileId[] {
+  return BOT_PROFILE_IDS.filter((id) => FLEET_HOSTS[id] === host && !isLive(id));
+}
 
 /**
  * Prefix commands: the first word decides which bot answers. Each bot reads
@@ -233,22 +242,20 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "dog", "dogall", "undog", "doginfo", "doglist", "dogfix", "menotte", "unmenotte", "menotteinfo", "wakeup",
     "anti-moove", "anti-move", "wouaf", "waouf", "dmall", "logs", "dossier", "blr", "guide", "pourquoi",
     // venues de FWU
-    "ticket", "candidature", "candidatures", "ia", "pndia",
-    "profil", "profile", "bio", "color", "couleur", "rep", "rephistorique", "rephistory", "toprep",
-    "giveaway", "event", "pndevent", "academy", "award", "story", "radar", "wrapped", "afk", "live",
+    "ia", "pndia",
   ],
   fisc: [
     "balance", "solde", "daily", "work", "job", "mission", "bank", "history", "rob", "lottery", "pay",
     "leaderboard", "inventory", "shop", "buy", "market", "auction", "pnd", "pnd-history", "pnd-audit",
     "pnd-add", "pnd-remove", "roulette", "blackjack", "casino", "business", "invest",
     // venues de FWU
-    "dice", "coinflip", "trivia", "card", "cards", "pack", "trade", "trades",
+    "card", "cards", "pack", "trade", "trades",
   ],
   investplus: ["abonnement", "abo"],
-  social: [],
-  event: [],
-  dispatch: [],
-  arcade: [],
+  social: ["profil", "profile", "bio", "color", "couleur", "rep", "rephistorique", "rephistory", "toprep", "afk"],
+  event: ["giveaway", "event", "pndevent", "academy", "award", "story", "radar", "wrapped", "live"],
+  dispatch: ["ticket", "candidature", "candidatures"],
+  arcade: ["dice", "coinflip", "trivia"],
   authority: [],
 };
 
@@ -333,13 +340,13 @@ export function parseDelegatedProfiles(value: unknown): BotProfileId[] {
 }
 
 /** Names one application registers: its own commands only (plus /aide and /status). */
-export function slashCommandNamesForProfile(profile: BotProfileId, _delegated: readonly BotProfileId[] = []): string[] {
-  return [...SHARED_SLASH_COMMANDS, ...SLASH_COMMAND_OWNERS[profile]];
+export function slashCommandNamesForProfile(profile: BotProfileId, hosted: readonly BotProfileId[] = []): string[] {
+  return [...SHARED_SLASH_COMMANDS, ...SLASH_COMMAND_OWNERS[profile], ...hosted.filter((id) => id !== profile).flatMap((id) => SLASH_COMMAND_OWNERS[id])];
 }
 
 /** Names an application must remove from itself: every command owned by another bot. */
-export function slashCommandNamesOwnedElsewhere(profile: BotProfileId): string[] {
-  return BOT_PROFILE_IDS.filter((id) => id !== profile).flatMap((id) => SLASH_COMMAND_OWNERS[id]);
+export function slashCommandNamesOwnedElsewhere(profile: BotProfileId, hosted: readonly BotProfileId[] = []): string[] {
+  return BOT_PROFILE_IDS.filter((id) => id !== profile && !hosted.includes(id)).flatMap((id) => SLASH_COMMAND_OWNERS[id]);
 }
 
 /** Legacy name kept for the dashboard: commands FWU must not expose. */

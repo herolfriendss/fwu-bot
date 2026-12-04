@@ -25,11 +25,10 @@ describe("redémarrage depuis la console", () => {
     }
   });
 
-  it("ne permet pas de redémarrer une application Discord encore planifiée", () => {
-    expect(parseRestartRequest({ bot: "social" })).toBeNull();
-    expect(parseRestartRequest({ bot: "event" })).toBeNull();
-    expect(isRestartableProfile("social")).toBe(false);
-    expect(isRestartableProfile("authority")).toBe(false);
+  it("redémarre les bots de la flotte, jamais un profil inconnu", () => {
+    expect(parseRestartRequest({ bot: "inconnu" })).toBeNull();
+    expect(isRestartableProfile("social")).toBe(true);
+    expect(isRestartableProfile("authority")).toBe(true);
     expect(isRestartableProfile("guard")).toBe(true);
   });
 

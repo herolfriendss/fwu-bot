@@ -30,6 +30,12 @@ BOTS = {
     "suckme": ("SUCK ME", "PND_SUCKME_TOKEN", "SYS+, rôles, DOG, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, automatisations, tickets, social, giveaways, AFK, IA (préfixe s)."),
     "fisc": ("LE FISC", "PND_FISC_TOKEN", "Économie, casino, jeux et cartes (préfixe f)."),
     "investplus": ("Invest +", "PND_INVESTPLUS_TOKEN", "Abonnements des membres, espace privé par membre, administration des formules : /abonnement, /investadmin (préfixe i)."),
+    # Flotte (04/12) : tant qu'un de ces bots n'est pas installé, SUCK ME (ou LE FISC pour ARCADE) garde ses commandes.
+    "social": ("SOCIAL", "PND_SOCIAL_TOKEN", "Profils, réputation, familles, clans, AFK, anniversaires (préfixe c)."),
+    "event": ("EVENT", "PND_EVENT_TOKEN", "Giveaways, événements, saisons, quêtes, sondages, animations, lives (préfixe e)."),
+    "dispatch": ("DISPATCH", "PND_DISPATCH_TOKEN", "Tickets, candidatures, suggestions, outils staff (préfixe d)."),
+    "arcade": ("ARCADE", "PND_ARCADE_TOKEN", "Mini-jeux : /jeu, dés, pile ou face, trivia (préfixe a)."),
+    "authority": ("AUTHORITY", "PND_AUTHORITY_TOKEN", "Demandes de dérogation acheminées vers l'OWNER : /authority (préfixe h)."),
 }
 
 ENV_TEMPLATE = """# FWU — {label} : fichier de configuration (secrets). Ne jamais le partager.
@@ -126,7 +132,7 @@ PROFILE_DB_URL="$(read_env "$PROFILE_DB_ENV" "$FWU_WEB_ENV")"
 if [[ -n "$PROFILE_DB_URL" ]]; then
   [[ "$PROFILE_DB_URL" =~ ^postgres(ql)?:// ]] || fail "Credential PostgreSQL dédié invalide : $PROFILE_DB_ENV dans $FWU_WEB_ENV."
   # Refuse exact URL reuse across PRIME and the other specialised profiles.
-  for OTHER_DB_ENV in SHARED_DATABASE_URL SHARED_DATABASE_URL_FWU SHARED_DATABASE_URL_GUARD SHARED_DATABASE_URL_FDPDLAVOC SHARED_DATABASE_URL_SUCKME SHARED_DATABASE_URL_FISC SHARED_DATABASE_URL_INVESTPLUS; do
+  for OTHER_DB_ENV in SHARED_DATABASE_URL SHARED_DATABASE_URL_FWU SHARED_DATABASE_URL_GUARD SHARED_DATABASE_URL_FDPDLAVOC SHARED_DATABASE_URL_SUCKME SHARED_DATABASE_URL_FISC SHARED_DATABASE_URL_INVESTPLUS SHARED_DATABASE_URL_SOCIAL SHARED_DATABASE_URL_EVENT SHARED_DATABASE_URL_DISPATCH SHARED_DATABASE_URL_ARCADE SHARED_DATABASE_URL_AUTHORITY; do
     [[ "$OTHER_DB_ENV" == "$PROFILE_DB_ENV" ]] && continue
     OTHER_DB_URL="$(read_env "$OTHER_DB_ENV" "$FWU_WEB_ENV")"
     if [[ -n "$OTHER_DB_URL" && "$OTHER_DB_URL" == "$PROFILE_DB_URL" ]]; then
@@ -296,6 +302,8 @@ COMMON_ENV_KEYS = (
     "PND_FWU_COLOR", "PND_FWU_FOOTER", "PND_GUARD_COLOR", "PND_GUARD_FOOTER",
     "PND_FDPDLAVOC_COLOR", "PND_FDPDLAVOC_FOOTER", "PND_SUCKME_COLOR", "PND_SUCKME_FOOTER",
     "PND_FISC_COLOR", "PND_FISC_FOOTER", "PND_INVESTPLUS_COLOR", "PND_INVESTPLUS_FOOTER",
+    "PND_SOCIAL_COLOR", "PND_SOCIAL_FOOTER", "PND_EVENT_COLOR", "PND_EVENT_FOOTER", "PND_DISPATCH_COLOR", "PND_DISPATCH_FOOTER",
+    "PND_ARCADE_COLOR", "PND_ARCADE_FOOTER", "PND_AUTHORITY_COLOR", "PND_AUTHORITY_FOOTER",
 )
 COMMON_ENV_REGEX = "|".join(re.escape(key) for key in COMMON_ENV_KEYS)
 

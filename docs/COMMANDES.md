@@ -730,67 +730,7 @@ Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice 
 
 Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
-80 commandes.
-
-### /academy
-
-Accède aux parcours PND Academy  
-Catégorie : Social & cartes · Utilisation : `/academy liste | creer | show | complete`
-
-- `/academy liste` — Liste les parcours de formation · préfixe `sacademy liste`
-- `/academy creer` — Crée un parcours (staff) · préfixe `sacademy creer`<br>`titre` (texte, obligatoire, 80 caractères max) — Titre du parcours<br>`etapes` (texte, obligatoire, 1500 caractères max) — Étapes séparées par ; au format Titre:Description
-- `/academy show` — Affiche un parcours ou le détail d’une étape · préfixe `sacademy show`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du parcours<br>`etape` (nombre entier, facultatif) — Numéro d’étape (facultatif)
-- `/academy complete` — Valide une étape · préfixe `sacademy complete`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du parcours<br>`etape` (nombre entier, obligatoire) — Numéro de l’étape<br>`reponses` (texte, facultatif, 100 caractères max) — Réponses numériques séparées par des virgules (1-based)
-- `/academy progress` — Consulte ta progression · préfixe `sacademy progress`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du parcours
-- `/academy quiz` — Ajoute une question à une étape (staff) · préfixe `sacademy quiz`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du parcours<br>`etape` (nombre entier, obligatoire) — Numéro de l’étape<br>`configuration` (texte, obligatoire, 900 caractères max) — Question | choix 1 | choix 2 | bonne réponse (1-based)
-
-### /afk
-
-RESUME : signale ton absence et retrouve ce qui s’est passé pendant ce temps  
-Catégorie : Administration & sécurité · Utilisation : `/afk on [raison] · /afk off · /afk resume [heures]`
-
-- `/afk on` — Démarre ton absence : les événements importants sont gardés pour toi · préfixe `safk on`<br>`raison` (texte, facultatif, 200 caractères max) — Raison visible par le staff (facultatif)
-- `/afk off` — Termine ton absence et affiche le résumé de ce que tu as manqué · préfixe `safk off`
-- `/afk resume` — Affiche le résumé sans terminer ton absence · préfixe `safk resume`<br>`heures` (nombre entier, facultatif) — Période à résumer si tu n’es pas absent (1 à 168 h)
-
-### /anciennete
-
-SUCK ME : badges d'ancienneté (1 mois, 6 mois, 1 an) et message d'anniversaire d'arrivée  
-Catégorie : Communauté · Utilisation : `/anciennete etat · activer · desactiver · configurer [role-1-mois] [role-6-mois] [role-1-an] [salon]`
-
-- `/anciennete etat` — Réglages actuels · préfixe `sanciennete etat`
-- `/anciennete activer` — Active les badges et les anniversaires · préfixe `sanciennete activer`
-- `/anciennete desactiver` — Coupe les badges et les anniversaires · préfixe `sanciennete desactiver`
-- `/anciennete configurer` — Choisis les rôles et le salon des anniversaires · préfixe `sanciennete configurer`<br>`role-1-mois` (rôle, facultatif) — Rôle après 1 mois<br>`role-6-mois` (rôle, facultatif) — Rôle après 6 mois<br>`role-1-an` (rôle, facultatif) — Rôle après 1 an<br>`salon` (salon, facultatif) — Salon des messages d'anniversaire
-
-### /anim
-
-Animation du serveur : salon de comptage, mur des célébrités, question du jour  
-Catégorie : Communauté · Utilisation : `/anim comptage salon|etat|classement|desactiver · /anim vedette config|etat|desactiver · /anim qdj config|etat|ajouter|maintenant|sans_role|desactiver`
-
-- `/anim comptage etat` — Où en est le comptage, et le record · préfixe `sanim comptage etat`
-- `/anim comptage classement` — Les meilleurs compteurs du serveur · préfixe `sanim comptage classement`
-- `/anim comptage salon` — Staff : choisit le salon de comptage et l'active · préfixe `sanim comptage salon`<br>`salon` (salon, obligatoire) — Salon de comptage
-- `/anim comptage desactiver` — Staff : arrête le comptage (le record est gardé) · préfixe `sanim comptage desactiver`
-- `/anim vedette etat` — Réglages et statistiques du mur · préfixe `sanim vedette etat`
-- `/anim vedette config` — Staff : salon du mur, emoji et nombre d'étoiles · préfixe `sanim vedette config`<br>`salon` (salon, obligatoire) — Salon où les messages sont recopiés<br>`emoji` (texte, facultatif, 64 caractères max) — Emoji qui compte (⭐ par défaut)<br>`seuil` (nombre entier, facultatif) — Nombre d'étoiles nécessaires (3 par défaut)<br>`auto_etoile` (oui/non, facultatif) — L'auteur peut-il voter pour son propre message ? (non par défaut)
-- `/anim vedette desactiver` — Staff : arrête le mur (les messages publiés restent) · préfixe `sanim vedette desactiver`
-- `/anim qdj etat` — Réglages de la question du jour · préfixe `sanim qdj etat`
-- `/anim qdj config` — Staff : salon, heure (Paris), rôle mentionné et fil · préfixe `sanim qdj config`<br>`salon` (salon, obligatoire) — Salon de la question du jour<br>`heure` (nombre entier, facultatif) — Heure de publication, heure de Paris (18 par défaut)<br>`role` (rôle, facultatif) — Rôle mentionné à chaque question<br>`fil` (oui/non, facultatif) — Ouvrir un fil de réponses (oui par défaut)
-- `/anim qdj ajouter` — Staff : ajoute une question, publiée avant les questions intégrées · préfixe `sanim qdj ajouter`<br>`question` (texte, obligatoire, 300 caractères max) — La question
-- `/anim qdj maintenant` — Staff : publie la question du jour tout de suite · préfixe `sanim qdj maintenant`
-- `/anim qdj sans_role` — Staff : ne plus mentionner de rôle · préfixe `sanim qdj sans_role`
-- `/anim qdj desactiver` — Staff : arrête la question du jour · préfixe `sanim qdj desactiver`
-
-### /anniversaire
-
-Anniversaires du serveur, souhaités automatiquement  
-Catégorie : Social · Utilisation : `/anniversaire definir jour mois · retirer · liste · config`
-
-- `/anniversaire definir` — Enregistre ton anniversaire · préfixe `sanniversaire definir`<br>`jour` (nombre entier, obligatoire) — Jour<br>`mois` (nombre entier, obligatoire) — Mois
-- `/anniversaire retirer` — Retire ton anniversaire · préfixe `sanniversaire retirer`
-- `/anniversaire liste` — Prochains anniversaires · préfixe `sanniversaire liste`
-- `/anniversaire config` — Staff : salon d'annonce et rôle du jour · préfixe `sanniversaire config`<br>`salon` (salon, facultatif) — Salon<br>`role` (rôle, facultatif) — Rôle donné le jour J
+46 commandes.
 
 ### /annonce
 
@@ -814,18 +754,6 @@ Catégorie : Vocal & DOG · Utilisation : `/anti-moove config|proteger|retirer|l
 - `/anti-moove exception-retirer` — Retire une exception individuelle · préfixe `santi-moove exception-retirer`<br>`membre` (membre, obligatoire) — Membre concerné
 - `/anti-moove exceptions` — Liste les membres autorisés à déplacer les membres protégés · préfixe `santi-moove exceptions`
 
-### /authority
-
-Demandes d'autorisation exceptionnelle, décidées par l'OWNER  
-Catégorie : Général · Utilisation : `/authority demander · mes-demandes · statut · historique · panneau · decider`
-
-- `/authority demander` — Demande une autorisation exceptionnelle (décision de l'OWNER) · préfixe `sauthority demander`<br>`type` (texte, obligatoire, choix : Salon vocal supplémentaire, Quota de modération doublé (staff), Quota économique supplémentaire, Accès à un module en test, Créer des missions du staff, Planifier des réunions du staff) — Autorisation<br>`justification` (texte, obligatoire, 500 caractères max) — Pourquoi ? (obligatoire)<br>`duree` (texte, facultatif, 20 caractères max) — Durée : 12h, 3j (1 h à 30 j, 24 h par défaut)<br>`beneficiaire` (membre, facultatif) — Pour qui (vide = toi)
-- `/authority mes-demandes` — Tes demandes et celles qui te concernent · préfixe `sauthority mes-demandes`
-- `/authority statut` — État d'une demande · préfixe `sauthority statut`<br>`numero` (nombre entier, obligatoire) — Numéro
-- `/authority historique` — Historique d'une demande · préfixe `sauthority historique`<br>`numero` (nombre entier, obligatoire) — Numéro
-- `/authority panneau` — OWNER : demandes en attente et dérogations actives · préfixe `sauthority panneau`
-- `/authority decider` — OWNER : suspendre, réactiver, révoquer ou prolonger · préfixe `sauthority decider`<br>`numero` (nombre entier, obligatoire) — Numéro<br>`action` (texte, obligatoire, choix : Suspendre, Réactiver, Révoquer, Prolonger) — Décision<br>`duree` (texte, facultatif, 20 caractères max) — Prolongation : 12h, 3j
-
 ### /automation
 
 Configure les rôles automatiques, MP de bienvenue et messages planifiés  
@@ -845,23 +773,6 @@ Catégorie : Automatisation · Utilisation : `/automation status | autorole | we
 - `/automation commandes schedule-remove` — Supprime un message planifié · préfixe `sautomation commandes schedule-remove`<br>`id` (nombre entier, obligatoire) — Identifiant du message planifié
 - `/automation commandes schedule-list` — Liste les messages planifiés · préfixe `sautomation commandes schedule-list`
 
-### /award
-
-Organise les votes et récompenses communautaires  
-Catégorie : Social & cartes · Utilisation : `/award liste | creer | vote | close`
-
-- `/award liste` — Liste les campagnes ouvertes · préfixe `saward liste`
-- `/award creer` — Crée une campagne (staff) · préfixe `saward creer`<br>`fin` (texte, obligatoire, 40 caractères max) — Date ISO avec fuseau<br>`titre` (texte, obligatoire, 100 caractères max) — Titre<br>`choix` (texte, obligatoire, 500 caractères max) — Options séparées par |
-- `/award vote` — Vote pour une option · préfixe `saward vote`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de campagne<br>`option` (nombre entier, obligatoire) — Numéro de l’option
-- `/award close` — Clôture une campagne (staff) · préfixe `saward close`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de campagne
-
-### /bio
-
-Définit ta biographie de profil  
-Catégorie : Social & cartes · Utilisation : `/bio texte`
-
-- `texte` (texte, obligatoire, 280 caractères max) — Biographie (280 caractères maximum)
-
 ### /blr
 
 OWNER, paliers 0 % et 1 % : BLR, plus aucun rôle au-dessus du rôle membre  
@@ -872,22 +783,6 @@ Catégorie : Modération · Utilisation : `/blr poser membre [raison] [duree] ·
 - `/blr liste` — Membres BLR (staff) · préfixe `sblr liste`
 - `/blr configurer` — OWNER : rôle BLR et rôle membre · préfixe `sblr configurer`<br>`role` (rôle, obligatoire) — Rôle BLR (sans permission)<br>`membre` (rôle, obligatoire) — Rôle membre (le seul gardé)
 
-### /candidature
-
-Dépose et gère les candidatures PND  
-Catégorie : SYS+ · Utilisation : `/candidature deposer|liste|questions|voir|review|assign|entretien|entretiens|evaluation|annuler-entretien`
-
-- `/candidature deposer` — Dépose une candidature pour rejoindre l’équipe PND · préfixe `scandidature deposer`<br>`reponses` (texte, obligatoire, 1000 caractères max) — Réponses séparées par |, sans données sensibles
-- `/candidature liste` — Liste les candidatures en attente · préfixe `scandidature liste`
-- `/candidature questions` — Configure les questions du formulaire de candidature · préfixe `scandidature questions`<br>`configuration` (texte, obligatoire, 2000 caractères max) — Questions séparées par | (1 à 10)
-- `/candidature voir` — Affiche un dossier · préfixe `scandidature voir`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de candidature
-- `/candidature review` — Prend une décision sur un dossier · préfixe `scandidature review`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de candidature<br>`decision` (texte, obligatoire, choix : Accepter, Refuser, À revoir) — Décision<br>`note` (texte, facultatif, 300 caractères max) — Note interne
-- `/candidature assign` — Affecte un responsable à une candidature · préfixe `scandidature assign`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de candidature<br>`responsable` (membre, obligatoire) — Membre responsable
-- `/candidature entretien` — Planifie un entretien · préfixe `scandidature entretien`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de candidature<br>`date` (texte, obligatoire, 40 caractères max) — Date ISO avec fuseau horaire<br>`evaluateur` (membre, obligatoire) — Membre évaluateur<br>`salon` (salon, facultatif) — Salon textuel facultatif
-- `/candidature entretiens` — Liste les entretiens à venir · préfixe `scandidature entretiens`
-- `/candidature evaluation` — Évalue un entretien terminé · préfixe `scandidature evaluation`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de l'entretien<br>`note` (nombre entier, obligatoire) — Note de 1 à 5<br>`commentaire` (texte, facultatif, 1000 caractères max) — Évaluation interne
-- `/candidature annuler-entretien` — Annule un entretien planifié · préfixe `scandidature annuler-entretien`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de l'entretien
-
 ### /charte
 
 SUCK ME : charte du staff à lire et accepter, suivi de ceux qui ne l'ont pas fait  
@@ -896,30 +791,6 @@ Catégorie : SYS+ · Utilisation : `/charte voir · definir · suivi`
 - `/charte voir` — Lis la charte et accepte-la (staff) · préfixe `scharte voir`
 - `/charte definir` — Admins : écris ou modifie la charte (chacun devra ré-accepter) · préfixe `scharte definir`
 - `/charte suivi` — Admins : qui n'a pas encore accepté la version en cours · préfixe `scharte suivi`
-
-### /clan
-
-Fonde ou rejoins un clan : coffre commun, points et classement  
-Catégorie : Communauté · Utilisation : `/clan creer | inviter | rejoindre | info | liste | depot | retrait`
-
-- `/clan creer` — Fonde un clan (50 000 PND) · préfixe `sclan creer`<br>`nom` (texte, obligatoire, 32 caractères max) — Nom du clan (3 à 32 caractères)<br>`tag` (texte, obligatoire, 5 caractères max) — Tag court, 2 à 5 lettres ou chiffres
-- `/clan inviter` — Invite un membre dans ton clan · préfixe `sclan inviter`<br>`membre` (membre, obligatoire) — Membre à inviter
-- `/clan rejoindre` — Rejoins un clan qui t'a invité · préfixe `sclan rejoindre`<br>`tag` (texte, obligatoire, 5 caractères max) — Tag du clan
-- `/clan quitter` — Quitte ton clan · préfixe `sclan quitter`
-- `/clan info` — Fiche d'un clan · préfixe `sclan info`<br>`tag` (texte, facultatif, 5 caractères max) — Tag du clan (le tien par défaut)
-- `/clan liste` — Classement des clans du serveur · préfixe `sclan liste`<br>`classement` (texte, facultatif, choix : Saison en cours, Depuis toujours) — Points de saison ou points à vie
-- `/clan depot` — Verse des PND au coffre du clan · préfixe `sclan depot`<br>`montant` (nombre entier, obligatoire) — Montant en PND
-- `/clan retrait` — Retire des PND du coffre (chef) · préfixe `sclan retrait`<br>`montant` (nombre entier, obligatoire) — Montant en PND
-- `/clan promouvoir` — Change le rang d'un membre (chef) · préfixe `sclan promouvoir`<br>`membre` (membre, obligatoire) — Membre concerné<br>`rang` (texte, obligatoire, choix : Membre, Officier, Chef (transmet la direction)) — Nouveau rang
-- `/clan exclure` — Exclut un membre du clan · préfixe `sclan exclure`<br>`membre` (membre, obligatoire) — Membre à exclure
-- `/clan dissoudre` — Dissout le clan et récupère le coffre (chef) · préfixe `sclan dissoudre`
-
-### /color
-
-Change la couleur de ton profil  
-Catégorie : Social & cartes · Utilisation : `/color #5865f2`
-
-- `couleur` (texte, obligatoire, 7 caractères max) — Couleur hexadécimale (#RRGGBB)
 
 ### /compteurs
 
@@ -930,17 +801,6 @@ Catégorie : Communauté · Utilisation : `/compteurs installer · retirer · ac
 - `/compteurs retirer` — Supprime les salons compteurs · préfixe `scompteurs retirer`
 - `/compteurs actualiser` — Met les compteurs à jour tout de suite · préfixe `scompteurs actualiser`
 
-### /confession
-
-Envoie une confession anonyme : texte, image ou note vocale  
-Catégorie : Communauté · Utilisation : `/confession envoyer | config | bloquer | debloquer | stats`
-
-- `/confession envoyer` — Envoie une confession anonyme · préfixe `sconfession envoyer`<br>`texte` (texte, facultatif, 1500 caractères max) — Ce que tu veux dire (facultatif si tu joins un fichier)<br>`image` (fichier, facultatif) — Image à joindre (PNG, JPEG, GIF ou WEBP, 8 Mo max)<br>`vocal` (fichier, facultatif) — Note vocale à joindre (MP3, OGG, WAV, M4A ou WEBM, 8 Mo max)
-- `/confession config` — Configure les confessions (staff) · préfixe `sconfession config`<br>`salon` (salon, facultatif) — Salon où les confessions sont publiées<br>`salon_moderation` (salon, facultatif) — Salon privé où le staff relit et voit les auteurs<br>`moderation` (oui/non, facultatif) — Relire avant publication (recommandé)<br>`confiance_minimale` (nombre entier, facultatif) — Score de confiance requis (0 à 100)<br>`par_jour` (nombre entier, facultatif) — Confessions maximum par membre et par jour
-- `/confession bloquer` — Empêche un membre de confesser (staff) · préfixe `sconfession bloquer`<br>`membre` (membre, obligatoire) — Membre à bloquer<br>`raison` (texte, facultatif, 200 caractères max) — Raison
-- `/confession debloquer` — Rend l'accès aux confessions à un membre (staff) · préfixe `sconfession debloquer`<br>`membre` (membre, obligatoire) — Membre à débloquer
-- `/confession stats` — Statistiques des confessions du serveur · préfixe `sconfession stats`
-
 ### /courante
 
 SUCK ME : main courante du staff, journal de bord partagé entre les gardes  
@@ -949,14 +809,6 @@ Catégorie : SYS+ · Utilisation : `/courante ajouter texte · voir [jours] · r
 - `/courante ajouter` — Note ce qui s'est passé (400 caractères, pas de données sensibles) · préfixe `scourante ajouter`<br>`texte` (texte, obligatoire, 400 caractères max) — Ce qui s'est passé
 - `/courante voir` — Relis les dernières entrées · préfixe `scourante voir`<br>`jours` (nombre entier, facultatif) — Nombre de jours (1 à 30, 2 par défaut)
 - `/courante retirer` — Retire une entrée (la tienne, ou n'importe laquelle pour un admin) · préfixe `scourante retirer`<br>`id` (nombre entier, obligatoire) — Numéro de l'entrée
-
-### /decompte
-
-SUCK ME : compte à rebours d'un événement, rappel aux inscrits à J-1 et H-1  
-Catégorie : Jeux & événements · Utilisation : `/decompte demarrer id salon · arreter id`
-
-- `/decompte demarrer` — Publie un message qui se met à jour jusqu'au début de l'événement · préfixe `sdecompte demarrer`<br>`id` (nombre entier, obligatoire) — Identifiant de l'événement (/event liste)<br>`salon` (salon, obligatoire) — Salon du compte à rebours
-- `/decompte arreter` — Arrête le compte à rebours d'un événement · préfixe `sdecompte arreter`<br>`id` (nombre entier, obligatoire) — Identifiant de l'événement
 
 ### /dmall
 
@@ -992,27 +844,6 @@ Catégorie : Modération · Utilisation : `/dossier numero`
 
 - `numero` (nombre entier, obligatoire) — Numéro du dossier
 
-### /event
-
-Crée et consulte les événements du serveur  
-Catégorie : Jeux & événements · Utilisation : `/event creer | liste | supprimer`
-
-- `/event creer` — Crée un événement · préfixe `sevent creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre de l’événement<br>`date` (texte, obligatoire, 40 caractères max) — Date : JJ/MM/AAAA HH:mm ou ISO<br>`description` (texte, facultatif, 1000 caractères max) — Description (facultative)
-- `/event liste` — Liste les prochains événements · préfixe `sevent liste`
-- `/event supprimer` — Supprime un événement · préfixe `sevent supprimer`<br>`id` (nombre entier, obligatoire) — Identifiant de l’événement
-
-### /famille
-
-Relations entre membres : mariage, adoption, arbre familial  
-Catégorie : Communauté · Utilisation : `/famille mariage membre · divorce · adopter membre · emanciper · renier membre · arbre [membre]`
-
-- `/famille mariage` — Demander un membre en mariage (il doit accepter) · préfixe `sfamille mariage`<br>`membre` (membre, obligatoire) — Membre à épouser
-- `/famille divorce` — Mettre fin à ton mariage · préfixe `sfamille divorce`
-- `/famille adopter` — Proposer d'adopter un membre (il doit accepter) · préfixe `sfamille adopter`<br>`membre` (membre, obligatoire) — Membre à adopter
-- `/famille emanciper` — Quitter ta famille (tes parents) · préfixe `sfamille emanciper`
-- `/famille renier` — Retirer un de tes enfants · préfixe `sfamille renier`<br>`membre` (membre, obligatoire) — Ton enfant
-- `/famille arbre` — Afficher un arbre familial · préfixe `sfamille arbre`<br>`membre` (membre, facultatif) — Membre (toi par défaut)
-
 ### /fwu
 
 Vue d'ensemble des cinq bots et de leur état  
@@ -1034,17 +865,6 @@ Catégorie : SYS+ · Utilisation : `/garde moi | releve | astreinte | enquete | 
 - `/garde bilan` — Ton bilan de la semaine (aussi envoyé le dimanche soir) · préfixe `sgarde bilan`
 - `/garde planning` — Planning du staff : indique tes dispos ou vois celles de tous · préfixe `sgarde planning`<br>`dispos` (texte, facultatif, 120 caractères max) — Tes disponibilités (ex. lun-ven 18h-23h) ; vide = voir le planning
 
-### /giveaway
-
-Crée et gère des giveaways  
-Catégorie : Jeux & événements · Utilisation : `/giveaway start | end | list | reroll | verifier`
-
-- `/giveaway start` — Lance un giveaway · préfixe `sgiveaway start`<br>`prix` (texte, obligatoire, 200 caractères max) — Récompense du giveaway<br>`duree` (texte, obligatoire, 20 caractères max) — Durée : 30m, 2h, 1d…<br>`gagnants` (nombre entier, facultatif) — Nombre de gagnants (1–10)
-- `/giveaway end` — Termine un giveaway immédiatement · préfixe `sgiveaway end`<br>`id` (texte, obligatoire, 12 caractères max) — Identifiant du giveaway
-- `/giveaway list` — Liste les giveaways du serveur · préfixe `sgiveaway list`
-- `/giveaway reroll` — Nouveau tirage vérifiable (anciens gagnants exclus) · préfixe `sgiveaway reroll`<br>`id` (texte, obligatoire, 12 caractères max) — Identifiant du giveaway<br>`gagnants` (nombre entier, facultatif) — Nombre de gagnants (1–10)
-- `/giveaway verifier` — Rejoue et vérifie les tirages d'un giveaway · préfixe `sgiveaway verifier`<br>`id` (texte, obligatoire, 12 caractères max) — Identifiant du giveaway
-
 ### /guide
 
 Guide des permissions : rangs, paliers, quotas, sanctions  
@@ -1065,14 +885,6 @@ Catégorie : Général · Utilisation : `/ia memoire etat:activer|desactiver · 
 - `/ia historique` — PND Intelligence : tes 10 dernières actions · préfixe `sia historique`
 - `/ia question` — Pose une question sur les commandes et le fonctionnement du serveur · préfixe `sia question`<br>`question` (texte, obligatoire, 1000 caractères max) — Question sans données personnelles ni secrets
 
-### /invitations
-
-SUCK ME : tes invitations récompensées (PND si l'invité reste 7 jours) et le classement  
-Catégorie : Communauté · Utilisation : `/invitations moi [membre] · classement`
-
-- `/invitations moi` — Tes invitations (ou celles d'un membre) · préfixe `sinvitations moi`<br>`membre` (membre, facultatif) — Membre
-- `/invitations classement` — Les meilleurs inviteurs du serveur · préfixe `sinvitations classement`
-
 ### /knowledge
 
 Consulte et modifie les rubriques d'information du serveur  
@@ -1081,19 +893,6 @@ Catégorie : Général · Utilisation : `/knowledge panel | show | edit`
 - `/knowledge panel` — Publie le panneau interactif PND Knowledge · préfixe `sknowledge panel`
 - `/knowledge show` — Affiche une rubrique · préfixe `sknowledge show`<br>`rubrique` (texte, obligatoire, choix : Permissions & hiérarchie, Recrutement, Tickets & assistance, Règlement, Guide du serveur, Guide SYS+) — Rubrique à consulter
 - `/knowledge edit` — Modifie une rubrique (Gérer le serveur) · préfixe `sknowledge edit`<br>`rubrique` (texte, obligatoire, choix : Permissions & hiérarchie, Recrutement, Tickets & assistance, Règlement, Guide du serveur, Guide SYS+) — Rubrique à modifier<br>`titre` (texte, obligatoire, 100 caractères max) — Titre affiché<br>`contenu` (texte, obligatoire, 4000 caractères max) — Texte de la rubrique
-
-### /live
-
-OWNER et SYS+ : règle les alertes LIVE (créateurs, salon, rôle mentionné)  
-Catégorie : Automatisation · Utilisation : `/live etat|activer|desactiver|salon|role|ajouter|retirer`
-
-- `/live etat` — Affiche le réglage des alertes LIVE · préfixe `slive etat`
-- `/live activer` — Active les alertes LIVE · préfixe `slive activer`
-- `/live desactiver` — Désactive les alertes LIVE · préfixe `slive desactiver`
-- `/live salon` — Choisit le salon des annonces · préfixe `slive salon`<br>`salon` (salon, obligatoire) — Salon textuel
-- `/live role` — Rôle mentionné à chaque LIVE (vide = aucun) · préfixe `slive role`<br>`role` (rôle, facultatif) — Rôle à mentionner
-- `/live ajouter` — Suit un nouveau créateur · préfixe `slive ajouter`<br>`plateforme` (texte, obligatoire, choix : YouTube, TikTok, Twitch, Autre) — Plateforme<br>`nom` (texte, obligatoire, 80 caractères max) — Nom affiché du créateur<br>`flux` (texte, obligatoire, 1000 caractères max) — Adresse HTTPS du flux RSS/Atom
-- `/live retirer` — Arrête de suivre un créateur · préfixe `slive retirer`<br>`nom` (texte, obligatoire, 80 caractères max) — Nom du créateur
 
 ### /lockname
 
@@ -1157,15 +956,6 @@ Catégorie : SYS+ · Utilisation : `/malus <type> membre [minutes] | stop membre
 - `/malus stop` — Lève les malus d'un membre · préfixe `smalus stop`<br>`membre` (membre, obligatoire) — Membre<br>`type` (texte, facultatif, choix : perroquet, fantome, mime, clown, robot, bebe, yoda, chuchote, sablier, malediction, sourdine-folle, exil, bouffon, taxe, rancon, cible) — Un seul malus (vide = tous)
 - `/malus liste` — Malus actifs sur le serveur · préfixe `smalus liste`
 
-### /membredumois
-
-Vote pour le membre du mois : rôle pendant 30 jours et prime en PND  
-Catégorie : Communauté · Utilisation : `/membredumois voter membre · classement · configurer [role] [salon] [prime]`
-
-- `/membredumois voter` — Vote (une fois par mois, modifiable) pour un membre · préfixe `smembredumois voter`<br>`membre` (membre, obligatoire) — Ton choix
-- `/membredumois classement` — Votes du mois en cours · préfixe `smembredumois classement`
-- `/membredumois configurer` — Admins : rôle du gagnant, salon d'annonce, prime · préfixe `smembredumois configurer`<br>`role` (rôle, facultatif) — Rôle donné pendant 30 jours<br>`salon` (salon, facultatif) — Salon de l'annonce<br>`prime` (nombre entier, facultatif) — Prime en PND (0 à 100 000)
-
 ### /menotte
 
 Immobilise un membre dans ton salon vocal avec durée facultative  
@@ -1180,13 +970,6 @@ Consulte l’état et l’échéance d’une MENOTTE
 Catégorie : Vocal & DOG · Utilisation : `/menotteinfo membre`
 
 - `membre` (membre, obligatoire) — Membre à consulter
-
-### /moi
-
-Ton profil complet (privé) ou le profil public d’un membre  
-Catégorie : Communauté · Utilisation : `/moi [membre]`
-
-- `membre` (membre, facultatif) — Voir le profil d'un autre membre
 
 ### /niveau
 
@@ -1203,37 +986,10 @@ Catégorie : Social · Utilisation : `/niveau voir [membre] | succes [membre] | 
 - `/niveau activer` — Staff : active les niveaux · préfixe `sniveau activer`
 - `/niveau desactiver` — Staff : désactive les niveaux (l'XP est gardée) · préfixe `sniveau desactiver`
 
-### /outils
-
-Outils staff : message collé en bas d'un salon et modmail (MP au staff)  
-Catégorie : Administration & sécurité · Utilisation : `/outils sticky definir|retirer|liste · /outils modmail config|etat|repondre|fermer|bloquer|debloquer|desactiver`
-
-- `/outils sticky definir` — Colle un message en bas d'un salon (remplace l'ancien) · préfixe `soutils sticky definir`<br>`salon` (salon, obligatoire) — Salon<br>`texte` (texte, obligatoire, 1500 caractères max) — Texte du message (\n pour aller à la ligne)
-- `/outils sticky retirer` — Retire le message collé d'un salon · préfixe `soutils sticky retirer`<br>`salon` (salon, obligatoire) — Salon
-- `/outils sticky liste` — Les messages collés du serveur · préfixe `soutils sticky liste`
-- `/outils modmail repondre` — Dans un fil modmail : envoie une réponse en MP au membre · préfixe `soutils modmail repondre`<br>`message` (texte, obligatoire, 1800 caractères max) — Ta réponse<br>`anonyme` (oui/non, facultatif) — Signer « Staff du serveur » au lieu de ton nom (réglage du serveur par défaut)
-- `/outils modmail fermer` — Dans un fil modmail : ferme la conversation · préfixe `soutils modmail fermer`<br>`raison` (texte, facultatif, 300 caractères max) — Raison montrée au membre
-- `/outils modmail config` — Staff : salon privé où arrivent les conversations · préfixe `soutils modmail config`<br>`salon` (salon, obligatoire) — Salon réservé au staff<br>`anonyme` (oui/non, facultatif) — Réponses signées « Staff du serveur » (oui par défaut)
-- `/outils modmail etat` — Le modmail est-il activé ? · préfixe `soutils modmail etat`
-- `/outils modmail bloquer` — Staff : empêche un membre d'écrire au staff · préfixe `soutils modmail bloquer`<br>`membre` (membre, obligatoire) — Membre
-- `/outils modmail debloquer` — Staff : autorise de nouveau un membre · préfixe `soutils modmail debloquer`<br>`membre` (membre, obligatoire) — Membre
-- `/outils modmail desactiver` — Staff : arrête le modmail · préfixe `soutils modmail desactiver`
-
 ### /panel
 
 Ouvre le centre de contrôle  
 Catégorie : Général · Utilisation : `/panel`
-
-### /pndevent
-
-Gère les événements de la communauté PND  
-Catégorie : Jeux & événements · Utilisation : `/pndevent liste | creer | join | leave | cancel`
-
-- `/pndevent liste` — Liste les prochains événements · préfixe `spndevent liste`
-- `/pndevent creer` — Crée un événement · préfixe `spndevent creer`<br>`date` (texte, obligatoire, 40 caractères max) — Date ISO avec fuseau, ex. 2026-12-01T20:00:00+01:00<br>`titre` (texte, obligatoire, 100 caractères max) — Titre<br>`description` (texte, facultatif, 1000 caractères max) — Description
-- `/pndevent join` — Inscris-toi à un événement · préfixe `spndevent join`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
-- `/pndevent leave` — Désinscris-toi d’un événement · préfixe `spndevent leave`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
-- `/pndevent cancel` — Annule un événement (organisateur ou staff) · préfixe `spndevent cancel`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
 
 ### /pourquoi
 
@@ -1247,16 +1003,9 @@ Catégorie : Général · Utilisation : `/pourquoi commande`
 OWNER/admins : statut d'un bot sans modifier de fichier, ou sa description  
 Catégorie : Administration & sécurité · Utilisation : `/presence definir bot texte [type] [statut] [duree] · retirer bot · description bot texte`
 
-- `/presence definir` — Impose un statut (prioritaire sur la rotation) · préfixe `spresence definir`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +) — Bot<br>`texte` (texte, obligatoire, 120 caractères max) — Texte affiché (120 caractères)<br>`type` (texte, facultatif, choix : Statut personnalisé, Joue à, Regarde, Écoute, Participe à) — Type d'activité<br>`statut` (texte, facultatif, choix : En ligne, Absent, Ne pas déranger) — Pastille<br>`duree` (texte, facultatif, 10 caractères max) — Durée : 30m, 2h, 1j (vide = jusqu'au retrait)
-- `/presence retirer` — Rétablit le statut automatique · préfixe `spresence retirer`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +) — Bot
-- `/presence description` — Texte « À propos » du bot · préfixe `spresence description`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +) — Bot<br>`texte` (texte, obligatoire, 400 caractères max) — Description (400 caractères)
-
-### /profil
-
-Affiche le profil social d’un membre  
-Catégorie : Social & cartes · Utilisation : `/profil [membre]`
-
-- `membre` (membre, facultatif) — Membre dont afficher le profil
+- `/presence definir` — Impose un statut (prioritaire sur la rotation) · préfixe `spresence definir`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +, SOCIAL, EVENT, DISPATCH, ARCADE, AUTHORITY) — Bot<br>`texte` (texte, obligatoire, 120 caractères max) — Texte affiché (120 caractères)<br>`type` (texte, facultatif, choix : Statut personnalisé, Joue à, Regarde, Écoute, Participe à) — Type d'activité<br>`statut` (texte, facultatif, choix : En ligne, Absent, Ne pas déranger) — Pastille<br>`duree` (texte, facultatif, 10 caractères max) — Durée : 30m, 2h, 1j (vide = jusqu'au retrait)
+- `/presence retirer` — Rétablit le statut automatique · préfixe `spresence retirer`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +, SOCIAL, EVENT, DISPATCH, ARCADE, AUTHORITY) — Bot
+- `/presence description` — Texte « À propos » du bot · préfixe `spresence description`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +, SOCIAL, EVENT, DISPATCH, ARCADE, AUTHORITY) — Bot<br>`texte` (texte, obligatoire, 400 caractères max) — Description (400 caractères)
 
 ### /pseudo
 
@@ -1265,19 +1014,6 @@ Catégorie : SYS+ · Utilisation : `/pseudo changer membre nom · reset membre`
 
 - `/pseudo changer` — Change le pseudo · préfixe `spseudo changer`<br>`membre` (membre, obligatoire) — Membre<br>`nom` (texte, obligatoire, 32 caractères max) — Nouveau pseudo
 - `/pseudo reset` — Remet le pseudo d'origine · préfixe `spseudo reset`<br>`membre` (membre, obligatoire) — Membre
-
-### /quete
-
-Tes trois quêtes du jour et leurs récompenses  
-Catégorie : Communauté · Utilisation : `/quete`
-
-### /radar
-
-Consulte les statistiques PND agrégées (staff)  
-Catégorie : Social & cartes · Utilisation : `/radar [du] [au]`
-
-- `du` (texte, facultatif, 10 caractères max) — Date de début AAAA-MM-JJ
-- `au` (texte, facultatif, 10 caractères max) — Date de fin AAAA-MM-JJ
 
 ### /rank
 
@@ -1303,15 +1039,6 @@ Catégorie : Utilitaires · Utilisation : `/rappel creer dans message · liste �
 - `/rappel liste` — Tes rappels en cours · préfixe `srappel liste`
 - `/rappel supprimer` — Supprime un rappel · préfixe `srappel supprimer`<br>`id` (nombre entier, obligatoire) — Numéro du rappel
 
-### /rapportstaff
-
-SUCK ME : rapport du staff chaque lundi et alerte après 14 jours d'inactivité  
-Catégorie : SYS+ · Utilisation : `/rapportstaff etat · configurer salon · desactiver`
-
-- `/rapportstaff etat` — Réglages actuels · préfixe `srapportstaff etat`
-- `/rapportstaff configurer` — Choisis le salon (réservé au staff) du rapport et des alertes · préfixe `srapportstaff configurer`<br>`salon` (salon, obligatoire) — Salon du rapport
-- `/rapportstaff desactiver` — Coupe le rapport et les alertes · préfixe `srapportstaff desactiver`
-
 ### /removerole
 
 Retire un rôle à un membre (SYS+ / ADMIN+)  
@@ -1319,14 +1046,6 @@ Catégorie : SYS+ · Utilisation : `/removerole membre rôle`
 
 - `membre` (membre, obligatoire) — Membre à modifier
 - `role` (rôle, obligatoire) — Rôle à retirer
-
-### /rep
-
-Réputation : donner un point ou voir l’historique  
-Catégorie : Social & cartes · Utilisation : `/rep donner membre [raison] · /rep historique [membre]`
-
-- `/rep donner` — Donne un point de réputation à un membre · préfixe `srep donner`<br>`membre` (membre, obligatoire) — Membre à récompenser<br>`raison` (texte, facultatif, 200 caractères max) — Raison (facultative)
-- `/rep historique` — Historique des points de réputation · préfixe `srep historique`<br>`membre` (membre, facultatif) — Membre concerné (toi par défaut)
 
 ### /rolepanel
 
@@ -1352,16 +1071,6 @@ Catégorie : SYS+ · Utilisation : `/roletemp donner membre role duree · retire
 - `/roletemp retirer` — Retire un rôle temporaire · préfixe `sroletemp retirer`<br>`membre` (membre, obligatoire) — Membre<br>`role` (rôle, obligatoire) — Rôle
 - `/roletemp liste` — Rôles temporaires en cours · préfixe `sroletemp liste`
 
-### /saison
-
-Saison en cours, classements et palmarès  
-Catégorie : Communauté · Utilisation : `/saison etat | palmares | demarrer | cloturer`
-
-- `/saison etat` — Saison en cours et classement des clans · préfixe `ssaison etat`
-- `/saison palmares` — Palmarès des saisons passées · préfixe `ssaison palmares`<br>`tableau` (texte, facultatif, choix : Clans, Membres, Casino) — Tableau à consulter
-- `/saison demarrer` — Lance une saison (staff) · préfixe `ssaison demarrer`<br>`nom` (texte, facultatif, 40 caractères max) — Nom de la saison<br>`semaines` (nombre entier, facultatif) — Durée en semaines (13 par défaut)
-- `/saison cloturer` — Clôture la saison et inscrit les podiums (staff) · préfixe `ssaison cloturer`
-
 ### /smash
 
 Smash or pass entre membres inscrits (majeurs, votes anonymes)  
@@ -1374,18 +1083,6 @@ Catégorie : Communauté · Utilisation : `/smash inscrire majeur · jouer · sc
 - `/smash retirer` — Staff : retirer un profil · préfixe `ssmash retirer`<br>`membre` (membre, obligatoire) — Membre
 - `/smash retablir` — Staff : rétablir un profil suspendu après signalements · préfixe `ssmash retablir`<br>`membre` (membre, obligatoire) — Membre
 
-### /sondage
-
-Crée un sondage dans ce salon  
-Catégorie : Général · Utilisation : `/sondage question option1 option2 …`
-
-- `question` (texte, obligatoire, 300 caractères max) — La question du sondage
-- `option_1` (texte, obligatoire, 55 caractères max) — Premier choix
-- `option_2` (texte, obligatoire, 55 caractères max) — Deuxième choix
-- `option_3` (texte, facultatif, 55 caractères max) — Troisième choix (facultatif)
-- `option_4` (texte, facultatif, 55 caractères max) — Quatrième choix (facultatif)
-- `option_5` (texte, facultatif, 55 caractères max) — Cinquième choix (facultatif)
-
 ### /stabilite
 
 OWNER/admins : couper une commande ou mettre un bot en maintenance ; OWNER : maintenance globale  
@@ -1393,8 +1090,8 @@ Catégorie : Administration & sécurité · Utilisation : `/stabilite commande-o
 
 - `/stabilite commande-off` — Coupe une commande sur les 6 bots sans redémarrer · préfixe `sstabilite commande-off`<br>`commande` (texte, obligatoire, 32 caractères max) — Nom de la commande<br>`raison` (texte, facultatif, 200 caractères max) — Raison affichée
 - `/stabilite commande-on` — Rétablit une commande · préfixe `sstabilite commande-on`<br>`commande` (texte, obligatoire, 32 caractères max) — Nom de la commande
-- `/stabilite maintenance-on` — Met un bot en maintenance (message clair aux membres) · préfixe `sstabilite maintenance-on`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +) — Bot<br>`raison` (texte, facultatif, 200 caractères max) — Message
-- `/stabilite maintenance-off` — Termine la maintenance d'un bot · préfixe `sstabilite maintenance-off`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +) — Bot
+- `/stabilite maintenance-on` — Met un bot en maintenance (message clair aux membres) · préfixe `sstabilite maintenance-on`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +, SOCIAL, EVENT, DISPATCH, ARCADE, AUTHORITY) — Bot<br>`raison` (texte, facultatif, 200 caractères max) — Message
+- `/stabilite maintenance-off` — Termine la maintenance d'un bot · préfixe `sstabilite maintenance-off`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +, SOCIAL, EVENT, DISPATCH, ARCADE, AUTHORITY) — Bot
 - `/stabilite maintenance-global-on` — OWNER : suspend les commandes sur tous les bots · préfixe `sstabilite maintenance-global-on`<br>`raison` (texte, facultatif, 200 caractères max) — Message affiché aux membres<br>`salon` (salon, facultatif) — Salon où publier l'annonce de maintenance
 - `/stabilite maintenance-global-off` — OWNER : rétablit les commandes sur tous les bots · préfixe `sstabilite maintenance-global-off`<br>`salon` (salon, facultatif) — Salon où publier l'annonce de fin de maintenance
 - `/stabilite etat` — Commandes coupées et maintenance · préfixe `sstabilite etat`
@@ -1450,45 +1147,6 @@ Statistiques du serveur
 Catégorie : Utilitaires · Utilisation : `/stats serveur`
 
 - `/stats serveur` — Membres, salons, vocal, top niveaux · préfixe `sstats serveur`
-
-### /story
-
-Propose et publie des stories communautaires  
-Catégorie : Social & cartes · Utilisation : `/story liste | creer | approve | publish`
-
-- `/story liste` — Liste les stories publiées · préfixe `sstory liste`
-- `/story creer` — Propose une story · préfixe `sstory creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre<br>`texte` (texte, obligatoire, 1500 caractères max) — Texte
-- `/story approve` — Valide une story (staff) · préfixe `sstory approve`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de story
-- `/story publish` — Publie une story validée (staff) · préfixe `sstory publish`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de story
-
-### /suggestion
-
-Propose une idée au serveur, votée par les membres  
-Catégorie : Social · Utilisation : `/suggestion proposer texte · /suggestion salon · /suggestion repondre`
-
-- `/suggestion proposer` — Propose une suggestion · préfixe `ssuggestion proposer`<br>`texte` (texte, obligatoire, 1500 caractères max) — Ton idée
-- `/suggestion salon` — Staff : salon des suggestions · préfixe `ssuggestion salon`<br>`salon` (salon, obligatoire) — Salon
-- `/suggestion repondre` — Staff : accepte ou refuse une suggestion · préfixe `ssuggestion repondre`<br>`id` (nombre entier, obligatoire) — Numéro de la suggestion<br>`decision` (texte, obligatoire, choix : Accepter, Refuser) — Décision<br>`raison` (texte, facultatif, 500 caractères max) — Réponse (facultatif)
-
-### /ticket
-
-Gère les tickets de support  
-Catégorie : SYS+ · Utilisation : `/ticket panel | close | add | remove | list | notes | assign | historique | transcript`
-
-- `/ticket panel` — Publie le panneau d’ouverture de tickets · préfixe `sticket panel`
-- `/ticket close` — Ferme le ticket du salon courant · préfixe `sticket close`<br>`raison` (texte, facultatif, 300 caractères max) — Raison de la fermeture
-- `/ticket add` — Ajoute un membre au ticket courant · préfixe `sticket add`<br>`membre` (membre, obligatoire) — Membre à ajouter
-- `/ticket remove` — Retire un membre du ticket courant · préfixe `sticket remove`<br>`membre` (membre, obligatoire) — Membre à retirer
-- `/ticket list` — Liste les tickets du serveur · préfixe `sticket list`
-- `/ticket notes` — Staff : note moyenne du support par modérateur (1 à 5) · préfixe `sticket notes`
-- `/ticket assign` — Assigne le ticket courant à un membre du staff · préfixe `sticket assign`<br>`membre` (membre, obligatoire) — Membre du staff support
-- `/ticket historique` — Historique (métadonnées) d’un ticket · préfixe `sticket historique`<br>`id` (nombre entier, facultatif) — Identifiant du ticket (sinon le ticket courant)
-- `/ticket transcript` — Transcription d’un ticket fermé (si activée) · préfixe `sticket transcript`<br>`id` (nombre entier, facultatif) — Identifiant du ticket (sinon le ticket courant)
-
-### /toprep
-
-Affiche le classement de réputation du serveur  
-Catégorie : Social & cartes · Utilisation : `/toprep`
 
 ### /undog
 
@@ -1556,16 +1214,11 @@ Catégorie : Vocal & DOG · Utilisation : `/wouaf canal-ajouter|activer|stop|sta
 - `/wouaf stop-tout` — Arrête immédiatement toutes les activations · préfixe `swouaf stop-tout`
 - `/wouaf statut` — Affiche la configuration et les activations en cours · préfixe `swouaf statut`
 
-### /wrapped
-
-Affiche ton bilan PND des 30 derniers jours  
-Catégorie : Social & cartes · Utilisation : `/wrapped`
-
 ## LE FISC (préfixe `f`)
 
 Économie, casino, jeux et cartes
 
-35 commandes.
+31 commandes.
 
 ### /avantage
 
@@ -1665,26 +1318,10 @@ Catégorie : Jeux & événements · Utilisation : `/casino blackjack | roulette 
 - `/casino limite-off` — Désactive ta limite quotidienne de mises · préfixe `fcasino limite-off`
 - `/casino pause` — Active une auto-exclusion personnelle · préfixe `fcasino pause`<br>`duree` (texte, obligatoire, choix : 24 heures, 7 jours, 30 jours, Permanente) — Durée de l'auto-exclusion
 
-### /coinflip
-
-Parie des PND sur pile ou face  
-Catégorie : Jeux & événements · Utilisation : `/coinflip mise [face]`
-
-- `mise` (nombre entier, obligatoire) — Mise en PND (10–10000)
-- `face` (texte, facultatif, choix : Pile, Face) — Ton choix
-
 ### /daily
 
 Récupère ton bonus quotidien PND  
 Catégorie : Économie PND · Utilisation : `/daily`
-
-### /dice
-
-Lance un ou plusieurs dés  
-Catégorie : Jeux & événements · Utilisation : `/dice [faces] [nombre]`
-
-- `faces` (nombre entier, facultatif) — Nombre de faces (2–100, défaut 6)
-- `nombre` (nombre entier, facultatif) — Nombre de dés (1–10, défaut 1)
 
 ### /duel
 
@@ -1724,17 +1361,6 @@ Catégorie : Économie PND · Utilisation : `/invest list | create | close | pol
 - `/invest close` — Clôture un placement · préfixe `finvest close`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du placement
 - `/invest policy` — Configure le risque maximal du serveur · préfixe `finvest policy`<br>`defaut` (nombre entier, obligatoire) — Risque par défaut en points de base<br>`maximum` (nombre entier, obligatoire) — Risque maximal en points de base
 - `/invest status` — Affiche la politique de risque du serveur · préfixe `finvest status`
-
-### /jeu
-
-Jeux entre membres : morpion et puissance 4 (mise en PND possible), pendu en groupe  
-Catégorie : Jeux & événements · Utilisation : `/jeu morpion @adversaire [mise] · /jeu puissance4 @adversaire [mise] · /jeu pendu · /jeu stats [membre] · /jeu classement jeu`
-
-- `/jeu morpion` — Défie un membre au morpion · préfixe `fjeu morpion`<br>`adversaire` (membre, obligatoire) — Le membre que tu défies<br>`mise` (nombre entier, facultatif) — Mise en PND de chaque joueur (0 = amical)
-- `/jeu puissance4` — Défie un membre au puissance 4 · préfixe `fjeu puissance4`<br>`adversaire` (membre, obligatoire) — Le membre que tu défies<br>`mise` (nombre entier, facultatif) — Mise en PND de chaque joueur (0 = amical)
-- `/jeu pendu` — Lance un pendu dans ce salon : tout le monde peut jouer · préfixe `fjeu pendu`
-- `/jeu stats` — Victoires, défaites et nuls d'un membre · préfixe `fjeu stats`<br>`membre` (membre, facultatif) — Membre (toi par défaut)
-- `/jeu classement` — Les meilleurs joueurs du serveur · préfixe `fjeu classement`<br>`jeu` (texte, obligatoire, choix : Morpion, Puissance 4, Pendu) — Jeu
 
 ### /job
 
@@ -1869,11 +1495,6 @@ Catégorie : Social & cartes · Utilisation : `/trade proposer | accepter | annu
 - `/trade annuler` — Annule un échange que tu as proposé · préfixe `ftrade annuler`<br>`id` (texte, obligatoire, 12 caractères max) — Identifiant de l’échange
 - `/trade liste` — Liste tes échanges en attente · préfixe `ftrade liste`
 
-### /trivia
-
-Lance une question de culture générale récompensée  
-Catégorie : Jeux & événements · Utilisation : `/trivia`
-
 ### /work
 
 Travaille pour gagner des PND (toutes les heures)  
@@ -1923,3 +1544,412 @@ Catégorie : Invest + · Utilisation : `/investadmin installer · tableau · for
 - `/investadmin espace-fermer` — Supprime l'espace privé d'un membre · préfixe `iinvestadmin espace-fermer`<br>`membre` (membre, obligatoire) — Membre
 - `/investadmin demandes` — Demandes des membres en attente · préfixe `iinvestadmin demandes`
 - `/investadmin actualiser` — Met à jour tous les panneaux des espaces · préfixe `iinvestadmin actualiser`
+
+## SOCIAL (préfixe `c`)
+
+Profils sociaux, relations, réputation et groupes
+
+14 commandes.
+
+### /afk
+
+RESUME : signale ton absence et retrouve ce qui s’est passé pendant ce temps  
+Catégorie : Administration & sécurité · Utilisation : `/afk on [raison] · /afk off · /afk resume [heures]`
+
+- `/afk on` — Démarre ton absence : les événements importants sont gardés pour toi · préfixe `cafk on`<br>`raison` (texte, facultatif, 200 caractères max) — Raison visible par le staff (facultatif)
+- `/afk off` — Termine ton absence et affiche le résumé de ce que tu as manqué · préfixe `cafk off`
+- `/afk resume` — Affiche le résumé sans terminer ton absence · préfixe `cafk resume`<br>`heures` (nombre entier, facultatif) — Période à résumer si tu n’es pas absent (1 à 168 h)
+
+### /anciennete
+
+SUCK ME : badges d'ancienneté (1 mois, 6 mois, 1 an) et message d'anniversaire d'arrivée  
+Catégorie : Communauté · Utilisation : `/anciennete etat · activer · desactiver · configurer [role-1-mois] [role-6-mois] [role-1-an] [salon]`
+
+- `/anciennete etat` — Réglages actuels · préfixe `canciennete etat`
+- `/anciennete activer` — Active les badges et les anniversaires · préfixe `canciennete activer`
+- `/anciennete desactiver` — Coupe les badges et les anniversaires · préfixe `canciennete desactiver`
+- `/anciennete configurer` — Choisis les rôles et le salon des anniversaires · préfixe `canciennete configurer`<br>`role-1-mois` (rôle, facultatif) — Rôle après 1 mois<br>`role-6-mois` (rôle, facultatif) — Rôle après 6 mois<br>`role-1-an` (rôle, facultatif) — Rôle après 1 an<br>`salon` (salon, facultatif) — Salon des messages d'anniversaire
+
+### /anniversaire
+
+Anniversaires du serveur, souhaités automatiquement  
+Catégorie : Social · Utilisation : `/anniversaire definir jour mois · retirer · liste · config`
+
+- `/anniversaire definir` — Enregistre ton anniversaire · préfixe `canniversaire definir`<br>`jour` (nombre entier, obligatoire) — Jour<br>`mois` (nombre entier, obligatoire) — Mois
+- `/anniversaire retirer` — Retire ton anniversaire · préfixe `canniversaire retirer`
+- `/anniversaire liste` — Prochains anniversaires · préfixe `canniversaire liste`
+- `/anniversaire config` — Staff : salon d'annonce et rôle du jour · préfixe `canniversaire config`<br>`salon` (salon, facultatif) — Salon<br>`role` (rôle, facultatif) — Rôle donné le jour J
+
+### /bio
+
+Définit ta biographie de profil  
+Catégorie : Social & cartes · Utilisation : `/bio texte`
+
+- `texte` (texte, obligatoire, 280 caractères max) — Biographie (280 caractères maximum)
+
+### /clan
+
+Fonde ou rejoins un clan : coffre commun, points et classement  
+Catégorie : Communauté · Utilisation : `/clan creer | inviter | rejoindre | info | liste | depot | retrait`
+
+- `/clan creer` — Fonde un clan (50 000 PND) · préfixe `cclan creer`<br>`nom` (texte, obligatoire, 32 caractères max) — Nom du clan (3 à 32 caractères)<br>`tag` (texte, obligatoire, 5 caractères max) — Tag court, 2 à 5 lettres ou chiffres
+- `/clan inviter` — Invite un membre dans ton clan · préfixe `cclan inviter`<br>`membre` (membre, obligatoire) — Membre à inviter
+- `/clan rejoindre` — Rejoins un clan qui t'a invité · préfixe `cclan rejoindre`<br>`tag` (texte, obligatoire, 5 caractères max) — Tag du clan
+- `/clan quitter` — Quitte ton clan · préfixe `cclan quitter`
+- `/clan info` — Fiche d'un clan · préfixe `cclan info`<br>`tag` (texte, facultatif, 5 caractères max) — Tag du clan (le tien par défaut)
+- `/clan liste` — Classement des clans du serveur · préfixe `cclan liste`<br>`classement` (texte, facultatif, choix : Saison en cours, Depuis toujours) — Points de saison ou points à vie
+- `/clan depot` — Verse des PND au coffre du clan · préfixe `cclan depot`<br>`montant` (nombre entier, obligatoire) — Montant en PND
+- `/clan retrait` — Retire des PND du coffre (chef) · préfixe `cclan retrait`<br>`montant` (nombre entier, obligatoire) — Montant en PND
+- `/clan promouvoir` — Change le rang d'un membre (chef) · préfixe `cclan promouvoir`<br>`membre` (membre, obligatoire) — Membre concerné<br>`rang` (texte, obligatoire, choix : Membre, Officier, Chef (transmet la direction)) — Nouveau rang
+- `/clan exclure` — Exclut un membre du clan · préfixe `cclan exclure`<br>`membre` (membre, obligatoire) — Membre à exclure
+- `/clan dissoudre` — Dissout le clan et récupère le coffre (chef) · préfixe `cclan dissoudre`
+
+### /color
+
+Change la couleur de ton profil  
+Catégorie : Social & cartes · Utilisation : `/color #5865f2`
+
+- `couleur` (texte, obligatoire, 7 caractères max) — Couleur hexadécimale (#RRGGBB)
+
+### /confession
+
+Envoie une confession anonyme : texte, image ou note vocale  
+Catégorie : Communauté · Utilisation : `/confession envoyer | config | bloquer | debloquer | stats`
+
+- `/confession envoyer` — Envoie une confession anonyme · préfixe `cconfession envoyer`<br>`texte` (texte, facultatif, 1500 caractères max) — Ce que tu veux dire (facultatif si tu joins un fichier)<br>`image` (fichier, facultatif) — Image à joindre (PNG, JPEG, GIF ou WEBP, 8 Mo max)<br>`vocal` (fichier, facultatif) — Note vocale à joindre (MP3, OGG, WAV, M4A ou WEBM, 8 Mo max)
+- `/confession config` — Configure les confessions (staff) · préfixe `cconfession config`<br>`salon` (salon, facultatif) — Salon où les confessions sont publiées<br>`salon_moderation` (salon, facultatif) — Salon privé où le staff relit et voit les auteurs<br>`moderation` (oui/non, facultatif) — Relire avant publication (recommandé)<br>`confiance_minimale` (nombre entier, facultatif) — Score de confiance requis (0 à 100)<br>`par_jour` (nombre entier, facultatif) — Confessions maximum par membre et par jour
+- `/confession bloquer` — Empêche un membre de confesser (staff) · préfixe `cconfession bloquer`<br>`membre` (membre, obligatoire) — Membre à bloquer<br>`raison` (texte, facultatif, 200 caractères max) — Raison
+- `/confession debloquer` — Rend l'accès aux confessions à un membre (staff) · préfixe `cconfession debloquer`<br>`membre` (membre, obligatoire) — Membre à débloquer
+- `/confession stats` — Statistiques des confessions du serveur · préfixe `cconfession stats`
+
+### /famille
+
+Relations entre membres : mariage, adoption, arbre familial  
+Catégorie : Communauté · Utilisation : `/famille mariage membre · divorce · adopter membre · emanciper · renier membre · arbre [membre]`
+
+- `/famille mariage` — Demander un membre en mariage (il doit accepter) · préfixe `cfamille mariage`<br>`membre` (membre, obligatoire) — Membre à épouser
+- `/famille divorce` — Mettre fin à ton mariage · préfixe `cfamille divorce`
+- `/famille adopter` — Proposer d'adopter un membre (il doit accepter) · préfixe `cfamille adopter`<br>`membre` (membre, obligatoire) — Membre à adopter
+- `/famille emanciper` — Quitter ta famille (tes parents) · préfixe `cfamille emanciper`
+- `/famille renier` — Retirer un de tes enfants · préfixe `cfamille renier`<br>`membre` (membre, obligatoire) — Ton enfant
+- `/famille arbre` — Afficher un arbre familial · préfixe `cfamille arbre`<br>`membre` (membre, facultatif) — Membre (toi par défaut)
+
+### /invitations
+
+SUCK ME : tes invitations récompensées (PND si l'invité reste 7 jours) et le classement  
+Catégorie : Communauté · Utilisation : `/invitations moi [membre] · classement`
+
+- `/invitations moi` — Tes invitations (ou celles d'un membre) · préfixe `cinvitations moi`<br>`membre` (membre, facultatif) — Membre
+- `/invitations classement` — Les meilleurs inviteurs du serveur · préfixe `cinvitations classement`
+
+### /membredumois
+
+Vote pour le membre du mois : rôle pendant 30 jours et prime en PND  
+Catégorie : Communauté · Utilisation : `/membredumois voter membre · classement · configurer [role] [salon] [prime]`
+
+- `/membredumois voter` — Vote (une fois par mois, modifiable) pour un membre · préfixe `cmembredumois voter`<br>`membre` (membre, obligatoire) — Ton choix
+- `/membredumois classement` — Votes du mois en cours · préfixe `cmembredumois classement`
+- `/membredumois configurer` — Admins : rôle du gagnant, salon d'annonce, prime · préfixe `cmembredumois configurer`<br>`role` (rôle, facultatif) — Rôle donné pendant 30 jours<br>`salon` (salon, facultatif) — Salon de l'annonce<br>`prime` (nombre entier, facultatif) — Prime en PND (0 à 100 000)
+
+### /moi
+
+Ton profil complet (privé) ou le profil public d’un membre  
+Catégorie : Communauté · Utilisation : `/moi [membre]`
+
+- `membre` (membre, facultatif) — Voir le profil d'un autre membre
+
+### /profil
+
+Affiche le profil social d’un membre  
+Catégorie : Social & cartes · Utilisation : `/profil [membre]`
+
+- `membre` (membre, facultatif) — Membre dont afficher le profil
+
+### /rep
+
+Réputation : donner un point ou voir l’historique  
+Catégorie : Social & cartes · Utilisation : `/rep donner membre [raison] · /rep historique [membre]`
+
+- `/rep donner` — Donne un point de réputation à un membre · préfixe `crep donner`<br>`membre` (membre, obligatoire) — Membre à récompenser<br>`raison` (texte, facultatif, 200 caractères max) — Raison (facultative)
+- `/rep historique` — Historique des points de réputation · préfixe `crep historique`<br>`membre` (membre, facultatif) — Membre concerné (toi par défaut)
+
+### /toprep
+
+Affiche le classement de réputation du serveur  
+Catégorie : Social & cartes · Utilisation : `/toprep`
+
+## EVENT (préfixe `e`)
+
+Calendrier, inscriptions, événements et saisons
+
+14 commandes.
+
+### /academy
+
+Accède aux parcours PND Academy  
+Catégorie : Social & cartes · Utilisation : `/academy liste | creer | show | complete`
+
+- `/academy liste` — Liste les parcours de formation · préfixe `eacademy liste`
+- `/academy creer` — Crée un parcours (staff) · préfixe `eacademy creer`<br>`titre` (texte, obligatoire, 80 caractères max) — Titre du parcours<br>`etapes` (texte, obligatoire, 1500 caractères max) — Étapes séparées par ; au format Titre:Description
+- `/academy show` — Affiche un parcours ou le détail d’une étape · préfixe `eacademy show`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du parcours<br>`etape` (nombre entier, facultatif) — Numéro d’étape (facultatif)
+- `/academy complete` — Valide une étape · préfixe `eacademy complete`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du parcours<br>`etape` (nombre entier, obligatoire) — Numéro de l’étape<br>`reponses` (texte, facultatif, 100 caractères max) — Réponses numériques séparées par des virgules (1-based)
+- `/academy progress` — Consulte ta progression · préfixe `eacademy progress`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du parcours
+- `/academy quiz` — Ajoute une question à une étape (staff) · préfixe `eacademy quiz`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du parcours<br>`etape` (nombre entier, obligatoire) — Numéro de l’étape<br>`configuration` (texte, obligatoire, 900 caractères max) — Question | choix 1 | choix 2 | bonne réponse (1-based)
+
+### /anim
+
+Animation du serveur : salon de comptage, mur des célébrités, question du jour  
+Catégorie : Communauté · Utilisation : `/anim comptage salon|etat|classement|desactiver · /anim vedette config|etat|desactiver · /anim qdj config|etat|ajouter|maintenant|sans_role|desactiver`
+
+- `/anim comptage etat` — Où en est le comptage, et le record · préfixe `eanim comptage etat`
+- `/anim comptage classement` — Les meilleurs compteurs du serveur · préfixe `eanim comptage classement`
+- `/anim comptage salon` — Staff : choisit le salon de comptage et l'active · préfixe `eanim comptage salon`<br>`salon` (salon, obligatoire) — Salon de comptage
+- `/anim comptage desactiver` — Staff : arrête le comptage (le record est gardé) · préfixe `eanim comptage desactiver`
+- `/anim vedette etat` — Réglages et statistiques du mur · préfixe `eanim vedette etat`
+- `/anim vedette config` — Staff : salon du mur, emoji et nombre d'étoiles · préfixe `eanim vedette config`<br>`salon` (salon, obligatoire) — Salon où les messages sont recopiés<br>`emoji` (texte, facultatif, 64 caractères max) — Emoji qui compte (⭐ par défaut)<br>`seuil` (nombre entier, facultatif) — Nombre d'étoiles nécessaires (3 par défaut)<br>`auto_etoile` (oui/non, facultatif) — L'auteur peut-il voter pour son propre message ? (non par défaut)
+- `/anim vedette desactiver` — Staff : arrête le mur (les messages publiés restent) · préfixe `eanim vedette desactiver`
+- `/anim qdj etat` — Réglages de la question du jour · préfixe `eanim qdj etat`
+- `/anim qdj config` — Staff : salon, heure (Paris), rôle mentionné et fil · préfixe `eanim qdj config`<br>`salon` (salon, obligatoire) — Salon de la question du jour<br>`heure` (nombre entier, facultatif) — Heure de publication, heure de Paris (18 par défaut)<br>`role` (rôle, facultatif) — Rôle mentionné à chaque question<br>`fil` (oui/non, facultatif) — Ouvrir un fil de réponses (oui par défaut)
+- `/anim qdj ajouter` — Staff : ajoute une question, publiée avant les questions intégrées · préfixe `eanim qdj ajouter`<br>`question` (texte, obligatoire, 300 caractères max) — La question
+- `/anim qdj maintenant` — Staff : publie la question du jour tout de suite · préfixe `eanim qdj maintenant`
+- `/anim qdj sans_role` — Staff : ne plus mentionner de rôle · préfixe `eanim qdj sans_role`
+- `/anim qdj desactiver` — Staff : arrête la question du jour · préfixe `eanim qdj desactiver`
+
+### /award
+
+Organise les votes et récompenses communautaires  
+Catégorie : Social & cartes · Utilisation : `/award liste | creer | vote | close`
+
+- `/award liste` — Liste les campagnes ouvertes · préfixe `eaward liste`
+- `/award creer` — Crée une campagne (staff) · préfixe `eaward creer`<br>`fin` (texte, obligatoire, 40 caractères max) — Date ISO avec fuseau<br>`titre` (texte, obligatoire, 100 caractères max) — Titre<br>`choix` (texte, obligatoire, 500 caractères max) — Options séparées par |
+- `/award vote` — Vote pour une option · préfixe `eaward vote`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de campagne<br>`option` (nombre entier, obligatoire) — Numéro de l’option
+- `/award close` — Clôture une campagne (staff) · préfixe `eaward close`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de campagne
+
+### /decompte
+
+SUCK ME : compte à rebours d'un événement, rappel aux inscrits à J-1 et H-1  
+Catégorie : Jeux & événements · Utilisation : `/decompte demarrer id salon · arreter id`
+
+- `/decompte demarrer` — Publie un message qui se met à jour jusqu'au début de l'événement · préfixe `edecompte demarrer`<br>`id` (nombre entier, obligatoire) — Identifiant de l'événement (/event liste)<br>`salon` (salon, obligatoire) — Salon du compte à rebours
+- `/decompte arreter` — Arrête le compte à rebours d'un événement · préfixe `edecompte arreter`<br>`id` (nombre entier, obligatoire) — Identifiant de l'événement
+
+### /event
+
+Crée et consulte les événements du serveur  
+Catégorie : Jeux & événements · Utilisation : `/event creer | liste | supprimer`
+
+- `/event creer` — Crée un événement · préfixe `eevent creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre de l’événement<br>`date` (texte, obligatoire, 40 caractères max) — Date : JJ/MM/AAAA HH:mm ou ISO<br>`description` (texte, facultatif, 1000 caractères max) — Description (facultative)
+- `/event liste` — Liste les prochains événements · préfixe `eevent liste`
+- `/event supprimer` — Supprime un événement · préfixe `eevent supprimer`<br>`id` (nombre entier, obligatoire) — Identifiant de l’événement
+
+### /giveaway
+
+Crée et gère des giveaways  
+Catégorie : Jeux & événements · Utilisation : `/giveaway start | end | list | reroll | verifier`
+
+- `/giveaway start` — Lance un giveaway · préfixe `egiveaway start`<br>`prix` (texte, obligatoire, 200 caractères max) — Récompense du giveaway<br>`duree` (texte, obligatoire, 20 caractères max) — Durée : 30m, 2h, 1d…<br>`gagnants` (nombre entier, facultatif) — Nombre de gagnants (1–10)
+- `/giveaway end` — Termine un giveaway immédiatement · préfixe `egiveaway end`<br>`id` (texte, obligatoire, 12 caractères max) — Identifiant du giveaway
+- `/giveaway list` — Liste les giveaways du serveur · préfixe `egiveaway list`
+- `/giveaway reroll` — Nouveau tirage vérifiable (anciens gagnants exclus) · préfixe `egiveaway reroll`<br>`id` (texte, obligatoire, 12 caractères max) — Identifiant du giveaway<br>`gagnants` (nombre entier, facultatif) — Nombre de gagnants (1–10)
+- `/giveaway verifier` — Rejoue et vérifie les tirages d'un giveaway · préfixe `egiveaway verifier`<br>`id` (texte, obligatoire, 12 caractères max) — Identifiant du giveaway
+
+### /live
+
+OWNER et SYS+ : règle les alertes LIVE (créateurs, salon, rôle mentionné)  
+Catégorie : Automatisation · Utilisation : `/live etat|activer|desactiver|salon|role|ajouter|retirer`
+
+- `/live etat` — Affiche le réglage des alertes LIVE · préfixe `elive etat`
+- `/live activer` — Active les alertes LIVE · préfixe `elive activer`
+- `/live desactiver` — Désactive les alertes LIVE · préfixe `elive desactiver`
+- `/live salon` — Choisit le salon des annonces · préfixe `elive salon`<br>`salon` (salon, obligatoire) — Salon textuel
+- `/live role` — Rôle mentionné à chaque LIVE (vide = aucun) · préfixe `elive role`<br>`role` (rôle, facultatif) — Rôle à mentionner
+- `/live ajouter` — Suit un nouveau créateur · préfixe `elive ajouter`<br>`plateforme` (texte, obligatoire, choix : YouTube, TikTok, Twitch, Autre) — Plateforme<br>`nom` (texte, obligatoire, 80 caractères max) — Nom affiché du créateur<br>`flux` (texte, obligatoire, 1000 caractères max) — Adresse HTTPS du flux RSS/Atom
+- `/live retirer` — Arrête de suivre un créateur · préfixe `elive retirer`<br>`nom` (texte, obligatoire, 80 caractères max) — Nom du créateur
+
+### /pndevent
+
+Gère les événements de la communauté PND  
+Catégorie : Jeux & événements · Utilisation : `/pndevent liste | creer | join | leave | cancel`
+
+- `/pndevent liste` — Liste les prochains événements · préfixe `epndevent liste`
+- `/pndevent creer` — Crée un événement · préfixe `epndevent creer`<br>`date` (texte, obligatoire, 40 caractères max) — Date ISO avec fuseau, ex. 2026-12-01T20:00:00+01:00<br>`titre` (texte, obligatoire, 100 caractères max) — Titre<br>`description` (texte, facultatif, 1000 caractères max) — Description
+- `/pndevent join` — Inscris-toi à un événement · préfixe `epndevent join`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/pndevent leave` — Désinscris-toi d’un événement · préfixe `epndevent leave`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/pndevent cancel` — Annule un événement (organisateur ou staff) · préfixe `epndevent cancel`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+
+### /quete
+
+Tes trois quêtes du jour et leurs récompenses  
+Catégorie : Communauté · Utilisation : `/quete`
+
+### /radar
+
+Consulte les statistiques PND agrégées (staff)  
+Catégorie : Social & cartes · Utilisation : `/radar [du] [au]`
+
+- `du` (texte, facultatif, 10 caractères max) — Date de début AAAA-MM-JJ
+- `au` (texte, facultatif, 10 caractères max) — Date de fin AAAA-MM-JJ
+
+### /saison
+
+Saison en cours, classements et palmarès  
+Catégorie : Communauté · Utilisation : `/saison etat | palmares | demarrer | cloturer`
+
+- `/saison etat` — Saison en cours et classement des clans · préfixe `esaison etat`
+- `/saison palmares` — Palmarès des saisons passées · préfixe `esaison palmares`<br>`tableau` (texte, facultatif, choix : Clans, Membres, Casino) — Tableau à consulter
+- `/saison demarrer` — Lance une saison (staff) · préfixe `esaison demarrer`<br>`nom` (texte, facultatif, 40 caractères max) — Nom de la saison<br>`semaines` (nombre entier, facultatif) — Durée en semaines (13 par défaut)
+- `/saison cloturer` — Clôture la saison et inscrit les podiums (staff) · préfixe `esaison cloturer`
+
+### /sondage
+
+Crée un sondage dans ce salon  
+Catégorie : Général · Utilisation : `/sondage question option1 option2 …`
+
+- `question` (texte, obligatoire, 300 caractères max) — La question du sondage
+- `option_1` (texte, obligatoire, 55 caractères max) — Premier choix
+- `option_2` (texte, obligatoire, 55 caractères max) — Deuxième choix
+- `option_3` (texte, facultatif, 55 caractères max) — Troisième choix (facultatif)
+- `option_4` (texte, facultatif, 55 caractères max) — Quatrième choix (facultatif)
+- `option_5` (texte, facultatif, 55 caractères max) — Cinquième choix (facultatif)
+
+### /story
+
+Propose et publie des stories communautaires  
+Catégorie : Social & cartes · Utilisation : `/story liste | creer | approve | publish`
+
+- `/story liste` — Liste les stories publiées · préfixe `estory liste`
+- `/story creer` — Propose une story · préfixe `estory creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre<br>`texte` (texte, obligatoire, 1500 caractères max) — Texte
+- `/story approve` — Valide une story (staff) · préfixe `estory approve`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de story
+- `/story publish` — Publie une story validée (staff) · préfixe `estory publish`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de story
+
+### /wrapped
+
+Affiche ton bilan PND des 30 derniers jours  
+Catégorie : Social & cartes · Utilisation : `/wrapped`
+
+## DISPATCH (préfixe `d`)
+
+Routage des demandes, dossiers et coordination staff
+
+5 commandes.
+
+### /candidature
+
+Dépose et gère les candidatures PND  
+Catégorie : SYS+ · Utilisation : `/candidature deposer|liste|questions|voir|review|assign|entretien|entretiens|evaluation|annuler-entretien`
+
+- `/candidature deposer` — Dépose une candidature pour rejoindre l’équipe PND · préfixe `dcandidature deposer`<br>`reponses` (texte, obligatoire, 1000 caractères max) — Réponses séparées par |, sans données sensibles
+- `/candidature liste` — Liste les candidatures en attente · préfixe `dcandidature liste`
+- `/candidature questions` — Configure les questions du formulaire de candidature · préfixe `dcandidature questions`<br>`configuration` (texte, obligatoire, 2000 caractères max) — Questions séparées par | (1 à 10)
+- `/candidature voir` — Affiche un dossier · préfixe `dcandidature voir`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de candidature
+- `/candidature review` — Prend une décision sur un dossier · préfixe `dcandidature review`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de candidature<br>`decision` (texte, obligatoire, choix : Accepter, Refuser, À revoir) — Décision<br>`note` (texte, facultatif, 300 caractères max) — Note interne
+- `/candidature assign` — Affecte un responsable à une candidature · préfixe `dcandidature assign`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de candidature<br>`responsable` (membre, obligatoire) — Membre responsable
+- `/candidature entretien` — Planifie un entretien · préfixe `dcandidature entretien`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de candidature<br>`date` (texte, obligatoire, 40 caractères max) — Date ISO avec fuseau horaire<br>`evaluateur` (membre, obligatoire) — Membre évaluateur<br>`salon` (salon, facultatif) — Salon textuel facultatif
+- `/candidature entretiens` — Liste les entretiens à venir · préfixe `dcandidature entretiens`
+- `/candidature evaluation` — Évalue un entretien terminé · préfixe `dcandidature evaluation`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de l'entretien<br>`note` (nombre entier, obligatoire) — Note de 1 à 5<br>`commentaire` (texte, facultatif, 1000 caractères max) — Évaluation interne
+- `/candidature annuler-entretien` — Annule un entretien planifié · préfixe `dcandidature annuler-entretien`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant de l'entretien
+
+### /outils
+
+Outils staff : message collé en bas d'un salon et modmail (MP au staff)  
+Catégorie : Administration & sécurité · Utilisation : `/outils sticky definir|retirer|liste · /outils modmail config|etat|repondre|fermer|bloquer|debloquer|desactiver`
+
+- `/outils sticky definir` — Colle un message en bas d'un salon (remplace l'ancien) · préfixe `doutils sticky definir`<br>`salon` (salon, obligatoire) — Salon<br>`texte` (texte, obligatoire, 1500 caractères max) — Texte du message (\n pour aller à la ligne)
+- `/outils sticky retirer` — Retire le message collé d'un salon · préfixe `doutils sticky retirer`<br>`salon` (salon, obligatoire) — Salon
+- `/outils sticky liste` — Les messages collés du serveur · préfixe `doutils sticky liste`
+- `/outils modmail repondre` — Dans un fil modmail : envoie une réponse en MP au membre · préfixe `doutils modmail repondre`<br>`message` (texte, obligatoire, 1800 caractères max) — Ta réponse<br>`anonyme` (oui/non, facultatif) — Signer « Staff du serveur » au lieu de ton nom (réglage du serveur par défaut)
+- `/outils modmail fermer` — Dans un fil modmail : ferme la conversation · préfixe `doutils modmail fermer`<br>`raison` (texte, facultatif, 300 caractères max) — Raison montrée au membre
+- `/outils modmail config` — Staff : salon privé où arrivent les conversations · préfixe `doutils modmail config`<br>`salon` (salon, obligatoire) — Salon réservé au staff<br>`anonyme` (oui/non, facultatif) — Réponses signées « Staff du serveur » (oui par défaut)
+- `/outils modmail etat` — Le modmail est-il activé ? · préfixe `doutils modmail etat`
+- `/outils modmail bloquer` — Staff : empêche un membre d'écrire au staff · préfixe `doutils modmail bloquer`<br>`membre` (membre, obligatoire) — Membre
+- `/outils modmail debloquer` — Staff : autorise de nouveau un membre · préfixe `doutils modmail debloquer`<br>`membre` (membre, obligatoire) — Membre
+- `/outils modmail desactiver` — Staff : arrête le modmail · préfixe `doutils modmail desactiver`
+
+### /rapportstaff
+
+SUCK ME : rapport du staff chaque lundi et alerte après 14 jours d'inactivité  
+Catégorie : SYS+ · Utilisation : `/rapportstaff etat · configurer salon · desactiver`
+
+- `/rapportstaff etat` — Réglages actuels · préfixe `drapportstaff etat`
+- `/rapportstaff configurer` — Choisis le salon (réservé au staff) du rapport et des alertes · préfixe `drapportstaff configurer`<br>`salon` (salon, obligatoire) — Salon du rapport
+- `/rapportstaff desactiver` — Coupe le rapport et les alertes · préfixe `drapportstaff desactiver`
+
+### /suggestion
+
+Propose une idée au serveur, votée par les membres  
+Catégorie : Social · Utilisation : `/suggestion proposer texte · /suggestion salon · /suggestion repondre`
+
+- `/suggestion proposer` — Propose une suggestion · préfixe `dsuggestion proposer`<br>`texte` (texte, obligatoire, 1500 caractères max) — Ton idée
+- `/suggestion salon` — Staff : salon des suggestions · préfixe `dsuggestion salon`<br>`salon` (salon, obligatoire) — Salon
+- `/suggestion repondre` — Staff : accepte ou refuse une suggestion · préfixe `dsuggestion repondre`<br>`id` (nombre entier, obligatoire) — Numéro de la suggestion<br>`decision` (texte, obligatoire, choix : Accepter, Refuser) — Décision<br>`raison` (texte, facultatif, 500 caractères max) — Réponse (facultatif)
+
+### /ticket
+
+Gère les tickets de support  
+Catégorie : SYS+ · Utilisation : `/ticket panel | close | add | remove | list | notes | assign | historique | transcript`
+
+- `/ticket panel` — Publie le panneau d’ouverture de tickets · préfixe `dticket panel`
+- `/ticket close` — Ferme le ticket du salon courant · préfixe `dticket close`<br>`raison` (texte, facultatif, 300 caractères max) — Raison de la fermeture
+- `/ticket add` — Ajoute un membre au ticket courant · préfixe `dticket add`<br>`membre` (membre, obligatoire) — Membre à ajouter
+- `/ticket remove` — Retire un membre du ticket courant · préfixe `dticket remove`<br>`membre` (membre, obligatoire) — Membre à retirer
+- `/ticket list` — Liste les tickets du serveur · préfixe `dticket list`
+- `/ticket notes` — Staff : note moyenne du support par modérateur (1 à 5) · préfixe `dticket notes`
+- `/ticket assign` — Assigne le ticket courant à un membre du staff · préfixe `dticket assign`<br>`membre` (membre, obligatoire) — Membre du staff support
+- `/ticket historique` — Historique (métadonnées) d’un ticket · préfixe `dticket historique`<br>`id` (nombre entier, facultatif) — Identifiant du ticket (sinon le ticket courant)
+- `/ticket transcript` — Transcription d’un ticket fermé (si activée) · préfixe `dticket transcript`<br>`id` (nombre entier, facultatif) — Identifiant du ticket (sinon le ticket courant)
+
+## ARCADE (préfixe `a`)
+
+Mini-jeux, duels, tournois et activités
+
+4 commandes.
+
+### /coinflip
+
+Parie des PND sur pile ou face  
+Catégorie : Jeux & événements · Utilisation : `/coinflip mise [face]`
+
+- `mise` (nombre entier, obligatoire) — Mise en PND (10–10000)
+- `face` (texte, facultatif, choix : Pile, Face) — Ton choix
+
+### /dice
+
+Lance un ou plusieurs dés  
+Catégorie : Jeux & événements · Utilisation : `/dice [faces] [nombre]`
+
+- `faces` (nombre entier, facultatif) — Nombre de faces (2–100, défaut 6)
+- `nombre` (nombre entier, facultatif) — Nombre de dés (1–10, défaut 1)
+
+### /jeu
+
+Jeux entre membres : morpion et puissance 4 (mise en PND possible), pendu en groupe  
+Catégorie : Jeux & événements · Utilisation : `/jeu morpion @adversaire [mise] · /jeu puissance4 @adversaire [mise] · /jeu pendu · /jeu stats [membre] · /jeu classement jeu`
+
+- `/jeu morpion` — Défie un membre au morpion · préfixe `ajeu morpion`<br>`adversaire` (membre, obligatoire) — Le membre que tu défies<br>`mise` (nombre entier, facultatif) — Mise en PND de chaque joueur (0 = amical)
+- `/jeu puissance4` — Défie un membre au puissance 4 · préfixe `ajeu puissance4`<br>`adversaire` (membre, obligatoire) — Le membre que tu défies<br>`mise` (nombre entier, facultatif) — Mise en PND de chaque joueur (0 = amical)
+- `/jeu pendu` — Lance un pendu dans ce salon : tout le monde peut jouer · préfixe `ajeu pendu`
+- `/jeu stats` — Victoires, défaites et nuls d'un membre · préfixe `ajeu stats`<br>`membre` (membre, facultatif) — Membre (toi par défaut)
+- `/jeu classement` — Les meilleurs joueurs du serveur · préfixe `ajeu classement`<br>`jeu` (texte, obligatoire, choix : Morpion, Puissance 4, Pendu) — Jeu
+
+### /trivia
+
+Lance une question de culture générale récompensée  
+Catégorie : Jeux & événements · Utilisation : `/trivia`
+
+## AUTHORITY (préfixe `h`)
+
+Acheminement des demandes de dérogation vers l'OWNER
+
+1 commandes.
+
+### /authority
+
+Demandes d'autorisation exceptionnelle, décidées par l'OWNER  
+Catégorie : Général · Utilisation : `/authority demander · mes-demandes · statut · historique · panneau · decider`
+
+- `/authority demander` — Demande une autorisation exceptionnelle (décision de l'OWNER) · préfixe `hauthority demander`<br>`type` (texte, obligatoire, choix : Salon vocal supplémentaire, Quota de modération doublé (staff), Quota économique supplémentaire, Accès à un module en test, Créer des missions du staff, Planifier des réunions du staff) — Autorisation<br>`justification` (texte, obligatoire, 500 caractères max) — Pourquoi ? (obligatoire)<br>`duree` (texte, facultatif, 20 caractères max) — Durée : 12h, 3j (1 h à 30 j, 24 h par défaut)<br>`beneficiaire` (membre, facultatif) — Pour qui (vide = toi)
+- `/authority mes-demandes` — Tes demandes et celles qui te concernent · préfixe `hauthority mes-demandes`
+- `/authority statut` — État d'une demande · préfixe `hauthority statut`<br>`numero` (nombre entier, obligatoire) — Numéro
+- `/authority historique` — Historique d'une demande · préfixe `hauthority historique`<br>`numero` (nombre entier, obligatoire) — Numéro
+- `/authority panneau` — OWNER : demandes en attente et dérogations actives · préfixe `hauthority panneau`
+- `/authority decider` — OWNER : suspendre, réactiver, révoquer ou prolonger · préfixe `hauthority decider`<br>`numero` (nombre entier, obligatoire) — Numéro<br>`action` (texte, obligatoire, choix : Suspendre, Réactiver, Révoquer, Prolonger) — Décision<br>`duree` (texte, facultatif, 20 caractères max) — Prolongation : 12h, 3j

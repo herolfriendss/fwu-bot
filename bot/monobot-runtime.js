@@ -85,8 +85,9 @@ export function monobotSlashPaths(routes) {
  * reste celui du préfixe tapé (« g » → GUARD) : les handlers d'un domaine ne
  * s'exécutent jamais sur le préfixe d'un autre.
  */
-export function prefixCommandDomain({ monobot, profile, prefixedOwner }) {
+export function prefixCommandDomain({ monobot, profile, prefixedOwner, hosted = [] }) {
   if (!prefixedOwner) return null;
   if (monobot) return prefixedOwner;
+  if (hosted.includes(prefixedOwner)) return prefixedOwner; // flotte : bot pas encore en ligne
   return prefixedOwner === profile ? profile : null;
 }

@@ -31,12 +31,8 @@ describe("public server page", () => {
     expect(page.economy?.leaderboard).toEqual([{ rank: 1, name: "Alice", balance: 4000 }, { rank: 2, name: "Membre", balance: 1000 }]);
     expect(page.bots.find((b) => b.id === "guard")?.online).toBe(true);
     expect(page.bots.find((b) => b.id === "fisc")?.online).toBe(false);
-    expect(page.bots).toHaveLength(6); // Only the six configured/active applications.
-    expect(page.bots.map((bot) => bot.id)).not.toContain("social");
-    expect(page.bots.map((bot) => bot.id)).not.toContain("event");
-    expect(page.bots.map((bot) => bot.id)).not.toContain("dispatch");
-    expect(page.bots.map((bot) => bot.id)).not.toContain("arcade");
-    expect(page.bots.map((bot) => bot.id)).not.toContain("authority");
+    expect(page.bots).toHaveLength(11); // Flotte de 11 bots (04/12).
+    expect(page.bots.map((bot) => bot.id)).toEqual(expect.arrayContaining(["social", "event", "dispatch", "arcade", "authority"]));
   });
 
   it("lists only commands any member can run", () => {

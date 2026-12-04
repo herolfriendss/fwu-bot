@@ -70,7 +70,7 @@ describe("bot wiring", () => {
 
   it("registers commands by merging, never by a bulk PUT", () => {
     // FWU multi-bot: each application registers its own plan, one command at a time.
-    expect(indexSrc).toContain("slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS)");
+    expect(indexSrc).toContain("slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, hostedList())");
     expect(indexSrc).toContain("for (const command of plan.register)");
     expect(indexSrc).toContain("await rest.delete(`${commandRoute}/${moved.id}`)");
     expect(indexSrc).toContain("rest.patch(`${commandRoute}/${current.id}`");

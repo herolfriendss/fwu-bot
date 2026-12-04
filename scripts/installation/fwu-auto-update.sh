@@ -262,18 +262,22 @@ if [[ -n "$SHARED_DIR" && -d "$SHARED_DIR" && ! -f "$SHARED_DIR/bots.json" && -f
   echo "Préfixes : GUARD +, FDPDLAVOC ;, SUCK ME =, LE FISC -, Invest + $ ($SHARED_DIR/bots.json)"
 fi
 
-status running "Mise à jour des 5 bots"
+status running "Mise à jour des bots"
 echo "==> Bots"
 cd "$H/fwu-bots" || fail "Dossier des bots introuvable."
 broken=""; rolled=""
 # Chaque bot : copie de l'ancienne version, mise à jour, et retour arrière si son installateur échoue.
-for pair in GUARD:guard FDPDLAVOC:fdpdlavoc SUCK-ME:suckme LE-FISC:fisc INVEST-PLUS:investplus; do
+for pair in GUARD:guard FDPDLAVOC:fdpdlavoc SUCK-ME:suckme LE-FISC:fisc INVEST-PLUS:investplus SOCIAL:social EVENT:event DISPATCH:dispatch ARCADE:arcade AUTHORITY:authority; do
   z="${pair%%:*}"; b="${pair##*:}"
   echo "--- $b"
   bash "$REPO/scripts/installation/fwu-maj-un-bot.sh" "$H/FWU-installation/FWU-$z.zip" "$H/fwu-bots" "$b" 9>&-
   case $? in
     0) ;;
-    2) [[ "$b" == investplus ]] && echo "Invest + passé (pas de token, facultatif)." || broken="$broken $b(sans token)" ;;
+    2) case "$b" in
+         investplus) echo "Invest + passé (pas de token, facultatif)." ;;
+         social|event|dispatch|arcade|authority) echo "$b passé (pas encore de token : ses commandes restent sur SUCK ME / LE FISC). Pour l'activer : bash $H/fwu-bots/fwu-$b/installer.sh" ;;
+         *) broken="$broken $b(sans token)" ;;
+       esac ;;
     4) rolled="$rolled $b" ;;
     *) broken="$broken $b" ;;
   esac

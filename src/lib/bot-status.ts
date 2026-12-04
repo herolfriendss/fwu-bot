@@ -45,7 +45,7 @@ export const runtimeReportSchema = z.object({
   }).strict()).max(50),
   guilds: z.array(runtimeGuildSchema).max(500).default([]),
   /** FWU multi-bot: which application sent the report (absent = FWU, the historical bot). */
-  profile: z.enum(["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus"]).optional(),
+  profile: z.enum(["fwu", "guard", "fdpdlavoc", "suckme", "fisc", "investplus", "social", "event", "dispatch", "arcade", "authority"]).optional(),
 }).strict();
 
 /** Storage key: FWU keeps the historical "primary" row, each dedicated bot gets its own. */

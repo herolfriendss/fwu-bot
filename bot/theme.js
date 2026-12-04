@@ -3,7 +3,7 @@
 // Decision 2026-11-26 (FWU V2): no product name in Discord. Dedicated bots sign with their own
 // name, the main bot signs nothing (an empty footer is omitted).
 import { bannerUrl } from "./banners.js";
-const PROFILE_SIGNATURES = Object.freeze({ fwu: "", guard: "GUARD", fdpdlavoc: "FDPDLAVOC", suckme: "SUCK ME", fisc: "LE FISC", investplus: "Invest +" });
+const PROFILE_SIGNATURES = Object.freeze({ fwu: "", guard: "GUARD", fdpdlavoc: "FDPDLAVOC", suckme: "SUCK ME", fisc: "LE FISC", investplus: "Invest +", social: "SOCIAL", event: "EVENT", dispatch: "DISPATCH", arcade: "ARCADE", authority: "AUTHORITY" });
 
 export function themeColorFrom(value, fallback = 0xe21d2f) {
   const match = /^#?([0-9a-f]{6})$/i.exec(String(value ?? "").trim());

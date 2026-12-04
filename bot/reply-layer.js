@@ -33,6 +33,11 @@ export const BOT_STYLES = Object.freeze({
   suckme: { icon: "👑", label: "SUCK ME", colors: MONO_KINDS },
   fisc: { icon: "💰", label: "LE FISC", colors: MONO_KINDS },
   investplus: { icon: "📈", label: "Invest +", colors: MONO_KINDS },
+  social: { icon: "💬", label: "SOCIAL", colors: MONO_KINDS },
+  event: { icon: "🎉", label: "EVENT", colors: MONO_KINDS },
+  dispatch: { icon: "📨", label: "DISPATCH", colors: MONO_KINDS },
+  arcade: { icon: "🎮", label: "ARCADE", colors: MONO_KINDS },
+  authority: { icon: "📜", label: "AUTHORITY", colors: MONO_KINDS },
 });
 
 export const KIND_TITLES = Object.freeze({

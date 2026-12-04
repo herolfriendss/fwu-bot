@@ -61,6 +61,8 @@ const parse = (file) => {
 const web = parse('.env');
 const bot = parse('bot/.env');
 const SHIPPED = ['FWU','GUARD','FDPDLAVOC','SUCKME','FISC','INVESTPLUS'];
+// Flotte (04/12) : facultatifs ; leurs valeurs dédiées, si présentes, sont validées comme les autres.
+const FLEET = ['SOCIAL','EVENT','DISPATCH','ARCADE','AUTHORITY'];
 const validSecret = (value) => /^[A-Za-z0-9_-]{32,256}$/.test(String(value ?? ''));
 const validScope = (value) => /^\d{5,25}(?:[,;\s]+\d{5,25})*$/.test(String(value ?? ''));
 // Compatibility mode (OWNER decision 2026-12-03): a VPS installed before the per-profile
@@ -89,8 +91,8 @@ const missing = [
   ...requiredBot.filter(k => !bot[k] || placeholder.test(bot[k])).map(k => `bot/.env:${k}`),
 ];
 if (missing.length) { console.error(`Configuration incomplète : ${missing.join(', ')}`); process.exit(2); }
-const dedicated = SHIPPED.map((p) => web[`BOT_SYNC_SECRET_${p}`]).filter(Boolean);
-const effective = SHIPPED.map((p) => web[`BOT_SYNC_SECRET_${p}`] || legacyShared);
+const dedicated = [...SHIPPED, ...FLEET].map((p) => web[`BOT_SYNC_SECRET_${p}`]).filter(Boolean);
+const effective = [...SHIPPED.map((p) => web[`BOT_SYNC_SECRET_${p}`] || legacyShared), ...FLEET.map((p) => web[`BOT_SYNC_SECRET_${p}`]).filter(Boolean)];
 if (web.SESSION_SECRET.length < 32
   || effective.some((secret) => !validSecret(secret))
   || new Set(dedicated).size !== dedicated.length
@@ -108,7 +110,7 @@ if (bot.BOT_SYNC_SECRET !== fwuEffective) {
     : 'BOT_SYNC_SECRET de bot/.env doit correspondre au BOT_SYNC_SECRET du .env web.');
   process.exit(2);
 }
-const dedicatedScopes = SHIPPED.slice(1).filter((p) => web[`PND_${p}_GUILD_IDS`]);
+const dedicatedScopes = [...SHIPPED.slice(1), ...FLEET].filter((p) => web[`PND_${p}_GUILD_IDS`]);
 if (!validScope(web.FWU_ALLOWED_GUILD_IDS) || dedicatedScopes.some((p) => !validScope(web[`PND_${p}_GUILD_IDS`]))) {
   console.error('Chaque allowlist de serveurs doit être composée uniquement de Snowflakes.');
   process.exit(2);

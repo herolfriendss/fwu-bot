@@ -27,12 +27,12 @@ const fullSettings = sanitizeSettings({
 });
 
 describe("profile-scoped bot settings", () => {
-  it("returns no guild-specific settings to planned applications", () => {
-    const planned = BOT_PROFILE_IDS.filter((profile) => BOT_PROFILES[profile].planned);
-    expect(planned).toEqual(["social", "event", "dispatch", "arcade", "authority"]);
-    for (const profile of planned) {
-      expect(scopeBotSettingsForProfile(profile, fullSettings)).toEqual(DEFAULT_SETTINGS);
-    }
+  it("gives the fleet applications only their domain settings (04/12)", () => {
+    expect(BOT_PROFILE_IDS.filter((profile) => BOT_PROFILES[profile].planned)).toEqual([]);
+    expect(scopeBotSettingsForProfile("dispatch", fullSettings).tickets).toEqual(fullSettings.tickets);
+    expect(scopeBotSettingsForProfile("event", fullSettings).tickets).toEqual(DEFAULT_SETTINGS.tickets);
+    expect(scopeBotSettingsForProfile("arcade", fullSettings).ai).toEqual(DEFAULT_SETTINGS.ai);
+    expect(scopeBotSettingsForProfile("social", fullSettings).guildGuard).toEqual(DEFAULT_SETTINGS.guildGuard);
   });
 
   it("keeps the complete guild configuration on FWU PRIME for documented failover", () => {

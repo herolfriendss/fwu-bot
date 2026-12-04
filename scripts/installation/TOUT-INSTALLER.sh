@@ -65,7 +65,7 @@ is_configured() {
 
 FWU_ZIP="$(ls -1t "$HERE"/FWU_[0-9]*.zip 2>/dev/null | head -n 1)"
 [[ -n "$FWU_ZIP" ]] || fail "FWU_<date>.zip introuvable à côté de ce script ($HERE)."
-for z in GUARD FDPDLAVOC SUCK-ME LE-FISC INVEST-PLUS; do [[ -f "$HERE/FWU-$z.zip" ]] || fail "FWU-$z.zip introuvable dans $HERE."; done
+for z in GUARD FDPDLAVOC SUCK-ME LE-FISC INVEST-PLUS SOCIAL EVENT DISPATCH ARCADE AUTHORITY; do [[ -f "$HERE/FWU-$z.zip" ]] || fail "FWU-$z.zip introuvable dans $HERE."; done
 [[ -t 0 ]] || fail "Lance ce script dans un terminal (ssh -t), il doit pouvoir te demander les tokens."
 command -v python3 >/dev/null || fail "python3 introuvable."
 command -v unzip >/dev/null || fail "unzip introuvable : sudo dnf install -y unzip"
@@ -150,11 +150,11 @@ unset WEB_SECRET LEGACY_WEB_SECRET BOT_SECRET AI_PROVIDER_KEY
 pm2 restart her-v5-bot --update-env >/dev/null || fail "Redémarrage de FWU impossible."
 printf 'FWU redémarré avec la base centrale.\n'
 
-step "4/6 — Installation des 5 bots spécialisés"
+step "4/6 — Installation des bots spécialisés"
 mkdir -p "$BOTS_DIR"
-for z in GUARD FDPDLAVOC SUCK-ME LE-FISC INVEST-PLUS; do unzip -oq "$HERE/FWU-$z.zip" -d "$BOTS_DIR" || fail "Décompression de FWU-$z.zip impossible."; done
+for z in GUARD FDPDLAVOC SUCK-ME LE-FISC INVEST-PLUS SOCIAL EVENT DISPATCH ARCADE AUTHORITY; do unzip -oq "$HERE/FWU-$z.zip" -d "$BOTS_DIR" || fail "Décompression de FWU-$z.zip impossible."; done
 declare -A RESULT
-for bot in guard fdpdlavoc suckme fisc investplus; do
+for bot in guard fdpdlavoc suckme fisc investplus social event dispatch arcade authority; do
   printf '\n\033[1m▶ %s\033[0m\n' "$bot"
   if bash "$BOTS_DIR/fwu-$bot/installer.sh"; then BOT_INSTALL_RC=0; else BOT_INSTALL_RC=$?; fi
   case "$BOT_INSTALL_RC" in
@@ -202,7 +202,7 @@ fi
 
 step "6/6 — Résultat"
 printf 'FWU        : 🟢 (her-v5-bot / her-v5-web)\n'
-for bot in guard fdpdlavoc suckme fisc investplus; do printf '%-10s : %s\n' "$bot" "${RESULT[$bot]}"; done
+for bot in guard fdpdlavoc suckme fisc investplus social event dispatch arcade authority; do printf '%-10s : %s\n' "$bot" "${RESULT[$bot]}"; done
 cat <<'MSG'
 
 Dernières étapes, dans Discord :

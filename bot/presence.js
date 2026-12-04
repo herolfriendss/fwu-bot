@@ -92,6 +92,21 @@ export const DEFAULT_PRESENCES = Object.freeze({
   investplus: { status: "online", interval: 60, activities: [
     a("watching", "les abonnements"), a("custom", "📈 Invest + · {prefixe}abonnement"),
   ] },
+  social: { status: "online", interval: 60, activities: [
+    a("watching", "{membres} profils"), a("custom", "💬 Profils, réputation et familles · {prefixe}profil"),
+  ] },
+  event: { status: "online", interval: 60, activities: [
+    a("watching", "les prochains événements"), a("custom", "🎉 Giveaways, événements et saisons · /event"),
+  ] },
+  dispatch: { status: "online", interval: 60, activities: [
+    a("watching", "les tickets ouverts"), a("custom", "📨 Tickets et candidatures · {prefixe}ticket"),
+  ] },
+  arcade: { status: "online", interval: 60, activities: [
+    a("playing", "aux mini-jeux"), a("custom", "🎮 Jeux et défis · /jeu"),
+  ] },
+  authority: { status: "online", interval: 60, activities: [
+    a("watching", "les demandes de dérogation"), a("custom", "📜 Dérogations · /authority"),
+  ] },
 });
 const GENERIC = { status: "online", interval: 60, activities: [a("watching", "{membres} membres"), a("custom", "{bot} · /aide")] };
 

@@ -14,6 +14,11 @@ const EXPECTED_PROFILES = [
   "suckme",
   "fisc",
   "investplus",
+  "social",
+  "event",
+  "dispatch",
+  "arcade",
+  "authority",
 ];
 
 test("the permission catalogue covers every FWU application, including optional Invest+", () => {
