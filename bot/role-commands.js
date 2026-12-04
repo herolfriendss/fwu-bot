@@ -29,6 +29,7 @@ import {
   requestRankAllStop,
   undoRankAllJob,
 } from "./rankall-runner.js";
+import { fetchAllMembers } from "./member-cache.js";
 
 const P = PermissionFlagsBits;
 const MEMBER_SELECT = "herrole:member";
@@ -100,7 +101,7 @@ async function buildRankAllPreview(guild, actorId, roleId, settings = null) {
   if (dangerous.length) throw new Error(`Refusé : ce rôle porte des permissions sensibles (${dangerous.join(", ")}). Une attribution générale ne peut concerner qu'un rôle cosmétique ou d'accès.`);
   await assertRoleGrantable(guild, role, { automatic: true, settings });
   if (!botMember.permissions.has(P.ManageRoles)) throw new Error("Je dois avoir la permission Gérer les rôles.");
-  const members = await guild.members.fetch();
+  const members = await fetchAllMembers(guild);
   const plan = planRankAll({ members: [...members.values()], role, guild, actor, botMember, blocked: (member) => (blrGrantRefusal(guild.id, member.id, role) ? "membre BLR" : null) });
   if (!plan.eligible.length) throw new Error("Aucun membre éligible à cette attribution.");
   if (plan.eligible.length > RANKALL_MAX_MEMBERS) throw new Error(`Trop de membres concernés (${plan.eligible.length}). Plafond : ${RANKALL_MAX_MEMBERS}.`);
@@ -204,7 +205,7 @@ async function handleRankAllButton(interaction, settings) {
     if (dangerousRolePermissions(role).length) throw new Error("Ce rôle a reçu des permissions sensibles depuis l'aperçu : attribution refusée.");
     await assertRoleGrantable(interaction.guild, role, { automatic: true, settings });
     if (!botMember.permissions.has(P.ManageRoles)) throw new Error("Permission Gérer les rôles manquante.");
-    const members = await interaction.guild.members.fetch();
+    const members = await fetchAllMembers(interaction.guild);
     const plan = planRankAll({ members: [...members.values()], role, guild: interaction.guild, actor, botMember });
     await editRankAllMessage(interaction, { content: `⏳ Attribution de <@&${role.id}> en cours : 0/${plan.eligible.length}…`, components: [stopRow], allowedMentions: { parse: [] } });
     const result = await executeRankAllJob({

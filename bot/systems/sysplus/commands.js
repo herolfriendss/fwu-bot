@@ -44,6 +44,7 @@ import { forgetTemporary, sysPlusSpan, trackTemporary } from "./temporary.js";
 import { handleStaffNotesCommand } from "./staff-notes.js";
 import { isStaffForFreeze } from "../../staff-freeze-gate.js";
 import { parsePndOwnerId } from "../../pnd-owner-policy.js";
+import { fetchAllMembers } from "../../member-cache.js";
 
 const DIAGNOSTIC_ACTIONS = new Set(["acl", "sante", "santé", "logs-couverture", "matrice", "economie", "économie", "bots", "installation"]);
 
@@ -52,7 +53,7 @@ export async function runSysPlusDiagnostic(guild, member, roleId, action, record
   if (!isSysPlus(member, roleId)) throw new Error("⛔ Diagnostics réservés au rôle Perm SYS+.");
   if (action === "acl") {
     await guild.roles.fetch().catch(() => null);
-    await guild.members.fetch().catch(() => null);
+    await fetchAllMembers(guild).catch(() => null);
     const findings = analyzeGuildAcl(normalizeGuildForAcl(guild, { sysPlusRoleId: roleId, adminPlusRoleId: getAdminPlusRoleId(guild.id) }));
     recordSysPlusAudit(guild.id, member.id, "diagnostic.acl", null, { findings: findings.length, critical: findings.filter((f) => f.severity === "critical").length });
     if (findings.some((f) => f.severity === "critical")) record("acl_critical_found");

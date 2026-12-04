@@ -5,6 +5,7 @@ import { PermissionFlagsBits as P } from "discord.js";
 import { db } from "../database.js";
 import { roleGrantRefusal } from "../role-grant-guard.js";
 import { respondInPlaceSafe } from "../interaction-reply.js";
+import { fetchAllMembers } from "../member-cache.js";
 
 export const SENIORITY_COMMANDS = new Set(["anciennete"]);
 export const SENIORITY_TIERS = Object.freeze([
@@ -76,7 +77,7 @@ export async function runSeniority(client, { isAllowedGuild = () => true, now = 
     const guild = isAllowedGuild(guildId) ? client.guilds.cache.get(guildId) : null;
     if (!guild) continue;
     const config = seniorityConfig(guildId);
-    const members = await guild.members.fetch().catch(() => guild.members.cache);
+    const members = await fetchAllMembers(guild).catch(() => guild.members.cache);
     for (const member of members.values()) {
       if (member.user?.bot) continue;
       if (await syncMember(guild, member, config, now).catch(() => null)) badges += 1;

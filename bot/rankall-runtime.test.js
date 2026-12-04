@@ -65,6 +65,7 @@ function makeGuild({ rolePermissions = 0n, members: extra = [] } = {}) {
     id: guildId,
     ownerId: "400000000000000099",
     members: {
+      cache: members, // comme discord.js : la liste chargée reste en cache
       fetch: async (arg) =>
         arg && typeof arg === "object" && arg.user
           ? members.get(arg.user)

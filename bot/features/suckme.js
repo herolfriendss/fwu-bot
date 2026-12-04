@@ -13,6 +13,7 @@ import { getAcademyProgress, listAcademyTracks } from "../organization.js";
 import { commandCenterData, formatCommandCenter } from "../staff-command-center.js";
 import { BOT_PROFILES } from "../bot-runtime.js";
 import { activeOnCall, addHandover, availabilityOf, endOnCall, expireOnCall, formatCoverage, formatSlots, parseSlots, reachableStaff, recentHandovers, saveAvailability, startOnCall, weeklyCoverage } from "../staff-availability.js";
+import { fetchAllMembers } from "../member-cache.js";
 
 export const SUCKME_COMMANDS = new Set(["roletemp", "annonce", "staff", "pseudo"]);
 const DANGEROUS = [P.Administrator, P.ManageGuild, P.ManageRoles, P.ManageChannels, P.BanMembers, P.KickMembers, P.ManageWebhooks];
@@ -187,7 +188,7 @@ const hoursOf = (ms) => Math.round(ms / 360_000) / 10;
 
 async function staffCenter(interaction, settings, sub, guild) {
   expireOnCall();
-  await guild.members.fetch().catch(() => null);
+  await fetchAllMembers(guild).catch(() => null);
   const staffIds = staffMemberIds(guild, ladderOf(guild.id), settings?.sysPlus?.roleId ?? null);
   const isStaff = staffIds.has(interaction.user.id) || allowed(interaction.member, settings);
   if (!isStaff) return "⛔ Réservé au staff (rôles de l'échelle `/staff echelle`), aux SYS+ et à l'OWNER.";
@@ -246,7 +247,7 @@ async function staffCenter(interaction, settings, sub, guild) {
 }
 
 async function interventions(interaction, settings, sub, guild) {
-  await guild.members.fetch().catch(() => null);
+  await fetchAllMembers(guild).catch(() => null);
   const staffIds = staffMemberIds(guild, ladderOf(guild.id), settings?.sysPlus?.roleId ?? null);
   const canManage = allowed(interaction.member, settings);
   if (!staffIds.has(interaction.user.id) && !canManage) return "⛔ Réservé au staff (rôles de l'échelle `/staff echelle`), aux SYS+ et à l'OWNER.";
@@ -287,7 +288,7 @@ async function interventions(interaction, settings, sub, guild) {
 const ts = (ms, style = "f") => `<t:${Math.floor(ms / 1000)}:${style}>`;
 
 async function missionsAndMeetings(interaction, settings, group, sub, guild) {
-  await guild.members.fetch().catch(() => null);
+  await fetchAllMembers(guild).catch(() => null);
   const staffIds = staffMemberIds(guild, ladderOf(guild.id), settings?.sysPlus?.roleId ?? null);
   const canManage = allowed(interaction.member, settings);
   if (!staffIds.has(interaction.user.id) && !canManage) return "⛔ Réservé au staff (rôles de l'échelle `/staff echelle`), aux SYS+ et à l'OWNER.";
@@ -337,7 +338,7 @@ async function missionsAndMeetings(interaction, settings, group, sub, guild) {
 }
 
 async function training(interaction, settings, sub, guild) {
-  await guild.members.fetch().catch(() => null);
+  await fetchAllMembers(guild).catch(() => null);
   const staffIds = staffMemberIds(guild, ladderOf(guild.id), settings?.sysPlus?.roleId ?? null);
   const canManage = allowed(interaction.member, settings);
   const o = interaction.options;
@@ -392,7 +393,7 @@ async function staff(interaction, settings) {
   if (sub === "liste") {
     const ladder = ladderOf(guild.id);
     const absences = new Map(db.prepare("SELECT user_id, reason, until_at FROM suckme_staff_absences WHERE guild_id=? AND (until_at IS NULL OR until_at > ?)").all(guild.id, Date.now()).map((a) => [a.user_id, a]));
-    await guild.members.fetch().catch(() => null);
+    await fetchAllMembers(guild).catch(() => null);
     const lines = [...ladder].reverse().map((roleId) => {
       const role = guild.roles.cache.get(roleId);
       if (!role) return null;

@@ -8,12 +8,13 @@ import { getAdminPlusRoleId } from "./role-config.js";
 import { assertRoleGrantable } from "../../role-grant-guard.js";
 import { runAsActor } from "../../owner-shield.js";
 import { recordSysPlusAudit } from "./audit.js";
+import { fetchAllMembers } from "../../member-cache.js";
 
 /** Retire ADMIN+ à tous ceux qui l'ont (sauf l'owner). Renvoie les ids retirés. */
 async function removeAdminPlus(guild) {
   const roleId = getAdminPlusRoleId(guild.id);
   if (!roleId) return [];
-  await guild.members.fetch().catch(() => null);
+  await fetchAllMembers(guild).catch(() => null);
   const role = guild.roles.cache.get(roleId);
   if (!role) return [];
   const removed = [];
