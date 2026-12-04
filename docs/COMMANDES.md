@@ -1340,11 +1340,13 @@ Catégorie : Économie PND · Utilisation : `/history`
 ### /impots
 
 LE FISC : impôts sur les transferts et la fortune, caisse du serveur  
-Catégorie : Économie · Utilisation : `/impots etat · config · verser`
+Catégorie : Économie · Utilisation : `/impots etat · config · verser · economie · regulateur`
 
 - `/impots etat` — Taux d'imposition et caisse du serveur · préfixe `fimpots etat`
 - `/impots config` — Admin : règle les impôts · préfixe `fimpots config`<br>`transferts` (nombre entier, facultatif) — Impôt sur les transferts en % (0 à 20)<br>`fortune` (nombre entier, facultatif) — Impôt hebdo sur la fortune en % (0 à 10)<br>`seuil` (nombre entier, facultatif) — Fortune exonérée (PND)
 - `/impots verser` — Admin : verse de l'argent de la caisse à un membre · préfixe `fimpots verser`<br>`membre` (membre, obligatoire) — Membre<br>`montant` (nombre entier, obligatoire) — Montant
+- `/impots economie` — Santé de l'économie : PND en circulation, création sur 7 jours, sources et dépenses · préfixe `fimpots economie`
+- `/impots regulateur` — Admin : freine les gains quand les PND grimpent trop vite · préfixe `fimpots regulateur`<br>`actif` (oui/non, facultatif) — Activer le régulateur<br>`seuil` (nombre entier, facultatif) — Croissance sur 7 jours qui déclenche le frein, en % (5 à 200)<br>`plancher` (nombre entier, facultatif) — Gain minimum garanti, en % (10 à 100)
 
 ### /inventory
 

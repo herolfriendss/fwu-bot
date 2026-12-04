@@ -18,6 +18,7 @@ import { sendCentralLog, systemLogEmbed } from "./logs.js";
 import { perkActive } from "./features/perks.js";
 import { coupleBonus } from "./features/family.js";
 import { claimBounty } from "./features/bounty.js";
+import { regulatedReward } from "./features/economy-balance.js";
 
 const purchaseLocks = new Set();
 const marketLocks = new Set();
@@ -577,7 +578,8 @@ export async function handleEconomyMessage(message, guildSettings = null) {
       const amount = balance(gid, target.id);
       await safeReply(message, `💰 Solde de ${target.id === uid ? "toi" : mention(target.id)} : **${format(amount)}**.`);
     } else if (command === "=daily") {
-      const base = 100 + randomInt(151), now = Date.now(), cooldown = 20 * 60 * 60_000;
+      // Régulateur de LE FISC (décision 77) : gain réduit si la masse de PND grimpe trop vite.
+      const base = regulatedReward(gid, 100 + randomInt(151)), now = Date.now(), cooldown = 20 * 60 * 60_000;
       const claim = transaction(() => {
         const previous = db.prepare("SELECT claimed_at FROM daily_claims WHERE guild_id=? AND user_id=?").get(gid, uid);
         if (previous && now - Number(previous.claimed_at) < cooldown) return { remaining: cooldown - (now - Number(previous.claimed_at)) };
@@ -600,7 +602,7 @@ export async function handleEconomyMessage(message, guildSettings = null) {
         JOIN economy_job_profiles p ON p.guild_id=m.guild_id AND p.user_id=m.user_id AND p.job_key=m.job_key
         WHERE m.guild_id=? AND m.user_id=?`).get(gid, uid);
       const baseReward = workReward(randomInt(1_000_000) / 1_000_000);
-      const reward = jobPayout(baseReward, profile?.level ?? 1);
+      const reward = regulatedReward(gid, jobPayout(baseReward, profile?.level ?? 1));
       const result = transaction(() => {
         setCooldown(gid, uid, "work", Date.now() + 60 * 60_000);
         const total = changeBalance(gid, uid, reward, "work_reward");

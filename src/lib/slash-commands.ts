@@ -2888,7 +2888,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "impots",
     description: "LE FISC : impôts sur les transferts et la fortune, caisse du serveur",
-    usage: "/impots etat · config · verser",
+    usage: "/impots etat · config · verser · economie · regulateur",
     category: "Économie",
     dmPermission: false,
     requiresBotProcess: true,
@@ -2900,6 +2900,12 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(4, "seuil", "Fortune exonérée (PND)", { min_value: 1000, max_value: 1000000000 }),
       ]),
       sub("verser", "Admin : verse de l'argent de la caisse à un membre", [opt(6, "membre", "Membre", { required: true }), opt(4, "montant", "Montant", { required: true, min_value: 1 })]),
+      sub("economie", "Santé de l'économie : PND en circulation, création sur 7 jours, sources et dépenses"),
+      sub("regulateur", "Admin : freine les gains quand les PND grimpent trop vite", [
+        opt(5, "actif", "Activer le régulateur"),
+        opt(4, "seuil", "Croissance sur 7 jours qui déclenche le frein, en % (5 à 200)", { min_value: 5, max_value: 200 }),
+        opt(4, "plancher", "Gain minimum garanti, en % (10 à 100)", { min_value: 10, max_value: 100 }),
+      ]),
     ],
   },
   {

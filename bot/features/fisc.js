@@ -7,6 +7,7 @@ import { settleCasinoRound } from "../casino.js";
 import { changeTreasury, getFiscConfig, saveFiscConfig, treasury } from "./fisc-config.js";
 import { parisDate } from "./community.js";
 import { BOUNTY, claimBounty } from "./bounty.js";
+import { economyHealth, saveRegulatorConfig } from "./economy-balance.js";
 
 export const FISC_COMMANDS = new Set(["impots", "pret", "duel", "pari"]);
 const fmt = (n) => `${Number(n).toLocaleString("fr-FR")} PND`;
@@ -65,7 +66,13 @@ async function impots(interaction) {
   const sub = interaction.options.getSubcommand();
   const guildId = interaction.guild.id;
   if (sub === "etat") return fiscText(guildId);
+  if (sub === "economie") return economyText(guildId);
   if (!isAdmin(interaction.member)) return "⛔ Réservé à l'OWNER, au propriétaire et aux administrateurs.";
+  if (sub === "regulateur") {
+    const o = interaction.options;
+    saveRegulatorConfig(guildId, { enabled: o.getBoolean("actif"), thresholdPct: o.getInteger("seuil"), floorPct: o.getInteger("plancher") });
+    return economyText(guildId);
+  }
   if (sub === "config") {
     const o = interaction.options;
     const patch = {};
@@ -83,6 +90,24 @@ async function impots(interaction) {
     return `🏛️ **${fmt(amount)}** versés de la caisse à <@${user.id}>. Caisse : **${fmt(treasury(guildId))}**.`;
   }
   return "Action inconnue.";
+}
+
+const pct = (value) => (Number.isFinite(value) ? `${value >= 0 ? "+" : ""}${value.toFixed(1).replace(".", ",")} %` : "+∞ %");
+
+/** Santé de l'économie (texte partagé par /impots economie et l'alerte au staff). */
+export function economyText(guildId, now = Date.now()) {
+  const health = economyHealth(guildId, now);
+  const { enabled, thresholdPct, floorPct } = health.config;
+  const flow = (list) => (list.length ? list.map((entry) => `• ${entry.reason} : ${entry.net > 0 ? "+" : ""}${fmt(entry.net)}`).join("\n") : "• aucune");
+  return [
+    "📊 **Santé de l'économie** (7 derniers jours)",
+    `PND en circulation (soldes et banques) : **${fmt(health.supply)}**`,
+    `Création nette : **${health.net >= 0 ? "+" : ""}${fmt(health.net)}** (${pct(health.growthPct)})`,
+    `Régulateur : ${enabled ? `✅ actif — seuil ${thresholdPct} %, gains de /daily et /work à **${Math.round(health.factor * 100)} %** (plancher ${floorPct} %)` : `désactivé (seuil d'alerte ${thresholdPct} %)`}`,
+    "",
+    "**Principales sources**", flow(health.sources),
+    "**Principales dépenses**", flow(health.sinks),
+  ].join("\n");
 }
 
 /** Monday from 12:00 Paris, once per ISO week: wealth tax above the threshold. */
