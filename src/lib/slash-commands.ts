@@ -469,7 +469,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     requiresBotProcess: true,
     options: groupSubcommands([
       sub("panel", "Ouvre le centre de contrôle SYS+"),
-      sub("audit", "Affiche les dernières actions staff (filtre par membre ou action)", [opt(6, "membre", "Actions faites par ce membre ou le visant"), opt(3, "action", "Début du nom d’action, ex. whitelist, adminplus", { max_length: 60 })]),
+      sub("audit", "Dernières actions staff (filtre membre ou action)", [opt(6, "membre", "Actions faites par ce membre ou le visant"), opt(3, "action", "Début du nom d’action, ex. whitelist, adminplus", { max_length: 60 })]),
       sub("role", "Configure le rôle Perm SYS+", [opt(8, "role", "Rôle à attribuer comme Perm SYS+", { required: true })]),
       sub("admin-role", "Configure le rôle ADMIN+ (permissions administratives limitées)", [opt(8, "role", "Rôle à attribuer comme ADMIN+", { required: true })]),
       sub("whitelist-role", "Configure le rôle exact WHITELIST (propriétaire uniquement)", [opt(8, "role", "Rôle nommé WHITELIST", { required: true })]),
@@ -484,7 +484,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       ]),
       sub("supervisor-list", "Affiche la hiérarchie des responsables configurés"),
       sub("ghost", "Ghost Mode : consultation staff privée et non intrusive"),
-      sub("composer", "Command Composer : gérer les procédures staff réutilisables", [
+      sub("composer", "Procédures staff réutilisables", [
         opt(3, "action", "Opération", { required: true, choices: [{ name: "Créer", value: "create" }, { name: "Lister", value: "list" }, { name: "Consulter", value: "show" }, { name: "Supprimer", value: "delete" }] }),
         opt(3, "nom", "Nom du runbook", { max_length: 40 }),
         opt(3, "description", "Description", { max_length: 180 }),
@@ -503,7 +503,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "resolution", "Résolution (fermeture)", { max_length: 1500 }),
         opt(3, "statut", "Statut", { choices: [{ name: "Ouvert", value: "open" }, { name: "En cours", value: "in_progress" }] }),
       ]),
-      sub("studio", "Creator Studio : annonces, stories, événements, validation et planification", [
+      sub("studio", "Creator Studio : annonces, stories, événements", [
         opt(3, "action", "Action à effectuer", { required: true, choices: [
           { name: "create", value: "create" },
           { name: "edit", value: "edit" },
@@ -537,7 +537,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "modele", "Nom du modèle", { max_length: 40 }),
         opt(3, "mentions", "Membres à mentionner (identifiants séparés par des espaces)", { max_length: 300 }),
       ]),
-      sub("pack", "Packs premium du serveur : attribuer, révoquer ou lister (propriétaires PND)", [
+      sub("pack", "Packs premium : attribuer, révoquer ou lister", [
         opt(3, "action", "Action à effectuer", { required: true, choices: [
           { name: "Attribuer (grant)", value: "grant" },
           { name: "Révoquer (revoke)", value: "revoke" },
@@ -563,7 +563,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(4, "id", "Identifiant de l'attribution (revoke)"),
         opt(3, "note", "Note interne, 200 caractères max (grant)"),
       ]),
-      sub("clone", "Server Clone : aperçu ou restauration additive d'un blueprint", [
+      sub("clone", "Aperçu ou restauration additive d'un blueprint", [
         opt(3, "action", "Aperçu (plan) ou application (apply)", { required: true, choices: [
           { name: "Aperçu (plan)", value: "plan" },
           { name: "Appliquer (apply)", value: "apply" },
@@ -571,35 +571,35 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "blueprint", "Identifiant du blueprint (au moins 4 caractères)", { required: true }),
         opt(3, "jeton", "Jeton du plan (obligatoire pour apply)"),
       ]),
-      sub("blueprint", "Time Machine : sauvegarde ou compare la structure du serveur", [
+      sub("blueprint", "Sauvegarde ou compare la structure du serveur", [
         opt(3, "action", "Opération", { required: true, choices: [{ name: "Créer une sauvegarde", value: "create" }, { name: "Lister les sauvegardes", value: "list" }, { name: "Comparer avec le serveur actuel", value: "compare" }, { name: "Exporter en JSON", value: "export" }] }),
         opt(3, "nom", "Nom de la sauvegarde (pour créer)", { max_length: 80 }),
         opt(3, "id", "Identifiant de sauvegarde (pour comparer)", { max_length: 36 }),
       ]),
-      sub("acl", "Détecte les permissions et overwrites risqués (lecture seule)"),
+      sub("acl", "Permissions et overwrites risqués (lecture seule)"),
       sub("sante", "État de santé du bot : Gateway, permissions, base, logs"),
       sub("logs-couverture", "Matrice de couverture des événements du Logs Hub"),
       sub("matrice", "Matrice des permissions par niveau (calculée depuis le code)"),
       sub("economie", "Intégrité du grand livre PND et signaux de fraude"),
       sub("bots", "Bots : quel bot traite chaque domaine en ce moment"),
-      sub("installation", "Bilan : permissions et place du rôle de chaque bot, base centrale, sauvegarde"),
-      sub("gel", "Owner : suspend toutes les commandes du staff sur les 5 bots, pour une durée", [
+      sub("installation", "Permissions et rôle de chaque bot, base centrale, sauvegarde"),
+      sub("gel", "Owner : suspend les commandes du staff sur tous les bots", [
         opt(3, "duree", "Durée : 30m, 2h, 1j (7 jours maximum)", { required: true, max_length: 20 }),
         opt(3, "raison", "Raison (visible dans le Logs Hub)", { max_length: 300 }),
         opt(5, "retirer_admin_plus", "Retire aussi le rôle ADMIN+ (rendu au dégel)"),
       ]),
       sub("degel", "Owner : lève le gel du staff tout de suite"),
-      sub("fiche", "Fiche complète d'un membre : arrivée, rôles, sanctions des 5 bots, activité", [opt(6, "membre", "Membre concerné", { required: true })]),
-      sub("stats", "Activité du staff : sanctions, tickets, vocal, refus de quota, inactifs", [
+      sub("fiche", "Fiche d'un membre : arrivée, rôles, sanctions, activité", [opt(6, "membre", "Membre concerné", { required: true })]),
+      sub("stats", "Activité du staff : sanctions, tickets, vocal, inactifs", [
         opt(3, "periode", "Période (7 jours par défaut)", { choices: [{ name: "7 jours", value: "7j" }, { name: "30 jours", value: "30j" }] }),
       ]),
-      sub("notes", "Notes privées du staff sur un membre (chaque lecture est journalisée)", [opt(6, "membre", "Membre concerné", { required: true })]),
-      sub("note-ajouter", "Ajoute une note privée du staff sur un membre (gardée 1 an, pas de données sensibles)", [
+      sub("notes", "Notes privées sur un membre (lectures journalisées)", [opt(6, "membre", "Membre concerné", { required: true })]),
+      sub("note-ajouter", "Note privée du staff sur un membre (gardée 1 an)", [
         opt(6, "membre", "Membre concerné", { required: true }),
         opt(3, "texte", "La note (500 caractères maximum)", { required: true, max_length: 500 }),
       ]),
       sub("note-retirer", "Retire une note (son auteur, un SYS+ ou l'owner)", [opt(4, "note", "Numéro de la note", { required: true, min_value: 1 })]),
-      sub("alerte-abus", "Alertes MP aux SYS+ si un membre du staff sanctionne en rafale ou s'acharne (owner pour modifier)", [
+      sub("alerte-abus", "Alertes MP aux SYS+ : staff qui sanctionne en rafale ou s'acharne", [
         opt(5, "active", "Active ou coupe les alertes"),
         opt(4, "rafale", "Nombre de sanctions qui déclenche l'alerte rafale (2 à 100)", { min_value: 2, max_value: 100 }),
         opt(4, "rafale_minutes", "En combien de minutes (1 à 1440)", { min_value: 1, max_value: 1440 }),
@@ -607,8 +607,8 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(4, "cible_heures", "En combien d'heures (1 à 720)", { min_value: 1, max_value: 720 }),
       ]),
       sub("annuler", "Annule ta dernière attribution de SYS+ (dans l'heure)"),
-      sub("vote", "Vote des SYS+ sur un candidat SYS+ (avis seulement, l'owner décide)", [opt(6, "membre", "Candidat", { required: true }), opt(5, "pour", "Vrai = pour, faux = contre (vide = voir le résultat)")]),
-      sub("auto-gel", "Gel automatique du staff quand GUARD repousse une attaque (désactivé par défaut)", [opt(5, "actif", "Vrai = active, faux = désactive (vide = voir l'état)"), opt(4, "minutes", "Durée du gel : 5 à 240 minutes", { min_value: 5, max_value: 240 })]),
+      sub("vote", "Avis des SYS+ sur un candidat SYS+ (l'owner décide)", [opt(6, "membre", "Candidat", { required: true }), opt(5, "pour", "Vrai = pour, faux = contre (vide = voir le résultat)")]),
+      sub("auto-gel", "Gel auto du staff quand GUARD repousse une attaque", [opt(5, "actif", "Vrai = active, faux = désactive (vide = voir l'état)"), opt(4, "minutes", "Durée du gel : 5 à 240 minutes", { min_value: 5, max_value: 240 })]),
       sub("double-validation", "Exige l'accord d'un autre membre SYS+ pour attribuer SYS+", [opt(5, "actif", "Vrai = active, faux = désactive (vide = voir l'état)")]),
       sub("add", "Attribue le rôle SYS+ à un membre (propriétaire)", [opt(6, "membre", "Membre concerné", { required: true }), opt(3, "duree", "Durée du SYS+ : 12h, 7j… (retrait automatique)", { max_length: 20 }), opt(5, "essai", "Période d'essai de 14 jours (confirmation de l'owner requise)"), opt(5, "simuler", "Simuler : vérifie la demande sans rien modifier")]),
       sub("remove", "Retire le rôle SYS+ à un membre (propriétaire)", [opt(6, "membre", "Membre concerné", { required: true })]),
@@ -653,7 +653,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("uninstall", "Désinstalle une extension (historique conservé)", [
         opt(3, "id", "Identifiant de l'extension", { required: true, max_length: 40 }),
       ]),
-      sub("rollback", "Revient à la version précédente (sans élargir les permissions)", [
+      sub("rollback", "Revient à la version précédente", [
         opt(3, "id", "Identifiant de l'extension", { required: true, max_length: 40 }),
       ]),
     ], SYSP_LAYOUT),
