@@ -1,0 +1,174 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { PANEL_LAYOUTS, slashCommandNamesForProfile } from "./bot-runtime.js";
+import { _resetCommandPanelSessions, actionEntries, actionsOf, buildPanelInteraction, handleCommandPanelInteraction, openCommandPanel, panelLayoutFor, parseTextValue, planSteps, visibleCategories } from "./command-panel.js";
+
+const sharedCatalogue = new URL("../src/lib/slash-commands.ts", import.meta.url);
+const { SLASH_COMMANDS, EXTRA_SLASH_COMMANDS = [] } = await import((existsSync(sharedCatalogue) ? sharedCatalogue : new URL("./slash-commands.ts", import.meta.url)).href);
+const SLASH_COMMANDS_FOR_TEST = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
+const shared = ["aide", "status", "menu"];
+
+test("SUCK ME : chaque commande est rangée dans exactement une catégorie, les raccourcis en font partie", () => {
+  const layout = PANEL_LAYOUTS.suckme;
+  const owned = slashCommandNamesForProfile("suckme").filter((name) => !shared.includes(name)).sort();
+  const listed = layout.categories.flatMap((category) => category.commands);
+  const counts = new Map();
+  for (const name of listed) counts.set(name, (counts.get(name) ?? 0) + 1);
+  // Une commande peut apparaître dans « Pour les membres » et ailleurs ; aucune ne manque.
+  assert.deepEqual([...new Set(listed)].sort(), owned);
+  for (const name of layout.shortcuts) assert.ok(owned.includes(name), `raccourci /${name} porté par SUCK ME`);
+  assert.ok(layout.shortcuts.length >= 3 && layout.shortcuts.length <= 6);
+  assert.ok(layout.categories.length <= 25);
+  for (const category of layout.categories) assert.ok(category.commands.length <= 25 && category.label.length <= 100, category.id);
+});
+
+test("chaque action du menu tient dans les limites Discord (25 options par liste, 5 champs par formulaire)", () => {
+  for (const command of SLASH_COMMANDS_FOR_TEST) {
+    const actions = actionsOf(command);
+    assert.ok(actionEntries(command).length <= 25, `/${command.name} : trop d'entrées`);
+    for (const group of new Set(actions.map((action) => action.group).filter(Boolean))) assert.ok(actionEntries(command, group).length <= 25, `/${command.name} ${group}`);
+    for (const action of actions.length ? actions : [{ options: command.options ?? [] }]) {
+      for (const step of planSteps(action.options)) {
+        assert.ok(step.options.length <= 5, `/${command.name}`);
+        if (step.kind === "select") assert.ok((step.options[0].choices?.length ?? 0) <= 25, `/${command.name} ${step.options[0].name}`);
+      }
+    }
+  }
+});
+
+test("plus de 25 actions : un niveau groupe intermédiaire, chaque sous-commande reste atteignable", () => {
+  const sysp = SLASH_COMMANDS_FOR_TEST.find((command) => command.name === "sysp");
+  const top = actionEntries(sysp);
+  const reached = new Set();
+  for (const entry of top) {
+    if (!entry.value.startsWith("group:")) { reached.add(entry.value); continue; }
+    for (const leaf of actionEntries(sysp, entry.value.slice(6))) reached.add(leaf.value);
+  }
+  assert.deepEqual([...reached].sort(), actionsOf(sysp).map((action) => (action.group ? `${action.group}/${action.sub}` : action.sub)).sort());
+});
+
+test("étapes : sélecteurs pour membres/rôles/choix, formulaire groupé pour le texte", () => {
+  const steps = planSteps([
+    { type: 6, name: "membre", required: true },
+    { type: 3, name: "raison" },
+    { type: 4, name: "minutes" },
+    { type: 3, name: "mode", choices: [{ name: "A", value: "a" }] },
+    { type: 5, name: "public" },
+  ]);
+  assert.deepEqual(steps.map((step) => [step.kind, step.options.map((o) => o.name)]), [
+    ["select", ["membre"]], ["text", ["raison", "minutes"]], ["select", ["mode"]], ["select", ["public"]],
+  ]);
+  assert.deepEqual(parseTextValue({ type: 4, name: "n", min_value: 1 }, "0"), { error: "« n » : au moins 1." });
+  assert.deepEqual(parseTextValue({ type: 4, name: "n" }, "2,5"), { error: "« n » doit être un nombre entier." });
+  assert.deepEqual(parseTextValue({ type: 10, name: "n" }, "2,5"), { value: 2.5 });
+  assert.deepEqual(parseTextValue({ type: 3, name: "t", required: true }, "  "), { error: "« t » est obligatoire." });
+  assert.deepEqual(parseTextValue({ type: 3, name: "t" }, ""), { value: undefined });
+});
+
+test("catégories visibles : seulement les commandes du bot que le membre peut voir", () => {
+  const catalogue = [{ name: "a" }, { name: "b", staff: true }, { name: "c" }];
+  const layout = { categories: [{ id: "x", commands: ["a", "b"] }, { id: "y", commands: ["c"] }, { id: "z", commands: ["b"] }] };
+  const out = visibleCategories(layout, { catalogue, carried: new Set(["a", "b"]), canSee: (command) => !command.staff });
+  assert.deepEqual(out.map((category) => [category.id, category.commands]), [["x", ["a"]]]);
+  const fallback = panelLayoutFor(["p"], { layouts: {}, ownedBy: () => ["a", "c"], catalogue: [{ name: "a", category: "Jeux" }, { name: "c", category: "Jeux" }] });
+  assert.deepEqual(fallback.categories.map((category) => [category.label, category.commands]), [["Jeux", ["a", "c"]]]);
+});
+
+function fakeInteraction(overrides = {}) {
+  const calls = [];
+  const interaction = {
+    user: { id: "1" }, guildId: "g", guild: { members: { fetch: async (id) => ({ id, user: { id } }) }, roles: { cache: new Map() }, channels: { cache: new Map() } },
+    member: { permissions: { has: () => true } }, deferred: false, replied: false, calls,
+    reply: async (payload) => { calls.push(["reply", payload]); interaction.replied = true; },
+    update: async (payload) => { calls.push(["update", payload]); },
+    showModal: async (payload) => { calls.push(["modal", payload]); },
+    followUp: async (payload) => { calls.push(["followUp", payload]); },
+    ...overrides,
+  };
+  return interaction;
+}
+
+const definition = {
+  name: "malus", description: "Malus",
+  options: [{ type: 1, name: "perroquet", description: "Perroquet", options: [{ type: 6, name: "membre", description: "Cible", required: true }, { type: 4, name: "minutes", description: "Durée", required: false }] }],
+};
+const ctx = (overrides = {}) => ({ label: "SUCK ME", catalogue: [definition], carried: new Set(["malus"]), canSee: () => true, layout: { categories: [{ id: "m", label: "Malus", emoji: "😈", description: "d", commands: ["malus"] }] }, ...overrides });
+const tokenOf = (payload) => payload.components[0].components[0].custom_id.split(":")[1];
+
+test("parcours complet : catégorie → commande → action → membre → formulaire → exécution unique", async () => {
+  _resetCommandPanelSessions();
+  const open = fakeInteraction();
+  await openCommandPanel(open, ctx());
+  const home = open.calls[0][1];
+  assert.equal(home.ephemeral, true);
+  const token = tokenOf(home);
+  const step = async (op, extra = {}, arg = "") => {
+    const interaction = fakeInteraction({ customId: `cp:${token}:${op}${arg ? `:${arg}` : ""}`, ...extra });
+    assert.equal(await handleCommandPanelInteraction(interaction, { dispatch: (fake) => dispatched.push(fake) }), true);
+    return interaction;
+  };
+  const dispatched = [];
+  await step("cat", { values: ["m"] });
+  await step("cmd", { values: ["malus"] });
+  const member = await step("sub", { values: ["perroquet"] });
+  assert.equal(member.calls[0][1].components[0].components[0].type, 5, "sélecteur de membre");
+  const modal = await step("opt", { values: ["42"] });
+  assert.equal(modal.calls[0][0], "modal", "le formulaire s'ouvre directement après le sélecteur");
+  const bad = await step("modal", { isModalSubmit: () => true, fields: { getTextInputValue: () => "abc" } });
+  assert.match(bad.calls[0][1].embeds[0].description, /nombre entier/);
+  await step("form");
+  const summary = await step("modal", { isModalSubmit: () => true, fields: { getTextInputValue: () => "5" } });
+  assert.match(summary.calls[0][1].embeds[0].description, /<@42>[\s\S]*5/);
+  await step("run");
+  assert.equal(dispatched.length, 1);
+  const fake = dispatched[0];
+  assert.equal(fake.commandName, "malus");
+  assert.equal(fake.options.getSubcommand(), "perroquet");
+  assert.equal(fake.options.getUser("membre", true).id, "42");
+  assert.equal(fake.options.getMember("membre").id, "42");
+  assert.equal(fake.options.getInteger("minutes"), 5);
+  assert.equal(fake.isChatInputCommand(), true);
+  const again = await step("run");
+  assert.match(again.calls[0][1].content, /expiré/, "une session exécutée ne peut pas être rejouée");
+  assert.equal(dispatched.length, 1);
+});
+
+test("le menu est lié à son auteur et au serveur ; la permission est revérifiée au clic", async () => {
+  _resetCommandPanelSessions();
+  const open = fakeInteraction();
+  await openCommandPanel(open, ctx());
+  const token = tokenOf(open.calls[0][1]);
+  const intruder = fakeInteraction({ customId: `cp:${token}:cat`, values: ["m"], user: { id: "2" } });
+  await handleCommandPanelInteraction(intruder, { dispatch: () => assert.fail("pas d'exécution") });
+  assert.match(intruder.calls[0][1].content, /autre membre/);
+  const otherGuild = fakeInteraction({ customId: `cp:${token}:cat`, values: ["m"], guildId: "h" });
+  await handleCommandPanelInteraction(otherGuild, { dispatch: () => assert.fail("pas d'exécution") });
+  assert.match(otherGuild.calls[0][1].content, /autre membre/);
+  for (const [op, values] of [["cat", ["m"]], ["cmd", ["malus"]], ["sub", ["perroquet"]], ["opt", ["42"]]]) {
+    await handleCommandPanelInteraction(fakeInteraction({ customId: `cp:${token}:${op}`, values }), { dispatch: () => {} });
+  }
+  await handleCommandPanelInteraction(fakeInteraction({ customId: `cp:${token}:modal`, isModalSubmit: () => true, fields: { getTextInputValue: () => "" } }), { dispatch: () => {} });
+  const denied = fakeInteraction({ customId: `cp:${token}:run` });
+  await handleCommandPanelInteraction(denied, { dispatch: () => assert.fail("refusé avant exécution"), canRun: () => false });
+  assert.match(denied.calls[0][1].embeds[0].description, /permission/);
+});
+
+test("une commande hors catégorie visible ne peut pas être choisie en forgeant la valeur", async () => {
+  _resetCommandPanelSessions();
+  const open = fakeInteraction();
+  await openCommandPanel(open, ctx({ canSee: () => false }));
+  assert.match(open.calls[0][1].embeds[0].description, /Aucune commande/);
+  const token = open.calls[0][1].components.length ? tokenOf(open.calls[0][1]) : null;
+  assert.equal(token, null);
+});
+
+test("l'interaction simulée renvoie les réponses vers la vraie interaction", async () => {
+  const real = fakeInteraction();
+  const fake = buildPanelInteraction(real, { definition: { name: "rank" }, options: [], values: new Map(), sub: null, group: null });
+  await fake.reply({ content: "ok" });
+  await fake.reply({ content: "encore" });
+  assert.deepEqual(real.calls.map(([kind]) => kind), ["reply", "followUp"]);
+  assert.equal(fake.options.getString("absent"), null);
+  assert.throws(() => fake.options.getString("absent", true), /manquante/);
+});

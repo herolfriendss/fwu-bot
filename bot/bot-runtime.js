@@ -24,6 +24,8 @@ export const {
   ACTIVE_BOT_PROFILE_IDS,
   FLEET_HOSTS,
   hostedProfilesFor,
+  PANEL_LAYOUTS,
+  registeredOwnCommands,
   DEFAULT_PREFIXES,
   PREFIX_COMMAND_OWNERS,
   BRIDGED_PREFIX_COMMANDS,
@@ -377,7 +379,8 @@ export function takeRelayedLogs(limit = 25, now = Date.now()) {
 
 /** Commands this application must register, and the ones it must remove (owned by another bot or retired). */
 export function slashRegistrationPlan(runtime, catalog, extras = [], maxRoot = 100, hosted = []) {
-  const wanted = new Set(slashCommandNamesForProfile(runtime.profile, hosted));
+  // Bots réorganisés (PANEL_LAYOUTS) : seulement leurs raccourcis, le reste est dans /menu.
+  const wanted = new Set([...SHARED_SLASH_COMMANDS, ...[runtime.profile, ...hosted.filter((id) => id !== runtime.profile)].flatMap((id) => registeredOwnCommands(id))]);
   const register = [];
   const skipped = [];
   for (const command of [...catalog, ...extras]) {
@@ -385,7 +388,7 @@ export function slashRegistrationPlan(runtime, catalog, extras = [], maxRoot = 1
     if (register.length >= maxRoot) skipped.push(command.name);
     else register.push(command);
   }
-  const retire = [...new Set([...slashCommandNamesOwnedElsewhere(runtime.profile, hosted), ...RETIRED_SLASH_COMMANDS])];
+  const retire = [...new Set([...slashCommandNamesOwnedElsewhere(runtime.profile, hosted), ...slashCommandNamesForProfile(runtime.profile, hosted).filter((name) => !wanted.has(name)), ...RETIRED_SLASH_COMMANDS])];
   return { register, retire, skipped };
 }
 

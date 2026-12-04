@@ -12,7 +12,7 @@ const allCommands = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
 
 test("the monobot projection registers every command through at most 100 Discord roots", () => {
   assert.ok(MONOBOT_SLASH_COMMANDS.length <= 100);
-  assert.equal(MONOBOT_SLASH_COMMANDS.length, 29);
+  assert.equal(MONOBOT_SLASH_COMMANDS.length, 30);
   assert.equal(new Set(MONOBOT_SLASH_COMMANDS.map((command) => command.name)).size, MONOBOT_SLASH_COMMANDS.length);
   for (const root of MONOBOT_SLASH_COMMANDS) {
     assert.match(root.name, /^[a-z0-9_-]{1,32}$/);

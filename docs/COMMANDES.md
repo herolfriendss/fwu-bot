@@ -4,7 +4,7 @@
 > Source : `src/lib/slash-commands.ts` (définitions) et `src/lib/bot-profiles.ts` (bot qui porte chaque commande).
 > Préfixes : `p` (PRIME), `g` (GUARD), `v` (FDPDLAVOC), `s` (SUCK ME), `f` (LE FISC), `i` (INVEST PLUS). Les commandes PRIME hors aide restent en slash.
 
-Commandes communes à tous les bots : `/aide`, `/status`.
+Commandes communes à tous les bots : `/aide`, `/status`, `/menu`.
 
 ## FWU PRIME (préfixe `p`)
 
