@@ -42,6 +42,7 @@ class ManualUpdateGateTests(unittest.TestCase):
         self.assertLess(detach, source.index('MANUAL_NONCE="${FWU_MANUAL_UPDATE_NONCE:-}"'))
         self.assertIn('[[ -z "${FWU_UPDATE_DETACHED:-}" ]]', source)
         self.assertNotIn("FWU_UPDATE_DETACHED", SELF_UPDATE.read_text(encoding="utf-8"))
+        self.assertNotIn("...process.env", SELF_UPDATE.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

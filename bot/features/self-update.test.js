@@ -128,7 +128,7 @@ test("the installed updater rejects scheduled and direct calls without an OWNER 
   const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
   const result = spawnSync("/usr/bin/bash", [script, "--auto"], {
     encoding: "utf8",
-    env: { HOME: home, FWU_HOME: home, PATH: "/usr/bin:/bin" },
+    env: { HOME: home, FWU_HOME: home, FWU_UPDATE_DETACHED: "1", PATH: "/usr/bin:/bin" },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Mise à jour automatique désactivée/);
@@ -146,7 +146,7 @@ test("the installed updater refuses a symlinked OWNER approval file", () => {
   const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
   const result = spawnSync("/usr/bin/bash", [script], {
     encoding: "utf8",
-    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
+    env: { HOME: home, FWU_HOME: home, FWU_UPDATE_DETACHED: "1", FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Autorisation OWNER absente, expirée ou déjà consommée/);
@@ -164,7 +164,7 @@ test("the installed updater rejects the legacy --auto mode even with a matching 
   const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
   const result = spawnSync("/usr/bin/bash", [script, "--auto"], {
     encoding: "utf8",
-    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
+    env: { HOME: home, FWU_HOME: home, FWU_UPDATE_DETACHED: "1", FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Mode --auto supprimé/);
@@ -233,7 +233,7 @@ test("l'updater note dans maj.log un /maj refusé avant son journal, et l'état 
   const script = fileURLToPath(new URL("../../scripts/installation/fwu-auto-update.sh", import.meta.url));
   const result = spawnSync("/usr/bin/bash", [script], {
     encoding: "utf8",
-    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: "e".repeat(64), PATH: "/usr/bin:/bin" },
+    env: { HOME: home, FWU_HOME: home, FWU_UPDATE_DETACHED: "1", FWU_MANUAL_UPDATE_NONCE: "e".repeat(64), PATH: "/usr/bin:/bin" },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(readFileSync(join(data, "maj.log"), "utf8"), /Autorisation \/maj introuvable/);
@@ -241,7 +241,7 @@ test("l'updater note dans maj.log un /maj refusé avant son journal, et l'état 
   // Sans jeton (ancienne tâche planifiée) : rien n'est écrit.
   const quiet = mkdtempSync(join(tmpdir(), "fwu-updater-quiet-"));
   mkdirSync(join(quiet, "fwu-data"), { mode: 0o700 });
-  spawnSync("/usr/bin/bash", [script], { encoding: "utf8", env: { HOME: quiet, FWU_HOME: quiet, PATH: "/usr/bin:/bin" } });
+  spawnSync("/usr/bin/bash", [script], { encoding: "utf8", env: { HOME: quiet, FWU_HOME: quiet, FWU_UPDATE_DETACHED: "1", PATH: "/usr/bin:/bin" } });
   assert.throws(() => readFileSync(join(quiet, "fwu-data", "maj.log"), "utf8"));
 });
 
@@ -255,7 +255,7 @@ test("l'updater signale un verrou déjà pris dans maj.log", () => {
   // Un autre processus tient le verrou pendant le lancement.
   const result = spawnSync("/usr/bin/flock", [join(data, "maj.lock"), "/usr/bin/bash", script], {
     encoding: "utf8",
-    env: { HOME: home, FWU_HOME: home, FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
+    env: { HOME: home, FWU_HOME: home, FWU_UPDATE_DETACHED: "1", FWU_MANUAL_UPDATE_NONCE: nonce, PATH: "/usr/bin:/bin" },
   });
   assert.equal(result.status, 3, result.stdout + result.stderr);
   assert.match(readFileSync(join(data, "maj.log"), "utf8"), /Verrou maj\.lock occupé/);
