@@ -1509,13 +1509,14 @@ Abonnements des membres, espace privé par membre, administration des formules
 ### /abonnement
 
 Invest + : ton abonnement, tes avantages et ton espace privé  
-Catégorie : Invest + · Utilisation : `/abonnement voir · formules · historique · offrir · espace · demande`
+Catégorie : Invest + · Utilisation : `/abonnement voir · formules · historique · offrir · espace · parrainage · demande`
 
 - `/abonnement voir` — Ton abonnement : formule, échéance, avantages · préfixe `iabonnement voir`
 - `/abonnement formules` — Les formules proposées (et le paiement en PND quand il est possible) · préfixe `iabonnement formules`
 - `/abonnement historique` — L'historique de ton abonnement · préfixe `iabonnement historique`
 - `/abonnement offrir` — Offre une formule payable en PND à un autre membre · préfixe `iabonnement offrir`<br>`membre` (membre, obligatoire) — Le membre qui reçoit le cadeau<br>`formule` (texte, obligatoire, 40 caractères max) — Formule offerte (nom ou numéro)
 - `/abonnement espace` — Ouvre (ou retrouve) ton salon privé Invest + · préfixe `iabonnement espace`
+- `/abonnement parrainage` — Ton code de parrainage, ou saisis celui de ton parrain · préfixe `iabonnement parrainage`<br>`code` (texte, facultatif, 12 caractères max) — Code de ton parrain (vide = voir ton code)
 - `/abonnement auto` — Renouvellement automatique en PND à l'échéance · préfixe `iabonnement auto`<br>`etat` (texte, facultatif, choix : Activer, Couper) — Choix
 - `/abonnement demande` — Écris à l'administration (renouvellement, changement, question) · préfixe `iabonnement demande`<br>`type` (texte, obligatoire, choix : Renouveler, Changer de formule, Question) — Objet de la demande<br>`formule` (texte, facultatif, 40 caractères max) — Formule concernée (nom ou numéro)<br>`message` (texte, facultatif, 500 caractères max) — Ton message
 
@@ -1544,6 +1545,7 @@ Catégorie : Invest + · Utilisation : `/investadmin installer · tableau · for
 - `/investadmin espace-fermer` — Supprime l'espace privé d'un membre · préfixe `iinvestadmin espace-fermer`<br>`membre` (membre, obligatoire) — Membre
 - `/investadmin demandes` — Demandes des membres en attente · préfixe `iinvestadmin demandes`
 - `/investadmin actualiser` — Met à jour tous les panneaux des espaces · préfixe `iinvestadmin actualiser`
+- `/investadmin parrainage` — Réglages et bilan du parrainage · préfixe `iinvestadmin parrainage`<br>`actif` (oui/non, facultatif) — Activer le parrainage<br>`recompense` (nombre entier, facultatif) — PND versés au parrain<br>`jours_bonus` (nombre entier, facultatif) — Jours ajoutés à la formule du parrain<br>`delai` (nombre entier, facultatif) — Jours d'abonnement du filleul avant récompense<br>`plafond` (nombre entier, facultatif) — Filleuls récompensés au plus par parrain
 
 ## SOCIAL (préfixe `c`)
 
