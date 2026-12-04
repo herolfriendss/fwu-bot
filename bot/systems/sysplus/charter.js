@@ -4,6 +4,7 @@ import { ActionRowBuilder, ModalBuilder, PermissionFlagsBits as P, TextInputBuil
 import { db } from "../../database.js";
 import { respondInPlaceSafe } from "../../interaction-reply.js";
 import { isStaffForFreeze } from "../../staff-freeze-gate.js";
+import { fetchAllMembers } from "../../member-cache.js";
 
 export const CHARTER_COMMANDS = new Set(["charte"]);
 export const CHARTER_MAX = 3_500;
@@ -89,7 +90,7 @@ export async function handleCharterInteraction(interaction, { getSettings = () =
     if (sub === "suivi") {
       if (!isAdmin(interaction.member)) throw new Error("Réservé aux admins (Gérer le serveur).");
       await interaction.deferReply({ ephemeral: true });
-      await guild.members.fetch().catch(() => null);
+      await fetchAllMembers(guild).catch(() => null);
       const staffIds = [];
       for (const m of guild.members.cache.values()) if (!m.user?.bot && await isStaffForFreeze(m, settings).catch(() => false)) staffIds.push(m.id);
       const pending = pendingStaff(guild.id, staffIds, charter.version);

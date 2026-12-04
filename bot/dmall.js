@@ -13,6 +13,7 @@ import { sendCentralLog, systemLogEmbed } from "./logs.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { recordSysPlusAudit } from "./systems/sysplus/audit.js";
 import { HER_THEME_COLOR, HER_THEME_FOOTER } from "./theme.js";
+import { fetchAllMembers } from "./member-cache.js";
 
 const envNumber = (name, fallback, min = 0) => {
   const value = Number(process.env[name]);
@@ -198,7 +199,7 @@ async function buildPreview(guild, actorId, roleId, text) {
     const role = await guild.roles.fetch(roleId).catch(() => null);
     if (!role) throw new Error("Rôle introuvable.");
   }
-  const members = await guild.members.fetch();
+  const members = await fetchAllMembers(guild);
   const plan = planDmAll([...members.values()], roleId);
   const job = createDmAllPreview({ guildId: guild.id, actorId, roleId, message, targetCount: plan.recipients.length });
   return previewPayload(job, guild.name, roleId, plan.bots);
@@ -289,7 +290,7 @@ export async function handleDmAllInteraction(interaction, settings = {}) {
   await interaction.deferUpdate();
   const stopRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`dmall:stop:${jobId}`).setLabel("Arrêter").setStyle(ButtonStyle.Secondary));
   try {
-    const members = await interaction.guild.members.fetch();
+    const members = await fetchAllMembers(interaction.guild);
     // Recomputed at confirmation: members who left are not contacted.
     const plan = planDmAll([...members.values()], job.roleId).recipients.slice(0, DMALL_MAX_MEMBERS);
     await editInPlace(interaction, { content: `📨 DM ALL en cours : 0/${plan.length}…`, embeds: [], components: [stopRow], allowedMentions: { parse: [] } });

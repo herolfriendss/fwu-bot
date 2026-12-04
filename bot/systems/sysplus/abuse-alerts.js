@@ -3,6 +3,7 @@
 import { setSanctionObserver } from "../../shared/audit.js";
 import { checkStaffAbuse, formatAbuseAlert, formatAbuseThresholds, getAbuseThresholds, setAbuseThresholds } from "../../shared/staff-abuse.js";
 import { ownerId } from "../../shared/tiers.js";
+import { fetchAllMembers } from "../../member-cache.js";
 
 /** Destinataires : owner + membres du rôle SYS+, sans le membre signalé ni les bots. */
 export async function abuseAlertRecipients(guild, sysPlusRoleId, moderatorId) {
@@ -10,7 +11,7 @@ export async function abuseAlertRecipients(guild, sysPlusRoleId, moderatorId) {
   const owner = ownerId();
   if (owner) ids.add(owner);
   if (sysPlusRoleId) {
-    await guild.members.fetch().catch(() => null);
+    await fetchAllMembers(guild).catch(() => null);
     const role = guild.roles.cache.get(sysPlusRoleId);
     for (const member of role?.members?.values?.() ?? []) if (!member.user?.bot) ids.add(member.id);
   }

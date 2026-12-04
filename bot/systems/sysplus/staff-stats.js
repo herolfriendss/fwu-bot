@@ -6,6 +6,7 @@ import { db, tableExists } from "../../database.js";
 import { loadCentralStaffActivity } from "../../shared/staff-stats.js";
 import { isStaffForFreeze } from "../../staff-freeze-gate.js";
 import { recordSysPlusAudit } from "./audit.js";
+import { fetchAllMembers } from "../../member-cache.js";
 
 const DAY = 86_400_000;
 const ICONS = { warn: "⚠️", tempmute: "🔇", kick: "👢", ban: "🔨", blacklist: "⛔", unmute: "🔊", unban: "♻️" };
@@ -72,7 +73,7 @@ export function staffStatsEmbed(rows, { days, centralAvailable }) {
 
 /** Lignes d'activité du staff d'un serveur sur `days` jours (base centrale facultative). */
 export async function collectStaffRows(guild, settings, days) {
-  await guild.members.fetch().catch(() => null);
+  await fetchAllMembers(guild).catch(() => null);
   const staffIds = [];
   for (const m of guild.members.cache.values()) {
     if (m.user?.bot) continue;

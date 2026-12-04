@@ -19,6 +19,7 @@ import {
   leashQuotaStatus,
   resolveMaxActiveLeashes,
 } from "./dog-policy.js";
+import { fetchAllMembers } from "./member-cache.js";
 
 const stateFile = process.env.PND_DOG_STATE_PATH
   ? resolve(process.env.PND_DOG_STATE_PATH)
@@ -941,7 +942,7 @@ export async function undogAll({ guild, client, scope = "serveur", actorTag = "b
     await saveState();
     if (scope !== "anciens") {
       // Leashes the old bot left on members (DOG role / "🦮 de …" or old "🐶 de …" nickname) with nothing saved.
-      const members = await guild.members.fetch().catch(() => null);
+      const members = await fetchAllMembers(guild).catch(() => null);
       for (const member of members?.values?.() ?? []) {
         if (records[key(guild.id, member.id)]) continue;
         if (!orphanLeashParts(member).any) continue;
