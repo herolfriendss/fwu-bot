@@ -163,6 +163,18 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
       { id: "support", label: "Lecture et support", emoji: "🗣️", description: "Lecture du chat à voix haute, salle d'attente du support", commands: ["lecture", "attente"] },
     ],
   },
+  fisc: {
+    shortcuts: ["balance", "daily", "work", "pay", "casino", "shop"],
+    categories: [
+      { id: "argent", label: "Mon argent", emoji: "💰", description: "Solde, bonus du jour, travail, métier, historique, virements, classement", commands: ["balance", "daily", "work", "job", "history", "pay", "leaderboard"] },
+      { id: "banque", label: "Banque et placements", emoji: "🏦", description: "Banque, placements, entreprises, prêts, impôts", commands: ["bank", "invest", "business", "pret", "impots"] },
+      { id: "boutique", label: "Boutique et avantages", emoji: "🛒", description: "Boutique de rôles, achats, inventaire, avantages", commands: ["shop", "buy", "inventory", "avantage"] },
+      { id: "jeux", label: "Casino et paris", emoji: "🎰", description: "Casino, roulette, blackjack, loterie, paris, duels", commands: ["casino", "roulette", "blackjack", "lottery", "pari", "duel"] },
+      { id: "crimes", label: "Vols et primes", emoji: "🦹", description: "Vol, braquage, primes, coffres largués", commands: ["rob", "braquage", "prime", "largage"] },
+      { id: "cartes", label: "Cartes à collectionner", emoji: "🃏", description: "Collection, détails, packs, échanges", commands: ["cards", "card", "pack", "trade"] },
+      { id: "admin", label: "Administration", emoji: "⚙️", description: "Gestion des soldes (owner)", commands: ["pnd"] },
+    ],
+  },
 });
 
 /** Commandes slash que `profile` enregistre lui-même (hors /aide, /status, /menu). */
