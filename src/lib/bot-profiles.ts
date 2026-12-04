@@ -145,6 +145,15 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
       { id: "membres", label: "Pour les membres", emoji: "✨", description: "Niveaux, assistant, rappels, statistiques", commands: ["niveau", "ia", "rappel", "stats"] },
     ],
   },
+  guard: {
+    shortcuts: ["ban", "kick", "tempban", "purge", "lock", "unlock"],
+    categories: [
+      { id: "sanctions", label: "Sanctions", emoji: "🔨", description: "Expulser, bannir, blacklist, WET, quarantaine", commands: ["kick", "ban", "tempban", "blacklist", "wet", "unwet", "quarantaine"] },
+      { id: "dossiers", label: "Dossiers et vérification", emoji: "🗂️", description: "Casier, doubles comptes, vérification des membres", commands: ["casier", "doublecompte", "verify"] },
+      { id: "salons", label: "Salons", emoji: "💬", description: "Purge, nettoyage, mode lent, verrouillage, médias", commands: ["purge", "nettoyer", "slowmode", "lock", "unlock", "medias"] },
+      { id: "protection", label: "Protection du serveur", emoji: "🛡️", description: "GuildGuard, anti-nuke, automod, raid, panique, nuit, audit", commands: ["guildguard", "antinuke", "automod", "bouclier", "piege", "raid", "panic", "nuit", "scan"] },
+    ],
+  },
 });
 
 /** Commandes slash que `profile` enregistre lui-même (hors /aide, /status, /menu). */

@@ -9,18 +9,18 @@ const { SLASH_COMMANDS, EXTRA_SLASH_COMMANDS = [] } = await import((existsSync(s
 const SLASH_COMMANDS_FOR_TEST = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
 const shared = ["aide", "status", "menu"];
 
-test("SUCK ME : chaque commande est rangée dans exactement une catégorie, les raccourcis en font partie", () => {
-  const layout = PANEL_LAYOUTS.suckme;
-  const owned = slashCommandNamesForProfile("suckme").filter((name) => !shared.includes(name)).sort();
-  const listed = layout.categories.flatMap((category) => category.commands);
-  const counts = new Map();
-  for (const name of listed) counts.set(name, (counts.get(name) ?? 0) + 1);
-  // Une commande peut apparaître dans « Pour les membres » et ailleurs ; aucune ne manque.
-  assert.deepEqual([...new Set(listed)].sort(), owned);
-  for (const name of layout.shortcuts) assert.ok(owned.includes(name), `raccourci /${name} porté par SUCK ME`);
-  assert.ok(layout.shortcuts.length >= 3 && layout.shortcuts.length <= 6);
-  assert.ok(layout.categories.length <= 25);
-  for (const category of layout.categories) assert.ok(category.commands.length <= 25 && category.label.length <= 100, category.id);
+test("bots réorganisés : chaque commande est dans une catégorie, les raccourcis en font partie", () => {
+  assert.ok(PANEL_LAYOUTS.suckme && PANEL_LAYOUTS.guard);
+  for (const [profile, layout] of Object.entries(PANEL_LAYOUTS)) {
+    const owned = slashCommandNamesForProfile(profile).filter((name) => !shared.includes(name)).sort();
+    const listed = layout.categories.flatMap((category) => category.commands);
+    assert.deepEqual([...new Set(listed)].sort(), owned, `${profile} : commandes manquantes ou en trop`);
+    for (const name of layout.shortcuts) assert.ok(owned.includes(name), `${profile} : raccourci /${name}`);
+    assert.ok(layout.shortcuts.length >= 3 && layout.shortcuts.length <= 6, profile);
+    assert.ok(layout.categories.length <= 25, profile);
+    assert.equal(new Set(layout.categories.map((category) => category.id)).size, layout.categories.length, profile);
+    for (const category of layout.categories) assert.ok(category.commands.length <= 25 && category.label.length <= 100, `${profile} ${category.id}`);
+  }
 });
 
 test("chaque action du menu tient dans les limites Discord (25 options par liste, 5 champs par formulaire)", () => {
@@ -171,4 +171,14 @@ test("l'interaction simulée renvoie les réponses vers la vraie interaction", a
   assert.deepEqual(real.calls.map(([kind]) => kind), ["reply", "followUp"]);
   assert.equal(fake.options.getString("absent"), null);
   assert.throws(() => fake.options.getString("absent", true), /manquante/);
+});
+
+test("les réponses signalent qu'une commande rangée dans /menu s'y trouve", async () => {
+  const { menuifyPayload, menuifyText } = await import("./prefix-to-slash.js");
+  const only = new Set(["dogall"]);
+  assert.equal(menuifyText("Utilise `/dogall @x` ou `/dog @x`.", only), "Utilise `/dogall @x` (dans `/menu`) ou `/dog @x`.");
+  assert.equal(menuifyText(menuifyText("`/dogall`", only), only), "`/dogall` (dans `/menu`)");
+  const out = menuifyPayload({ content: "`/dogall`", embeds: [{ description: "`/dogall`", fields: [{ name: "a", value: "`/dogall`" }] }] }, only);
+  assert.equal(out.embeds[0].fields[0].value, "`/dogall` (dans `/menu`)");
+  assert.equal(out.content, "`/dogall` (dans `/menu`)");
 });

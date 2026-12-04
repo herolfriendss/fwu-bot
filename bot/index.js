@@ -113,7 +113,7 @@ import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralL
 import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, staffCommandsHidden, PANEL_LAYOUTS, slashCommandNamesForProfile, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
 import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
-import { SLASH_FOR_PREFIX, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
+import { SLASH_FOR_PREFIX, menuifyPayload, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
 import { enableLearnMore, handleDossierButton, installMessageReplyLayer, installReplyLayer } from "./reply-layer.js";
 import { installMonochromeTheme } from "./monochrome-theme.js";
 import { installBlrShield } from "./blr-shield.js";
@@ -770,6 +770,9 @@ function misprefixHint(wrong, content) {
 }
 
 /** Replies of a prefix command show this bot's prefix instead of the canonical "=". */
+// Commandes rangées dans /menu (bots réorganisés) : plus tapables en slash, les réponses le signalent.
+const MENU_ONLY_COMMANDS = new Set(Object.entries(PANEL_LAYOUTS).flatMap(([profile, layout]) => slashCommandNamesForProfile(profile).filter((name) => !layout.shortcuts.includes(name) && !["aide", "status", "menu"].includes(name))));
+
 function prefixifyMessageReplies(msg, prefix) {
   if (typeof msg.reply !== "function") return;
   // Même couche de réponses que les commandes slash, avec le chemin slash équivalent
@@ -782,7 +785,7 @@ function prefixifyMessageReplies(msg, prefix) {
     commandName: slashPath[0] ?? null,
     subcommand: slashPath.slice(1).join(" ") || nextWord,
     targetId: prefixTargetId(msg.content),
-    transform: (payload) => prefixifyPayload(payload, prefix),
+    transform: (payload) => menuifyPayload(prefixifyPayload(payload, prefix), MENU_ONLY_COMMANDS),
   });
 }
 
@@ -2395,7 +2398,7 @@ async function handleSavedSlashCommand(interaction) {
 /** Every answer to a slash command points to slash commands, never to the former "=" ones. */
 // Couche de réponses centrale (reply-layer.js) : visibilité, embed, suppression des refus.
 function slashifyInteractionReplies(interaction) {
-  installReplyLayer(interaction, { bot: RUNTIME.profile, transform: slashifyPayload });
+  installReplyLayer(interaction, { bot: RUNTIME.profile, transform: (payload) => menuifyPayload(slashifyPayload(payload), MENU_ONLY_COMMANDS) });
 }
 
 /** Permissions par défaut qu'aurait appliquées Discord : l'OWNER voit tout. */
