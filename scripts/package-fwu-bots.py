@@ -281,7 +281,7 @@ Dézippe la nouvelle version au même endroit (`unzip -o`), puis relance `instal
 """
 
 COMMON_ENV_KEYS = (
-    "SITE_URL", "PND_OWNER_DISCORD_ID",
+    "SITE_URL", "BOT_SYNC_URL", "PND_OWNER_DISCORD_ID",
 
     "PND_TICKET_TRANSCRIPT_DAYS",
     "PND_TRANSFER_MIN_ACCOUNT_DAYS", "PND_TRANSFER_MIN_MEMBER_DAYS", "PND_TRANSFER_DAILY_CAP",

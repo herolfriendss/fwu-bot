@@ -431,3 +431,20 @@ export function slashRegistrationBody(command, toDiscordCommand, visibility = {}
   if (!hide && !command.defaultMemberPermissions && visibility[command.name]) body.default_member_permissions = null;
   return body;
 }
+
+/**
+ * Adresse du site pour la synchronisation des bots. BOT_SYNC_URL (facultatif) permet de
+ * parler au site du VPS en local (http://127.0.0.1:3000) pendant que SITE_URL reste
+ * l'adresse publique (bannières, liens). Refusée si ce n'est ni HTTPS ni une adresse locale.
+ */
+export function botSyncBase(env = process.env) {
+  const raw = String(env.BOT_SYNC_URL ?? "").trim();
+  if (raw) {
+    try {
+      const url = new URL(raw);
+      const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+      if ((url.protocol === "https:" || (url.protocol === "http:" && local)) && !url.username && !url.password) return url.origin;
+    } catch { /* invalide : SITE_URL est utilisé */ }
+  }
+  return String(env.SITE_URL ?? "").trim().replace(/\/$/, "");
+}

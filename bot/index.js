@@ -109,7 +109,7 @@ import { handleVoicePresenceMessage, reconcileActiveVoiceSessions, trackVoiceSta
 import { handleStaffMemberHistoryMessage } from "./staff-audit.js";
 import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
+import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
 import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
 import { SLASH_FOR_PREFIX, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
@@ -328,7 +328,7 @@ if (IS_FWU) setInterval(() => { try { pruneJobs(); } catch { record("core_job_er
 let authorityResults = [];
 setInterval(() => {
   if (!client?.isReady?.() || !serves("suckme")) return;
-  void runAuthoritySync({ apiUrl: SITE_URL, secret: BOT_SYNC_CREDENTIAL, guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), pendingResults: authorityResults })
+  void runAuthoritySync({ apiUrl: botSyncBase(process.env), secret: BOT_SYNC_CREDENTIAL, guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), pendingResults: authorityResults })
     .then((round) => { authorityResults = round.results; })
     .catch(() => record("core_job_error"));
 }, 60_000).unref?.();
@@ -353,7 +353,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 // Fail closed: a contradictory OWNER configuration must stop the bot before it connects.
 try { assertOwnerConfig(process.env); } catch { process.exit(1); }
-const API = `${SITE_URL.replace(/\/$/, "")}/api/public/bot-sync`;
+const API = `${botSyncBase(process.env)}/api/public/bot-sync`;
 const BOT_SYNC_CREDENTIAL = `${RUNTIME.profile}.${BOT_SYNC_SECRET}`;
 const AUTH = { Authorization: `Bearer ${BOT_SYNC_CREDENTIAL}` };
 
@@ -400,9 +400,9 @@ function buildAiHelpContext(guildId) {
   });
   return { commands, knowledge };
 }
-const STATUS_API = `${SITE_URL.replace(/\/$/, "")}/api/public/bot-status`;
-const ECONOMY_API = `${SITE_URL.replace(/\/$/, "")}/api/public/economy-snapshot`;
-const ACTIVITY_API = `${SITE_URL.replace(/\/$/, "")}/api/public/activity-snapshot`;
+const STATUS_API = `${botSyncBase(process.env)}/api/public/bot-status`;
+const ECONOMY_API = `${botSyncBase(process.env)}/api/public/economy-snapshot`;
+const ACTIVITY_API = `${botSyncBase(process.env)}/api/public/activity-snapshot`;
 // Every profile must have its own explicit guild allowlist. Empty or malformed
 // configuration is a startup failure: never inherit the primary bot's server scope.
 const PARSED_PROFILE_GUILDS = parseGuildAllowlist(RUNTIME.guildAllowlist);
