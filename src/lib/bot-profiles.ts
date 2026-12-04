@@ -154,6 +154,15 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
       { id: "protection", label: "Protection du serveur", emoji: "🛡️", description: "GuildGuard, anti-nuke, automod, raid, panique, nuit, audit", commands: ["guildguard", "antinuke", "automod", "bouclier", "piege", "raid", "panic", "nuit", "scan"] },
     ],
   },
+  fdpdlavoc: {
+    shortcuts: ["music", "voc", "pv", "unpv", "mvall", "pull"],
+    categories: [
+      { id: "musique", label: "Musique et radio", emoji: "🎵", description: "Lecteur, playlists, effets, rôle DJ, radio, blind test", commands: ["music", "playlist", "effet", "dj", "radio", "blindtest"] },
+      { id: "monvocal", label: "Mon salon vocal", emoji: "🔊", description: "Vocal temporaire, préréglages, privé, ouverture, accès", commands: ["voc", "vocal-plus", "pv", "unpv", "accessall", "voice"] },
+      { id: "masse", label: "Déplacer et gérer les vocaux", emoji: "🚚", description: "Déplacements, échanges, sourdine, déconnexion, annulation", commands: ["mvall", "mvrole", "pull", "swap", "muteall", "unmuteall", "vclear", "undo"] },
+      { id: "support", label: "Lecture et support", emoji: "🗣️", description: "Lecture du chat à voix haute, salle d'attente du support", commands: ["lecture", "attente"] },
+    ],
+  },
 });
 
 /** Commandes slash que `profile` enregistre lui-même (hors /aide, /status, /menu). */

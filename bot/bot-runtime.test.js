@@ -110,6 +110,9 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   // GUARD réorganisé : ses 6 raccourcis, le reste dans /menu.
   assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "menu", "ban", "kick", "tempban", "purge", "lock", "unlock"].sort());
   for (const name of ["antinuke", "wet", "casier", "nuit"]) assert.ok(guard.retire.includes(name), `GUARD retire /${name} (rangée dans /menu)`);
+  const voc = slashRegistrationPlan({ profile: "fdpdlavoc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+  assert.deepEqual(voc.register.map((c) => c.name).sort(), ["aide", "status", "menu", "music", "voc", "pv", "unpv", "mvall", "pull"].sort());
+  for (const name of ["radio", "vclear", "undo", "lecture"]) assert.ok(voc.retire.includes(name), `FDPDLAVOC retire /${name} (rangée dans /menu)`);
 });
 
 test("Discord root overflow is visible in the plan instead of appearing complete", () => {
