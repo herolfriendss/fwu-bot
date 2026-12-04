@@ -176,7 +176,8 @@ import { runAutoconfig } from "./autoconfig.js";
 import { handleGuardInteraction } from "./guard/commands.js";
 import { communityAutoconfig, handleCommunityInteraction, handleLevelMessage, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
 import { resetWeeklyVoicePresence } from "./weekly-leaderboard.js";
-import { handleFiscInteraction, runLoanCollection, runWealthTax } from "./features/fisc.js";
+import { economyText, handleFiscInteraction, runLoanCollection, runWealthTax } from "./features/fisc.js";
+import { takeInflationAlerts } from "./features/economy-balance.js";
 import { handleHeistInteraction } from "./features/heist.js";
 import { handleBlindtestInteraction, handleBlindtestMessage, isBlindTestRunning } from "./features/blindtest.js";
 import { handleTtsInteraction, handleTtsMessage } from "./features/tts.js";
@@ -1746,6 +1747,13 @@ client.once("clientReady", () => {
     // Independent jobs: a failing wealth tax must not block overdue loan collection (and vice versa).
     try { runWealthTax(communityGuilds().map((g) => g.id)); } catch { record("fisc_job_error"); }
     try { runLoanCollection(); } catch { record("fisc_job_error"); }
+    // Équilibre de l'économie (décision 77) : alerte au staff, au plus une fois par jour et par serveur.
+    try {
+      for (const alert of takeInflationAlerts(communityGuilds().map((g) => g.id))) {
+        const guild = client.guilds.cache.get(alert.guildId);
+        if (guild) auditLog(guild, settings[guild.id], "📈 Économie — les PND grimpent vite", `${economyText(guild.id)}\n\n${alert.config.enabled ? "Le régulateur freine déjà les gains." : "Active le frein avec `/impots regulateur actif:true` (dans `/menu` de LE FISC)."}`);
+      }
+    } catch { record("fisc_job_error"); }
   }, 60 * 60_000).unref?.();
   // Invest + jobs: reminders before the due date, then expirations (every 5 minutes).
   setInterval(() => {
