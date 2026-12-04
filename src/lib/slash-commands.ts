@@ -178,6 +178,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   { name: "status", description: "Affiche l’état du bot et sa durée de fonctionnement", usage: "/status", category: "Général" },
+  { name: "menu", description: "Ouvre le menu de ce bot : toutes ses commandes, rangées par catégorie", usage: "/menu", category: "Général" },
   {
     name: "sondage",
     description: "Crée un sondage dans ce salon",

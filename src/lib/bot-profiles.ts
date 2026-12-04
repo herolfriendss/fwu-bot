@@ -121,7 +121,36 @@ export function isActiveBotProfileId(value: unknown): value is ActiveBotProfileI
 }
 
 /** Registered on every application: each bot answers for itself. */
-export const SHARED_SLASH_COMMANDS: readonly string[] = ["aide", "status"];
+export const SHARED_SLASH_COMMANDS: readonly string[] = ["aide", "status", "menu"];
+
+export type PanelCategory = { id: string; label: string; emoji: string; description: string; commands: readonly string[] };
+export type PanelLayout = { shortcuts: readonly string[]; categories: readonly PanelCategory[] };
+
+/**
+ * Réorganisation des commandes (décision OWNER du 04/12) : un bot avec une disposition
+ * n'enregistre plus que /menu, /aide, /status et ses raccourcis ; toutes ses autres commandes
+ * passent dans le menu (catégories → commande → sous-commande → options), exécutées par le
+ * même chemin que les commandes slash. Les préfixes restent acceptés.
+ */
+export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.freeze({
+  suckme: {
+    shortcuts: ["rank", "dog", "undog", "niveau", "ia", "maj"],
+    categories: [
+      { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "removerole", "rankall", "roletemp", "rolepanel", "pseudo", "lockname"] },
+      { id: "staff", label: "Staff", emoji: "👮", description: "Équipe, historique, charte, main courante, annonces", commands: ["staff", "staffhistory", "vocalpresence", "charte", "courante", "annonce", "dmall", "garde"] },
+      { id: "laisse", label: "DOG et MENOTTE", emoji: "🐕", description: "Laisses, menottes, réveil, anti-déplacement", commands: ["dog", "dogall", "undog", "undogall", "doginfo", "menotte", "unmenotte", "menotteinfo", "wakeup", "anti-moove"] },
+      { id: "malus", label: "Malus et jeux", emoji: "😈", description: "Malus temporaires, WOUAF, smash or pass", commands: ["malus", "wouaf", "smash"] },
+      { id: "journaux", label: "Journaux et dossiers", emoji: "📜", description: "Journaux typés, dossiers, BLR, guide des permissions", commands: ["logs", "dossier", "blr", "guide", "pourquoi"] },
+      { id: "outils", label: "Outils du serveur", emoji: "🛠️", description: "Centre de contrôle, webhooks, automatisations, compteurs, mises à jour", commands: ["panel", "webhook", "automation", "compteurs", "knowledge", "presence", "stabilite", "maj", "fwu"] },
+      { id: "membres", label: "Pour les membres", emoji: "✨", description: "Niveaux, assistant, rappels, statistiques", commands: ["niveau", "ia", "rappel", "stats"] },
+    ],
+  },
+});
+
+/** Commandes slash que `profile` enregistre lui-même (hors /aide, /status, /menu). */
+export function registeredOwnCommands(profile: BotProfileId): readonly string[] {
+  return PANEL_LAYOUTS[profile]?.shortcuts ?? SLASH_COMMAND_OWNERS[profile];
+}
 
 /** Player actions are retained under /music player, not as duplicate roots. */
 export const RETIRED_MUSIC_SLASH_ROOTS: readonly string[] = Object.freeze([

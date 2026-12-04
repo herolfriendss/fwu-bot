@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 const sharedSlashCommands = new URL("../src/lib/slash-commands.ts", import.meta.url);
 const localSlashCommands = new URL("./slash-commands.ts", import.meta.url);
 const slashCommandsModule = await import((existsSync(sharedSlashCommands) ? sharedSlashCommands : localSlashCommands).href);
-const { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand, STAFF_COMMAND_VISIBILITY = {} } = slashCommandsModule;
+const { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand, registeredMemberPermissions, STAFF_COMMAND_VISIBILITY = {} } = slashCommandsModule;
 const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
 const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
@@ -66,6 +66,7 @@ import { enforceMentionFlood } from "./spam-runtime.js";
 import { handleGuardianReviewMessage, recordGuardianMessageRisk, pruneGuardianRiskSignals, pruneGuardianReviews } from "./guardian-risk.js";
 import { handleVoiceV2Interaction, handleVoiceV2State, forgetGuildTempVoices, forgetTempVoice, reconcileTempVoices } from "./voice-v2.js";
 import { handleGamesInteraction, handleGamesMessage, startGamesScheduler } from "./games.js";
+import { handleCommandPanelInteraction, openCommandPanel, panelLayoutFor } from "./command-panel.js";
 import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage } from "./tickets.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
 import { purgeExpiredTranscripts } from "./ticket-records.js";
@@ -109,7 +110,7 @@ import { handleVoicePresenceMessage, reconcileActiveVoiceSessions, trackVoiceSta
 import { handleStaffMemberHistoryMessage } from "./staff-audit.js";
 import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
+import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, staffCommandsHidden, PANEL_LAYOUTS, slashCommandNamesForProfile, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
 import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
 import { SLASH_FOR_PREFIX, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
@@ -2243,7 +2244,7 @@ async function handleCoreSlashInteraction(interaction) {
 
   if (command === "aide") {
     // Ouvre sur les commandes de CE bot ; le menu mène aux autres bots et aux permissions.
-    await interaction.reply({ content: IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`, ...helpPayload({ section: RUNTIME.profile }, helpContext()), ephemeral: true });
+    await interaction.reply({ content: `${IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`}\n📋 \`/menu\` : toutes les commandes de ce bot, rangées par catégorie, avec un formulaire guidé.`, ...helpPayload({ section: RUNTIME.profile }, helpContext()), ephemeral: true });
     return true;
   }
 
@@ -2397,6 +2398,29 @@ function slashifyInteractionReplies(interaction) {
   installReplyLayer(interaction, { bot: RUNTIME.profile, transform: slashifyPayload });
 }
 
+/** Permissions par défaut qu'aurait appliquées Discord : l'OWNER voit tout. */
+function panelCanSee(definition, member, userId) {
+  const bits = registeredMemberPermissions(definition, { hideStaff: staffCommandsHidden(process.env) });
+  if (!bits || BigInt(bits) === 0n) return true;
+  if (userId && userId === parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID)) return true;
+  try { return Boolean(member?.permissions?.has?.(BigInt(bits))); } catch { return false; }
+}
+
+function commandPanelContext(interaction) {
+  const catalogue = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
+  const profiles = MONOBOT ? [...ACTIVE_BOT_PROFILE_IDS] : [RUNTIME.profile, ...hostedList().filter((id) => id !== RUNTIME.profile)];
+  const ownedBy = (profile) => slashCommandNamesForProfile(profile).filter((name) => !["aide", "status", "menu"].includes(name));
+  const carried = new Set(profiles.flatMap(ownedBy));
+  return {
+    label: IS_FWU ? "Bot principal" : BOT_LABEL,
+    prefix: OWN_PREFIX ?? "=",
+    catalogue,
+    carried,
+    layout: panelLayoutFor(profiles, { layouts: PANEL_LAYOUTS, ownedBy, catalogue }),
+    canSee: (definition) => panelCanSee(definition, interaction.member, interaction.user?.id),
+  };
+}
+
 client.on("interactionCreate", (rawInteraction) => {
   // Monobot : chemin enregistré → forme historique, avant tout autre traitement.
   let interaction = rawInteraction;
@@ -2461,6 +2485,20 @@ client.on("interactionCreate", (rawInteraction) => {
     }
     // Note de ticket (bouton reçu en MP, sans serveur).
     if (await handleTicketRatingButton(interaction).catch(() => true)) return;
+    // Menu du bot (/menu) : navigation privée liée à l'auteur ; l'action choisie repasse
+    // par ce même chemin (gel, maintenance, hiérarchie, permissions, handlers).
+    if (interaction.isChatInputCommand?.() && interaction.commandName === "menu") {
+      await openCommandPanel(interaction, commandPanelContext(interaction)).catch(() => record("menu_error"));
+      auditSlashUsage(interaction, "Menu");
+      return;
+    }
+    if (String(interaction.customId ?? "").startsWith("cp:")) {
+      await handleCommandPanelInteraction(interaction, {
+        dispatch: (fake) => { client.emit("interactionCreate", fake); },
+        canRun: (definition, member) => panelCanSee(definition, member, interaction.user?.id),
+      }).catch(() => record("menu_error"));
+      return;
+    }
     // A slash command is handled only by the bot that owns its domain. Buttons
     // and menus always come back to the bot that posted them: no filter needed.
     // Gel d'urgence du staff : commandes du staff refusées (sauf owner), sur les 5 bots.
