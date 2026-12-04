@@ -10,7 +10,7 @@ const SLASH_COMMANDS_FOR_TEST = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
 const shared = ["aide", "status", "menu"];
 
 test("bots réorganisés : chaque commande est dans une catégorie, les raccourcis en font partie", () => {
-  assert.ok(PANEL_LAYOUTS.suckme && PANEL_LAYOUTS.guard);
+  assert.ok(PANEL_LAYOUTS.suckme && PANEL_LAYOUTS.guard && PANEL_LAYOUTS.fdpdlavoc);
   for (const [profile, layout] of Object.entries(PANEL_LAYOUTS)) {
     const owned = slashCommandNamesForProfile(profile).filter((name) => !shared.includes(name)).sort();
     const listed = layout.categories.flatMap((category) => category.commands);
