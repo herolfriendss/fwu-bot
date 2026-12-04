@@ -3447,8 +3447,8 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     options: [
       sub("commande-off", "Coupe une commande sur les 6 bots sans redémarrer", [opt(3, "commande", "Nom de la commande", { required: true, max_length: 32 }), opt(3, "raison", "Raison affichée", { max_length: 200 })]),
       sub("commande-on", "Rétablit une commande", [opt(3, "commande", "Nom de la commande", { required: true, max_length: 32 })]),
-      sub("maintenance-on", "Met un bot en maintenance (message clair aux membres)", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }), opt(3, "raison", "Message", { max_length: 200 })]),
-      sub("maintenance-off", "Termine la maintenance d'un bot", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] })]),
+      sub("maintenance-on", "Met un bot en maintenance (message clair aux membres)", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }, { name: "SOCIAL", value: "social" }, { name: "EVENT", value: "event" }, { name: "DISPATCH", value: "dispatch" }, { name: "ARCADE", value: "arcade" }, { name: "AUTHORITY", value: "authority" }] }), opt(3, "raison", "Message", { max_length: 200 })]),
+      sub("maintenance-off", "Termine la maintenance d'un bot", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }, { name: "SOCIAL", value: "social" }, { name: "EVENT", value: "event" }, { name: "DISPATCH", value: "dispatch" }, { name: "ARCADE", value: "arcade" }, { name: "AUTHORITY", value: "authority" }] })]),
       sub("maintenance-global-on", "OWNER : suspend les commandes sur tous les bots", [opt(3, "raison", "Message affiché aux membres", { max_length: 200 }), opt(7, "salon", "Salon où publier l'annonce de maintenance")]),
       sub("maintenance-global-off", "OWNER : rétablit les commandes sur tous les bots", [opt(7, "salon", "Salon où publier l'annonce de fin de maintenance")]),
       sub("etat", "Commandes coupées et maintenance"),
@@ -3463,17 +3463,17 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     requiresBotProcess: true,
     options: [
       sub("definir", "Impose un statut (prioritaire sur la rotation)", [
-        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
+        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }, { name: "SOCIAL", value: "social" }, { name: "EVENT", value: "event" }, { name: "DISPATCH", value: "dispatch" }, { name: "ARCADE", value: "arcade" }, { name: "AUTHORITY", value: "authority" }] }),
         opt(3, "texte", "Texte affiché (120 caractères)", { required: true, max_length: 120 }),
         opt(3, "type", "Type d'activité", { choices: [{ name: "Statut personnalisé", value: "custom" }, { name: "Joue à", value: "playing" }, { name: "Regarde", value: "watching" }, { name: "Écoute", value: "listening" }, { name: "Participe à", value: "competing" }] }),
         opt(3, "statut", "Pastille", { choices: [{ name: "En ligne", value: "online" }, { name: "Absent", value: "idle" }, { name: "Ne pas déranger", value: "dnd" }] }),
         opt(3, "duree", "Durée : 30m, 2h, 1j (vide = jusqu'au retrait)", { max_length: 10 }),
       ]),
       sub("retirer", "Rétablit le statut automatique", [
-        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
+        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }, { name: "SOCIAL", value: "social" }, { name: "EVENT", value: "event" }, { name: "DISPATCH", value: "dispatch" }, { name: "ARCADE", value: "arcade" }, { name: "AUTHORITY", value: "authority" }] }),
       ]),
       sub("description", "Texte « À propos » du bot", [
-        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }] }),
+        opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }, { name: "SOCIAL", value: "social" }, { name: "EVENT", value: "event" }, { name: "DISPATCH", value: "dispatch" }, { name: "ARCADE", value: "arcade" }, { name: "AUTHORITY", value: "authority" }] }),
         opt(3, "texte", "Description (400 caractères)", { required: true, max_length: 400 }),
       ]),
     ],

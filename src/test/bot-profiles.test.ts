@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { BOT_PROFILES, BOT_PROFILE_IDS, PREFIX_COMMAND_OWNERS, SLASH_COMMAND_OWNERS } from "@/lib/bot-profiles";
+import { BOT_PROFILES, BOT_PROFILE_IDS, FLEET_HOSTS, PREFIX_COMMAND_OWNERS, SLASH_COMMAND_OWNERS } from "@/lib/bot-profiles";
 
 describe("FWU bot profiles", () => {
-  it("keeps core bots required and future applications explicitly dormant/optional", () => {
+  it("keeps core bots required and the fleet applications optional and active (04/12)", () => {
     expect(BOT_PROFILE_IDS).toEqual([
       "fwu",
       "guard",
@@ -26,9 +26,9 @@ describe("FWU bot profiles", () => {
 
     for (const id of ["social", "event", "dispatch", "arcade", "authority"] as const) {
       expect(BOT_PROFILES[id].optional).toBe(true);
-      expect(BOT_PROFILES[id].planned).toBe(true);
-      expect(SLASH_COMMAND_OWNERS[id]).toEqual([]);
-      expect(PREFIX_COMMAND_OWNERS[id]).toEqual([]);
+      expect(BOT_PROFILES[id].planned).toBeUndefined();
+      expect(SLASH_COMMAND_OWNERS[id].length).toBeGreaterThan(0);
+      expect(FLEET_HOSTS[id]).toMatch(/^(suckme|fisc)$/);
     }
   });
   it("reserves SYS+ and module setup commands to the central profile", () => {

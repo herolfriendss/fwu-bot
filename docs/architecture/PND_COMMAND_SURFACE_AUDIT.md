@@ -1,6 +1,6 @@
 # Audit du catalogue slash FWU
 
-- Profils de runtime pris en charge : **6**.
+- Profils de runtime pris en charge : **11**.
 - Définitions racine : **191** commandes uniques.
 - Commandes communes à chaque profil actif : **/aide, /status**.
 - Doublons de définition : **0**.
@@ -14,9 +14,14 @@
 | FWU PRIME | 25 | 2 | 27/100 | OK |
 | GUARD | 25 | 2 | 27/100 | OK |
 | FDPDLAVOC | 22 | 2 | 24/100 | OK |
-| SUCK ME | 80 | 2 | 82/100 | OK |
-| LE FISC | 35 | 2 | 37/100 | OK |
+| SUCK ME | 46 | 2 | 48/100 | OK |
+| LE FISC | 31 | 2 | 33/100 | OK |
 | Invest + | 2 | 2 | 4/100 | OK |
+| SOCIAL | 14 | 2 | 16/100 | OK |
+| EVENT | 14 | 2 | 16/100 | OK |
+| DISPATCH | 5 | 2 | 7/100 | OK |
+| ARCADE | 4 | 2 | 6/100 | OK |
+| AUTHORITY | 1 | 2 | 3/100 | OK |
 
 ## FWU PRIME
 
@@ -132,37 +137,10 @@
 - /pseudo
 - /maj
 - /ia
-- /ticket
-- /candidature
-- /sondage
-- /profil
-- /bio
-- /rep
-- /toprep
-- /color
-- /academy
-- /award
-- /story
-- /radar
-- /wrapped
-- /giveaway
-- /event
-- /pndevent
-- /afk
-- /live
 - /niveau
-- /suggestion
-- /anniversaire
 - /rappel
 - /stats
-- /confession
-- /moi
 - /fwu
-- /clan
-- /saison
-- /quete
-- /anim
-- /outils
 - /logs
 - /dossier
 - /blr
@@ -171,16 +149,9 @@
 - /presence
 - /stabilite
 - /smash
-- /famille
 - /compteurs
-- /invitations
-- /membredumois
-- /anciennete
-- /decompte
-- /rapportstaff
 - /charte
 - /courante
-- /authority
 
 ## LE FISC
 
@@ -208,14 +179,10 @@
 - /duel
 - /pari
 - /avantage
-- /dice
-- /coinflip
-- /trivia
 - /cards
 - /card
 - /pack
 - /trade
-- /jeu
 - /braquage
 - /prime
 - /largage
@@ -224,3 +191,56 @@
 
 - /abonnement
 - /investadmin
+
+## SOCIAL
+
+- /profil
+- /bio
+- /rep
+- /toprep
+- /color
+- /afk
+- /moi
+- /confession
+- /famille
+- /clan
+- /anniversaire
+- /membredumois
+- /anciennete
+- /invitations
+
+## EVENT
+
+- /giveaway
+- /event
+- /pndevent
+- /academy
+- /award
+- /story
+- /radar
+- /wrapped
+- /live
+- /saison
+- /quete
+- /decompte
+- /sondage
+- /anim
+
+## DISPATCH
+
+- /ticket
+- /candidature
+- /suggestion
+- /outils
+- /rapportstaff
+
+## ARCADE
+
+- /dice
+- /coinflip
+- /trivia
+- /jeu
+
+## AUTHORITY
+
+- /authority

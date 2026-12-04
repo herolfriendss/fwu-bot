@@ -38,6 +38,11 @@ export const REQUIRED_PERMISSIONS = Object.freeze({
   fdpdlavoc: ["MoveMembers", "MuteMembers", "ManageChannels", "Connect", "Speak"],
   fisc: ["SendMessages", "EmbedLinks"],
   investplus: ["SendMessages", "EmbedLinks"],
+  social: ["SendMessages", "EmbedLinks", "ManageRoles"],
+  event: ["SendMessages", "EmbedLinks"],
+  dispatch: ["SendMessages", "ManageChannels", "ManageRoles"],
+  arcade: ["SendMessages", "EmbedLinks"],
+  authority: ["SendMessages", "EmbedLinks"],
 });
 export function missingPermissions(permissions, profile) {
   const needed = REQUIRED_PERMISSIONS[profile] ?? REQUIRED_PERMISSIONS.fwu;

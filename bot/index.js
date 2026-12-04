@@ -109,7 +109,7 @@ import { handleVoicePresenceMessage, reconcileActiveVoiceSessions, trackVoiceSta
 import { handleStaffMemberHistoryMessage } from "./staff-audit.js";
 import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
+import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
 import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
 import { SLASH_FOR_PREFIX, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
@@ -255,6 +255,11 @@ const BOT_LABEL = RUNTIME.config.label;
 // domain right now. With no dedicated bot running, FWU serves everything.
 const gate = createDomainGate({ profile: RUNTIME.profile });
 const serves = (domain) => gate.serves(domain);
+// Flotte (04/12) : SUCK ME et LE FISC gardent les commandes d'un nouveau bot (SOCIAL, EVENT,
+// DISPATCH, AUTHORITY, ARCADE) tant que celui-ci n'est pas en ligne. Revu toutes les 5 min ;
+// un changement réenregistre les commandes slash de ce bot.
+let HOSTED = new Set(MONOBOT ? [] : currentHostedProfiles(RUNTIME.profile) ?? []);
+const hostedList = () => [...HOSTED];
 // A dedicated bot takes over its domain only once it is connected AND present on every
 // protected server. Otherwise FWU keeps handling it: no protection gap if, for example,
 // GUARD was never invited or got kicked from a server.
@@ -327,7 +332,8 @@ if (IS_FWU) setInterval(() => { try { pruneJobs(); } catch { record("core_job_er
 // AUTHORITY 3.4: mirror to the console and console decisions, by the bot carrying /authority.
 let authorityResults = [];
 setInterval(() => {
-  if (!client?.isReady?.() || !serves("suckme")) return;
+  const carriesAuthority = RUNTIME.profile === "authority" ? serves("authority") : serves("suckme") && (IS_FWU || HOSTED.has("authority"));
+  if (!client?.isReady?.() || !carriesAuthority) return;
   void runAuthoritySync({ apiUrl: botSyncBase(process.env), secret: BOT_SYNC_CREDENTIAL, guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), pendingResults: authorityResults })
     .then((round) => { authorityResults = round.results; })
     .catch(() => record("core_job_error"));
@@ -871,13 +877,13 @@ async function handleMessageCreate(msg) {
   // Passive checks (anti-spam, Guardian…) still follow the domain leases.
   const prefixed = parsePrefixedMessage(msg.content, BOT_PREFIXES);
   // Monobot : le processus unique répond à tous les préfixes de domaine.
-  const commandDomain = prefixCommandDomain({ monobot: MONOBOT, profile: RUNTIME.profile, prefixedOwner: prefixed?.owner ?? null });
+  const commandDomain = prefixCommandDomain({ monobot: MONOBOT, profile: RUNTIME.profile, prefixedOwner: prefixed?.owner ?? null, hosted: hostedList() });
   const ownCommand = Boolean(commandDomain);
   // "=pv" alors que pv est sur FDPDLAVOC (";pv") : seul le bot propriétaire répond,
   // avec la bonne forme, sans exécuter la commande (une commande n'existe que sur son bot).
   if (!prefixed) {
     const wrong = misprefixedCommand(msg.content, BOT_PREFIXES);
-    if (wrong && (MONOBOT || wrong.owner === RUNTIME.profile) && !resolvePrefixCommand(s?.prefixCommands ?? [], `=${String(msg.content).trim().slice(wrong.typedPrefix.length)}`)) {
+    if (wrong && (MONOBOT || wrong.owner === RUNTIME.profile || HOSTED.has(wrong.owner)) && !resolvePrefixCommand(s?.prefixCommands ?? [], `=${String(msg.content).trim().slice(wrong.typedPrefix.length)}`)) {
       const sent = await msg.reply({ content: misprefixHint(wrong, msg.content), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
       if (sent?.delete) setTimeout(() => { sent.delete().catch(() => {}); }, 20_000).unref?.();
       record("prefix_hint");
@@ -895,7 +901,7 @@ async function handleMessageCreate(msg) {
   if (ownCommand) {
     typedContent.set(msg, msg.content);
     msg.content = prefixed.canonical;
-    prefixifyMessageReplies(msg, MONOBOT ? (BOT_PREFIXES[prefixed.owner] ?? OWN_PREFIX) : OWN_PREFIX);
+    prefixifyMessageReplies(msg, MONOBOT || HOSTED.has(prefixed.owner) ? (BOT_PREFIXES[prefixed.owner] ?? OWN_PREFIX) : OWN_PREFIX);
   }
   const runCmd = (...domains) => ownCommand && domains.includes(commandDomain);
   if (ownCommand) {
@@ -1007,9 +1013,9 @@ async function handleMessageCreate(msg) {
   if (runCmd("guard") && await handleGuardPrefixCommand(msg, s, { bot: RUNTIME.profile, record, audit: (title, description, color) => auditLog(msg.guild, s, title, description, color) })) { auditPrefixUsage(msg, "Administration GUARD"); return; }
   if (runCmd("fdpdlavoc") && await handleVoiceMoveCommand(msg, s, { bot: RUNTIME.profile, record, audit: (title, description, color) => auditLog(msg.guild, s, title, description, color) })) { auditPrefixUsage(msg, "Déplacement vocal"); return; }
   try {
-    if (runCmd("suckme") && await handleResumeMessage(msg, s)) { auditPrefixUsage(msg, "RESUME"); return; }
+    if (runCmd("suckme", "social") && await handleResumeMessage(msg, s)) { auditPrefixUsage(msg, "RESUME"); return; }
     if (runCmd("guard") && await handleBlacklistMessage(msg, s)) { auditPrefixUsage(msg, "Blacklist"); return; }
-    if (runCmd("suckme") && await handleLiveMessage(msg, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditPrefixUsage(msg, "Alertes LIVE"); return; }
+    if (runCmd("suckme", "event") && await handleLiveMessage(msg, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditPrefixUsage(msg, "Alertes LIVE"); return; }
     if (runCmd("suckme") && await handleDmAllMessage(msg, s)) { auditPrefixUsage(msg, "DM ALL"); return; }
     if (runCmd("suckme") && await handleLogsMessage(msg, s)) { auditPrefixUsage(msg, "Journaux"); return; }
   if (runCmd("suckme") && await handleBlrMessage(msg, s)) { auditPrefixUsage(msg, "BLR"); return; }
@@ -1017,7 +1023,7 @@ async function handleMessageCreate(msg) {
   if (runCmd("suckme") && await handleDogCommand(msg, s)) { auditPrefixUsage(msg, "DOG"); return; }
     if (runCmd("suckme") && await handleLocknameMessage(msg, s)) { auditPrefixUsage(msg, "LOCKNAME"); return; }
     if (runCmd("suckme") && await handleKnowledgeMessage(msg)) { auditPrefixUsage(msg, "PND Knowledge"); return; }
-    if (runCmd("suckme") && await handleTicketsMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Tickets"); return; }
+    if (runCmd("suckme", "dispatch") && await handleTicketsMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Tickets"); return; }
     if (runCmd("suckme") && await handleCustomRolesMessage(msg, s)) { auditPrefixUsage(msg, "SYS+ rôles personnalisés"); return; }
     if (runCmd("suckme") && await handleRoleMessage(msg, s)) return;
     if (runCmd("fdpdlavoc") && await handleRadioMessage(msg)) { auditPrefixUsage(msg, "Radio"); return; }
@@ -1028,10 +1034,10 @@ async function handleMessageCreate(msg) {
     if (runCmd("fisc") && await handleBusinessInvestmentMessage(msg)) { auditPrefixUsage(msg, "Entreprises et investissements"); return; }
     if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: s?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "PND Intelligence"); return; }
     if (runCmd("suckme") && await handleAutomationRulesMessage(msg)) { auditPrefixUsage(msg, "Règles d'automatisation"); return; }
-    if (runCmd("suckme") && await handleOrganizationMessage(msg, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "Communauté / PND"); return; }
-    if (runCmd("suckme") && await handleSocialMessage(msg)) { auditPrefixUsage(msg, "Social"); return; }
+    if (runCmd("suckme", "event", "dispatch", "social") && await handleOrganizationMessage(msg, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "Communauté / PND"); return; }
+    if (runCmd("suckme", "social") && await handleSocialMessage(msg)) { auditPrefixUsage(msg, "Social"); return; }
     if (runCmd("fisc") && await handleCardsMessage(msg)) { auditPrefixUsage(msg, "Cartes"); return; }
-    if (runCmd("suckme", "fisc") && await handleGamesMessage(msg, record)) { auditPrefixUsage(msg, "Jeux"); return; }
+    if (runCmd("suckme", "fisc", "event", "arcade") && await handleGamesMessage(msg, record)) { auditPrefixUsage(msg, "Jeux"); return; }
     if (runCmd("fisc") && await handleCasinoMessage(msg)) { auditPrefixUsage(msg, "PND Casino"); return; }
     if (runCmd("investplus") && await handleInvestPlusMessage(msg)) { auditPrefixUsage(msg, "Invest +"); return; }
     if (runCmd("suckme") && await handleVoicePresenceMessage(msg)) { auditPrefixUsage(msg, "Historique vocal"); return; }
@@ -1092,9 +1098,9 @@ async function handleMessageCreate(msg) {
     // V2 : toute autre commande slash de ce bot fonctionne avec son préfixe (pont générique).
     if (ownCommand && await runPrefixAsSlash(msg, {
       catalogue: [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS],
-      ownsCommand: (name) => name === "aide" || (MONOBOT ? BOT_PROFILE_IDS.some((profile) => isBridgedPrefixCommand(profile, name)) : isBridgedPrefixCommand(RUNTIME.profile, name)),
+      ownsCommand: (name) => name === "aide" || (MONOBOT ? BOT_PROFILE_IDS.some((profile) => isBridgedPrefixCommand(profile, name)) : [RUNTIME.profile, ...HOSTED].some((profile) => isBridgedPrefixCommand(profile, name))),
       dispatch: (fake) => { client.emit("interactionCreate", fake); },
-      prefix: (MONOBOT ? BOT_PREFIXES[prefixed.owner] : OWN_PREFIX) ?? "=",
+      prefix: (MONOBOT || HOSTED.has(prefixed.owner) ? BOT_PREFIXES[prefixed.owner] : OWN_PREFIX) ?? "=",
     }).catch(() => false)) { auditPrefixUsage(msg, "Commande slash en préfixe"); return; }
     // AI mentions and keywords: FWU answers alone, never to another bot's command.
     if (!serves("fwu") || prefixed) return;
@@ -1824,74 +1830,16 @@ client.once("clientReady", () => {
 
   // Merge the V4 command surface one command at a time. A bulk PUT would wipe
   // commands created from the dashboard (custom commands) or by other tools.
-  const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
-  const commandRoute = `/applications/${client.application.id}/commands`;
-  void (async () => {
-    const existing = await rest.get(commandRoute);
-    const byName = new Map(
-      (Array.isArray(existing) ? existing : [])
-        .filter((command) => typeof command?.name === "string" && typeof command?.id === "string")
-        .map((command) => [command.name, command]),
-    );
-    // Validate the full plan before deleting or changing existing commands. A
-    // catalogue over Discord's root limit must keep the last known-good surface
-    // intact instead of silently publishing a partial set.
-    const plan = MONOBOT
-      ? monobotRegistrationPlan({ monobotCommands: monobotModule.MONOBOT_SLASH_COMMANDS, legacyCommands: [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS], retired: RETIRED_SLASH_COMMANDS })
-      : slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-    if (plan.skipped.length) {
-      record("slash_commands_over_limit");
-      console.error(`❌ ${BOT_LABEL} : enregistrement slash annulé ; ${plan.skipped.length} commande(s) dépassent la limite Discord de 100 : ${plan.skipped.join(", ")}`);
-      return;
-    }
-    // /vocal-panel was folded into /voc vocal-panel to make room for the new
-    // /anti-moove root command without exceeding Discord's 100-root limit.
-    // Retire only this known first-party duplicate; preserve dashboard commands.
-    const retiredRootCommands = ["vocal-panel"];
-    for (const name of retiredRootCommands) {
-      const legacy = byName.get(name);
-      if (!legacy) continue;
-      await rest.delete(`${commandRoute}/${legacy.id}`);
-      byName.delete(name);
-    }
-    // Each application registers only its own commands (FWU: every domain not
-    // delegated yet). Commands moved to a dedicated bot are retired one by one.
-    const failed = [];
-    for (const name of plan.retire) {
-      const moved = byName.get(name);
-      if (!moved) continue;
-      try {
-        await rest.delete(`${commandRoute}/${moved.id}`);
-        byName.delete(name);
-      } catch { failed.push(`-${name}`); }
-    }
-    // One refused command (invalid definition, rate limit…) no longer stops the
-    // registration of all the commands after it (cause of a missing /tempmute).
-    for (const command of plan.register) {
-      const current = byName.get(command.name);
-      try {
-        const body = slashRegistrationBody(command, toDiscordCommand, STAFF_COMMAND_VISIBILITY);
-        if (current) await rest.patch(`${commandRoute}/${current.id}`, { body });
-        else await rest.post(commandRoute, { body });
-      } catch (error) {
-        failed.push(command.name);
-        console.error(`❌ ${BOT_LABEL} : /${command.name} refusée par Discord (${error?.code ?? error?.status ?? error?.name ?? "erreur"}).`);
-      }
-    }
-    // GUARD : menu clic droit « Signaler au staff » (commande de message, hors catalogue slash).
-    if (RUNTIME.profile === "guard" || MONOBOT) {
-      const menu = byName.get(REPORT_CONTEXT_COMMAND.name);
-      try {
-        if (menu) await rest.patch(`${commandRoute}/${menu.id}`, { body: REPORT_CONTEXT_COMMAND });
-        else await rest.post(commandRoute, { body: REPORT_CONTEXT_COMMAND });
-      } catch { failed.push(REPORT_CONTEXT_COMMAND.name); }
-    }
-    lastSlashRegistration = { at: Date.now(), registered: plan.register.length - failed.filter((name) => !name.startsWith("-")).length, failed };
-    if (failed.length) throw new Error("partial");
-    console.log(`✅ ${BOT_LABEL} : ${plan.register.length} commandes slash enregistrées.`);
-  })()
-    .then(() => record("slash_commands_registered"))
-    .catch(() => record("slash_commands_registration_error"));
+  void registerSlashCommands();
+  setInterval(() => {
+    if (MONOBOT || !client?.isReady?.()) return;
+    const next = currentHostedProfiles(RUNTIME.profile);
+    if (!next) return; // base illisible : on garde l'état actuel
+    if (next.length === HOSTED.size && next.every((id) => HOSTED.has(id))) return;
+    HOSTED = new Set(next);
+    console.log(`[flotte] ${BOT_LABEL} héberge : ${next.length ? next.map((id) => BOT_PROFILES[id].label).join(", ") : "aucun bot"}.`);
+    void registerSlashCommands();
+  }, 5 * 60_000).unref?.();
 
   void reportStatus();
   if (serves("fisc")) void reportEconomy();
@@ -2060,11 +2008,84 @@ client.on("guildCreate", (guild) => {
 client.on("error", (error) => { console.error(`[discord] ${String(error?.message ?? error).slice(0, 200)}`); record("gateway_error"); });
 client.on("shardError", (error) => { console.error(`[discord shard] ${String(error?.message ?? error).slice(0, 200)}`); record("gateway_error"); });
 
+// Fusionne les commandes de ce bot une par une (jamais de PUT global : les commandes créées
+// depuis le tableau de bord ou par d'autres outils sont conservées).
+function registerSlashCommands() {
+  const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
+  const commandRoute = `/applications/${client.application.id}/commands`;
+  return (async () => {
+    const existing = await rest.get(commandRoute);
+    const byName = new Map(
+      (Array.isArray(existing) ? existing : [])
+        .filter((command) => typeof command?.name === "string" && typeof command?.id === "string")
+        .map((command) => [command.name, command]),
+    );
+    // Validate the full plan before deleting or changing existing commands. A
+    // catalogue over Discord's root limit must keep the last known-good surface
+    // intact instead of silently publishing a partial set.
+    const plan = MONOBOT
+      ? monobotRegistrationPlan({ monobotCommands: monobotModule.MONOBOT_SLASH_COMMANDS, legacyCommands: [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS], retired: RETIRED_SLASH_COMMANDS })
+      : slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, hostedList());
+    if (plan.skipped.length) {
+      record("slash_commands_over_limit");
+      console.error(`❌ ${BOT_LABEL} : enregistrement slash annulé ; ${plan.skipped.length} commande(s) dépassent la limite Discord de 100 : ${plan.skipped.join(", ")}`);
+      return;
+    }
+    // /vocal-panel was folded into /voc vocal-panel to make room for the new
+    // /anti-moove root command without exceeding Discord's 100-root limit.
+    // Retire only this known first-party duplicate; preserve dashboard commands.
+    const retiredRootCommands = ["vocal-panel"];
+    for (const name of retiredRootCommands) {
+      const legacy = byName.get(name);
+      if (!legacy) continue;
+      await rest.delete(`${commandRoute}/${legacy.id}`);
+      byName.delete(name);
+    }
+    // Each application registers only its own commands (FWU: every domain not
+    // delegated yet). Commands moved to a dedicated bot are retired one by one.
+    const failed = [];
+    for (const name of plan.retire) {
+      const moved = byName.get(name);
+      if (!moved) continue;
+      try {
+        await rest.delete(`${commandRoute}/${moved.id}`);
+        byName.delete(name);
+      } catch { failed.push(`-${name}`); }
+    }
+    // One refused command (invalid definition, rate limit…) no longer stops the
+    // registration of all the commands after it (cause of a missing /tempmute).
+    for (const command of plan.register) {
+      const current = byName.get(command.name);
+      try {
+        const body = slashRegistrationBody(command, toDiscordCommand, STAFF_COMMAND_VISIBILITY);
+        if (current) await rest.patch(`${commandRoute}/${current.id}`, { body });
+        else await rest.post(commandRoute, { body });
+      } catch (error) {
+        failed.push(command.name);
+        console.error(`❌ ${BOT_LABEL} : /${command.name} refusée par Discord (${error?.code ?? error?.status ?? error?.name ?? "erreur"}).`);
+      }
+    }
+    // GUARD : menu clic droit « Signaler au staff » (commande de message, hors catalogue slash).
+    if (RUNTIME.profile === "guard" || MONOBOT) {
+      const menu = byName.get(REPORT_CONTEXT_COMMAND.name);
+      try {
+        if (menu) await rest.patch(`${commandRoute}/${menu.id}`, { body: REPORT_CONTEXT_COMMAND });
+        else await rest.post(commandRoute, { body: REPORT_CONTEXT_COMMAND });
+      } catch { failed.push(REPORT_CONTEXT_COMMAND.name); }
+    }
+    lastSlashRegistration = { at: Date.now(), registered: plan.register.length - failed.filter((name) => !name.startsWith("-")).length, failed };
+    if (failed.length) throw new Error("partial");
+    console.log(`✅ ${BOT_LABEL} : ${plan.register.length} commandes slash enregistrées.`);
+  })()
+    .then(() => record("slash_commands_registered"))
+    .catch(() => record("slash_commands_registration_error"));
+}
+
 /** Help groups limited to the commands this application registers. */
 function commandGroupsForThisBot() {
   const registered = RUNTIME.profile === "fwu"
     ? new Set([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((command) => command.name))
-    : new Set(slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS).register.map((command) => command.name));
+    : new Set(slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, hostedList()).register.map((command) => command.name));
   const groups = new Map();
   for (const group of slashCommandsByCategory()) groups.set(group.category, group.commands.filter((command) => registered.has(command.name)));
   for (const command of EXTRA_SLASH_COMMANDS) {
@@ -2470,7 +2491,7 @@ client.on("interactionCreate", (rawInteraction) => {
     }
     if (interaction.isChatInputCommand?.() || interaction.isAutocomplete?.()) {
       const owner = slashCommandOwner(interaction.commandName);
-      if (owner && owner !== RUNTIME.profile && !MONOBOT) {
+      if (owner && owner !== RUNTIME.profile && !HOSTED.has(owner) && !MONOBOT) {
         if (interaction.isChatInputCommand()) {
           await interaction.reply({ content: `Cette commande est désormais gérée par **${BOT_PROFILES[owner].label}**.`, ephemeral: true }).catch(() => {});
         }

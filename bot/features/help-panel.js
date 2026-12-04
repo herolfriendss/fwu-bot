@@ -25,7 +25,7 @@ const PUBLIC_HELP_COMMANDS = new Set([
   "inventory", "shop", "buy", "leaderboard", "clan", "saison", "quete", "giveaway", "wrapped",
   "cards", "card", "pack", "trade", "blindtest", "voice", "voc", "pv", "unpv",
 ]);
-const BOT_EMOJI = Object.freeze({ fwu: "🛡️", guard: "🚨", fdpdlavoc: "🎧", suckme: "✨", fisc: "💰", investplus: "📈" });
+const BOT_EMOJI = Object.freeze({ fwu: "🛡️", guard: "🚨", fdpdlavoc: "🎧", suckme: "✨", fisc: "💰", investplus: "📈", social: "💬", event: "🎉", dispatch: "📨", arcade: "🎮", authority: "📜" });
 const PUBLIC_PROFILE_SUMMARIES = Object.freeze({
   fwu: "Centre d’aide et services du serveur",
   guard: "Sécurité du serveur",
@@ -33,6 +33,11 @@ const PUBLIC_PROFILE_SUMMARIES = Object.freeze({
   suckme: "Services membres et communauté",
   fisc: "Économie et jeux",
   investplus: "Services d’abonnement",
+  social: "Profils, réputation et familles",
+  event: "Événements, giveaways et saisons",
+  dispatch: "Tickets, candidatures et suggestions",
+  arcade: "Mini-jeux",
+  authority: "Demandes de dérogation",
 });
 
 /** Quotas par défaut (migration 001), affichés si la base partagée n'en donne pas d'autres. */

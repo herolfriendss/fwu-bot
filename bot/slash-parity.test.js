@@ -39,15 +39,20 @@ test("each bot reads its own one-letter prefix and commands answer only on their
   assert.equal(parsePrefixedMessage("i100 pour moi", prefixes), null, "un montant ne forme pas une commande");
   assert.deepEqual(parsePrefixedMessage("gban 123456789012345678 spam", prefixes), { owner: "guard", prefix: "g", word: "ban", canonical: "=ban 123456789012345678 spam" });
   assert.equal(parsePrefixedMessage("vmv <@123456789012345678>", prefixes).owner, "fdpdlavoc");
-  assert.equal(parsePrefixedMessage("fdice", prefixes).owner, "fisc");
-  assert.equal(parsePrefixedMessage("safk on", prefixes).owner, "suckme");
+  assert.equal(parsePrefixedMessage("adice", prefixes).owner, "arcade");
+  assert.equal(parsePrefixedMessage("fdice", prefixes), null, "dice appartient à ARCADE (a)");
+  assert.equal(parsePrefixedMessage("cafk on", prefixes).owner, "social");
+  assert.equal(parsePrefixedMessage("egiveaway", prefixes).owner, "event");
+  assert.equal(parsePrefixedMessage("dticket", prefixes).owner, "dispatch");
   assert.equal(parsePrefixedMessage("paide", prefixes).owner, "fwu");
   assert.equal(parsePrefixedMessage("pban 1", prefixes), null, "p ne donne pas accès aux commandes de domaine PRIME");
   assert.equal(parsePrefixedMessage("sban 1", prefixes), null, "ban appartient à GUARD (g)");
   assert.equal(parsePrefixedMessage("gplay", prefixes), null);
   assert.equal(parsePrefixedMessage("f-_-", prefixes), null, "un smiley ne forme pas une commande");
   assert.equal(parsePrefixedMessage("v salut", prefixes), null);
-  assert.equal(parsePrefixedMessage("caide", prefixes), null, "préfixe réservé SOCIAL inactif");
+  assert.equal(parsePrefixedMessage("caide", prefixes).owner, "social", "SOCIAL a son aide");
+  assert.equal(parsePrefixedMessage("award", prefixes), null, "un mot courant ne forme pas une commande");
+  assert.equal(parsePrefixedMessage("aide", prefixes), null);
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fwu: "!" }), /une seule lettre minuscule/);
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fisc: "g" }), /conflit/);
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, fisc: "ff" }), /une seule lettre minuscule/);
@@ -56,10 +61,10 @@ test("each bot reads its own one-letter prefix and commands answer only on their
   assert.deepEqual(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "q" }).guard, "q");
   const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
   // Le domaine d'une commande préfixée vient de prefixCommandDomain (profil courant ; monobot : préfixe tapé).
-  assert.match(source, /const commandDomain = prefixCommandDomain\(\{ monobot: MONOBOT, profile: RUNTIME\.profile, prefixedOwner: prefixed\?\.owner \?\? null \}\);/);
+  assert.match(source, /const commandDomain = prefixCommandDomain\(\{ monobot: MONOBOT, profile: RUNTIME\.profile, prefixedOwner: prefixed\?\.owner \?\? null, hosted: hostedList\(\) \}\);/);
   assert.match(source, /const runCmd = \(\.\.\.domains\) => ownCommand && domains\.includes\(commandDomain\);/);
   assert.match(source, /const owner = slashCommandOwner\(command\.name\);/);
-  assert.match(source, /slashRegistrationPlan\(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS\)/);
+  assert.match(source, /slashRegistrationPlan\(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, hostedList\(\)\)/);
   assert.doesNotMatch(source, /PND_PREFIX_COMMANDS/);
 });
 test("slash registration refuses an over-limit plan before retiring or mutating commands", () => {

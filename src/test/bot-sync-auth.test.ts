@@ -40,20 +40,22 @@ describe("profile-scoped bot sync authentication", () => {
     expect(botSyncSecretEnv("authority")).toBe("BOT_SYNC_SECRET_AUTHORITY");
   });
 
-  it("rejects authentication for future profiles until their applications are explicitly activated", () => {
+  it("authenticates the fleet applications with their own secret (04/12)", () => {
     const env = { BOT_SYNC_SECRET_SOCIAL: SECRET_A };
     expect(botSyncSecretEnv("social")).toBe("BOT_SYNC_SECRET_SOCIAL");
-    expect(authenticateBotProfile(request("social", SECRET_A), env)).toBeNull();
+    expect(authenticateBotProfile(request("social", SECRET_A), env)).toBe("social");
+    expect(authenticateBotProfile(request("event", SECRET_A), env)).toBeNull();
   });
 
-  it("denies planned profiles at application and guild gates even with placeholder configuration", () => {
+  it("scopes fleet profiles to their own application and guild configuration", () => {
     const env = {
       BOT_APPLICATION_ID_SOCIAL: "500000000000000005",
       PND_SOCIAL_GUILD_IDS: GUILD_A,
     };
-    expect(profileCanAccessApplication("social", "500000000000000005", env)).toBe(false);
-    expect(profileCanAccessGuild("social", GUILD_A, env)).toBe(false);
-    expect(profileCanAccessCustomCommand("social", "500000000000000005", GUILD_A, env)).toBe(false);
+    expect(profileCanAccessApplication("social", "500000000000000005", env)).toBe(true);
+    expect(profileCanAccessGuild("social", GUILD_A, env)).toBe(true);
+    expect(profileCanAccessGuild("social", GUILD_B, env)).toBe(false);
+    expect(profileCanAccessApplication("event", "500000000000000005", env)).toBe(false);
   });
 
   it("authenticates only the profile named by the matching private secret", () => {
@@ -168,12 +170,12 @@ describe("profile-scoped bot sync authentication", () => {
       expect(usesLegacySharedSecret(env)).toBe(true);
     });
 
-    it("keeps refusing a bare shared bearer, planned profiles and short shared keys", () => {
+    it("keeps refusing a bare shared bearer and short shared keys", () => {
       const env = { BOT_SYNC_SECRET: SECRET_A };
       expect(authenticateBotProfile(new Request("https://fwu.example", {
         headers: { Authorization: `Bearer ${SECRET_A}` },
       }), env)).toBeNull();
-      expect(authenticateBotProfile(request("social", SECRET_A), env)).toBeNull();
+      expect(authenticateBotProfile(request("social", SECRET_A), env)).toBe("social");
       expect(authenticateBotProfile(request("guard", "c".repeat(20)), { BOT_SYNC_SECRET: "c".repeat(20) })).toBeNull();
     });
 
@@ -184,12 +186,12 @@ describe("profile-scoped bot sync authentication", () => {
       expect(authenticateBotProfile(request("fwu", SECRET_A), env)).toBe("fwu");
     });
 
-    it("uses the FWU guild list for shipped profiles without their own list, never for planned ones", () => {
+    it("uses the FWU guild list for shipped profiles without their own list", () => {
       const env = { FWU_ALLOWED_GUILD_IDS: GUILD_A };
       expect(profileGuildAllowlist("guard", env)).toEqual([GUILD_A]);
       expect(profileGuildAllowlist("guard", { V4_ALLOWED_GUILD_IDS: GUILD_B })).toEqual([GUILD_B]);
       expect(profileGuildAllowlist("guard", { ...env, PND_GUARD_GUILD_IDS: GUILD_B })).toEqual([GUILD_B]);
-      expect(profileGuildAllowlist("social", env)).toEqual([]);
+      expect(profileGuildAllowlist("social", env)).toEqual([GUILD_A]);
     });
   });
 });

@@ -325,12 +325,12 @@ export const BOT_PROFILE_SETTINGS_KEYS: Readonly<Record<BotProfileId, readonly (
   suckme: ["logs", "sysPlus", "adminPlus", "voiceAccess", "prefixCommands", "ai", "tickets", "automation", "liveAlerts", "dog", "wakeup"],
   fisc: ["logs", "sysPlus"],
   investplus: ["logs"],
-  // Planned applications stay dormant and receive no guild settings.
-  social: [],
-  event: [],
-  dispatch: [],
-  arcade: [],
-  authority: [],
+  // Flotte (04/12) : chaque nouveau bot reçoit seulement les réglages de son domaine.
+  social: ["logs", "sysPlus", "adminPlus"],
+  event: ["logs", "sysPlus", "adminPlus", "liveAlerts"],
+  dispatch: ["logs", "sysPlus", "adminPlus", "tickets"],
+  arcade: ["logs", "sysPlus"],
+  authority: ["logs", "sysPlus", "adminPlus"],
 };
 
 /**

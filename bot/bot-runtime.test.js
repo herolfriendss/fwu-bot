@@ -35,8 +35,7 @@ test("every catalogue command has exactly one owner (or is shared by all bots)",
     const owner = slashCommandOwner(command.name);
     assert.ok(owner || SHARED_SLASH_COMMANDS.includes(command.name), `/${command.name} sans propriétaire`);
   }
-  const others = BOT_PROFILE_IDS.filter((id) => id !== "fwu" && !BOT_PROFILES[id].planned);
-  const perProfile = BOT_PROFILE_IDS.map((id) => slashCommandNamesForProfile(id, id === "fwu" ? others : []).filter((n) => !SHARED_SLASH_COMMANDS.includes(n)));
+  const perProfile = BOT_PROFILE_IDS.map((id) => slashCommandNamesForProfile(id).filter((n) => !SHARED_SLASH_COMMANDS.includes(n)));
   const all = perProfile.flat();
   assert.equal(new Set(all).size, all.length, "commande attribuée à deux bots");
   assert.equal(all.length + SHARED_SLASH_COMMANDS.length, SLASH_COMMANDS.length + EXTRA_SLASH_COMMANDS.length);
@@ -45,8 +44,14 @@ test("every catalogue command has exactly one owner (or is shared by all bots)",
 test("owner decisions of 2026-11-24 are encoded (FWU = staff + embeds, GUARD = ban/kick)", () => {
   for (const name of ["tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota", "embed", "reglement", "screening"]) assert.equal(slashCommandOwner(name), "fwu", name);
   for (const name of ["ban", "kick", "blacklist", "wet", "unwet", "guildguard", "purge", "nettoyer", "lock", "unlock", "verify"]) assert.equal(slashCommandOwner(name), "guard", name);
-  for (const name of ["afk", "ticket", "ia", "live", "giveaway", "profil", "sondage"]) assert.equal(slashCommandOwner(name), "suckme", name);
-  for (const name of ["dice", "coinflip", "trivia", "cards", "pack", "trade"]) assert.equal(slashCommandOwner(name), "fisc", name);
+  assert.equal(slashCommandOwner("ia"), "suckme");
+  // Flotte du 04/12 : SOCIAL, EVENT, DISPATCH, ARCADE et AUTHORITY reprennent leurs domaines.
+  for (const name of ["afk", "profil", "rep", "famille"]) assert.equal(slashCommandOwner(name), "social", name);
+  for (const name of ["giveaway", "live", "sondage", "event", "anim"]) assert.equal(slashCommandOwner(name), "event", name);
+  for (const name of ["ticket", "candidature", "suggestion"]) assert.equal(slashCommandOwner(name), "dispatch", name);
+  for (const name of ["dice", "coinflip", "trivia", "jeu"]) assert.equal(slashCommandOwner(name), "arcade", name);
+  assert.equal(slashCommandOwner("authority"), "authority");
+  for (const name of ["cards", "pack", "trade"]) assert.equal(slashCommandOwner(name), "fisc", name);
   assert.equal(slashCommandOwner("music"), "fdpdlavoc");
   for (const name of ["play", "recherche", "pause", "resume", "skip", "stop", "queue", "nowplaying", "volume", "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel"]) {
     assert.equal(slashCommandOwner(name), null, `${name} reste disponible sous /music player, mais n'est plus une racine`);
@@ -85,8 +90,15 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
     assert.ok(plan.retire.includes("mute"), `${id} retire l'ancienne /mute`);
   }
   // Régression du bug AFK : /afk était la 105e commande de FWU, jamais enregistrée.
+  const social = slashRegistrationPlan({ profile: "social", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+  assert.ok(social.register.some((c) => c.name === "afk"));
+  // Flotte : tant que SOCIAL n'est pas en ligne, SUCK ME garde ses commandes (rien ne disparaît).
   const suckme = slashRegistrationPlan({ profile: "suckme", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  assert.ok(suckme.register.some((c) => c.name === "afk"));
+  assert.ok(!suckme.register.some((c) => c.name === "afk") && suckme.retire.includes("afk"));
+  const hosting = slashRegistrationPlan({ profile: "suckme", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, ["social", "event", "dispatch", "authority"]);
+  assert.deepEqual(hosting.skipped, [], "SUCK ME hôte reste sous la limite de 100");
+  for (const name of ["afk", "giveaway", "ticket", "authority"]) assert.ok(hosting.register.some((c) => c.name === name) && !hosting.retire.includes(name), name);
+  assert.ok(hosting.retire.includes("ban"));
   const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   assert.deepEqual(fwu.register.map((c) => c.name).sort(), ["aide", "aide-perm", "aide-publier", "status", "tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota", "embed", "reglement", "screening", "setup", "sysp", "snipe", "heure", "citation", "archive", "resume-salon", "salon-temp", "sante", "defi", "export-config", "ui", "agents"].sort());
   assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");
@@ -105,13 +117,13 @@ test("prefix ownership follows the first word only (canonical = form)", () => {
   assert.equal(prefixCommandOwner("=play lofi"), "fdpdlavoc");
   assert.equal(prefixCommandOwner("=P lofi"), "fdpdlavoc");
   assert.equal(prefixCommandOwner("=resume"), "fdpdlavoc");
-  assert.equal(prefixCommandOwner("=afk on réunion"), "suckme");
+  assert.equal(prefixCommandOwner("=afk on réunion"), "social");
   assert.equal(prefixCommandOwner("=menotte @x"), "suckme");
   assert.equal(prefixCommandOwner("=mv 123"), "fdpdlavoc");
   assert.equal(prefixCommandOwner("=accessall"), "fdpdlavoc");
   assert.equal(prefixCommandOwner("=ban @x"), "guard");
   assert.equal(prefixCommandOwner("=unban 1"), "guard");
-  assert.equal(prefixCommandOwner("=dice"), "fisc");
+  assert.equal(prefixCommandOwner("=dice"), "arcade");
   assert.equal(prefixCommandOwner("=pv"), "fdpdlavoc");
   assert.equal(prefixCommandOwner("=pay @x 10"), "fisc");
   assert.equal(prefixCommandOwner("=guardian-review list"), "guard");
@@ -126,7 +138,7 @@ test("prefix ownership matches the handler that really answers each command", as
   const handlerOwner = {
     economy: ["fisc"], casino: ["fisc"], business: ["fisc"],
     music: ["fdpdlavoc"], radio: ["fdpdlavoc"],
-    social: ["suckme"], cards: ["fisc"], games: ["suckme", "fisc"], organization: ["suckme"], tickets: ["suckme"],
+    social: ["suckme", "social"], cards: ["fisc"], games: ["suckme", "fisc", "event", "arcade"], organization: ["suckme", "event", "dispatch", "social"], tickets: ["suckme", "dispatch"],
     dog: ["suckme"], lockname: ["suckme"], roles: ["suckme"], "staff-audit": ["suckme"], automation: ["suckme"],
     autorules: ["suckme"], sysplus: ["fwu"],
   };
@@ -142,11 +154,11 @@ test("prefix ownership matches the handler that really answers each command", as
   }
   // Each handler domain label in index.js must match the bot that owns its commands.
   const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
-  assert.match(source, /runCmd\("suckme"\) && await handleResumeMessage/);
+  assert.match(source, /runCmd\("suckme", "social"\) && await handleResumeMessage/);
   assert.match(source, /runCmd\("guard"\) && await handleBlacklistMessage/);
-  assert.match(source, /runCmd\("suckme"\) && await handleTicketsMessage/);
+  assert.match(source, /runCmd\("suckme", "dispatch"\) && await handleTicketsMessage/);
   assert.match(source, /runCmd\("fisc"\) && await handleCardsMessage/);
-  assert.match(source, /runCmd\("suckme", "fisc"\) && await handleGamesMessage/);
+  assert.match(source, /runCmd\("suckme", "fisc", "event", "arcade"\) && await handleGamesMessage/);
   assert.match(source, /runCmd\("guard"\) && await handleGuardPrefixCommand/);
   assert.match(source, /runCmd\("fdpdlavoc"\) && await handleVoiceMoveCommand/);
   assert.match(source, /runCmd\("fwu"\) && await handleSysPlusMessage/, "SYS+ est traité par FWU PRIME");
@@ -306,8 +318,8 @@ test("bots diagnostic shows who handles each domain", () => {
   assert.match(text, /⚪ \*\*LE FISC\*\* — non démarré ou arrêté : \*\*le bot principal reprend les événements de ce domaine\*\*/);
   assert.doesNotMatch(text, /FWU/, "aucun nom de produit dans Discord");
   assert.match(text, /⚪ \*\*Invest \+\*\* \(facultatif\) — non démarré : aucun domaine Invest \+ actif/);
-  assert.match(text, /⚪ \*\*SOCIAL\*\* — profil réservé, application Discord non créée et commandes non activées/);
-  assert.match(text, /⚪ \*\*AUTHORITY\*\* — profil réservé, application Discord non créée et commandes non activées/);
+  assert.match(text, /⚪ \*\*SOCIAL\*\* — non démarré : ses commandes restent sur \*\*SUCK ME\*\* en attendant/);
+  assert.match(text, /⚪ \*\*ARCADE\*\* — non démarré : ses commandes restent sur \*\*LE FISC\*\* en attendant/);
   assert.match(text, /Logs relayés en attente : 0/);
   assert.match(formatBotsDiagnostic(2_000_000), /⚪ \*\*GUARD\*\*.*dernier signe/);
   db.exec("DELETE FROM bot_domain_leases");
@@ -451,4 +463,23 @@ test("BOT_SYNC_URL : site local accepté, sinon SITE_URL", async () => {
   assert.equal(botSyncBase({ SITE_URL: "https://site.example", BOT_SYNC_URL: "http://evil.example" }), "https://site.example", "HTTP distant refusé");
   assert.equal(botSyncBase({ SITE_URL: "https://site.example", BOT_SYNC_URL: "https://user:pw@other.example" }), "https://site.example");
   assert.equal(botSyncBase({ SITE_URL: "https://site.example", BOT_SYNC_URL: "pas une url" }), "https://site.example");
+});
+
+test("flotte : SUCK ME et LE FISC hébergent les nouveaux bots tant qu'ils ne sont pas en ligne", async () => {
+  const { currentHostedProfiles, FLEET_HOSTS } = await import("./bot-runtime.js");
+  const { prefixCommandDomain } = await import("./monobot-runtime.js");
+  assert.deepEqual(currentHostedProfiles("suckme", 0, () => null), ["social", "event", "dispatch", "authority"]);
+  assert.deepEqual(currentHostedProfiles("fisc", 0, () => null), ["arcade"]);
+  assert.deepEqual(currentHostedProfiles("guard", 0, () => null), []);
+  assert.deepEqual(currentHostedProfiles("suckme", 0, (id) => (id === "event" ? { holder: "event:1" } : null)), ["social", "dispatch", "authority"], "EVENT en ligne reprend ses commandes");
+  assert.equal(currentHostedProfiles("suckme", 0, () => { throw new Error("base"); }), null, "base illisible : état inchangé");
+  for (const host of Object.values(FLEET_HOSTS)) assert.ok(["suckme", "fisc"].includes(host));
+  assert.equal(prefixCommandDomain({ monobot: false, profile: "suckme", prefixedOwner: "event", hosted: ["event"] }), "event");
+  assert.equal(prefixCommandDomain({ monobot: false, profile: "suckme", prefixedOwner: "event", hosted: [] }), null);
+  assert.equal(prefixCommandDomain({ monobot: false, profile: "fisc", prefixedOwner: "guard", hosted: ["arcade"] }), null, "jamais le domaine d'un bot non hébergé");
+  // L'hôte réenregistre ses commandes quand l'état change.
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  assert.match(source, /if \(owner && owner !== RUNTIME\.profile && !HOSTED\.has\(owner\) && !MONOBOT\)/);
+  assert.match(source, /HOSTED = new Set\(next\);[\s\S]{0,200}void registerSlashCommands\(\);/);
 });

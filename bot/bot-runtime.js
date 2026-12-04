@@ -22,6 +22,8 @@ export const {
   BOT_PROFILES,
   BOT_PROFILE_IDS,
   ACTIVE_BOT_PROFILE_IDS,
+  FLEET_HOSTS,
+  hostedProfilesFor,
   DEFAULT_PREFIXES,
   PREFIX_COMMAND_OWNERS,
   BRIDGED_PREFIX_COMMANDS,
@@ -224,6 +226,15 @@ export function liveDomainLease(domain, now = Date.now()) {
   return row && row.expires_at > now ? { holder: row.holder, expiresAt: row.expires_at } : null;
 }
 
+/** Flotte : profils que ce bot héberge parce que leur bot n'a pas de bail actif. Base illisible : rien n'est hébergé de plus. */
+export function currentHostedProfiles(profile, now = Date.now(), readLease = liveDomainLease) {
+  try {
+    return hostedProfilesFor(profile, (id) => Boolean(readLease(id, now)));
+  } catch {
+    return null;
+  }
+}
+
 export function listDomainLeases(now = Date.now()) {
   return db.prepare("SELECT domain, holder, expires_at, renewed_at FROM bot_domain_leases ORDER BY domain").all()
     .map((row) => ({ domain: row.domain, holder: row.holder, live: row.expires_at > now, expiresAt: row.expires_at, renewedAt: row.renewed_at }));
@@ -365,8 +376,8 @@ export function takeRelayedLogs(limit = 25, now = Date.now()) {
 }
 
 /** Commands this application must register, and the ones it must remove (owned by another bot or retired). */
-export function slashRegistrationPlan(runtime, catalog, extras = [], maxRoot = 100) {
-  const wanted = new Set(slashCommandNamesForProfile(runtime.profile));
+export function slashRegistrationPlan(runtime, catalog, extras = [], maxRoot = 100, hosted = []) {
+  const wanted = new Set(slashCommandNamesForProfile(runtime.profile, hosted));
   const register = [];
   const skipped = [];
   for (const command of [...catalog, ...extras]) {
@@ -374,7 +385,7 @@ export function slashRegistrationPlan(runtime, catalog, extras = [], maxRoot = 1
     if (register.length >= maxRoot) skipped.push(command.name);
     else register.push(command);
   }
-  const retire = [...new Set([...slashCommandNamesOwnedElsewhere(runtime.profile), ...RETIRED_SLASH_COMMANDS])];
+  const retire = [...new Set([...slashCommandNamesOwnedElsewhere(runtime.profile, hosted), ...RETIRED_SLASH_COMMANDS])];
   return { register, retire, skipped };
 }
 
@@ -393,11 +404,13 @@ export function formatBotsDiagnostic(now = Date.now()) {
       continue;
     }
     const lease = leases.get(id);
-    const optional = profile.optional && !profile.planned ? " (facultatif)" : "";
+    const optional = profile.optional && !profile.planned && !FLEET_HOSTS[id] ? " (facultatif)" : "";
     lines.push(lease?.live
       ? `🟢 **${profile.label}**${optional} — en ligne, renouvelé <t:${Math.floor(lease.renewedAt / 1000)}:R>`
       : profile.planned
         ? `⚪ **${profile.label}** — profil réservé, application Discord non créée et commandes non activées.`
+        : FLEET_HOSTS[id]
+          ? `⚪ **${profile.label}** — non démarré : ses commandes restent sur **${BOT_PROFILES[FLEET_HOSTS[id]].label}** en attendant.`
         : profile.optional
           ? `⚪ **${profile.label}**${optional} — non démarré : aucun domaine Invest + actif pour le moment.`
           : `⚪ **${profile.label}** — non démarré ou arrêté : **le bot principal reprend les événements de ce domaine**${lease ? ` (dernier signe <t:${Math.floor(lease.renewedAt / 1000)}:R)` : ""}. Les commandes propres à ce bot restent indisponibles.`);

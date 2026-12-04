@@ -96,6 +96,25 @@ const permissions = {
     "ViewChannel", "ReadMessageHistory", "SendMessages", "EmbedLinks", "AttachFiles",
     "ManageRoles", "ManageChannels", "UseApplicationCommands",
   ],
+  // Flotte (04/12)
+  social: [
+    "ViewChannel", "ReadMessageHistory", "SendMessages", "EmbedLinks", "AttachFiles",
+    "ManageRoles", "ManageNicknames", "UseApplicationCommands",
+  ],
+  event: [
+    "ViewChannel", "ReadMessageHistory", "SendMessages", "EmbedLinks", "AttachFiles", "AddReactions",
+    "ManageRoles", "ManageChannels", "UseApplicationCommands",
+  ],
+  dispatch: [
+    "ViewChannel", "ReadMessageHistory", "SendMessages", "EmbedLinks", "AttachFiles",
+    "ManageRoles", "ManageChannels", "ManageThreads", "UseApplicationCommands",
+  ],
+  arcade: [
+    "ViewChannel", "ReadMessageHistory", "SendMessages", "EmbedLinks", "AttachFiles", "AddReactions", "UseApplicationCommands",
+  ],
+  authority: [
+    "ViewChannel", "ReadMessageHistory", "SendMessages", "EmbedLinks", "UseApplicationCommands",
+  ],
 };
 
 export const REQUIRED_PERMISSIONS = Object.freeze(
@@ -112,6 +131,11 @@ const critical = {
   suckme: ["ManageRoles", "MoveMembers", "ManageNicknames", "ModerateMembers", "ManageChannels"],
   fisc: ["ManageRoles", "SendMessages", "ManageGuild", "EmbedLinks"],
   investplus: ["ManageRoles", "ManageChannels", "SendMessages", "EmbedLinks"],
+  social: ["SendMessages", "EmbedLinks", "ManageRoles"],
+  event: ["SendMessages", "EmbedLinks"],
+  dispatch: ["ManageChannels", "ManageRoles", "SendMessages"],
+  arcade: ["SendMessages", "EmbedLinks"],
+  authority: ["SendMessages", "EmbedLinks"],
 };
 
 export const CRITICAL_PERMISSIONS = Object.freeze(

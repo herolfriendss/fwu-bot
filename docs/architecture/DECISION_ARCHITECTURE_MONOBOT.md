@@ -1,3 +1,5 @@
+> **Remplacée le 04/12 par la décision OWNER « Flotte de 11 bots » (DECISIONS.md, n° 72).**
+
 # Décision d’architecture — déploiement monobot FWU
 
 Date : 30 novembre 2026  

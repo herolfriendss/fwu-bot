@@ -100,7 +100,7 @@ test("la connexion PostgreSQL accepte le fallback historique uniquement pour FWU
   });
   assert.equal(strictConfigured.connectionString, guard);
 
-  const unknown = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "authority" });
+  const unknown = resolveSharedDatabaseConfig({ SHARED_DATABASE_URL: legacy, PND_BOT_PROFILE: "inconnu" });
   assert.equal(unknown.connectionString, "");
   assert.equal(unknown.credentialScope, "invalid-profile");
 });

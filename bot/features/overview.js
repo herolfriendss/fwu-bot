@@ -197,12 +197,17 @@ export function botPresence(now = Date.now()) {
 }
 
 const PANEL_HINTS = Object.freeze({
-  fwu: "`/niveau` `/profil` `/confession` `/ticket` `/suggestion`",
+  fwu: "`/sysp` `/tempmute` `/warn` `/embed` `/setup`",
   guard: "`/warn` `/casier` `/verify` `/quarantaine` `/antinuke`",
   fdpdlavoc: "`/music player play` `/music player queue` `/radio` `/pv` `/dj`",
-  suckme: "`/sysp` `/rank` `/annonce` `/staff` `/maj`",
+  suckme: "`/rank` `/dog` `/annonce` `/staff` `/niveau`",
   fisc: "`/balance` `/daily` `/casino` `/shop` `/business`",
   investplus: "`/abonnement` `/investadmin tableau`",
+  social: "`/profil` `/rep` `/famille` `/afk` `/confession`",
+  event: "`/giveaway` `/event` `/sondage` `/saison` `/anim`",
+  dispatch: "`/ticket` `/candidature` `/suggestion` `/outils`",
+  arcade: "`/jeu` `/dice` `/coinflip` `/trivia`",
+  authority: "`/authority`",
 });
 
 export function panelView(now = Date.now()) {
