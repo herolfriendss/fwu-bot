@@ -36,6 +36,11 @@ ZIP="$(cd "$(dirname "$ZIP")" && pwd -P)/$(basename "$ZIP")"
 [[ -d "$ROOT" && -f "$ROOT/bot/index.js" ]] || fail "Production introuvable : $ROOT (variable PND_EXPECTED_ROOT pour un autre chemin)."
 [[ -f "$ROOT/.env" && -f "$ROOT/bot/.env" ]] || fail "Les fichiers $ROOT/.env et $ROOT/bot/.env doivent exister."
 command -v pm2 >/dev/null 2>&1 || fail "PM2 introuvable."
+# Synchronisation locale (04/12) : les bots parlent au site du VPS, pas à l'adresse publique
+# (qui peut servir une ancienne version). Ajouté une seule fois, jamais remplacé.
+if ! grep -qE '^BOT_SYNC_URL=' "$ROOT/bot/.env" && curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:3000/; then
+  printf '\nBOT_SYNC_URL=http://127.0.0.1:3000\n' >> "$ROOT/bot/.env" && echo "BOT_SYNC_URL=http://127.0.0.1:3000 ajouté (site local)."
+fi
 command -v python3 >/dev/null 2>&1 || fail "python3 introuvable (nécessaire pour extraire l'archive)."
 [[ "${PND_SUPABASE_MIGRATIONS_APPLIED:-}" == "YES" ]] \
   || fail "Confirme l'état des migrations Supabase : relance avec PND_SUPABASE_MIGRATIONS_APPLIED=YES (voir MISE_EN_PRODUCTION.md)."
