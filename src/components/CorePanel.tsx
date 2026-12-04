@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BrainCircuit, KeyRound, LifeBuoy, ListChecks, ScrollText, Shield, ShieldAlert, Users, Workflow } from "lucide-react";
 import { getActivitySnapshot } from "@/lib/activity.functions";
-import { ACTIVITY_STALE_MS, type CoreSnapshot } from "@/lib/activity";
+import { ACTIVITY_STALE_MS, type CoreSnapshot, type UsageSnapshot } from "@/lib/activity";
+import { usageByBot } from "@/lib/command-usage";
 
 // Read-only mirror of the bot's core figures. Everyday actions stay on Discord (/agents, /authority, /staff).
 const n = (value: number) => value.toLocaleString("fr-FR");
@@ -50,7 +51,39 @@ export function CorePanel({ guildId }: { guildId: string }) {
       </div>
       <Agents agents={core.agents} />
       <Security security={core.security7d} />
+      <Usage usage={q.data.usage ?? null} />
     </div>
+  );
+}
+
+function Usage({ usage }: { usage: UsageSnapshot | null }) {
+  if (!usage) return (
+    <section className="console-theme-panel space-y-1 p-4">
+      <h3 className="font-semibold">Usage des commandes</h3>
+      <p className="text-sm text-muted-foreground">Pas encore de chiffres : ils arrivent avec la mise à jour du bot sur le VPS et la base centrale.</p>
+    </section>
+  );
+  const { truncated, bots } = usageByBot(usage);
+  return (
+    <section className="console-theme-panel space-y-3 p-4">
+      <div>
+        <h3 className="font-semibold">Usage des commandes — {usage.days} derniers jours</h3>
+        <p className="text-xs text-muted-foreground">{n(usage.total)} utilisations (slash, préfixe et menu), totaux seulement : aucun membre identifié.{truncated ? " Échantillon borné aux 200 commandes les plus utilisées : la liste des commandes jamais utilisées est masquée." : ""}</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {bots.filter((bot) => bot.total > 0 || (bot.unused?.length ?? 0) > 0).map((bot) => (
+          <div key={bot.bot} className="rounded-md border border-border p-3 text-sm">
+            <p className="mb-2 font-medium">{bot.label} <span className="text-muted-foreground">· {n(bot.total)}</span></p>
+            {bot.top.length ? (
+              <ol className="space-y-0.5">
+                {bot.top.map((row) => <li key={row.command} className="flex justify-between gap-2"><span className="font-mono">/{row.command}</span><span className="text-muted-foreground">{n(row.count)} · {n(row.users)} membre{row.users > 1 ? "s" : ""}</span></li>)}
+              </ol>
+            ) : <p className="text-muted-foreground">Aucune utilisation.</p>}
+            {bot.unused && bot.unused.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Jamais utilisées : {bot.unused.map((name) => `/${name}`).join(", ")}</p>}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

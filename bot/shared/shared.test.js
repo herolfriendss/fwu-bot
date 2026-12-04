@@ -616,3 +616,16 @@ pgTest("AUTHORITY: an approved exception doubles the quota; a failing check coun
   // No moderation access: an exception never replaces it.
   assert.equal((await consumeQuota({ guildId: G, userId: "300000000000000079", command: "tempmute", tier: null, bot: "fwu", exceptionCheck: yes })).allowed, false);
 });
+
+test("statistiques d'usage : source de la commande, ligne sans contenu, totaux bornés", async () => {
+  const { shapeUsage, usageEntry, USAGE_MAX_ROWS } = await import("./usage-stats.js");
+  const base = { guildId: "g", user: { id: "u" }, commandName: "malus", options: { getSubcommand: () => "perroquet" } };
+  assert.deepEqual(usageEntry(base, "suckme"), { guildId: "g", userId: "u", bot: "suckme", command: "malus perroquet", outcome: "ok", detail: "usage:slash" });
+  assert.equal(usageEntry({ ...base, __commandPanel: true }, "suckme").detail, "usage:menu");
+  assert.equal(usageEntry({ ...base, __prefixBridge: true, options: { getSubcommand: () => { throw new Error("aucune"); } } }, "suckme").command, "malus");
+  const rows = Array.from({ length: USAGE_MAX_ROWS + 5 }, (_, i) => ({ bot: "fisc", command: `c${i}`, n: "2", users: "1" }));
+  const shaped = shapeUsage(rows);
+  assert.equal(shaped.commands.length, USAGE_MAX_ROWS);
+  assert.equal(shaped.total, USAGE_MAX_ROWS * 2);
+  assert.deepEqual(Object.keys(shaped.commands[0]).sort(), ["bot", "command", "count", "users"]);
+});

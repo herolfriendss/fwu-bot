@@ -5,6 +5,7 @@ import { applyBotDescription, handlePresenceInteraction, startPresence } from ".
 import { currentlyPlayingTitle } from "./music/music.js";
 import { jackpotAmount } from "./casino/store.js";
 import { buildActivitySnapshot } from "./activity-snapshot.js";
+import { loadCommandUsage, usageEntry } from "./shared/usage-stats.js";
 import { buildCoreSnapshot } from "./core-snapshot.js";
 import { existsSync } from "node:fs";
 // The dashboard and the Oracle bot share one command definition file. In the
@@ -631,16 +632,22 @@ async function reportActivity() {
   if (activityReporting || !client.isReady()) return;
   activityReporting = true;
   try {
-    const snapshots = client.guilds.cache
-      .filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id))
-      .map((guild) => ({ ...buildActivitySnapshot(guild.id, guild), core: buildCoreSnapshot(guild.id) }));
+    const guilds = [...client.guilds.cache.filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)).values()];
+    const snapshots = [];
+    for (const guild of guilds) {
+      const usage = await loadCommandUsage(guild.id);
+      snapshots.push({ ...buildActivitySnapshot(guild.id, guild), core: buildCoreSnapshot(guild.id), ...(usage ? { usage } : {}) });
+    }
     if (!snapshots.length) return;
-    const res = await fetch(ACTIVITY_API, {
+    const send = (list) => fetch(ACTIVITY_API, {
       method: "POST",
       headers: { ...AUTH, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(15_000),
-      body: JSON.stringify({ snapshots }),
+      body: JSON.stringify({ snapshots: list }),
     });
+    let res = await send(snapshots);
+    // Site pas encore à jour (schéma strict sans « usage ») : on renvoie sans les statistiques.
+    if (res.status === 400 && snapshots.some((snapshot) => snapshot.usage)) res = await send(snapshots.map(({ usage: _usage, ...rest }) => rest));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     if (!activitySnapshotReported) {
       activitySnapshotReported = true;
@@ -2587,6 +2594,8 @@ client.on("interactionCreate", (rawInteraction) => {
         return;
       }
     }
+    // Statistiques d'usage : chaque commande lancée, sans contenu (décision 76).
+    if (interaction.isChatInputCommand?.() && interaction.guildId) void logCommandUsage(usageEntry(interaction, RUNTIME.profile));
     // Autocomplete (sanction types, embeds) answers before the hierarchy check: no target is acted upon.
     if (interaction.isAutocomplete?.()) {
       if (STAFF_COMMANDS.has(interaction.commandName)) await handleStaffModerationInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile });
