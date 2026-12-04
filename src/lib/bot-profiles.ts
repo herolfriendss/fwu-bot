@@ -175,6 +175,16 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
       { id: "admin", label: "Administration", emoji: "⚙️", description: "Gestion des soldes (owner)", commands: ["pnd"] },
     ],
   },
+  fwu: {
+    shortcuts: ["sysp", "setup", "warn", "tempmute", "sanction", "ui"],
+    categories: [
+      { id: "moderation", label: "Modération", emoji: "⚖️", description: "Sourdine, avertissements, historique, sanctions prédéfinies, snipe, archive", commands: ["tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "snipe", "archive"] },
+      { id: "sysp", label: "SYS+ et quotas", emoji: "👑", description: "Système SYS+, quotas de modération, agents", commands: ["sysp", "quota", "agents"] },
+      { id: "config", label: "Configuration du serveur", emoji: "⚙️", description: "Setup, écran d'adhésion, règlement, embeds, aide publique, export", commands: ["setup", "screening", "reglement", "embed", "aide-publier", "export-config"] },
+      { id: "outils", label: "Salons et outils", emoji: "🧰", description: "Salon temporaire, résumé IA, citation, heure, défi de la semaine", commands: ["salon-temp", "resume-salon", "citation", "heure", "defi"] },
+      { id: "infos", label: "Infos et état", emoji: "ℹ️", description: "Fiche membre, tes permissions, état des bots", commands: ["ui", "aide-perm", "sante"] },
+    ],
+  },
 });
 
 /** Commandes slash que `profile` enregistre lui-même (hors /aide, /status, /menu). */
