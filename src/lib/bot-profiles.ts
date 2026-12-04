@@ -185,6 +185,24 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
       { id: "infos", label: "Infos et état", emoji: "ℹ️", description: "Fiche membre, tes permissions, état des bots", commands: ["ui", "aide-perm", "sante"] },
     ],
   },
+  social: {
+    shortcuts: ["profil", "moi", "rep", "afk", "confession", "famille"],
+    categories: [
+      { id: "profil", label: "Mon profil", emoji: "🪪", description: "Profil, fiche complète, bio, couleur, absence", commands: ["profil", "moi", "bio", "color", "afk"] },
+      { id: "reputation", label: "Réputation", emoji: "⭐", description: "Donner un point, historique, classement", commands: ["rep", "toprep"] },
+      { id: "liens", label: "Familles et clans", emoji: "👪", description: "Mariage, adoption, arbre familial, clans", commands: ["famille", "clan"] },
+      { id: "communaute", label: "Vie du serveur", emoji: "🎉", description: "Confessions, anniversaires, membre du mois, ancienneté, invitations", commands: ["confession", "anniversaire", "membredumois", "anciennete", "invitations"] },
+    ],
+  },
+  event: {
+    shortcuts: ["giveaway", "event", "sondage", "quete", "saison"],
+    categories: [
+      { id: "evenements", label: "Événements", emoji: "📅", description: "Événements du serveur et de la communauté, comptes à rebours, alertes live", commands: ["event", "pndevent", "decompte", "live"] },
+      { id: "tirages", label: "Giveaways et sondages", emoji: "🎁", description: "Giveaways et sondages", commands: ["giveaway", "sondage"] },
+      { id: "saison", label: "Saisons et quêtes", emoji: "🏆", description: "Saison, quêtes du jour, bilan, récompenses", commands: ["saison", "quete", "wrapped", "award"] },
+      { id: "communaute", label: "Communauté", emoji: "🌟", description: "Academy, stories, animations, statistiques", commands: ["academy", "story", "anim", "radar"] },
+    ],
+  },
 });
 
 /** Commandes slash que `profile` enregistre lui-même (hors /aide, /status, /menu). */
