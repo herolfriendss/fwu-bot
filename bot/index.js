@@ -66,7 +66,8 @@ import { enforceMentionFlood } from "./spam-runtime.js";
 import { handleGuardianReviewMessage, recordGuardianMessageRisk, pruneGuardianRiskSignals, pruneGuardianReviews } from "./guardian-risk.js";
 import { handleVoiceV2Interaction, handleVoiceV2State, forgetGuildTempVoices, forgetTempVoice, reconcileTempVoices } from "./voice-v2.js";
 import { handleGamesInteraction, handleGamesMessage, startGamesScheduler } from "./games.js";
-import { handleCommandPanelInteraction, openCommandPanel, panelLayoutFor } from "./command-panel.js";
+import { handleCommandPanelInteraction, openCommandPanel, openPanelAt, panelLayoutFor } from "./command-panel.js";
+import { CONTEXT_MENUS, contextMenuBody, contextMenuByName, contextMenusFor, contextMenuValue } from "./context-menus.js";
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
 import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage } from "./tickets.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
@@ -2088,6 +2089,26 @@ function registerSlashCommands() {
         else await rest.post(commandRoute, { body: REPORT_CONTEXT_COMMAND });
       } catch { failed.push(REPORT_CONTEXT_COMMAND.name); }
     }
+    // Menus clic droit de ce bot (et des bots hébergés) ; ceux des autres bots sont retirés.
+    if (!MONOBOT) {
+      const carried = contextMenusFor(RUNTIME.profile, hostedList());
+      const catalogue = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
+      for (const menu of carried) {
+        const definition = catalogue.find((entry) => entry.name === menu.command);
+        if (!definition) continue;
+        const body = contextMenuBody(menu, registeredMemberPermissions(definition, { hideStaff: staffCommandsHidden(process.env) }));
+        const current = (Array.isArray(existing) ? existing : []).find((entry) => entry.name === menu.name && entry.type === menu.type);
+        try {
+          if (current) await rest.patch(`${commandRoute}/${current.id}`, { body });
+          else await rest.post(commandRoute, { body });
+        } catch { failed.push(menu.name); }
+      }
+      for (const menu of CONTEXT_MENUS) {
+        if (carried.some((entry) => entry.name === menu.name && entry.type === menu.type)) continue;
+        const stale = (Array.isArray(existing) ? existing : []).find((entry) => entry.name === menu.name && entry.type === menu.type);
+        if (stale) await rest.delete(`${commandRoute}/${stale.id}`).catch(() => failed.push(`-${menu.name}`));
+      }
+    }
     lastSlashRegistration = { at: Date.now(), registered: plan.register.length - failed.filter((name) => !name.startsWith("-")).length, failed };
     if (failed.length) throw new Error("partial");
     console.log(`✅ ${BOT_LABEL} : ${plan.register.length} commandes slash enregistrées.`);
@@ -2502,6 +2523,15 @@ client.on("interactionCreate", (rawInteraction) => {
       await openCommandPanel(interaction, commandPanelContext(interaction)).catch(() => record("menu_error"));
       auditSlashUsage(interaction, "Menu");
       return;
+    }
+    if (interaction.isUserContextMenuCommand?.() || interaction.isMessageContextMenuCommand?.()) {
+      const menu = contextMenuByName(interaction.commandName, interaction.isUserContextMenuCommand() ? 2 : 3, RUNTIME.profile, hostedList());
+      if (menu) {
+        await openPanelAt(interaction, commandPanelContext(interaction), { command: menu.command, group: menu.group ?? null, sub: menu.sub ?? null, preset: { [menu.option]: contextMenuValue(menu, interaction) } })
+          .catch(() => record("menu_error"));
+        auditSlashUsage(interaction, "Menu clic droit");
+        return;
+      }
     }
     if (String(interaction.customId ?? "").startsWith("cp:")) {
       await handleCommandPanelInteraction(interaction, {

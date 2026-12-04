@@ -326,6 +326,31 @@ export async function openCommandPanel(interaction, ctx) {
   return interaction.reply({ ...homeView(session), ephemeral: true, allowedMentions: { parse: [] } });
 }
 
+/**
+ * Ouvre le menu directement sur une action, avec des options déjà remplies (menus clic
+ * droit). La commande doit être visible du membre ; la suite (options restantes, résumé,
+ * Exécuter) est celle du menu. Réponse privée.
+ */
+export async function openPanelAt(interaction, ctx, { command, group = null, sub = null, preset = {} }) {
+  prune();
+  const token = randomUUID().slice(0, 12);
+  const session = {
+    token, userId: interaction.user.id, guildId: interaction.guildId, label: ctx.label, prefix: ctx.prefix ?? null,
+    catalogue: ctx.catalogue, categories: visibleCategories(ctx.layout, ctx), shortcuts: ctx.shortcuts ?? null, expiresAt: Date.now() + TTL_MS, done: false,
+  };
+  const target = resolvePath(session, `${command}/${group ?? ""}/${sub ?? ""}`);
+  if (!target) return interaction.reply({ content: "⛔ Cette action ne t'est pas accessible.", ephemeral: true, allowedMentions: { parse: [] } });
+  session.definition = target.definition;
+  session.groupFilter = null;
+  startAction(session, target.action);
+  for (const [name, value] of Object.entries(preset)) if (value !== null && value !== undefined) session.values.set(name, value);
+  session.steps = planSteps(session.options.filter((option) => !session.values.has(option.name) && !(option.type === T.ATTACHMENT && !option.required)));
+  sessions.set(token, session);
+  const step = session.steps[0];
+  const view = !step ? summaryView(session) : step.kind === "select" ? selectView(session, step) : textPromptView(session, step);
+  return interaction.reply({ ...view, ephemeral: true, allowedMentions: { parse: [] } });
+}
+
 /** Construit l'interaction slash simulée remise au chemin normal (même forme que le pont des préfixes). */
 export function buildPanelInteraction(real, session, { members = new Map() } = {}) {
   const guild = real.guild;
