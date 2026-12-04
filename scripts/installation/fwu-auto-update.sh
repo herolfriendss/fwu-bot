@@ -237,6 +237,18 @@ done
 
 if [[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]]; then echo "Essai à blanc : paquets prêts."; status "done" "Essai à blanc"; exit 0; fi
 
+# Synchronisation locale (04/12) : les bots parlent au site du VPS plutôt qu'à l'adresse publique,
+# qui peut servir une ancienne version. Ajouté une seule fois, jamais remplacé s'il existe déjà ;
+# les installateurs des bots le recopient (réglage commun).
+BOT_ENV_FILE="$H/her-v5-production/bot/.env"
+if [[ -f "$BOT_ENV_FILE" ]] && ! grep -qE '^BOT_SYNC_URL=' "$BOT_ENV_FILE"; then
+  if curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:3000/ 9>&-; then
+    printf '\nBOT_SYNC_URL=http://127.0.0.1:3000\n' >> "$BOT_ENV_FILE" && echo "BOT_SYNC_URL=http://127.0.0.1:3000 ajouté (site local)."
+  else
+    echo "Site local injoignable sur le port 3000 : BOT_SYNC_URL non ajouté."
+  fi
+fi
+
 status running "Mise à jour de FWU et du site (10 à 30 min)"
 echo "==> FWU + site"
 NODE_OPTIONS=--max-old-space-size=2048 PND_SUPABASE_MIGRATIONS_APPLIED=YES \
