@@ -119,3 +119,33 @@ export function prefixifyPayload(payload, prefix) {
   if (Array.isArray(out.embeds)) out.embeds = out.embeds.map((embed) => prefixifyEmbed(embed, prefix));
   return out;
 }
+
+/**
+ * Menus réorganisés (décision 73) : une commande rangée dans /menu n'est plus tapable en slash.
+ * « `/dogall @x` » devient « `/dogall @x` (dans `/menu`) ». Idempotent.
+ */
+export function menuifyText(text, menuOnly) {
+  if (typeof text !== "string" || !menuOnly?.size || !text.includes("`/")) return text;
+  return text.replace(/`\/([a-z][a-z0-9-]*)([^`\n]*)`(?! \(dans `\/menu`\))/gi, (whole, name) => (menuOnly.has(name.toLowerCase()) ? `${whole} (dans \`/menu\`)` : whole));
+}
+
+function mapEmbedText(embed, map) {
+  if (!embed) return embed;
+  const data = typeof embed.toJSON === "function" ? embed.toJSON() : embed;
+  return {
+    ...data,
+    ...(data.title ? { title: map(data.title) } : {}),
+    ...(data.description ? { description: map(data.description) } : {}),
+    ...(data.footer?.text ? { footer: { ...data.footer, text: map(data.footer.text) } } : {}),
+    ...(Array.isArray(data.fields) ? { fields: data.fields.map((field) => ({ ...field, name: map(field.name), value: map(field.value) })) } : {}),
+  };
+}
+
+export function menuifyPayload(payload, menuOnly) {
+  if (typeof payload === "string") return menuifyText(payload, menuOnly);
+  if (!payload || typeof payload !== "object" || !menuOnly?.size) return payload;
+  const out = { ...payload };
+  if (typeof out.content === "string") out.content = menuifyText(out.content, menuOnly);
+  if (Array.isArray(out.embeds)) out.embeds = out.embeds.map((embed) => mapEmbedText(embed, (text) => menuifyText(text, menuOnly)));
+  return out;
+}
