@@ -35,5 +35,14 @@ class ManualUpdateGateTests(unittest.TestCase):
         self.assertNotIn("...env", source, "l'environnement du bot ne doit jamais être transmis au shell")
 
 
+    def test_updater_leaves_the_bot_process_tree_before_taking_the_lock(self):
+        source = UPDATER.read_text(encoding="utf-8")
+        detach = source.index('exec setsid --fork /usr/bin/env bash "$0" "$@"')
+        self.assertLess(detach, source.index('exec 9>"$DATA/maj.lock"'))
+        self.assertLess(detach, source.index('MANUAL_NONCE="${FWU_MANUAL_UPDATE_NONCE:-}"'))
+        self.assertIn('[[ -z "${FWU_UPDATE_DETACHED:-}" ]]', source)
+        self.assertNotIn("FWU_UPDATE_DETACHED", SELF_UPDATE.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
