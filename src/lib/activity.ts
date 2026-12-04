@@ -36,6 +36,18 @@ const big = count(1_000_000_000);
 const small = count(10_000_000);
 
 /** Read-only core figures (agents, queue, audit chain, AUTHORITY, staff, sanctions). null = source unavailable. */
+/** Totals only: per bot and root command, uses and distinct members. Never an identifier. */
+export const usageSnapshotSchema = z.object({
+  days: z.number().int().min(1).max(90),
+  total: z.number().int().min(0).max(100_000_000),
+  commands: z.array(z.object({
+    bot: z.string().min(1).max(20),
+    command: z.string().min(1).max(32),
+    count: z.number().int().min(0).max(100_000_000),
+    users: z.number().int().min(0).max(10_000_000),
+  }).strict()).max(200),
+}).strict();
+
 export const coreSnapshotSchema = z.object({
   agents: z.object({
     counts: z.object(Object.fromEntries(CORE_MISSION_STATUSES.map((s) => [s, small])) as Record<(typeof CORE_MISSION_STATUSES)[number], typeof small>).strict(),
@@ -88,6 +100,8 @@ export const activitySnapshotSchema = z.object({
   animation: activityAnimationSchema.nullable(),
   /** Absent from bots older than 2026-12-03. */
   core: coreSnapshotSchema.nullable().optional(),
+  /** Command usage totals over the last days (decision 76); absent from older bots or without the central database. */
+  usage: usageSnapshotSchema.optional(),
   capturedAt: z.string().datetime(),
 }).strict();
 
@@ -98,6 +112,7 @@ export const activityReportSchema = z.object({
 export type ActivityMember = z.infer<typeof activityMemberSchema>;
 export type ActivityDay = z.infer<typeof activityDaySchema>;
 export type CoreSnapshot = z.infer<typeof coreSnapshotSchema>;
+export type UsageSnapshot = z.infer<typeof usageSnapshotSchema>;
 export type ActivitySnapshot = z.infer<typeof activitySnapshotSchema>;
 
 /** Beyond this, the site shows "old data" instead of live. */
