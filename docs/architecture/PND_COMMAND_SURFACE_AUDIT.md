@@ -1,8 +1,8 @@
 # Audit du catalogue slash FWU
 
 - Profils de runtime pris en charge : **11**.
-- Définitions racine : **191** commandes uniques.
-- Commandes communes à chaque profil actif : **/aide, /status**.
+- Définitions racine : **192** commandes uniques.
+- Commandes communes à chaque profil actif : **/aide, /status, /menu**.
 - Doublons de définition : **0**.
 - Commandes attribuées à plusieurs bots : **0**.
 - Commandes sans propriétaire : **0**.
@@ -11,17 +11,17 @@
 
 | Profil | Commandes propres | Communes | Total | Limite |
 |---|---:|---:|---:|---:|
-| FWU PRIME | 25 | 2 | 27/100 | OK |
-| GUARD | 25 | 2 | 27/100 | OK |
-| FDPDLAVOC | 22 | 2 | 24/100 | OK |
-| SUCK ME | 46 | 2 | 48/100 | OK |
-| LE FISC | 31 | 2 | 33/100 | OK |
-| Invest + | 2 | 2 | 4/100 | OK |
-| SOCIAL | 14 | 2 | 16/100 | OK |
-| EVENT | 14 | 2 | 16/100 | OK |
-| DISPATCH | 5 | 2 | 7/100 | OK |
-| ARCADE | 4 | 2 | 6/100 | OK |
-| AUTHORITY | 1 | 2 | 3/100 | OK |
+| FWU PRIME | 25 | 3 | 28/100 | OK |
+| GUARD | 25 | 3 | 28/100 | OK |
+| FDPDLAVOC | 22 | 3 | 25/100 | OK |
+| SUCK ME | 46 | 3 | 49/100 | OK |
+| LE FISC | 31 | 3 | 34/100 | OK |
+| Invest + | 2 | 3 | 5/100 | OK |
+| SOCIAL | 14 | 3 | 17/100 | OK |
+| EVENT | 14 | 3 | 17/100 | OK |
+| DISPATCH | 5 | 3 | 8/100 | OK |
+| ARCADE | 4 | 3 | 7/100 | OK |
+| AUTHORITY | 1 | 3 | 4/100 | OK |
 
 ## FWU PRIME
 
