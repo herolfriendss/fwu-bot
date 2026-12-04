@@ -11,6 +11,13 @@
 # Jamais de branche choisie par une variable : seul ce qui est fusionné dans main est installé.
 # La version installée est notée dans /home/opc/fwu-data/version-installee.
 set -uo pipefail
+# pm2 tue tout l'arbre de processus d'un bot qu'il redémarre (treekill). Lancé par /maj
+# depuis SUCK ME, le script mourait donc au redémarrage de SUCK ME, en laissant l'état
+# « en cours ». On se détache de cet arbre avant tout le reste (setsid --fork : le parent
+# devient init), puis seulement on prend le verrou maj.lock.
+if [[ -z "${FWU_UPDATE_DETACHED:-}" ]] && command -v setsid >/dev/null 2>&1; then
+  FWU_UPDATE_DETACHED=1 exec setsid --fork /usr/bin/env bash "$0" "$@"
+fi
 H="${FWU_HOME:-/home/opc}"
 DATA="${FWU_UPDATE_DATA_DIR:-$H/fwu-data}"
 TOKEN_FILE="$DATA/.github-token"
