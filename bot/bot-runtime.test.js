@@ -443,3 +443,12 @@ test("un ancien bots.json (symboles, null) n'empêche jamais un bot de démarrer
   assert.deepEqual(tolerantPrefixes({ ...DEFAULT_PREFIXES, fwu: null, guard: "p" }, warn), DEFAULT_PREFIXES);
   assert.deepEqual(tolerantPrefixes(DEFAULT_PREFIXES, () => assert.fail("pas d'alerte")), DEFAULT_PREFIXES);
 });
+
+test("BOT_SYNC_URL : site local accepté, sinon SITE_URL", async () => {
+  const { botSyncBase } = await import("./bot-runtime.js");
+  assert.equal(botSyncBase({ SITE_URL: "https://site.example/", BOT_SYNC_URL: "http://127.0.0.1:3000" }), "http://127.0.0.1:3000");
+  assert.equal(botSyncBase({ SITE_URL: "https://site.example/" }), "https://site.example");
+  assert.equal(botSyncBase({ SITE_URL: "https://site.example", BOT_SYNC_URL: "http://evil.example" }), "https://site.example", "HTTP distant refusé");
+  assert.equal(botSyncBase({ SITE_URL: "https://site.example", BOT_SYNC_URL: "https://user:pw@other.example" }), "https://site.example");
+  assert.equal(botSyncBase({ SITE_URL: "https://site.example", BOT_SYNC_URL: "pas une url" }), "https://site.example");
+});
