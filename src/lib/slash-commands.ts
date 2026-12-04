@@ -2564,7 +2564,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "abonnement",
     description: "Invest + : ton abonnement, tes avantages et ton espace privé",
-    usage: "/abonnement voir · formules · historique · offrir · espace · demande",
+    usage: "/abonnement voir · formules · historique · offrir · espace · parrainage · demande",
     category: "Invest +",
     dmPermission: false,
     requiresBotProcess: true,
@@ -2577,6 +2577,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "formule", "Formule offerte (nom ou numéro)", { required: true, max_length: 40 }),
       ]),
       sub("espace", "Ouvre (ou retrouve) ton salon privé Invest +"),
+      sub("parrainage", "Ton code de parrainage, ou saisis celui de ton parrain", [opt(3, "code", "Code de ton parrain (vide = voir ton code)", { max_length: 12 })]),
       sub("auto", "Renouvellement automatique en PND à l'échéance", [opt(3, "etat", "Choix", { choices: [{ name: "Activer", value: "on" }, { name: "Couper", value: "off" }] })]),
       sub("demande", "Écris à l'administration (renouvellement, changement, question)", [
         opt(3, "type", "Objet de la demande", { required: true, choices: [{ name: "Renouveler", value: "renouveler" }, { name: "Changer de formule", value: "changer" }, { name: "Question", value: "question" }] }),
@@ -2647,6 +2648,13 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("espace-fermer", "Supprime l'espace privé d'un membre", [opt(6, "membre", "Membre", { required: true })]),
       sub("demandes", "Demandes des membres en attente"),
       sub("actualiser", "Met à jour tous les panneaux des espaces"),
+      sub("parrainage", "Réglages et bilan du parrainage", [
+        opt(5, "actif", "Activer le parrainage"),
+        opt(4, "recompense", "PND versés au parrain", { min_value: 0, max_value: 100000 }),
+        opt(4, "jours_bonus", "Jours ajoutés à la formule du parrain", { min_value: 0, max_value: 90 }),
+        opt(4, "delai", "Jours d'abonnement du filleul avant récompense", { min_value: 1, max_value: 90 }),
+        opt(4, "plafond", "Filleuls récompensés au plus par parrain", { min_value: 1, max_value: 1000 }),
+      ]),
     ],
   },
   {

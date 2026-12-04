@@ -14,6 +14,7 @@ import {
   giftWithPnd, payWithPnd, planById, requestById, resumeSubscription, saveInvestConfig, saveSpace, setPlanActive, setSpacePanel,
   setSubscriptionNote, spaceByChannel, spaceChannelName, spaceOf, subscriptionOf, takeDueReminders, updatePlan,
 } from "./investplus.js";
+import { guildReferralStats, MIN_ACCOUNT_AGE_DAYS, processReferrals, referralCodeOf, referralConfig, referralOf, referralStats, saveReferralConfig, useReferralCode } from "./investplus-referral.js";
 
 export const INVESTPLUS_COMMANDS = new Set(["abonnement", "investadmin"]);
 export const INVESTPLUS_COLOR = 0x10b981;
@@ -365,6 +366,24 @@ async function adminCommand(interaction) {
   switch (sub) {
     case "installer": return installer(interaction);
     case "tableau": return { embeds: [dashboardEmbed(guild)] };
+    case "parrainage": {
+      const config = saveReferralConfig(gid, {
+        enabled: interaction.options.getBoolean("actif") ?? undefined,
+        rewardPnd: interaction.options.getInteger("recompense") ?? undefined,
+        bonusDays: interaction.options.getInteger("jours_bonus") ?? undefined,
+        minDays: interaction.options.getInteger("delai") ?? undefined,
+        cap: interaction.options.getInteger("plafond") ?? undefined,
+      });
+      const stats = guildReferralStats(gid);
+      return {
+        embeds: [{
+          color: INVESTPLUS_COLOR,
+          title: `🤝 Parrainage — ${config.enabled ? "activé" : "désactivé"}`,
+          description: referralRules(config),
+          fields: [{ name: "Bilan", value: `⏳ En attente : ${stats.pending}\n✅ Récompensés : ${stats.rewarded} (${stats.pnd} PND versés)\n❌ Annulés : ${stats.voided}` }],
+        }],
+      };
+    }
     case "config": {
       const patch = {
         enabled: interaction.options.getBoolean("actif") ?? undefined,
@@ -510,6 +529,7 @@ async function memberCommand(interaction) {
       const channel = await ensureSpace(interaction.guild, interaction.member);
       return `✅ Ton espace Invest + : ${channel}`;
     }
+    case "parrainage": return referralMember(interaction);
     case "auto": {
       const choice = interaction.options.getString("etat") ?? (autoRenewEnabled(gid, uid) ? "off" : "on");
       setAutoRenew(gid, uid, choice === "on");
@@ -525,6 +545,38 @@ async function memberCommand(interaction) {
     }
     default: throw new Error("Sous-commande inconnue.");
   }
+}
+
+function referralRules(config) {
+  const rewards = [config.rewardPnd ? `**${config.rewardPnd} PND**` : null, config.bonusDays ? `**${config.bonusDays} jours** ajoutés à ta formule active` : null].filter(Boolean).join(" et ");
+  return `Ton filleul doit n'avoir jamais été abonné et avoir un compte Discord d'au moins ${MIN_ACCOUNT_AGE_DAYS} jours. Quand il garde un abonnement actif ${config.minDays} jours, tu reçois ${rewards} (${config.cap} filleuls récompensés au plus).`;
+}
+
+function referralMember(interaction) {
+  const gid = interaction.guildId;
+  const uid = interaction.user.id;
+  const config = referralConfig(gid);
+  if (!config.enabled) throw new Error("Le parrainage n'est pas activé sur ce serveur.");
+  const code = interaction.options.getString("code");
+  if (code) {
+    const { referrerId } = useReferralCode({ guildId: gid, refereeId: uid, code, accountCreatedAt: interaction.user.createdTimestamp });
+    void notifyMember(interaction.guild, referrerId, `<@${uid}> a utilisé ton code de parrainage. Tu seras récompensé quand il aura gardé un abonnement actif ${config.minDays} jours.`).catch(() => null);
+    return `🤝 C'est noté : <@${referrerId}> est ton parrain. Choisis ta formule avec \`/abonnement formules\`.`;
+  }
+  const stats = referralStats(gid, uid);
+  const mine = referralOf(gid, uid);
+  return {
+    embeds: [{
+      color: INVESTPLUS_COLOR,
+      title: "🤝 Parrainage Invest +",
+      description: `Ton code : **\`${referralCodeOf(gid, uid)}\`**\nTes amis le saisissent avec \`/abonnement parrainage code:…\`.\n\n${referralRules(config)}`,
+      fields: [
+        { name: "Filleuls", value: `⏳ En attente : ${stats.pending}\n✅ Récompensés : ${stats.rewarded}\n❌ Annulés : ${stats.voided}`, inline: true },
+        { name: "Gagné", value: `${stats.pnd} PND${stats.days ? `\n+${stats.days} jours` : ""}`, inline: true },
+        ...(mine ? [{ name: "Ton parrain", value: `<@${mine.referrerId}>`, inline: true }] : []),
+      ],
+    }],
+  };
 }
 
 // --- Boutons, menus, fenêtres --------------------------------------------------
@@ -705,6 +757,17 @@ export async function runInvestPlusJobs(client, { isAllowedGuild = () => true, s
   for (const sub of auto.failed) {
     const guild = guildOf(sub.guildId);
     if (guild) await notifyMember(guild, sub.userId, `renouvellement automatique impossible : ${sub.reason}`);
+  }
+  for (const result of processReferrals(now)) {
+    const guild = guildOf(result.guildId);
+    if (!guild) continue;
+    if (result.outcome === "rewarded") {
+      await refreshPanel(guild, result.referrerId);
+      await notifyMember(guild, result.referrerId, `parrainage de <@${result.refereeId}> récompensé : ${[result.pnd ? `${result.pnd} PND` : null, result.days ? `${result.days} jours ajoutés à ta formule` : null].filter(Boolean).join(" et ") || "rien à ajouter (aucune formule active)"}. Merci !`);
+      await notifyAdmin(guild, { content: `🤝 Parrainage récompensé : <@${result.referrerId}> pour <@${result.refereeId}> (${result.pnd} PND${result.days ? `, +${result.days} j` : ""}).` });
+    } else {
+      await notifyMember(guild, result.referrerId, `le parrainage de <@${result.refereeId}> est annulé (${result.reason}).`);
+    }
   }
   for (const sub of expireDueSubscriptions(now)) {
     const guild = guildOf(sub.guildId);
