@@ -104,7 +104,9 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   assert.deepEqual(suckmeNames, ["aide", "dog", "ia", "maj", "menu", "niveau", "rank", "status", "undog"]);
   for (const name of ["dogall", "lockname", "malus", "logs"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name} (rangée dans /menu)`);
   const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  assert.deepEqual(fwu.register.map((c) => c.name).sort(), ["aide", "aide-perm", "aide-publier", "status", "menu", "tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota", "embed", "reglement", "screening", "setup", "sysp", "snipe", "heure", "citation", "archive", "resume-salon", "salon-temp", "sante", "defi", "export-config", "ui", "agents"].sort());
+  // PRIME réorganisé : ses 6 raccourcis, le reste dans /menu.
+  assert.deepEqual(fwu.register.map((c) => c.name).sort(), ["aide", "status", "menu", "sysp", "setup", "warn", "tempmute", "sanction", "ui"].sort());
+  for (const name of ["quota", "embed", "agents", "export-config"]) assert.ok(fwu.retire.includes(name), `PRIME retire /${name} (rangée dans /menu)`);
   assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");
   const guard = slashRegistrationPlan({ profile: "guard", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   // GUARD réorganisé : ses 6 raccourcis, le reste dans /menu.
