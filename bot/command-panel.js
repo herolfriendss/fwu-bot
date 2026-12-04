@@ -99,8 +99,54 @@ export function panelLayoutFor(profiles, { layouts, ownedBy, catalogue }) {
   return { categories: categories.slice(0, 25) };
 }
 
+const pathOf = (session) => [session.definition?.name, session.group ?? "", session.sub ?? ""].join("/");
+const pathText = (path) => `/${String(path).split("/").filter(Boolean).join(" ")}`;
+const fold = (text) => String(text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Chemins encore accessibles : commande d'une catégorie visible et action existante. */
+function resolvePath(session, path) {
+  const [command, group, sub] = String(path ?? "").split("/");
+  if (!session.categories.some((category) => category.commands.includes(command))) return null;
+  const definition = session.catalogue.find((entry) => entry.name === command);
+  if (!definition) return null;
+  const actions = actionsOf(definition);
+  if (!actions.length) return group || sub ? null : { definition, action: null };
+  const action = actions.find((entry) => (entry.group ?? "") === (group ?? "") && entry.sub === sub);
+  return action ? { definition, action } : null;
+}
+
+/** Recherche dans les commandes visibles : nom, groupe, action et descriptions (sans accents). */
+export function searchActions(session, query, limit = 25) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const byName = new Map(session.catalogue.map((command) => [command.name, command]));
+  const out = [];
+  for (const name of new Set(session.categories.flatMap((category) => category.commands))) {
+    const definition = byName.get(name);
+    const actions = actionsOf(definition);
+    const entries = actions.length
+      ? actions.map((action) => ({ path: `${name}/${action.group ?? ""}/${action.sub}`, text: `${name} ${action.group ?? ""} ${action.sub} ${action.description ?? ""} ${definition.description ?? ""}`, description: action.description }))
+      : [{ path: `${name}//`, text: `${name} ${definition.description ?? ""}`, description: definition.description }];
+    for (const entry of entries) {
+      const haystack = fold(entry.text);
+      if (words.every((word) => haystack.includes(word))) out.push({ path: entry.path, description: entry.description, exact: fold(entry.path).startsWith(words[0]) });
+    }
+  }
+  return out.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, limit);
+}
+
+function quickOptions(session) {
+  const list = session.shortcuts?.list?.() ?? { favorites: [], recents: [] };
+  return [
+    ...list.favorites.map((path) => ({ path, emoji: "⭐" })),
+    ...list.recents.map((path) => ({ path, emoji: "🕘" })),
+  ].filter((entry) => resolvePath(session, entry.path)).slice(0, 25)
+    .map((entry) => ({ label: cut(pathText(entry.path), 100), value: entry.path, emoji: { name: entry.emoji } }));
+}
+
 function homeView(session) {
   const categories = session.categories;
+  const quick = categories.length ? quickOptions(session) : [];
   return {
     embeds: [{
       title: `📋 Menu — ${session.label}`,
@@ -109,8 +155,9 @@ function homeView(session) {
         : "Aucune commande de ce bot ne t'est accessible.",
     }],
     components: categories.length ? [
+      ...(quick.length ? [row({ type: C.STRING_SELECT, custom_id: id(session.token, "quick"), placeholder: "⭐ Favoris et 🕘 récents", options: quick })] : []),
       row({ type: C.STRING_SELECT, custom_id: id(session.token, "cat"), placeholder: "Choisis une catégorie", options: categories.slice(0, 25).map((category) => ({ label: cut(category.label, 100), value: category.id, description: cut(category.description, 100), emoji: { name: category.emoji } })) }),
-      row(button(id(session.token, "cancel"), "Fermer", BTN.SECONDARY)),
+      row(button(id(session.token, "search"), "Rechercher", BTN.PRIMARY, "🔍"), button(id(session.token, "cancel"), "Fermer", BTN.SECONDARY)),
     ] : [],
   };
 }
@@ -210,11 +257,33 @@ function modalFor(session, step) {
   };
 }
 
+function searchModal(session) {
+  return {
+    custom_id: id(session.token, "search-modal"),
+    title: "Rechercher une commande",
+    components: [row({ type: C.TEXT, custom_id: "q", label: "Mots-clés (ex. ban, rôle, musique)", style: 1, required: true, max_length: 60 })],
+  };
+}
+
+function resultsView(session, query, results) {
+  return {
+    embeds: [{ title: `🔍 « ${cut(query, 60)} »`, description: results.length ? `${results.length} résultat${results.length > 1 ? "s" : ""} : choisis l'action.` : "Aucune commande accessible ne correspond. Essaie un autre mot." }],
+    components: [
+      ...(results.length ? [row({ type: C.STRING_SELECT, custom_id: id(session.token, "quick"), placeholder: "Choisis une action", options: results.map((entry) => ({ label: cut(pathText(entry.path), 100), value: entry.path, description: cut(entry.description, 100) })) })] : []),
+      row(button(id(session.token, "search"), "Autre recherche", BTN.PRIMARY, "🔍"), button(id(session.token, "home"), "Retour", BTN.SECONDARY, "↩️")),
+    ],
+  };
+}
+
 function summaryView(session) {
   const lines = session.options.map((option) => `**${option.name}** : ${describeValue(option, session.values.get(option.name))}`);
   return {
     embeds: [{ title: `✅ ${pathLabel(session)}`, description: `${lines.length ? lines.join("\n") : "Aucune option."}\n\nVérifie puis clique sur **Exécuter**.` }],
-    components: [row(button(id(session.token, "run"), "Exécuter", BTN.SUCCESS, "▶️"), button(id(session.token, "cancel"), "Annuler", BTN.SECONDARY))],
+    components: [row(
+      button(id(session.token, "run"), "Exécuter", BTN.SUCCESS, "▶️"),
+      ...(session.shortcuts ? [button(id(session.token, "fav"), session.shortcuts.isFavorite(pathOf(session)) ? "Retirer des favoris" : "Épingler", BTN.SECONDARY, "⭐")] : []),
+      button(id(session.token, "cancel"), "Annuler", BTN.SECONDARY),
+    )],
   };
 }
 
@@ -251,7 +320,7 @@ export async function openCommandPanel(interaction, ctx) {
   const token = randomUUID().slice(0, 12);
   const session = {
     token, userId: interaction.user.id, guildId: interaction.guildId, label: ctx.label, prefix: ctx.prefix ?? null,
-    catalogue: ctx.catalogue, categories: visibleCategories(ctx.layout, ctx), expiresAt: Date.now() + TTL_MS, done: false,
+    catalogue: ctx.catalogue, categories: visibleCategories(ctx.layout, ctx), shortcuts: ctx.shortcuts ?? null, expiresAt: Date.now() + TTL_MS, done: false,
   };
   sessions.set(token, session);
   return interaction.reply({ ...homeView(session), ephemeral: true, allowedMentions: { parse: [] } });
@@ -371,6 +440,28 @@ export async function handleCommandPanelInteraction(interaction, { dispatch, can
         startAction(session, null);
         return void await advance(interaction, session), true;
       }
+      case "quick": {
+        const target = resolvePath(session, value);
+        if (!target) return void await interaction.update(homeView(session)), true;
+        session.definition = target.definition;
+        session.groupFilter = null;
+        startAction(session, target.action);
+        return void await advance(interaction, session), true;
+      }
+      case "search":
+        return void await interaction.showModal(searchModal(session)), true;
+      case "search-modal": {
+        const query = String(interaction.fields?.getTextInputValue?.("q") ?? "").slice(0, 60);
+        return void await interaction.update(resultsView(session, query, searchActions(session, query))), true;
+      }
+      case "fav": {
+        if (!session.shortcuts || !session.definition) return void await interaction.update(homeView(session)), true;
+        let notice = null;
+        try { session.shortcuts.toggle(pathOf(session)); } catch (error) { notice = error.message; }
+        const view = summaryView(session);
+        if (notice) view.embeds[0].description = `⚠️ ${notice}\n\n${view.embeds[0].description}`;
+        return void await interaction.update(view), true;
+      }
       case "sub-back":
         session.groupFilter = null;
         return void await interaction.update(subView(session)), true;
@@ -427,6 +518,7 @@ export async function handleCommandPanelInteraction(interaction, { dispatch, can
           await interaction.update({ embeds: [{ description: "⛔ Tu n'as pas la permission d'utiliser cette commande." }], components: [] });
           return true;
         }
+        try { session.shortcuts?.record?.(pathOf(session)); } catch { /* les récents ne bloquent jamais l'action */ }
         const members = new Map();
         for (const option of session.options) {
           if (option.type !== T.USER && option.type !== T.MENTIONABLE) continue;

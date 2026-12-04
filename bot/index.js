@@ -67,6 +67,7 @@ import { handleGuardianReviewMessage, recordGuardianMessageRisk, pruneGuardianRi
 import { handleVoiceV2Interaction, handleVoiceV2State, forgetGuildTempVoices, forgetTempVoice, reconcileTempVoices } from "./voice-v2.js";
 import { handleGamesInteraction, handleGamesMessage, startGamesScheduler } from "./games.js";
 import { handleCommandPanelInteraction, openCommandPanel, panelLayoutFor } from "./command-panel.js";
+import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
 import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage } from "./tickets.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
 import { purgeExpiredTranscripts } from "./ticket-records.js";
@@ -2421,6 +2422,13 @@ function commandPanelContext(interaction) {
     carried,
     layout: panelLayoutFor(profiles, { layouts: PANEL_LAYOUTS, ownedBy, catalogue }),
     canSee: (definition) => panelCanSee(definition, interaction.member, interaction.user?.id),
+    // Récents et favoris propres à ce membre, ce serveur et ce bot.
+    shortcuts: interaction.guildId ? {
+      list: () => listShortcuts(interaction.guildId, interaction.user.id, RUNTIME.profile),
+      record: (path) => recordRecent(interaction.guildId, interaction.user.id, RUNTIME.profile, path),
+      toggle: (path) => toggleFavorite(interaction.guildId, interaction.user.id, RUNTIME.profile, path),
+      isFavorite: (path) => isPanelFavorite(interaction.guildId, interaction.user.id, RUNTIME.profile, path),
+    } : null,
   };
 }
 

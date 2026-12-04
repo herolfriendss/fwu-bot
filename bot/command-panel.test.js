@@ -182,3 +182,44 @@ test("les réponses signalent qu'une commande rangée dans /menu s'y trouve", as
   assert.equal(out.embeds[0].fields[0].value, "`/dogall` (dans `/menu`)");
   assert.equal(out.content, "`/dogall` (dans `/menu`)");
 });
+
+test("recherche sans accents dans les commandes visibles, raccourcis et favoris depuis l'accueil", async () => {
+  _resetCommandPanelSessions();
+  const { searchActions } = await import("./command-panel.js");
+  const recorded = [];
+  const favs = new Set();
+  const shortcuts = {
+    list: () => ({ favorites: [...favs], recents: ["malus//perroquet", "absente//", "malus//inconnue"] }),
+    record: (path) => recorded.push(path),
+    toggle: (path) => (favs.has(path) ? (favs.delete(path), false) : (favs.add(path), true)),
+    isFavorite: (path) => favs.has(path),
+  };
+  const open = fakeInteraction();
+  await openCommandPanel(open, ctx({ shortcuts }));
+  const home = open.calls[0][1];
+  const quick = home.components[0].components[0];
+  assert.equal(quick.custom_id.split(":")[2], "quick");
+  assert.deepEqual(quick.options.map((option) => option.value), ["malus//perroquet"], "les raccourcis disparus ou cachés sont ignorés");
+  const token = quick.custom_id.split(":")[1];
+  const session = { categories: [{ commands: ["malus"] }], catalogue: [definition] };
+  assert.deepEqual(searchActions(session, "PERROQUÉT").map((entry) => entry.path), ["malus//perroquet"]);
+  assert.deepEqual(searchActions(session, "inexistant"), []);
+  const go = async (op, extra = {}) => {
+    const interaction = fakeInteraction({ customId: `cp:${token}:${op}`, ...extra });
+    await handleCommandPanelInteraction(interaction, { dispatch: () => {} });
+    return interaction;
+  };
+  assert.equal((await go("search")).calls[0][0], "modal");
+  const results = await go("search-modal", { isModalSubmit: () => true, fields: { getTextInputValue: () => "perroquet" } });
+  assert.equal(results.calls[0][1].components[0].components[0].options[0].value, "malus//perroquet");
+  const picked = await go("quick", { values: ["malus//perroquet"] });
+  assert.equal(picked.calls[0][1].components[0].components[0].type, 5, "le raccourci mène directement à l'action");
+  await go("opt", { values: ["42"] });
+  const summary = await go("modal", { isModalSubmit: () => true, fields: { getTextInputValue: () => "" } });
+  assert.ok(summary.calls[0][1].components[0].components.some((entry) => entry.label === "Épingler"));
+  const pinned = await go("fav");
+  assert.ok(favs.has("malus//perroquet"));
+  assert.ok(pinned.calls[0][1].components[0].components.some((entry) => entry.label === "Retirer des favoris"));
+  await go("run");
+  assert.deepEqual(recorded, ["malus//perroquet"]);
+});
