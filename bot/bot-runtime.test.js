@@ -482,4 +482,7 @@ test("flotte : SUCK ME et LE FISC hébergent les nouveaux bots tant qu'ils ne so
   const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
   assert.match(source, /if \(owner && owner !== RUNTIME\.profile && !HOSTED\.has\(owner\) && !MONOBOT\)/);
   assert.match(source, /HOSTED = new Set\(next\);[\s\S]{0,200}void registerSlashCommands\(\);/);
+  // La fin d'un giveaway modifie le message publié par /giveaway : même bot que la commande.
+  assert.match(source, /startGamesScheduler\(client, record, \(\) => carriesDomain\("event"\)\);/);
+  assert.match(source, /!carriesDomain\("authority"\)/);
 });
