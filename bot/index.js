@@ -109,7 +109,7 @@ import { handleVoicePresenceMessage, reconcileActiveVoiceSessions, trackVoiceSta
 import { handleStaffMemberHistoryMessage } from "./staff-audit.js";
 import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
+import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
 import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
 import { SLASH_FOR_PREFIX, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
@@ -260,6 +260,17 @@ const serves = (domain) => gate.serves(domain);
 // un changement réenregistre les commandes slash de ce bot.
 let HOSTED = new Set(MONOBOT ? [] : currentHostedProfiles(RUNTIME.profile) ?? []);
 const hostedList = () => [...HOSTED];
+/**
+ * Ce processus porte-t-il les commandes de `domain` ? Les tâches qui modifient les messages
+ * publiés par ces commandes (fin d'un giveaway…) doivent tourner sur le même bot : Discord
+ * interdit de modifier le message d'un autre bot.
+ */
+function carriesDomain(domain) {
+  if (RUNTIME.profile === domain) return serves(domain);
+  const host = FLEET_HOSTS[domain];
+  if (host && RUNTIME.profile === host) return HOSTED.has(domain) && serves(host);
+  return IS_FWU && serves(domain) && (!host || serves(host));
+}
 // A dedicated bot takes over its domain only once it is connected AND present on every
 // protected server. Otherwise FWU keeps handling it: no protection gap if, for example,
 // GUARD was never invited or got kicked from a server.
@@ -332,8 +343,7 @@ if (IS_FWU) setInterval(() => { try { pruneJobs(); } catch { record("core_job_er
 // AUTHORITY 3.4: mirror to the console and console decisions, by the bot carrying /authority.
 let authorityResults = [];
 setInterval(() => {
-  const carriesAuthority = RUNTIME.profile === "authority" ? serves("authority") : serves("suckme") && (IS_FWU || HOSTED.has("authority"));
-  if (!client?.isReady?.() || !carriesAuthority) return;
+  if (!client?.isReady?.() || !carriesDomain("authority")) return;
   void runAuthoritySync({ apiUrl: botSyncBase(process.env), secret: BOT_SYNC_CREDENTIAL, guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), pendingResults: authorityResults })
     .then((round) => { authorityResults = round.results; })
     .catch(() => record("core_job_error"));
@@ -1697,7 +1707,7 @@ client.once("clientReady", () => {
   // SUCK ME : salons compteurs (membres, en vocal, boosts), renommés au plus toutes les 10 minutes.
   setInterval(() => { if (serves("fisc")) void runPndDrops(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("drop_error")); }, 60_000).unref?.();
   setInterval(() => { if (serves("suckme")) void runSeniority(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), announce: motmAnnounce }).catch(() => record("seniority_error")); }, 60 * 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runCountdowns(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("countdown_error")); }, 60_000).unref?.();
+  setInterval(() => { if (carriesDomain("event")) void runCountdowns(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("countdown_error")); }, 60_000).unref?.();
   setInterval(() => { if (serves("suckme")) void runTemporarySysPlus(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: (guild, title, description, components = []) => sendCentralLog(guild, settings[guild.id], systemLogEmbed({ category: "staff", title, description, color: 0xf59e0b }), [], components) }).catch(() => record("sysplus_temporary_error")); }, 5 * 60_000).unref?.();
   setInterval(() => { if (serves("suckme")) void runStaffRoutine(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), getSettings: (id) => settings[id] }).catch(() => record("staff_routine_error")); }, 60 * 60_000).unref?.();
   // Membre du mois : clôture le 1er (heure de Paris), rôles expirés retirés ; contrôle toutes les heures.
@@ -2706,7 +2716,7 @@ startStaffAbuseAlerts({ client, bot: RUNTIME.profile, getSettings: (guildId) => 
 await sync();
 setInterval(sync, 60_000);
 setInterval(reportStatus, 20_000);
-startGamesScheduler(client, record, () => serves("fwu"));
+startGamesScheduler(client, record, () => carriesDomain("event"));
 startAutomationScheduler(client, record, () => serves("suckme"));
 // Silent-crash guard: a failed login or a long disconnection stops the process with an
 // error, so PM2 restarts it and counts it instead of showing a dead bot as "online".

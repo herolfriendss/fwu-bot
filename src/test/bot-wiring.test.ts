@@ -59,7 +59,7 @@ describe("bot wiring", () => {
   });
 
   it("starts the scheduled loops and registers real handlers", () => {
-    expect(indexSrc).toContain("startGamesScheduler(client, record, () => serves(\"fwu\"))");
+    expect(indexSrc).toContain("startGamesScheduler(client, record, () => carriesDomain(\"event\"))");
     expect(indexSrc).toContain("startAutomationScheduler(client, record, () => serves(\"suckme\"))");
     expect(indexSrc).toContain("recoverBlackjackGames()");
     expect(indexSrc).toContain("handleAutomationJoin(member, s, record)");
