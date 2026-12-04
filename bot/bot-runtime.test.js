@@ -113,6 +113,12 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   const voc = slashRegistrationPlan({ profile: "fdpdlavoc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   assert.deepEqual(voc.register.map((c) => c.name).sort(), ["aide", "status", "menu", "music", "voc", "pv", "unpv", "mvall", "pull"].sort());
   for (const name of ["radio", "vclear", "undo", "lecture"]) assert.ok(voc.retire.includes(name), `FDPDLAVOC retire /${name} (rangée dans /menu)`);
+  const fisc = slashRegistrationPlan({ profile: "fisc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+  assert.deepEqual(fisc.register.map((c) => c.name).sort(), ["aide", "status", "menu", "balance", "daily", "work", "pay", "casino", "shop"].sort());
+  for (const name of ["pnd", "braquage", "trade", "impots"]) assert.ok(fisc.retire.includes(name), `LE FISC retire /${name} (rangée dans /menu)`);
+  // ARCADE hébergé par LE FISC : ses commandes restent déclarées telles quelles (pas de disposition).
+  const fiscHost = slashRegistrationPlan({ profile: "fisc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, ["arcade"]);
+  for (const name of ["dice", "coinflip", "trivia", "jeu"]) assert.ok(fiscHost.register.some((c) => c.name === name), name);
 });
 
 test("Discord root overflow is visible in the plan instead of appearing complete", () => {
