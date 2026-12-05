@@ -53,7 +53,7 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 | P1-1 | P1 | `docs/V2_COMPLETUDE.md` ne couvre que 6 bots sur 11 | ⏳ régénérer avec les 11 profils |
 | P1-2 | P1 | Documents anciens et contradictoires (PND_V5_*, REPRISE, PROMPT_REPRISE_CHATGPT…) | ⏳ archiver dans `docs/archives` avec un index |
 | P1-3 | P1 | `scripts/verify-all.sh` sans tests Python et résumé bot illisible | ✅ complété (T2) |
-| P1-4 | P1 | Redémarrages répétés (`/maj`, `pm2 restart all`) déclenchent la pause de budget de connexions : bots « qui ne répondent pas » | ⏳ afficher la pause en cours dans `/status` et le site |
+| P1-4 | P1 | Redémarrages répétés (`/maj`, `pm2 restart all`) déclenchent la pause de budget de connexions : bots « qui ne répondent pas » | ✅ pause affichée sur la page d'état (T4) |
 
 ## Plan par tâches (ordre d'exécution)
 
@@ -62,7 +62,7 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 | T1 | 1 | Correctif conflit DOG (section absente = `null`, côté site et bot-sync) | ✅ code + tests | `src/lib/bot-settings.ts`, `src/components/useSectionSettings.ts`, `src/test/bot-settings-sections.test.ts` (2 tests) |
 | T2 | 2 | QUALITY ENGINE : `scripts/verify-all.sh` complété (tests Python, résumé du nombre de tests bot) | ✅ | `scripts/verify-all.sh` |
 | T3 | 1 | Quotas : rôle 6+ = rôle SYS+ ; limites par action (WAKEUP, DOG, WAOUF, LOCKNAME) réglables par rôle / membre / serveur depuis Discord (`/quota action`) | ✅ code + tests / 🧪 staging · 🔒 valeurs à fixer par l'OWNER | `bot/shared/action-quotas.js` (+5 tests dont concurrence), migration `006_action_quotas.sql`, décision 99. Reste : étendre aux futurs outils 6+ (SUMMON, VOICE CONTROL…) au fur et à mesure |
-| T4 | 2 | Budget de connexions visible (`/status`, console) | ⏳ | |
+| T4 | 2 | Pause de connexion visible sur la page d'état de la console (événements `gateway_wait_restarts` / `gateway_wait_reserve`) ; `/status` inchangé (règle : aucun événement de surveillance montré aux membres) | ✅ | `bot/index.js`, `src/lib/bot-status.ts` |
 | T5 | 0/2 | Matrice de complétude sur 11 bots + archivage des documents obsolètes | ⏳ | |
 | T6 | 3 | HELP CENTER (salon lecture seule, parcours interactif, IA bornée à FWU KNOWLEDGE) | ⏳ | réutiliser `bot/knowledge*`, `/aide`, guide |
 | T7 | 3 | STAFF CENTER (dossiers, statuts, affectations) | ⏳ | réutiliser tickets/DISPATCH/staff-moderation |
