@@ -1,6 +1,6 @@
 # FWU — Décisions en vigueur
 
-Mis à jour le 05/12/2026 (décisions jusqu’à la n° 119). Ce fichier liste les choix **actuels**. Quand une décision en remplace une autre, l'ancienne est rayée dans la section « Remplacées » en bas, avec la date du changement.
+Mis à jour le 05/12/2026 (décisions jusqu’à la n° 120). Ce fichier liste les choix **actuels**. Quand une décision en remplace une autre, l'ancienne est rayée dans la section « Remplacées » en bas, avec la date du changement.
 
 Les 11 profils d’application sont définis dans `src/lib/bot-profiles.ts` ; la matrice des commandes est `docs/V2_COMPLETUDE.md` et le suivi opérationnel est `FWU_V3_V4_MASTER_TRACKER.md`. `MULTI_BOTS_FWU.md` est un document historique du 25/11/2026, pas la référence de la flotte actuelle. Le détail des quotas est dans `docs/FWU_BASE_PARTAGEE.md`.
 
@@ -138,6 +138,7 @@ Les 11 profils d’application sont définis dans `src/lib/bot-profiles.ts` ; la
 | 117 | Site : synchro rapide, 11 bots, catégories (05/12, OWNER) | Les bots relisent leurs réglages toutes les 20 s (au lieu de 60) ; le site répond 304 sans contenu quand rien n'a changé (empreinte ETag), donc pas de charge ni d'événement en plus. La console `/console/` connaît les 11 bots (et ajoute d'elle-même un bot inconnu renvoyé par le site), le registre des commandes affiche description et catégorie avec un filtre par catégorie. Invest +, DISPATCH, ARCADE et AUTHORITY ont leurs catégories de `/menu`. | Rien. |
 | 118 | /invest appartient à Invest + (05/12, OWNER) | La commande `/invest` (et `$invest` en préfixe) passe du FISC à Invest +, avec les mêmes données (base partagée) ; Invest + garde aussi les abonnements. `/business`, `/bank`, `/pret` et `/impots` restent au FISC. Dans `/menu`, Invest + a une catégorie « Investissements ». | Rien. |
 | 119 | Durcissement du VPS (05/12, audit OWNER) | L'audit du VPS signale firewalld arrêté et des mises à jour de sécurité en attente. `deploy/oracle/harden-host.sh` (aperçu par défaut, `--appliquer`) : firewalld avec SSH toujours ouvert et HTTP/HTTPS seulement s'ils sont déjà servis, mises à jour de sécurité appliquées puis automatiques (sans redémarrage automatique), SSH sans root ni mot de passe uniquement si une clé est installée. Ne redémarre ni la machine ni les bots. | Retirer `/etc/ssh/sshd_config.d/50-fwu-hardening.conf`, `systemctl disable --now firewalld`. |
+| 120 | Secrets et protection de main (05/12, OWNER) | Historique complet de `main` analysé (1 152 commits, motifs de jetons Discord, clés API, JWT, URL PostgreSQL, variables secrètes) : aucune valeur réelle, rien à faire tourner. Protection de `main` : par défaut une règle légère (ni suppression ni force-push) qui laisse passer Lovable et les fusions par PR ; la règle stricte reste disponible avec `--strict`. L'intégration de l'agent n'a pas le droit d'administrer le dépôt : l'OWNER l'applique (interface GitHub ou `scripts/protect-main-ruleset.sh`). | Supprimer la règle « FWU main protection » dans Settings → Rules. |
 
 ## Site et mises à jour
 

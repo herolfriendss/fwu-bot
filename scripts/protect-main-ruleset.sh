@@ -19,6 +19,26 @@ else
   endpoint="repos/${REPO}/rulesets"
 fi
 
+# Par défaut (05/12, décision 120) : protection compatible avec Lovable et les fusions par PR :
+# interdit seulement la suppression de main et la réécriture de l'historique (force-push).
+# --strict : l'ancienne règle complète (PR obligatoire, historique linéaire, contrôles CI) ;
+# elle bloque les envois directs de Lovable et les fusions « merge commit ».
+if [[ "${1:-}" != "--strict" ]]; then
+  gh api --method "${method}" "${endpoint}" --input - <<JSON
+{
+  "name": "${RULESET_NAME}",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
+  "rules": [ { "type": "deletion" }, { "type": "non_fast_forward" } ]
+}
+JSON
+  echo "Protection légère de main appliquée (ni suppression ni force-push)."
+  gh api "repos/${REPO}/rulesets" --jq '.[] | select(.name == "FWU main protection") | {id, name, enforcement, rules}'
+  exit 0
+fi
+
 gh api --method "${method}" "${endpoint}" --input - <<JSON
 {
   "name": "${RULESET_NAME}",
