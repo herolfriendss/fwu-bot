@@ -6,6 +6,7 @@ import { currentlyPlayingTitle } from "./music/music.js";
 import { jackpotAmount } from "./casino/store.js";
 import { buildActivitySnapshot } from "./activity-snapshot.js";
 import { loadCommandUsage, usageEntry } from "./shared/usage-stats.js";
+import { guardedJob } from "./shared/guarded-job.js";
 import { buildCoreSnapshot } from "./core-snapshot.js";
 import { existsSync } from "node:fs";
 // The dashboard and the Oracle bot share one command definition file. In the
@@ -297,7 +298,7 @@ function tickDomainLease() {
   if (gate.held) gate.release(); // FWU takes the domain back within a minute
   return false;
 }
-setInterval(() => { tickDomainLease(); watchRelays(); }, LEASE_RENEW_MS).unref?.();
+setInterval(guardedJob("lease_tick_error", () => { tickDomainLease(); watchRelays(); }, (code) => record(code)), LEASE_RENEW_MS).unref?.();
 
 // Fleet watch (bot/fleet-watch.js): the main bot tells the staff when another bot goes down,
 // waits for its Discord connection budget, stops for good or comes back; SUCK ME does the same
@@ -1392,7 +1393,7 @@ function checkOwnPermissions() {
         change.regained.length ? `Rétabli : ${change.regained.map(permissionLabel).join(", ")}.` : null].filter(Boolean).join("\n"), change.lost.length ? 0xef4444 : 0x22c55e);
   }
 }
-setInterval(checkOwnPermissions, 10 * 60_000).unref?.();
+setInterval(guardedJob("permission_check_error", checkOwnPermissions, (code) => record(code)), 10 * 60_000).unref?.();
 // Santé du VPS (bot principal seulement, un seul message pour tout le VPS).
 const vpsHealthWatch = createHealthWatch();
 let lastVpsHealth = null;
@@ -1406,8 +1407,9 @@ function checkVpsHealth() {
   const guild = relayGuilds()[0];
   if (guild) auditLog(guild, settings[guild.id], change.recovered ? "✅ VPS : tout est revenu à la normale" : "⚠️ VPS : ressources presque épuisées", change.recovered ? "Disque, mémoire et processeur sont de nouveau dans les limites." : change.problems.join("\n"), change.recovered ? 0x22c55e : 0xef4444);
 }
-setInterval(checkVpsHealth, 10 * 60_000).unref?.();
-setTimeout(checkVpsHealth, 2 * 60_000).unref?.();
+const guardedVpsHealth = guardedJob("vps_health_error", checkVpsHealth, (code) => record(code));
+setInterval(guardedVpsHealth, 10 * 60_000).unref?.();
+setTimeout(guardedVpsHealth, 2 * 60_000).unref?.();
 setTimeout(checkOwnPermissions, 90_000).unref?.();
 
 // Relais : quand ce bot couvre GUARD ou SUCK ME tombés, le staff est prévenu et, pour GUARD,
@@ -1708,11 +1710,11 @@ client.once("clientReady", () => {
       auditLog(guild, settings[guild.id], "⚙️ Configuration automatique", line, 0xe21d2f);
     }).catch(() => record("autoconfig_error"));
   }, 45_000).unref?.();
-  setInterval(() => { if (serves("fwu")) void tickVoiceXp(communityGuilds()).catch(() => record("levels_error")); }, 60_000).unref?.();
-  setInterval(() => { if (serves("fwu")) void runReminders(client).catch(() => record("reminders_error")); }, 30_000).unref?.();
+  setInterval(guardedJob("levels_error", () => (serves("fwu") ? tickVoiceXp(communityGuilds()) : undefined), (code) => record(code)), 60_000).unref?.();
+  setInterval(guardedJob("reminders_error", () => (serves("fwu") ? runReminders(client) : undefined), (code) => record(code)), 30_000).unref?.();
   setInterval(() => { if (serves("fwu")) void runBirthdays(communityGuilds()).catch(() => record("birthdays_error")); }, 5 * 60_000).unref?.();
   // SUCK ME: tell the OWNER how the last /maj ended (checked every 2 minutes).
-  setInterval(() => { if (serves("suckme")) void announceUpdateResult(client).catch(() => {}); }, 2 * 60_000).unref?.();
+  setInterval(guardedJob("update_announce_error", () => (serves("suckme") ? announceUpdateResult(client) : undefined), (code) => record(code)), 2 * 60_000).unref?.();
   // Politique OWNER (2026-11-30) : aucune mise à jour automatique à 08 h.
   // La commande /maj reste disponible, manuelle et réservée à l'OWNER.
   // SUCK ME animation: question of the day, checked every 5 minutes (Paris time).
@@ -1809,10 +1811,10 @@ client.once("clientReady", () => {
   }, 6 * 60 * 60_000);
   guardianRetentionTimer.unref?.();
   if (serves("guard")) try { pruneGuardianRiskSignals(); pruneGuardianReviews(); } catch { record("guardian_retention_error"); }
-  const scheduledAutomationTimer = setInterval(() => {
+  const scheduledAutomationTimer = setInterval(guardedJob("automation_schedule_error", () => {
     if (!serves("suckme")) return;
-    void previewScheduledAutomationRules(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), Date.now(), record);
-  }, 60_000);
+    return previewScheduledAutomationRules(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), Date.now(), record);
+  }, (code) => record(code)), 60_000);
   scheduledAutomationTimer.unref?.();
   if (serves("suckme")) void previewScheduledAutomationRules(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), Date.now(), record);
   if (serves("suckme")) try {
@@ -1962,10 +1964,10 @@ client.once("clientReady", () => {
     void expireVoiceMenottes(client, settings).then((count) => { if (count) record("menotte_expired"); }).catch(() => record("menotte_expiration_error"));
     void reconcileVoiceMenottes(client, settings).then((count) => { if (count) record("menottes_restored"); }).catch(() => record("menotte_reconcile_error"));
   }
-  const menotteExpiryTimer = setInterval(() => {
+  const menotteExpiryTimer = setInterval(guardedJob("menotte_expiration_error", () => {
     if (!serves("suckme")) return;
-    void expireVoiceMenottes(client, settings).then((count) => { if (count) record("menotte_expired"); }).catch(() => record("menotte_expiration_error"));
-  }, 30_000);
+    return expireVoiceMenottes(client, settings).then((count) => { if (count) record("menotte_expired"); });
+  }, (code) => record(code)), 30_000);
   menotteExpiryTimer.unref?.();
   if (serves("fdpdlavoc")) void Promise.resolve().then(() => { const count = expireVoiceAccessRequests(); if (count) record("voice_access_requests_expired"); }).catch(() => record("voice_access_expiration_error"));
   const voiceAccessExpiryTimer = setInterval(() => {
@@ -1988,10 +1990,10 @@ client.once("clientReady", () => {
   if (serves("fwu")) try { purgeExpiredTranscripts(); } catch { record("ticket_transcript_purge_error"); }
   const healthTimer = setInterval(checkHealthAlerts, 5 * 60_000);
   healthTimer.unref?.();
-  const antiMoveSnapshotTimer = setInterval(() => {
+  const antiMoveSnapshotTimer = setInterval(guardedJob("anti_move_snapshot_error", () => {
     if (!serves("suckme")) return;
-    void primeAntiMoveAuditSnapshots(client).catch(() => record("anti_move_snapshot_error"));
-  }, 30_000);
+    return primeAntiMoveAuditSnapshots(client);
+  }, (code) => record(code)), 30_000);
   antiMoveSnapshotTimer.unref?.();
   if (serves("suckme")) {
     void reconcileProtectedNicknames(client, settings).then((count) => { if (count) record("lockname_restored"); }).catch(() => record("lockname_reconcile_error"));
