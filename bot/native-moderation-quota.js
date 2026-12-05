@@ -3,6 +3,8 @@
 //
 //   micro coupé, casque coupé, exclusion temporaire → quota « tempmute »
 //   déconnexion ou déplacement forcé                → quota « mv »
+//   bannissement                                    → quota « ban » (annulé : membre débanni)
+//   expulsion                                       → quota « kick » (signalée, impossible à annuler)
 //
 // L'auteur est lu dans le journal d'audit. L'OWNER configuré, le propriétaire du serveur,
 // les bots et le palier 0 ne consomment rien. Au-delà du quota (ou sans droit de
@@ -111,4 +113,29 @@ export async function handleNativeTimeout(oldMember, newMember, { bot = "suckme"
   if (!actorId) return null;
   const action = { kind: "exclusion temporaire", command: "tempmute", undo: () => newMember.timeout(null, REASON) };
   return applyNativeQuota({ guild, targetId: newMember.id, actorId, action, bot, audit, record });
+}
+
+/**
+ * guildBanAdd : bannissement fait au clic droit. Quota « ban » ; au-delà, le membre est
+ * débanni (il devra être réinvité : Discord ne permet pas de le faire revenir).
+ * Les bannissements faits par les commandes du bot ont le bot pour auteur : ils ne sont pas recomptés.
+ */
+export async function handleNativeBan(ban, { bot = "suckme", audit = () => {}, record = () => {}, env = process.env, findActor = findMemberUpdateActor, apply = applyNativeQuota } = {}) {
+  const guild = ban?.guild;
+  const targetId = ban?.user?.id;
+  if (!guild || !targetId || !nativeModerationQuotaEnabled(env)) return null;
+  const actorId = await findActor(guild, targetId, null, { type: AuditLogEvent.MemberBanAdd }).catch(() => null);
+  if (!actorId) return null;
+  const action = { kind: "bannissement", command: "ban", undo: () => guild.bans.remove(targetId, REASON) };
+  return apply({ guild, targetId, actorId, action, bot, audit, record });
+}
+
+/** guildMemberRemove : expulsion faite au clic droit. Quota « kick » ; impossible à annuler, seulement signalée. */
+export async function handleNativeKick(member, { bot = "suckme", audit = () => {}, record = () => {}, env = process.env, findActor = findMemberUpdateActor, apply = applyNativeQuota } = {}) {
+  const guild = member?.guild;
+  if (!guild || !member?.id || member.user?.bot || !nativeModerationQuotaEnabled(env)) return null;
+  const actorId = await findActor(guild, member.id, null, { type: AuditLogEvent.MemberKick }).catch(() => null);
+  if (!actorId) return null;
+  const action = { kind: "expulsion", command: "kick", undo: null };
+  return apply({ guild, targetId: member.id, actorId, action, bot, audit, record });
 }

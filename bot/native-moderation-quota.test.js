@@ -64,3 +64,20 @@ test("a forced disconnect is attributed through the shared relocation lookup and
   assert.deepEqual(results, [{ counted: false }]); // OWNER: not counted
   assert.deepEqual(records, []);
 });
+
+test("bannissement et expulsion au clic droit : quotas « ban » et « kick »", async () => {
+  const { handleNativeBan, handleNativeKick } = await import("./native-moderation-quota.js");
+  const seen = [];
+  const apply = async (args) => { seen.push({ command: args.action.command, actorId: args.actorId, undo: typeof args.action.undo }); return { counted: true }; };
+  const removed = [];
+  const guild = { id: "g1", bans: { remove: async (id) => removed.push(id) } };
+  const env = { PND_NATIVE_MODERATION_QUOTA: "true" };
+  await handleNativeBan({ guild, user: { id: "t1" } }, { env, apply, findActor: async () => "staff1" });
+  await handleNativeKick({ guild, id: "t2", user: { bot: false } }, { env, apply, findActor: async () => "staff2" });
+  assert.deepEqual(seen, [{ command: "ban", actorId: "staff1", undo: "function" }, { command: "kick", actorId: "staff2", undo: "object" }]);
+  // Sans auteur dans le journal d'audit (départ volontaire), rien n'est compté.
+  assert.equal(await handleNativeKick({ guild, id: "t3", user: { bot: false } }, { env, apply, findActor: async () => null }), null);
+  // Désactivé par configuration.
+  assert.equal(await handleNativeBan({ guild, user: { id: "t1" } }, { env: { PND_NATIVE_MODERATION_QUOTA: "false" }, apply, findActor: async () => "staff1" }), null);
+  assert.equal(seen.length, 2);
+});
