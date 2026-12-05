@@ -2242,13 +2242,15 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "raison", "Motif détaillé de la décision", { required: true, max_length: 300 }),
         opt(6, "membre", "Membre concerné"),
         opt(3, "id", "Ou identifiant Discord du compte (absent du serveur)", { max_length: 25 }),
-        opt(3, "preuve", "Lien HTTPS vers une preuve (facultatif)", { max_length: 1000 }),
+        opt(3, "preuve", "Preuve : lien ou description (facultatif)", { max_length: 1000 }),
+        opt(11, "fichier", "Preuve en fichier : capture, vidéo, PDF… (facultatif, 10 Mo)"),
       ]),
       sub("lier", "Relie un compte alternatif après vérification humaine et preuve", [
         opt(3, "source", "Identifiant du compte déjà en WET", { required: true, max_length: 25 }),
         opt(3, "compte", "Identifiant du compte alternatif confirmé", { required: true, max_length: 25 }),
         opt(3, "raison", "Éléments établissant le lien", { required: true, max_length: 300 }),
-        opt(3, "preuve", "Lien HTTPS vers une preuve (facultatif)", { max_length: 1000 }),
+        opt(3, "preuve", "Preuve : lien ou description (facultatif)", { max_length: 1000 }),
+        opt(11, "fichier", "Preuve en fichier : capture, vidéo, PDF… (facultatif, 10 Mo)"),
       ]),
       sub("verifier", "Vérifie le statut WET d'un compte", [
         opt(3, "id", "Identifiant Discord du compte", { required: true, max_length: 25 }),

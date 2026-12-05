@@ -14,6 +14,7 @@ import { db } from "./database.js";
 import { sendCentralLog, systemLogEmbed } from "./logs.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { isSysPlus } from "./systems/sysplus/permissions.js";
+import { evidenceRefusal, listWetEvidence, saveWetEvidence, wetEvidenceAttachments } from "./wet-evidence.js";
 
 const SNOWFLAKE = /^\d{5,25}$/;
 const MAX_REASON = 300;
@@ -162,14 +163,19 @@ function cleanReason(value) {
   return reason;
 }
 
-/** Preuve facultative (décision OWNER du 05/12) : vide accepté, sinon un lien HTTPS. */
-function cleanEvidence(value) {
-  const evidence = String(value ?? "").trim().slice(0, MAX_EVIDENCE);
+/**
+ * Preuve facultative (décisions OWNER 79 et 111) : vide, une description libre, ou un lien.
+ * Seul un texte qui ressemble à un lien est contrôlé (HTTPS, sans identifiants). Les fichiers
+ * passent par l'option `fichier` (wet-evidence.js).
+ */
+export function cleanEvidence(value) {
+  const evidence = String(value ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, MAX_EVIDENCE);
   if (!evidence) return "";
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(evidence)) return evidence;
   let parsed;
-  try { parsed = new URL(evidence); } catch { throw new Error("Une preuve doit être un lien HTTPS consultable."); }
+  try { parsed = new URL(evidence); } catch { throw new Error("Lien de preuve invalide : donne un lien HTTPS, une description, ou joins un fichier."); }
   if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
-    throw new Error("Une preuve doit être un lien HTTPS consultable.");
+    throw new Error("Lien de preuve invalide : donne un lien HTTPS, une description, ou joins un fichier.");
   }
   return parsed.toString();
 }
@@ -613,7 +619,7 @@ function formatCase(entry) {
   return [
     `**Dossier WET ${entry.id.slice(0, 8)}**`,
     `Motif : ${entry.reason}`,
-    `Preuve : ${entry.evidence_url || "aucune"}`,
+    `Preuve : ${entry.evidence_url || "aucune"}${entry.fileCount ? ` · ${entry.fileCount} fichier(s) joint(s)` : ""}`,
     `Par : <@${entry.added_by}> · <t:${Math.floor(entry.added_at / 1000)}:R>`,
     accounts,
   ].join("\n").slice(0, 1800);
@@ -637,6 +643,18 @@ async function ensureOperatorOutranks(interaction, userId) {
   const theirs = target.roles?.highest?.position ?? 0;
   if (theirs >= mine) throw new Error("Ce membre a un rôle égal ou supérieur au tien : seul l'OWNER peut le placer en WET.");
 }
+
+/** Le dossier est déjà créé : un fichier qui échoue ne l'annule pas, l'auteur est prévenu. */
+async function attachEvidenceFile(caseId, file, actorId) {
+  if (!file) return {};
+  try {
+    return await saveWetEvidence({ caseId, attachment: file, actorId });
+  } catch (error) {
+    return { warning: `\n⚠️ Fichier de preuve non enregistré : ${error.message}` };
+  }
+}
+
+const fileLine = (saved) => (saved?.fileName ? `\nFichier : ${saved.fileName} (consultable avec /wet verifier)` : "");
 
 export async function handleWetInteraction(interaction, settings = null, networkGuildsInput = null) {
   if (!interaction?.isChatInputCommand?.() || !["wet", "unwet"].includes(interaction.commandName)) return false;
@@ -668,7 +686,7 @@ export async function handleWetInteraction(interaction, settings = null, network
   try {
     if (command === "wet" && action === "liste") {
       const rows = listWetCases(15);
-      const text = rows.length ? rows.map(formatCase).join("\n\n") : "Aucun dossier WET actif.";
+      const text = rows.length ? rows.map((row) => formatCase({ ...row, fileCount: listWetEvidence(row.id).length })).join("\n\n") : "Aucun dossier WET actif.";
       await interaction.editReply({ content: text.slice(0, 1900), allowedMentions: { parse: [] } });
       return true;
     }
@@ -676,7 +694,12 @@ export async function handleWetInteraction(interaction, settings = null, network
       const userId = interaction.options.getString("id", true).trim();
       if (!validSnowflake(userId)) throw new Error("Identifiant Discord invalide.");
       const entry = getActiveWetCase(userId);
-      await interaction.editReply({ content: entry ? formatCase({ ...entry, accounts: getWetCaseAccounts(entry.id) }) : `✅ ${userId} n'est dans aucun dossier WET actif.`, allowedMentions: { parse: [] } });
+      const files = entry ? wetEvidenceAttachments(entry.id) : [];
+      await interaction.editReply({
+        content: entry ? formatCase({ ...entry, fileCount: listWetEvidence(entry.id).length, accounts: getWetCaseAccounts(entry.id) }) : `✅ ${userId} n'est dans aucun dossier WET actif.`,
+        ...(files.length ? { files } : {}),
+        allowedMentions: { parse: [] },
+      });
       return true;
     }
     if (command === "wet" && action === "roles") {
@@ -710,17 +733,21 @@ export async function handleWetInteraction(interaction, settings = null, network
       if (!owner) await ensureOperatorOutranks(interaction, userId);
       const reason = interaction.options.getString("raison", true);
       const evidence = interaction.options.getString("preuve") ?? "";
+      const file = interaction.options.getAttachment?.("fichier") ?? null;
+      const fileRefusal = evidenceRefusal(file);
+      if (fileRefusal) throw new Error(fileRefusal);
       const caseId = createWetCase({ guildId: interaction.guild.id, actorId: interaction.user.id, user, reason, evidence, operator: !owner && manager });
+      const savedFile = await attachEvidenceFile(caseId, file, interaction.user.id);
       const accounts = getWetCaseAccounts(caseId);
       const result = await banWetAccountsAcrossNetwork(interaction.client, accounts, { id: caseId, reason }, networkGuilds);
       await sendCentralLog(interaction.guild, settings, systemLogEmbed({
         category: "moderation",
         title: "⛔ WET — dossier créé",
-        description: `Compte : <@${userId}> (${userId})\nMotif : ${reason}\nPreuve : ${cleanEvidence(evidence) || "aucune"}\nPar : <@${interaction.user.id}>\nBannissements envoyés : ${result.banned}\nÉchecs : ${result.failed.length}`,
+        description: `Compte : <@${userId}> (${userId})\nMotif : ${reason}\nPreuve : ${cleanEvidence(evidence) || "aucune"}${fileLine(savedFile)}\nPar : <@${interaction.user.id}>\nBannissements envoyés : ${result.banned}\nÉchecs : ${result.failed.length}`,
         color: 0x991b1b,
       })).catch(() => {});
       await interaction.editReply({
-        content: `⛔ Dossier WET ${caseId.slice(0, 8)} créé pour <@${userId}>. Bannissements envoyés : **${result.banned}** · déjà bannis : **${result.alreadyBanned}** · échecs : **${result.failed.length}**. Le registre est actif sur tous les serveurs autorisés ; les comptes seront rebannis à leur arrivée même si un bannissement immédiat a échoué.`,
+        content: `⛔ Dossier WET ${caseId.slice(0, 8)} créé pour <@${userId}>.${savedFile.warning ?? ""} Bannissements envoyés : **${result.banned}** · déjà bannis : **${result.alreadyBanned}** · échecs : **${result.failed.length}**. Le registre est actif sur tous les serveurs autorisés ; les comptes seront rebannis à leur arrivée même si un bannissement immédiat a échoué.`,
         allowedMentions: { parse: [] },
       });
       return true;
@@ -734,17 +761,21 @@ export async function handleWetInteraction(interaction, settings = null, network
       if (!owner) await ensureOperatorOutranks(interaction, userId);
       const reason = interaction.options.getString("raison", true);
       const evidence = interaction.options.getString("preuve") ?? "";
+      const file = interaction.options.getAttachment?.("fichier") ?? null;
+      const fileRefusal = evidenceRefusal(file);
+      if (fileRefusal) throw new Error(fileRefusal);
       const caseId = linkWetAccount({ guildId: interaction.guild.id, actorId: interaction.user.id, sourceUserId, user, reason, evidence, operator: !owner && manager });
+      const savedFile = await attachEvidenceFile(caseId, file, interaction.user.id);
       const entry = getActiveWetCase(sourceUserId);
       const accounts = getWetCaseAccounts(caseId);
       const result = await banWetAccountsAcrossNetwork(interaction.client, accounts.filter((a) => a.user_id === userId), entry, networkGuilds);
       await sendCentralLog(interaction.guild, settings, systemLogEmbed({
         category: "moderation",
         title: "⛔ WET — compte lié",
-        description: `Compte : <@${userId}> (${userId})\nCompte source : ${sourceUserId}\nMotif : ${reason}\nPreuve : ${cleanEvidence(evidence) || "aucune"}\nPar : <@${interaction.user.id}>\nBannissements envoyés : ${result.banned} · échecs : ${result.failed.length}`,
+        description: `Compte : <@${userId}> (${userId})\nCompte source : ${sourceUserId}\nMotif : ${reason}\nPreuve : ${cleanEvidence(evidence) || "aucune"}${fileLine(savedFile)}\nPar : <@${interaction.user.id}>\nBannissements envoyés : ${result.banned} · échecs : ${result.failed.length}`,
         color: 0x991b1b,
       })).catch(() => {});
-      await interaction.editReply({ content: `Compte <@${userId}> relié au dossier WET ${caseId.slice(0, 8)} sur preuve documentée. Bannissements envoyés : **${result.banned}** · échecs : **${result.failed.length}**.`, allowedMentions: { parse: [] } });
+      await interaction.editReply({ content: `Compte <@${userId}> relié au dossier WET ${caseId.slice(0, 8)} sur preuve documentée.${savedFile.warning ?? ""} Bannissements envoyés : **${result.banned}** · échecs : **${result.failed.length}**.`, allowedMentions: { parse: [] } });
       return true;
     }
     if (command === "unwet") {

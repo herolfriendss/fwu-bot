@@ -103,10 +103,10 @@ describe("V4 slash commands", () => {
     expect(wet?.prefixEnabled).toBe(false);
     expect(wet?.dmPermission).toBe(false);
     expect(wet?.options?.map((option) => option.name)).toEqual(["ajouter", "lier", "verifier", "liste", "roles"]);
-    expect(wet?.options?.find((option) => option.name === "ajouter")?.options?.map((option) => option.name)).toEqual(["raison", "membre", "id", "preuve"]);
+    expect(wet?.options?.find((option) => option.name === "ajouter")?.options?.map((option) => option.name)).toEqual(["raison", "membre", "id", "preuve", "fichier"]);
     // Décision OWNER du 05/12 : la preuve est facultative, le motif reste obligatoire.
     expect(wet?.options?.find((option) => option.name === "ajouter")?.options?.filter((option) => option.required).map((option) => option.name)).toEqual(["raison"]);
-    expect(wet?.options?.find((option) => option.name === "lier")?.options?.map((option) => option.name)).toEqual(["source", "compte", "raison", "preuve"]);
+    expect(wet?.options?.find((option) => option.name === "lier")?.options?.map((option) => option.name)).toEqual(["source", "compte", "raison", "preuve", "fichier"]);
     expect(unwet?.requiresBotProcess).toBe(true);
     expect(unwet?.options?.map((option) => option.name)).toEqual(["id", "raison"]);
     expect(slashCommandNamesForProfile("guard")).toEqual(expect.arrayContaining(["wet", "unwet"]));
