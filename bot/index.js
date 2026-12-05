@@ -71,7 +71,8 @@ import { handleGamesInteraction, handleGamesMessage, startGamesScheduler } from 
 import { handleCommandPanelInteraction, openCommandPanel, openPanelAt, panelLayoutFor } from "./command-panel.js";
 import { CONTEXT_MENUS, contextMenuBody, contextMenuByName, contextMenusFor, contextMenuValue } from "./context-menus.js";
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
-import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage } from "./tickets.js";
+import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage, isTicketStaff } from "./tickets.js";
+import { noteTicketMessage, runTicketReminders } from "./features/ticket-followup.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
 import { handleWelcomeConfigInteraction, welcomeFor } from "./features/welcome-config.js";
 import { invocationOf, parsePersonalHelpButton, personalHelpPages, personalHelpPayload } from "./features/personal-help.js";
@@ -900,6 +901,10 @@ async function handleMessageCreate(msg) {
   // leave request is still in flight.
   if (!guildAllowed(msg.guild.id, ALLOWED_GUILDS) || isLogsHub(msg.guild.id)) return;
   const s = settings[msg.guild.id];
+  // Suivi des tickets (dates seulement) : un seul processus, celui qui porte les tickets.
+  if (carriesDomain("dispatch")) {
+    try { noteTicketMessage({ guildId: msg.guild.id, channelId: msg.channelId, authorId: msg.author.id, isStaff: isTicketStaff(msg.member, s) }); } catch { record("ticket_followup_error"); }
+  }
   // Command routing: a prefix command is answered only by the bot that owns it,
   // read with that bot's own prefix ("+ban" on GUARD, ";mv" on FDPDLAVOC…).
   // The handlers parse the canonical "=" form: the content is rewritten once here.
@@ -1748,6 +1753,7 @@ client.once("clientReady", () => {
     void runMeetingReminders(client).catch(() => record("suckme_job_error"));
   }, 60_000).unref?.();
   // LE FISC: /jeu invitations (2 min), idle players (3 min) and idle hangman games (10 min).
+  setInterval(guardedJob("ticket_followup_error", () => (carriesDomain("dispatch") ? runTicketReminders(client, { settingsFor: (id) => settings[id] ?? null, isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), record }) : undefined), (code) => record(code)), 15 * 60_000).unref?.();
   setInterval(guardedJob("versus_error", () => (serves("fisc") ? runVersusExpiry(client).then(() => announceTournaments(client)) : undefined), (code) => record(code)), 60_000).unref?.();
   // LE FISC jobs: weekly wealth tax and overdue loans (hourly checks).
   setInterval(() => {

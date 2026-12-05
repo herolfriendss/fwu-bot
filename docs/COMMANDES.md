@@ -1922,7 +1922,7 @@ Catégorie : Social · Utilisation : `/suggestion proposer texte · /suggestion 
 ### /ticket
 
 Gère les tickets de support  
-Catégorie : SYS+ · Utilisation : `/ticket panel | close | add | remove | list | notes | assign | historique | transcript`
+Catégorie : SYS+ · Utilisation : `/ticket panel | close | add | remove | list | notes | stats | assign | historique | transcript`
 
 - `/ticket panel` — Publie le panneau d’ouverture de tickets · préfixe `&ticket panel`
 - `/ticket close` — Ferme le ticket du salon courant · préfixe `&ticket close`<br>`raison` (texte, facultatif, 300 caractères max) — Raison de la fermeture
@@ -1930,6 +1930,7 @@ Catégorie : SYS+ · Utilisation : `/ticket panel | close | add | remove | list 
 - `/ticket remove` — Retire un membre du ticket courant · préfixe `&ticket remove`<br>`membre` (membre, obligatoire) — Membre à retirer
 - `/ticket list` — Liste les tickets du serveur · préfixe `&ticket list`
 - `/ticket notes` — Staff : note moyenne du support par modérateur (1 à 5) · préfixe `&ticket notes`
+- `/ticket stats` — Staff : tickets ouverts et fermés, délai de première réponse, fermetures par staff · préfixe `&ticket stats`<br>`jours` (nombre entier, facultatif) — Période en jours (30 par défaut)
 - `/ticket assign` — Assigne le ticket courant à un membre du staff · préfixe `&ticket assign`<br>`membre` (membre, obligatoire) — Membre du staff support
 - `/ticket historique` — Historique (métadonnées) d’un ticket · préfixe `&ticket historique`<br>`id` (nombre entier, facultatif) — Identifiant du ticket (sinon le ticket courant)
 - `/ticket transcript` — Transcription d’un ticket fermé (si activée) · préfixe `&ticket transcript`<br>`id` (nombre entier, facultatif) — Identifiant du ticket (sinon le ticket courant)
