@@ -191,11 +191,11 @@ test("commande sensible : une aide ou une information n'est jamais présentée c
 test("décision 114 : une seule phrase publique « @membre a été bl/wet », « est whitelist »", () => {
   const T = "123456789012345678";
   const cases = [
-    [{ commandName: "bl" }, "🚫 <@123456789012345678> a été bl par <@111111111111111111>."],
-    [{ commandName: "wet", subcommand: "ajouter" }, "⛔ <@123456789012345678> a été wet par <@111111111111111111>."],
-    [{ commandName: "wl", subcommand: "add" }, "⭐ <@123456789012345678> a été whitelist par <@111111111111111111>."],
-    [{ commandName: "ban" }, "🚫 <@123456789012345678> a été ban par <@111111111111111111>."],
-    [{ commandName: "unwet" }, "✅ <@123456789012345678> a été unwet par <@111111111111111111>."],
+    [{ commandName: "bl" }, "<@123456789012345678> a été bl par <@111111111111111111>."],
+    [{ commandName: "wet", subcommand: "ajouter" }, "<@123456789012345678> a été wet par <@111111111111111111>."],
+    [{ commandName: "wl", subcommand: "add" }, "<@123456789012345678> a été whitelist par <@111111111111111111>."],
+    [{ commandName: "ban" }, "<@123456789012345678> a été ban par <@111111111111111111>."],
+    [{ commandName: "unwet" }, "<@123456789012345678> a été unwet par <@111111111111111111>."],
   ];
   for (const [ctx, expected] of cases) {
     const shaped = shapeReply({ embeds: [{ color: 0xff0000, title: "Long texte rouge", description: "Motif, durée, preuves…\n".repeat(10) }] }, { bot: "guard", surface: "slash", targetId: T, actorId: "111111111111111111", guildId: "1", ...ctx });
@@ -222,4 +222,19 @@ test("décision 114 : registres et preuves restent privés (wet verifier, wl lis
     assert.equal(shaped.level, "private", `${commandName} ${subcommand}`);
     assert.equal(shaped.payload.ephemeral, true);
   }
+});
+
+test("décision 116 : pas d'emoji Unicode en tête, bandeau ou titre ; l'emoji animé du serveur reste", async () => {
+  const { stripLeadingEmoji, KIND_TITLES } = await import("./reply-layer.js");
+  assert.equal(stripLeadingEmoji("🦴 La laisse de x a été retirée."), "La laisse de x a été retirée.");
+  assert.equal(stripLeadingEmoji("🚀 ✅ Mise à jour lancée"), "Mise à jour lancée");
+  assert.equal(stripLeadingEmoji("ℹ️ Info"), "Info");
+  assert.equal(stripLeadingEmoji("<a:verify:123> déjà animé"), "<a:verify:123> déjà animé");
+  assert.equal(stripLeadingEmoji("Texte 🎉 au milieu"), "Texte 🎉 au milieu");
+  for (const title of Object.values(KIND_TITLES)) assert.match(title, /^[A-Za-zÀ-ÿ' ]+$/);
+  const shaped = shapeReply("🦴 La laisse de sleepeus3 a été retirée.", { bot: "suckme", surface: "slash", commandName: "undog", emojis: { info: "<a:animated_arrow_white:1>", success: "<a:verify:2>" } });
+  const [embed] = shaped.payload.embeds;
+  assert.equal(embed.author.name, "SUCK ME");
+  assert.doesNotMatch(embed.description, /🦴/);
+  assert.match(embed.description, /^<a:/);
 });
