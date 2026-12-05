@@ -79,3 +79,21 @@ test("waits and recent starts are shared through SQLite", () => {
   assert.deepEqual([...recentlyStartedProfiles(db, 2_000)], ["guard"]);
   assert.deepEqual([...recentlyStartedProfiles(db, 1_000 + 25 * 3_600_000)], []);
 });
+
+test("bot installé mais arrêté : signalé (alerte au premier relevé), jamais installé : silencieux", async () => {
+  const { installedProfiles, profileState, createFleetWatcher, describeFleetChange } = await import("./fleet-watch.js");
+  const files = {
+    "/h/fwu-bots/fwu-arcade/.env": "PND_ARCADE_TOKEN=abc.def\n",
+    "/h/fwu-bots/fwu-event/.env": "PND_EVENT_TOKEN=\n",
+  };
+  const installed = installedProfiles(["arcade", "event", "social"], (id) => `PND_${id.toUpperCase()}_TOKEN`, { home: "/h", read: (p) => files[p] ?? null });
+  assert.deepEqual([...installed], ["arcade"]);
+  assert.equal(profileState({ lease: null, failure: null, wait: null, installed: true }), "not_started");
+  assert.equal(profileState({ lease: null, failure: null, wait: null, installed: false }), "absent");
+  const watcher = createFleetWatcher({ stableTicks: 1 });
+  assert.deepEqual(watcher.update({ arcade: "not_started", event: "absent" }), [{ profile: "arcade", from: null, to: "not_started" }]);
+  const text = describeFleetChange({ to: "not_started" }, "ARCADE", { pm2Name: "fwu-arcade" });
+  assert.match(text.title, /installé mais arrêté/);
+  assert.match(text.description, /pm2 restart fwu-arcade/);
+  assert.doesNotMatch(text.description, /abc\.def/);
+});

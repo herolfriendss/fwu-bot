@@ -25,17 +25,17 @@ EXCLUDED_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".log", ".zip", ".tar", ".gz"
 ALWAYS_INCLUDE = {"image/atlas.bin.gz"}
 
 BOTS = {
-    "guard": ("GUARD", "PND_GUARD_TOKEN", "Administration lourde en préfixe g : gban, gunban, gkick, blacklist, purge, lock ; GuildGuard, vérification, anti-spam, Guardian. Quotas partagés."),
-    "fdpdlavoc": ("FDPDLAVOC", "PND_FDPDLAVOC_TOKEN", "Musique, radio, vocaux temporaires, vpv, vaccess, vvoc, vmv, vaccessall (préfixe v)."),
-    "suckme": ("SUCK ME", "PND_SUCKME_TOKEN", "SYS+, rôles, DOG, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, automatisations, tickets, social, giveaways, AFK, IA (préfixe s)."),
-    "fisc": ("LE FISC", "PND_FISC_TOKEN", "Économie, casino, jeux et cartes (préfixe f)."),
-    "investplus": ("Invest +", "PND_INVESTPLUS_TOKEN", "Abonnements des membres, espace privé par membre, administration des formules : /abonnement, /investadmin (préfixe i)."),
+    "guard": ("GUARD", "PND_GUARD_TOKEN", "Administration lourde (préfixe +) : +ban, +unban, +kick, blacklist, purge, lock ; GuildGuard, vérification, anti-spam, Guardian. Quotas partagés."),
+    "fdpdlavoc": ("FDPDLAVOC", "PND_FDPDLAVOC_TOKEN", "Musique, radio, vocaux temporaires, ;pv, ;access, ;voc, ;mv, ;accessall (préfixe ;)."),
+    "suckme": ("SUCK ME", "PND_SUCKME_TOKEN", "SYS+, rôles, DOG, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, automatisations, tickets, social, giveaways, AFK, IA (préfixe =)."),
+    "fisc": ("LE FISC", "PND_FISC_TOKEN", "Économie, casino, jeux et cartes (préfixe -)."),
+    "investplus": ("Invest +", "PND_INVESTPLUS_TOKEN", "Abonnements des membres, espace privé par membre, administration des formules : /abonnement, /investadmin (préfixe $)."),
     # Flotte (04/12) : tant qu'un de ces bots n'est pas installé, SUCK ME (ou LE FISC pour ARCADE) garde ses commandes.
-    "social": ("SOCIAL", "PND_SOCIAL_TOKEN", "Profils, réputation, familles, clans, AFK, anniversaires (préfixe c)."),
-    "event": ("EVENT", "PND_EVENT_TOKEN", "Giveaways, événements, saisons, quêtes, sondages, animations, lives (préfixe e)."),
-    "dispatch": ("DISPATCH", "PND_DISPATCH_TOKEN", "Tickets, candidatures, suggestions, outils staff (préfixe d)."),
-    "arcade": ("ARCADE", "PND_ARCADE_TOKEN", "Mini-jeux : /jeu, dés, pile ou face, trivia (préfixe a)."),
-    "authority": ("AUTHORITY", "PND_AUTHORITY_TOKEN", "Demandes de dérogation acheminées vers l'OWNER : /authority (préfixe h)."),
+    "social": ("SOCIAL", "PND_SOCIAL_TOKEN", "Profils, réputation, familles, clans, AFK, anniversaires (préfixe ?)."),
+    "event": ("EVENT", "PND_EVENT_TOKEN", "Giveaways, événements, saisons, quêtes, sondages, animations, lives (préfixe !)."),
+    "dispatch": ("DISPATCH", "PND_DISPATCH_TOKEN", "Tickets, candidatures, suggestions, outils staff (préfixe &)."),
+    "arcade": ("ARCADE", "PND_ARCADE_TOKEN", "Mini-jeux, duels et tournois : /jeu, /tournoi, dés, pile ou face, trivia (préfixe ~)."),
+    "authority": ("AUTHORITY", "PND_AUTHORITY_TOKEN", "Demandes de dérogation acheminées vers l'OWNER : /authority (préfixe ^)."),
 }
 
 ENV_TEMPLATE = """# FWU — {label} : fichier de configuration (secrets). Ne jamais le partager.
