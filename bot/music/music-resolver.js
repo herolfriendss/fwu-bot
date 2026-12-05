@@ -144,3 +144,129 @@ export async function searchMusic(input, options = {}) {
   });
   return parseSearchResults(json, 5);
 }
+
+// ─── Playlists YouTube et liens Spotify (décision OWNER du 05/12) ─────────────
+// Une playlist YouTube est lue d'un coup (100 titres au plus, flux résolu à la lecture).
+// Spotify ne fournit pas de son : on lit le titre et l'artiste de chaque morceau sur sa page
+// publique d'intégration, puis chaque morceau est cherché sur YouTube au moment de le jouer.
+
+export const MAX_PLAYLIST_TRACKS = 100;
+const SPOTIFY_ID = /^[A-Za-z0-9]{10,40}$/;
+
+/** Pur : quel type de lien ? null si ce n'est ni une playlist YouTube ni un lien Spotify. */
+export function classifyMusicLink(input) {
+  const value = String(input ?? "").trim();
+  if (!/^https:\/\//i.test(value)) return null;
+  let url;
+  try { url = new URL(value); } catch { return null; }
+  if (url.username || url.password) return null;
+  const host = url.hostname.toLowerCase();
+  if (["youtube.com", "www.youtube.com", "music.youtube.com", "m.youtube.com"].includes(host)) {
+    const list = url.searchParams.get("list");
+    if (list && /^[\w-]{10,64}$/.test(list)) return { type: "youtube-playlist", url: `https://www.youtube.com/playlist?list=${list}` };
+    return null;
+  }
+  if (host === "open.spotify.com") {
+    const parts = url.pathname.split("/").filter(Boolean).filter((part) => !/^intl-[a-z-]+$/i.test(part));
+    const [kind, id] = parts[0] === "embed" ? parts.slice(1) : parts;
+    if (["playlist", "album", "track"].includes(kind) && SPOTIFY_ID.test(id ?? "")) return { type: `spotify-${kind}`, kind, id };
+    throw new Error("Lien Spotify non pris en charge : partage une playlist, un album ou un titre.");
+  }
+  return null;
+}
+
+function runYtDlpJson(args, options, { timeoutMs = 30_000, maxBytes = 3_000_000 } = {}) {
+  const spawnProcess = options.spawn ?? spawn;
+  const binary = options.ytDlpPath ?? options.env?.PND_YTDLP_PATH ?? process.env.PND_YTDLP_PATH ?? "yt-dlp";
+  const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
+  return new Promise((resolve, reject) => {
+    let child;
+    try { child = spawnProcess(binary, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
+    catch { reject(new Error("Le moteur yt-dlp est indisponible.")); return; }
+    let stdout = "";
+    let settled = false;
+    const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); if (error) reject(error); else resolve(value); };
+    const timer = setTimeout(() => { child.kill("SIGKILL"); finish(new Error("La lecture de la playlist a dépassé le délai autorisé.")); }, timeoutMs);
+    timer.unref?.();
+    child.stdout.on("data", (chunk) => { stdout += chunk.toString("utf8"); if (stdout.length > maxBytes) { child.kill("SIGKILL"); finish(new Error("Playlist trop volumineuse.")); } });
+    child.stderr.on("data", () => {});
+    child.once("error", (error) => finish(new Error(error.code === "ENOENT" ? "yt-dlp n'est pas installé sur le serveur du bot." : "Impossible de lire la playlist.")));
+    child.once("close", (code) => {
+      if (code !== 0) return finish(new Error("Impossible de lire cette playlist : elle est peut-être privée ou supprimée."));
+      try { finish(null, JSON.parse(stdout)); } catch { finish(new Error("Réponse invalide du moteur musical.")); }
+    });
+  });
+}
+
+/** Pur : titres d'une playlist YouTube (sortie « flat » de yt-dlp). */
+export function parsePlaylistEntries(json, limit = MAX_PLAYLIST_TRACKS) {
+  const entries = Array.isArray(json?.entries) ? json.entries : [];
+  return entries.map((entry) => {
+    const id = String(entry?.id ?? "");
+    if (!/^[\w-]{11}$/.test(id)) return null;
+    const title = String(entry.title ?? "");
+    if (/^\[(private|deleted)/i.test(title)) return null;
+    return {
+      title: (title || "Titre").replace(/[\r\n]/g, " ").slice(0, 200),
+      url: `https://www.youtube.com/watch?v=${id}`,
+      duration: Number.isFinite(Number(entry.duration)) ? Number(entry.duration) : 0,
+      resolveOnPlay: true,
+    };
+  }).filter(Boolean).slice(0, limit);
+}
+
+export async function resolveYoutubePlaylist(url, options = {}) {
+  const json = await runYtDlpJson(["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--flat-playlist", "--no-warnings", "--no-call-home",
+    "--playlist-end", String(MAX_PLAYLIST_TRACKS), "--", url], options);
+  const tracks = parsePlaylistEntries(json);
+  if (!tracks.length) throw new Error("Cette playlist est vide ou privée.");
+  return { name: String(json?.title ?? "Playlist YouTube").slice(0, 100), tracks };
+}
+
+/** Pur : morceaux d'une page d'intégration Spotify (JSON __NEXT_DATA__). Tolérant aux variantes. */
+export function parseSpotifyEmbed(html, limit = MAX_PLAYLIST_TRACKS) {
+  const match = /<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i.exec(String(html ?? ""));
+  if (!match) return { name: null, tracks: [] };
+  let data;
+  try { data = JSON.parse(match[1]); } catch { return { name: null, tracks: [] }; }
+  const entity = data?.props?.pageProps?.state?.data?.entity ?? null;
+  const artistsOf = (item) => (Array.isArray(item?.artists) ? item.artists.map((a) => a?.name).filter(Boolean).join(", ") : String(item?.subtitle ?? "")).replace(/ /g, " ");
+  const clean = (text, max) => String(text ?? "").replace(/[\r\n]/g, " ").trim().slice(0, max);
+  const toTrack = (item) => {
+    const title = clean(item?.title ?? item?.name, 150);
+    if (!title) return null;
+    const artist = clean(artistsOf(item), 100);
+    const ms = Number(item?.duration ?? item?.duration_ms);
+    return { title: artist ? `${artist} – ${title}` : title, artist, query: `${artist} ${title}`.trim(), duration: Number.isFinite(ms) ? Math.round(ms / 1000) : 0 };
+  };
+  let list = Array.isArray(entity?.trackList) ? entity.trackList : null;
+  if (!list && entity && (entity.type === "track" || (entity.title || entity.name) && entity.artists)) list = [entity];
+  const tracks = (list ?? []).map(toTrack).filter(Boolean).slice(0, limit);
+  return { name: clean(entity?.name ?? entity?.title, 100) || null, tracks };
+}
+
+export async function resolveSpotify(link, options = {}) {
+  const fetchImpl = options.fetch ?? fetch;
+  const response = await fetchImpl(`https://open.spotify.com/embed/${link.kind}/${link.id}`, {
+    headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "fr-FR,fr;q=0.9" },
+    signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
+    redirect: "error",
+  }).catch(() => null);
+  if (!response?.ok) throw new Error("Spotify ne répond pas pour ce lien. Vérifie qu'il est public, ou réessaie.");
+  const html = (await response.text()).slice(0, 3_000_000);
+  const { name, tracks } = parseSpotifyEmbed(html);
+  if (!tracks.length) throw new Error("Impossible de lire les titres de ce lien Spotify (privé, vide ou format changé).");
+  return {
+    name: name ?? "Spotify",
+    // Le son vient de YouTube : chaque morceau est cherché au moment de le jouer.
+    tracks: tracks.map((track) => ({ title: track.title, artist: track.artist, url: track.query, duration: track.duration, resolveOnPlay: true, source: "Spotify → YouTube" })),
+  };
+}
+
+/** Lien de playlist (YouTube ou Spotify) : { name, tracks } ; null si ce n'est pas une playlist. */
+export async function resolveMusicCollection(input, options = {}) {
+  const link = classifyMusicLink(input);
+  if (!link) return null;
+  if (link.type === "youtube-playlist") return resolveYoutubePlaylist(link.url, options);
+  return resolveSpotify(link, options);
+}

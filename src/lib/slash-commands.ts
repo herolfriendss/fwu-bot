@@ -1795,7 +1795,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     dmPermission: false,
     requiresBotProcess: true,
     options: groupSubcommands([
-      sub("play", "Joue un lien YouTube/SoundCloud ou recherche un titre", [opt(3, "recherche", "Lien YouTube/SoundCloud ou titre à rechercher", { required: true, max_length: 500 })]),
+      sub("play", "Joue un titre, un lien ou une playlist YouTube, SoundCloud ou Spotify", [opt(3, "recherche", "Titre à chercher, ou lien (vidéo, playlist YouTube, playlist/album/titre Spotify)", { required: true, max_length: 500 })]),
       sub("recherche", "Cherche un titre et choisis parmi 5 résultats", [opt(3, "titre", "Titre, artiste…", { required: true, max_length: 200 })]),
       sub("pause", "Met la musique en pause"),
       sub("resume", "Reprend la lecture de la musique"),

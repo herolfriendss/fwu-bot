@@ -69,8 +69,8 @@ const storable = (track) => {
     // Extractor CDN URLs are signed and expire; persist the supported page URL and resolve a fresh stream on playback.
     url: sourcePageUrl ?? track.url,
     duration: Number(track.duration) || 0,
-    ...(sourcePageUrl ? { resolveOnPlay: true } : {}),
-    ...(!sourcePageUrl && track.allowedMediaHost ? { allowedMediaHost: track.allowedMediaHost } : {}),
+    ...(sourcePageUrl || track.resolveOnPlay ? { resolveOnPlay: true } : {}),
+    ...(!sourcePageUrl && !track.resolveOnPlay && track.allowedMediaHost ? { allowedMediaHost: track.allowedMediaHost } : {}),
   };
 };
 

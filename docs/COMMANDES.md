@@ -602,7 +602,7 @@ Catégorie : Musique & radio · Utilisation : `/lecture activer · desactiver`
 Contrôle la lecture, la file et le lecteur vocal  
 Catégorie : Musique & radio · Utilisation : `/music player play|recherche|pause|resume|skip|stop|queue|nowplaying|volume|loop|shuffle|clearqueue|remove|join|leave|panel`
 
-- `/music player play` — Joue un lien YouTube/SoundCloud ou recherche un titre · préfixe `;music player play`<br>`recherche` (texte, obligatoire, 500 caractères max) — Lien YouTube/SoundCloud ou titre à rechercher
+- `/music player play` — Joue un titre, un lien ou une playlist YouTube, SoundCloud ou Spotify · préfixe `;music player play`<br>`recherche` (texte, obligatoire, 500 caractères max) — Titre à chercher, ou lien (vidéo, playlist YouTube, playlist/album/titre Spotify)
 - `/music player recherche` — Cherche un titre et choisis parmi 5 résultats · préfixe `;music player recherche`<br>`titre` (texte, obligatoire, 200 caractères max) — Titre, artiste…
 - `/music player pause` — Met la musique en pause · préfixe `;music player pause`
 - `/music player resume` — Reprend la lecture de la musique · préfixe `;music player resume`
