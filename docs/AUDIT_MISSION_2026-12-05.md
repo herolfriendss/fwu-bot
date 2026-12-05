@@ -58,3 +58,15 @@ Méthode : chaque point de la mission comparé au catalogue réel des commandes 
 5. FDPDLAVOC : réservations et groupes vocaux.
 6. Console : écrans modifiables (quotas, modules).
 7. Invest + : trancher abonnements ou investissements (décision OWNER).
+
+## Sécurité — passe du 05/12 au soir
+
+| Contrôle | Résultat |
+|---|---|
+| Secrets dans les fichiers suivis | aucun (seul l'identifiant jetable de la base de test de la CI) ; aucun `.env` suivi |
+| Routes `/api/public/*` | toutes authentifiées par profil de bot ou par signature Discord, corps bornés ; `vitrine` publique par conception (seulement si l'OWNER l'a activée) ; le diagnostic OAuth n'affiche que la présence des réglages |
+| **Bug corrigé** | `/api/public/authority-sync` n'acceptait que SUCK ME : le bot AUTHORITY, désormais en ligne, recevait 401 et le panneau AUTHORITY de la console ne se mettait plus à jour |
+| Base PostgreSQL | rôles dédiés prêts (décision 107), à appliquer sur le VPS |
+| Dépendances, CodeQL | verts en CI sur chaque PR |
+| Serveur (VPS) | à faire : `bash ~/her-v5-production/deploy/oracle/security-audit.sh` (lecture seule) puis durcissement selon ses avertissements |
+| Restant OWNER | rotation des secrets déjà exposés dans l'historique, protection de `main`, clé IA |

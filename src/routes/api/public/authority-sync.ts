@@ -3,12 +3,13 @@ import { readBoundedText } from "@/lib/http-body";
 import { authoritySyncSchema } from "@/lib/authority-console";
 import { requireProfile, profileCanAccessGuild } from "@/lib/bot-sync-auth.server";
 
-// Written by the bot carrying /authority (SUCK ME) every minute, BOT_SYNC_SECRET bearer.
+// Written by the bot carrying /authority (AUTHORITY, or SUCK ME while AUTHORITY is offline) every minute, BOT_SYNC_SECRET bearer.
 // Answers with the console decisions waiting for this bot's guilds.
 export const Route = createFileRoute("/api/public/authority-sync")({ server: { handlers: {
   POST: async ({ request }) => {
     const headers = { "Cache-Control": "no-store" };
-    const profile = requireProfile(request, ["suckme"]);
+    // AUTHORITY porte son domaine dès qu'il est en ligne ; SUCK ME seulement en relais (FLEET_HOSTS).
+    const profile = requireProfile(request, ["authority", "suckme"]);
     if (!profile) return Response.json({ error: "unauthorized" }, { status: 401, headers });
     const text = await readBoundedText(request, 500_000);
     if (text === null) return Response.json({ error: "too large" }, { status: 413, headers });
