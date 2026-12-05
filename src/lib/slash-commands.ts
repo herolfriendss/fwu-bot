@@ -2258,6 +2258,19 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "unbl",
+    description: "OWNER et SYS+ : retire un compte de la blacklist et le débannit",
+    usage: "/unbl membre|id",
+    // Même rangement que /bl : le groupe monobot moderation est plein.
+    category: "SYS+",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      opt(6, "membre", "Membre concerné"),
+      opt(3, "id", "Ou identifiant Discord du compte", { max_length: 25 }),
+    ],
+  },
+  {
     name: "blacklist",
     description: "OWNER et SYS+ : bannit un compte et le rebannit automatiquement s’il revient",
     usage: "/blacklist add membre|id [raison] · remove · list · check",
@@ -3747,7 +3760,7 @@ export const STAFF_COMMAND_VISIBILITY: Readonly<Record<string, string>> = Object
   archive: P_MODERATE, casier: P_MODERATE, quarantaine: P_MODERATE, doublecompte: P_MODERATE,
   dossier: P_MODERATE, staffhistory: P_MODERATE, vocalpresence: P_MODERATE, courante: P_MODERATE,
   charte: P_MODERATE, logs: P_MODERATE, radar: P_MODERATE, staff: P_MODERATE, outils: P_MODERATE,
-  kick: P_KICK, ban: P_BAN, tempban: P_BAN, blacklist: P_BAN, bl: P_BAN,
+  kick: P_KICK, ban: P_BAN, tempban: P_BAN, blacklist: P_BAN, bl: P_BAN, unbl: P_BAN,
   // Rôles et pseudos : uniquement par le bot
   rank: P_ROLES, removerole: P_ROLES, rankall: P_ROLES, roletemp: P_ROLES, rolepanel: P_ROLES,
   pseudo: P_NICKNAMES, lockname: P_NICKNAMES,

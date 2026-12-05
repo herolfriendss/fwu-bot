@@ -16,7 +16,7 @@ test("bots réorganisés : chaque commande est dans une catégorie, les raccourc
     const listed = layout.categories.flatMap((category) => category.commands);
     assert.deepEqual([...new Set(listed)].sort(), owned, `${profile} : commandes manquantes ou en trop`);
     for (const name of layout.shortcuts) assert.ok(owned.includes(name), `${profile} : raccourci /${name}`);
-    assert.ok(layout.shortcuts.length >= 3 && layout.shortcuts.length <= 8, profile);
+    assert.ok(layout.shortcuts.length >= 3 && layout.shortcuts.length <= 10, profile);
     assert.ok(layout.categories.length <= 25, profile);
     assert.equal(new Set(layout.categories.map((category) => category.id)).size, layout.categories.length, profile);
     for (const category of layout.categories) assert.ok(category.commands.length <= 25 && category.label.length <= 100, `${profile} ${category.id}`);

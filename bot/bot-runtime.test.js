@@ -101,8 +101,8 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   assert.ok(hosting.retire.includes("ban"));
   // SUCK ME réorganisé (décision 73) : seulement ses raccourcis ; le reste passe par /menu.
   const suckmeNames = suckme.register.map((c) => c.name).sort();
-  assert.deepEqual(suckmeNames, ["aide", "dog", "ia", "maj", "menu", "niveau", "rank", "status", "undog"]);
-  for (const name of ["dogall", "lockname", "malus", "logs"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name} (rangée dans /menu)`);
+  assert.deepEqual(suckmeNames, ["aide", "dog", "dogall", "ia", "maj", "menu", "niveau", "rank", "status", "undog"]);
+  for (const name of ["doginfo", "lockname", "malus", "logs"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name} (rangée dans /menu)`);
   const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   // PRIME réorganisé : ses 6 raccourcis, le reste dans /menu.
   assert.deepEqual(fwu.register.map((c) => c.name).sort(), ["aide", "status", "menu", "sysp", "setup", "warn", "tempmute", "sanction", "ui"].sort());
@@ -117,7 +117,7 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");
   const guard = slashRegistrationPlan({ profile: "guard", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   // GUARD réorganisé : ses raccourcis (dont /bl et /wet), le reste dans /menu.
-  assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "menu", "bl", "wet", "ban", "kick", "tempban", "purge", "lock", "unlock"].sort());
+  assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "menu", "bl", "unbl", "wet", "ban", "kick", "tempban", "purge", "lock", "unlock"].sort());
   for (const name of ["antinuke", "blacklist", "casier", "nuit"]) assert.ok(guard.retire.includes(name), `GUARD retire /${name} (rangée dans /menu)`);
   const voc = slashRegistrationPlan({ profile: "fdpdlavoc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   assert.deepEqual(voc.register.map((c) => c.name).sort(), ["aide", "status", "menu", "music", "voc", "pv", "unpv", "mvall", "pull"].sort());
