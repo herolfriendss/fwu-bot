@@ -1968,13 +1968,18 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   // ── Radio PND ──────────────────────────────────────────────────────────────
   {
     name: "radio",
-    description: "Gère la radio PND 24/7 et ses hôtes autorisés",
-    usage: "/radio status | station | set | host-add | host-remove | host-list | start | stop | clear",
+    description: "Gère la radio PND 24/7 : playlist en boucle, station ou flux direct",
+    usage: "/radio status | playlist | station | set | host-add | host-remove | host-list | start | stop | clear",
     category: "Musique & radio",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
       sub("status", "Affiche l’état de la radio"),
+      sub("playlist", "Radio 24/7 : une playlist YouTube ou Spotify qui tourne en boucle (administration)", [
+        opt(7, "salon", "Salon vocal de diffusion", { required: true, channel_types: [2] }),
+        opt(3, "lien", "Lien de la playlist YouTube (avec list=) ou playlist/album Spotify", { required: true, max_length: 500 }),
+        opt(5, "melange", "Mélanger l'ordre à chaque tour"),
+      ]),
       sub("set", "Configure et lance la radio (administration)", [
         opt(7, "salon", "Salon vocal de diffusion", { required: true, channel_types: [2] }),
         opt(3, "source", "URL de flux audio HTTPS direct", { required: true, max_length: 2000 }),

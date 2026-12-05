@@ -680,10 +680,11 @@ Catégorie : Vocal & DOG · Utilisation : `/pv`
 
 ### /radio
 
-Gère la radio PND 24/7 et ses hôtes autorisés  
-Catégorie : Musique & radio · Utilisation : `/radio status | station | set | host-add | host-remove | host-list | start | stop | clear`
+Gère la radio PND 24/7 : playlist en boucle, station ou flux direct  
+Catégorie : Musique & radio · Utilisation : `/radio status | playlist | station | set | host-add | host-remove | host-list | start | stop | clear`
 
 - `/radio status` — Affiche l’état de la radio · préfixe `;radio status`
+- `/radio playlist` — Radio 24/7 : une playlist YouTube ou Spotify qui tourne en boucle (administration) · préfixe `;radio playlist`<br>`salon` (salon, obligatoire) — Salon vocal de diffusion<br>`lien` (texte, obligatoire, 500 caractères max) — Lien de la playlist YouTube (avec list=) ou playlist/album Spotify<br>`melange` (oui/non, facultatif) — Mélanger l'ordre à chaque tour
 - `/radio set` — Configure et lance la radio (administration) · préfixe `;radio set`<br>`salon` (salon, obligatoire) — Salon vocal de diffusion<br>`source` (texte, obligatoire, 2000 caractères max) — URL de flux audio HTTPS direct
 - `/radio station` — Lance une station prête à l'emploi (FIP, Mouv', France Inter…) · préfixe `;radio station`<br>`salon` (salon, obligatoire) — Salon vocal de diffusion<br>`station` (texte, obligatoire, choix : FIP, FIP Rock, FIP Jazz, FIP Groove, FIP Electro, Mouv', France Inter) — Station
 - `/radio host-add` — Autorise un hôte audio HTTPS pour ce serveur · préfixe `;radio host-add`<br>`hote` (texte, obligatoire, 253 caractères max) — Nom DNS exact, par exemple audio.example.org

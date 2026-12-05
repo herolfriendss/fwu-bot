@@ -19,7 +19,7 @@ import {
   scheduleConfiguredRadioRetry,
 } from "./music-engine.js";
 import { openAuthorizedAudioStream } from "./audio-source.js";
-import { autoplaySearch, resolveMusicCollection, resolveMusicInput, searchMusic } from "./music-resolver.js";
+import { autoplaySearch, classifyMusicLink, resolveMusicCollection, resolveMusicInput, searchMusic } from "./music-resolver.js";
 import { randomUUID } from "node:crypto";
 import { normalizeAudioHost, validateAudioUrl } from "./audio-source-policy.js";
 import { brandEmbed } from "../theme.js";
@@ -100,6 +100,35 @@ async function allowedAudioHosts(guildId) {
   const configs = await loadRadioConfigs();
   return Array.isArray(configs[guildId]?.allowedHosts) ? configs[guildId].allowedHosts : [];
 }
+
+/**
+ * Pur : file de la radio à partir des titres d'une playlist (YouTube ou Spotify). Mélange
+ * optionnel (Fisher-Yates) ; chaque titre est résolu au moment d'être joué.
+ */
+export function radioQueueFromPlaylist(tracks, { shuffle = false, random = Math.random } = {}) {
+  const queue = (Array.isArray(tracks) ? tracks : []).map((track) => ({ ...track, requesterId: "radio" }));
+  if (shuffle) {
+    for (let i = queue.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [queue[i], queue[j]] = [queue[j], queue[i]];
+    }
+  }
+  return queue;
+}
+
+/** Titres de la radio : flux HTTPS direct, ou playlist relue à chaque tour (nouveaux titres pris en compte). */
+async function radioTracks(config) {
+  if (config.playlistUrl) {
+    const collection = await resolveMusicCollection(config.playlistUrl);
+    if (!collection?.tracks?.length) throw new Error("La playlist de la radio est vide ou privée.");
+    return radioQueueFromPlaylist(collection.tracks, { shuffle: Boolean(config.shuffle) });
+  }
+  return resolveInput(config.streamUrl, config.allowedHosts).map((track) => ({ ...track, requesterId: "radio" }));
+}
+
+// Radio playlist : après plusieurs titres illisibles d'affilée (moteur YouTube en panne…), on
+// ralentit au lieu d'enchaîner les tentatives en boucle.
+export const RADIO_FAILURE_PAUSE = Object.freeze({ consecutive: 5, delayMs: 60_000 });
 
 function resolveInput(input, allowedHosts = []) {
   const url = validateAudioUrl(input, allowedHosts);
@@ -227,14 +256,14 @@ async function playTrack(state, track) {
 async function advance(state) {
   return advancePlayback(state, {
     playTrack: (track) => playTrack(state, track),
-    reloadRadio: async () => {
-      const tracks = resolveInput(state.radio.streamUrl ?? state.radio.playlistUrl, state.radio.allowedHosts);
-      return tracks.map((track) => ({ ...track, requesterId: "radio" }));
-    },
+    reloadRadio: () => radioTracks(state.radio),
     notify: async (event, track) => {
       if (event === "track_started") {
+        state.radioFailures = 0;
         await state.textChannel?.send({ content: `▶️ Lecture : **${track.title}**`, allowedMentions: { parse: [] } }).catch(() => {});
       } else if (event === "track_failed") {
+        state.radioFailures = (state.radioFailures ?? 0) + 1;
+        if (state.radio && state.radioFailures > RADIO_FAILURE_PAUSE.consecutive) return;
         await state.textChannel?.send({ content: `⚠️ Impossible de lire **${track.title}**. Je passe au suivant.`, allowedMentions: { parse: [] } }).catch(() => {});
       } else {
         await state.textChannel?.send("⚠️ Radio en pause : impossible de rouvrir le flux audio. Nouvelle tentative dans 30 secondes.").catch(() => {});
@@ -243,7 +272,17 @@ async function advance(state) {
     updatePanel: () => updatePanel(state),
     autoplay: state.loop === "auto" ? (previous) => autoplayNext(state, previous) : null,
     log: (event) => console.error(`[music] ${event}`),
-    scheduleAdvance: () => queueMicrotask(() => void advance(state)),
+    scheduleAdvance: () => {
+      if (state.radio && (state.radioFailures ?? 0) >= RADIO_FAILURE_PAUSE.consecutive) {
+        const radioConfig = state.radio;
+        if (state.radioFailures === RADIO_FAILURE_PAUSE.consecutive) {
+          void state.textChannel?.send("⚠️ Radio : plusieurs titres illisibles d'affilée. Pause d'une minute avant de continuer.").catch(() => {});
+        }
+        setTimeout(() => { if (state.radio === radioConfig) void advance(state); }, RADIO_FAILURE_PAUSE.delayMs).unref?.();
+        return;
+      }
+      queueMicrotask(() => void advance(state));
+    },
     scheduleRadioRetry: () => {
       const radioConfig = state.radio;
       setTimeout(() => {
@@ -260,12 +299,13 @@ async function startRadio(guild, config, preloadedPlaylist = null) {
   const channel = await guild.channels.fetch(config.voiceChannelId);
   if (!channel || channel.type !== ChannelType.GuildVoice) throw new Error("Le salon radio configuré n’existe pas ou n’est pas un vocal classique.");
   const textChannel = config.textChannelId ? await guild.channels.fetch(config.textChannelId).catch(() => null) : null;
-  const streamTracks = preloadedPlaylist ?? resolveInput(config.streamUrl ?? config.playlistUrl, config.allowedHosts);
+  const streamTracks = preloadedPlaylist ?? await radioTracks(config);
   if (!streamTracks.length) throw new Error("Aucune source de flux audio configurée.");
   await connectChannel(guild, channel, textChannel?.isTextBased() ? textChannel : null);
   state.loop = "off";
   state.queue = streamTracks.map((track) => ({ ...track, requesterId: "radio" }));
   state.current = null;
+  state.radioFailures = 0;
   await advance(state);
   return state;
 }
@@ -339,8 +379,11 @@ export async function handleRadioMessage(message) {
     const config = configs[message.guild.id];
     const state = queues.get(message.guild.id);
     if (action === "status") {
-      if (!config?.streamUrl) await message.reply({ content: "📻 Radio non configurée. Un administrateur peut autoriser un hôte avec `=radio host-add audio.example.org`, puis définir un flux direct.", allowedMentions: { parse: [] } });
-      else await message.reply({ content: `📻 Radio ${state?.radio ? "active" : "arrêtée"} · <#${config.voiceChannelId}> · flux autorisé configuré.`, allowedMentions: { parse: [] } });
+      if (!config?.streamUrl && !config?.playlistUrl) await message.reply({ content: "📻 Radio non configurée. Un administrateur peut lancer une playlist 24/7 avec `/radio playlist`, une station avec `/radio station`, ou un flux direct avec `/radio set`.", allowedMentions: { parse: [] } });
+      else {
+        const source = config.playlistUrl ? `playlist 24/7${config.shuffle ? " (mélangée)" : ""}${state?.radio && state.current?.title ? ` · en cours : **${state.current.title}**` : ""}` : "flux autorisé configuré";
+        await message.reply({ content: `📻 Radio ${state?.radio ? "active" : "arrêtée"} · <#${config.voiceChannelId}> · ${source}.`, allowedMentions: { parse: [] } });
+      }
       return true;
     }
     if (!adminRadio(message.member)) throw new Error("La configuration de la radio est réservée aux administrateurs ou à la permission Gérer le serveur.");
@@ -374,13 +417,30 @@ export async function handleRadioMessage(message) {
       const track = resolveInput(streamUrl, hosts)[0];
       const channel = await message.guild.channels.fetch(channelId).catch(() => null);
       if (!channel || channel.type !== ChannelType.GuildVoice) throw new Error("Choisis un salon vocal classique de ce serveur.");
-      configs[message.guild.id] = { ...(configNow ?? {}), allowedHosts: hosts, voiceChannelId: channel.id, streamUrl: track.url, textChannelId: message.channel.id, updatedAt: Date.now() };
+      const { playlistUrl: _oldPlaylist, shuffle: _oldShuffle, ...base } = configNow ?? {};
+      configs[message.guild.id] = { ...base, allowedHosts: hosts, voiceChannelId: channel.id, streamUrl: track.url, textChannelId: message.channel.id, updatedAt: Date.now() };
       radioConfigs = configs;
       await saveRadioConfigs();
       await startRadioWithRetry(message.guild, configs[message.guild.id], [track]);
       await message.reply({ content: `✅ Radio lancée dans **${channel.name}**. Le flux reprendra après une interruption et au redémarrage du bot.`, allowedMentions: { parse: [] } });
+    } else if (action === "playlist") {
+      const channelId = message.mentions.channels.first()?.id ?? parts[2]?.match(/^<#(\d{5,25})>$/)?.[1] ?? parts[2];
+      const link = String(parts[3] ?? "");
+      const shuffle = /^(melange|mélange|shuffle|oui)$/i.test(String(parts[4] ?? ""));
+      if (!/^\d{5,25}$/.test(channelId ?? "") || !link) throw new Error("Utilisation : `/radio playlist salon:#vocal lien:<playlist YouTube ou Spotify>`.");
+      if (!classifyMusicLink(link)) throw new Error("Donne un lien de playlist YouTube (avec `list=`) ou une playlist/un album Spotify.");
+      const channel = await message.guild.channels.fetch(channelId).catch(() => null);
+      if (!channel || channel.type !== ChannelType.GuildVoice) throw new Error("Choisis un salon vocal classique de ce serveur.");
+      const { streamUrl: _oldStream, ...base } = configs[message.guild.id] ?? {};
+      const next = { ...base, allowedHosts: Array.isArray(base.allowedHosts) ? base.allowedHosts : [], voiceChannelId: channel.id, playlistUrl: link, shuffle, textChannelId: message.channel.id, updatedAt: Date.now() };
+      const tracks = await radioTracks(next);
+      configs[message.guild.id] = next;
+      radioConfigs = configs;
+      await saveRadioConfigs();
+      await startRadioWithRetry(message.guild, next, tracks);
+      await message.reply({ content: `✅ Radio 24/7 lancée dans **${channel.name}** : ${tracks.length} titre(s)${shuffle ? ", mélangés à chaque tour" : ""}. La playlist reprend du début à la fin, est relue à chaque tour (nouveaux titres inclus) et redémarre avec le bot.`, allowedMentions: { parse: [] } });
     } else if (action === "start") {
-      if (!config?.streamUrl) throw new Error("Configure d’abord la radio avec `=radio set #salon URL_HTTPS_AUTORISÉE`.");
+      if (!config?.streamUrl && !config?.playlistUrl) throw new Error("Configure d’abord la radio avec `/radio playlist`, `/radio station` ou `/radio set`.");
       await startRadioWithRetry(message.guild, config);
       await message.reply({ content: "✅ Radio démarrée.", allowedMentions: { parse: [] } });
     } else if (action === "stop") {
@@ -409,7 +469,7 @@ export async function handleRadioMessage(message) {
       }
       await message.reply({ content: "✅ Configuration radio supprimée et lecture arrêtée.", allowedMentions: { parse: [] } });
     } else {
-      throw new Error("Commandes : `=radio status`, `=radio host-add`, `=radio host-remove`, `=radio host-list`, `=radio set`, `=radio start`, `=radio stop`, `=radio clear`.");
+      throw new Error("Commandes : `=radio status`, `=radio playlist`, `=radio station`, `=radio set`, `=radio host-add`, `=radio host-remove`, `=radio host-list`, `=radio start`, `=radio stop`, `=radio clear`.");
     }
   } catch (error) {
     await message.reply({ content: `❌ ${error.message}`, allowedMentions: { parse: [] } }).catch(() => {});

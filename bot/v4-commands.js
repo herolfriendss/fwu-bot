@@ -76,7 +76,7 @@ export function resolveLegacyCommandName(interaction) {
   return interaction.commandName;
 }
 
-function buildPlan(interaction) {
+export function buildPlan(interaction) {
   const name = resolveLegacyCommandName(interaction);
   const options = interaction.options;
   const mentions = emptyMentions();
@@ -388,6 +388,12 @@ function buildPlan(interaction) {
       if (subcommand === "station") {
         const channel = options.getChannel("salon", true);
         return { handler: "radio", content: `=radio station <#${channel.id}> ${options.getString("station", true)}`, mentions: { ...emptyMentions(), channels: [channel] }, ephemeral: true };
+      }
+      if (subcommand === "playlist") {
+        const channel = options.getChannel("salon", true);
+        const link = options.getString("lien", true).trim().split(/\s+/)[0];
+        const shuffle = options.getBoolean("melange") ? " melange" : "";
+        return { handler: "radio", content: `=radio playlist <#${channel.id}> ${link}${shuffle}`, mentions: { ...emptyMentions(), channels: [channel] }, ephemeral: true };
       }
       if (subcommand === "host-add" || subcommand === "host-remove") {
         const host = options.getString("hote", true);

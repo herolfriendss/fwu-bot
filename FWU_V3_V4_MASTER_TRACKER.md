@@ -55,6 +55,8 @@ Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL 
 | P0-2 | P0 | GUARD et LE FISC sans identifiant SQL dédié : quotas, paliers et sanctions centrales refusés | ✅ code + tests (décision 107 : matrice `bot/shared/privileges.js`, refus 42501 prouvés sur PostgreSQL 16, script VPS testé de bout en bout en local) · 🔒 exécution OWNER : `sudo bash deploy/oracle/install-profile-db-roles.sh` puis `/maj` |
 | P0-4 | P0 | Musique FDPDLAVOC : recherche OK mais « Impossible de récupérer ce morceau » (capture OWNER 05/12 14:02) | ✅ code + tests (décision 108 : yt-dlp autonome vérifié SHA-256 via `/maj`, `--js-runtimes node`, causes d'échec lisibles) · 🧪 rejouer `/music player recherche` après `/maj` |
 | P0-3 | P0 | EVENT installée sur aucun serveur | 🔒 action OWNER (invitation) |
+| P0-5 | P0 | WHITELIST : une seule commande, temporaire, stream (demande OWNER 05/12) | ✅ code + tests (décision 109 : `/wl add|temp|remove|list`) · 🧪 essayer sur Discord après `/maj` |
+| P1-0 | P1 | Radio PND 24/7 sur playlist (demande OWNER 05/12) | ✅ code + tests (décision 110 : `/radio playlist`) · 🧪 essayer après `/maj` |
 | P1-1 | P1 | `docs/V2_COMPLETUDE.md` ne couvre que 6 bots sur 11 | ✅ régénérée (11 profils) |
 | P1-2 | P1 | Documents anciens et contradictoires (PND_V5_*, REPRISE, PROMPT_REPRISE_CHATGPT…) | ✅ 10 documents archivés, index `docs/archives/README.md` |
 | P1-3 | P1 | `scripts/verify-all.sh` sans tests Python et résumé bot illisible | ✅ complété (T2) |
