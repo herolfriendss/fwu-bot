@@ -2039,6 +2039,12 @@ export const SLASH_COMMANDS: SlashCommandDef[] = DECLARED_SLASH_COMMANDS
 /** Commandes soumises aux quotas (doit rester identique à bot/shared/quotas.js). */
 export const QUOTA_COMMAND_NAMES = ["tempmute", "unmute", "warn", "kick", "ban", "unban", "blacklist", "mv"] as const;
 const QUOTA_COMMAND_CHOICES: SlashOptionChoice[] = QUOTA_COMMAND_NAMES.map((name) => ({ name, value: name }));
+const ACTION_QUOTA_CHOICES: SlashOptionChoice[] = [
+  { name: "WAKEUP (réveil vocal)", value: "wakeup" },
+  { name: "DOG (laisse)", value: "dog" },
+  { name: "WAOUF", value: "waouf" },
+  { name: "LOCKNAME (pseudo verrouillé)", value: "lockname" },
+];
 const MODERATION_TIER_CHOICES: SlashOptionChoice[] = [
   { name: "1 % · All Access", value: 1 },
   { name: "5 % · Administrateur", value: 5 },
@@ -3332,7 +3338,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "quota",
     description: "Owner : quotas de modération partagés entre les 5 bots",
-    usage: "/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · journal",
+    usage: "/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal",
     category: "Modération",
     dmPermission: false,
     requiresBotProcess: true,
@@ -3371,6 +3377,21 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         sub("ajouter", "Ajoute un bot à la whitelist", [opt(3, "bot", "Mention ou ID du bot", { required: true, max_length: 40 })]),
         sub("retirer", "Retire un bot de la whitelist", [opt(3, "bot", "Mention ou ID du bot", { required: true, max_length: 40 })]),
         sub("liste", "Liste les bots whitelistés"),
+      ] },
+      { type: 2, name: "action", description: "Limites des outils SYS+ (WAKEUP, DOG, WAOUF…) par rôle, membre ou serveur", options: [
+        sub("definir", "Fixe une limite (rôle, membre, ou tout le serveur si aucun des deux)", [
+          opt(3, "action", "Action à limiter", { required: true, choices: ACTION_QUOTA_CHOICES }),
+          opt(4, "usages", "Nombre d'usages dans la fenêtre (0 = interdit)", { required: true, min_value: 0, max_value: 1000 }),
+          opt(3, "fenetre", "Fenêtre de temps : 30m, 1h, 1j…", { required: true, max_length: 20 }),
+          opt(8, "role", "Limiter ce rôle"),
+          opt(6, "membre", "Limiter ce membre (prioritaire sur les rôles)"),
+        ]),
+        sub("retirer", "Supprime une limite (rôle, membre, ou celle du serveur)", [
+          opt(3, "action", "Action", { required: true, choices: ACTION_QUOTA_CHOICES }),
+          opt(8, "role", "Rôle concerné"),
+          opt(6, "membre", "Membre concerné"),
+        ]),
+        sub("voir", "Affiche les limites par action en vigueur"),
       ] },
       sub("journal", "Dernières modifications de configuration (qui, quoi, avant, après)"),
     ],

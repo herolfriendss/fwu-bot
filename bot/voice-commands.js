@@ -26,6 +26,7 @@ import { deactivatePrivateVoiceChannel, handleVoiceAccessRequestInteraction, han
 import { handleVoicePresenceMessage } from "./voice-audit.js";
 import { withVoiceChannelLock } from "./voice-channel-lock.js";
 import { handleAntiMoveMessage } from "./anti-move.js";
+import { runWithActionQuota } from "./shared/action-quotas.js";
 
 const enforcingMenottes = new Set();
 // PV/UNPV snapshots now live in SQLite (voice-lock-store.js). The legacy
@@ -446,6 +447,10 @@ async function prepareWakeup(guild, actorId, targetId, announcement, rawSettings
 async function runWakeup(prepared, { dryRun = false } = {}) {
   const { guild, actor, target, settings, channels, announcement, claim } = prepared;
   let summary;
+  if (!dryRun) {
+    // Limite par action (/quota action) : refus = aucune recharge consommée.
+    try { await runWithActionQuota({ member: actor, action: "wakeup" }, async () => {}); } catch (error) { claim.release(0); throw error; }
+  }
   try {
     summary = await runWakeupSequence({ target, actorId: actor.id, channels, announcement, reason: `WAKEUP demandé par ${actor.id}`, dryRun });
     // Simulation (=wakeup test) : rien n'est déplacé, le délai de recharge n'est pas consommé.
@@ -505,7 +510,13 @@ export async function handleVoiceMessage(message, rawSettings) {
       }
       // One reply only: it is edited with the final count, never followed by a second status message.
       const progress = await message.reply({ content: `⏰ WAKEUP en cours sur <@${targetId}>… (${prepared.channels.length} salon(s))`, allowedMentions: { parse: [] } }).catch(() => null);
-      const summary = await runWakeup(prepared);
+      let summary;
+      try {
+        summary = await runWakeup(prepared);
+      } catch (error) {
+        if (progress?.edit) { await progress.edit({ content: `❌ ${error instanceof Error ? error.message : "WAKEUP impossible."}`, allowedMentions: { parse: [] } }).catch(() => {}); return true; }
+        throw error;
+      }
       await progress?.edit?.({ content: formatWakeupSummary(targetId, summary), allowedMentions: { parse: [] } }).catch((error) => console.error("WAKEUP summary edit failed:", error.message));
       return true;
     }

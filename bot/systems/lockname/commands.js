@@ -7,6 +7,7 @@ import { canUseAdminPlusScope, getAdminPlusScope } from "../sysplus/admin-plus-s
 import { getAdminPlusRoleId } from "../sysplus/role-config.js";
 import { isMemberDogged } from "../../dog-commands.js";
 import { canProtectNickname, protectedNicknameRestore } from "./policy.js";
+import { runWithActionQuota } from "../../shared/action-quotas.js";
 
 function settingsFor(raw, guildId) {
   return raw?.[guildId] ?? raw ?? {};
@@ -60,8 +61,11 @@ async function changeLock(guild, actorId, targetId, action, rawSettings) {
     if (await isMemberDogged(guild.id, target.id)) throw new Error("Retire d’abord la laisse DOG avant d’activer LOCKNAME.");
     const existing = db.prepare("SELECT 1 FROM protected_nicknames WHERE guild_id=? AND member_id=?").get(guild.id, target.id);
     if (existing) throw new Error("Ce pseudonyme est déjà protégé. Utilise `/lockname retirer` pour désactiver la protection.");
-    db.prepare("INSERT INTO protected_nicknames(guild_id,member_id,nickname,owner_id,created_at) VALUES(?,?,?,?,?)")
-      .run(guild.id, target.id, target.nickname, actor.id, Date.now());
+    // Limite par action (/quota action) : consommée après tous les contrôles, rendue si l'écriture échoue.
+    await runWithActionQuota({ member: actor, action: "lockname" }, async () => {
+      db.prepare("INSERT INTO protected_nicknames(guild_id,member_id,nickname,owner_id,created_at) VALUES(?,?,?,?,?)")
+        .run(guild.id, target.id, target.nickname, actor.id, Date.now());
+    });
     recordSysPlusAudit(guild.id, actor.id, "lockname.protect", target.id);
     await logLockname(guild, settingsFor(rawSettings, guild.id), "🔒 LOCKNAME — pseudonyme protégé", `Acteur : <@${actor.id}>\nMembre : <@${target.id}>`).catch(() => {});
     return `🔒 Le pseudonyme actuel de **${target.displayName}** est maintenant protégé.`;

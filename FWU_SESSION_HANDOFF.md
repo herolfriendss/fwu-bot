@@ -25,8 +25,10 @@ Suivi complet : `FWU_V3_V4_MASTER_TRACKER.md`.
 2. EVENT n'est installée sur aucun serveur.
 3. Bot installateur LOGS V2 : application Discord dédiée à créer.
 
+## Ajout du 05/12 (suite)
+
+- T3 : quotas par action pour le rôle 6+ (= rôle SYS+ `1572780577696915556`) : `/quota action`, `bot/shared/action-quotas.js`, migration 006 (appliquée par le bot principal au démarrage sur le VPS après `/maj`).
+
 ## Prochaine action précise
 
-T3 : audit du moteur de quotas (`bot/shared/quotas.js`, `bot/native-moderation-quota.js`,
-`bot/staff-moderation.js` `/quota`) sur les 11 profils, puis interface Discord de réglage
-(rôle / utilisateur / fenêtre) avec sélecteurs, et limites basses par défaut pour 6+.
+T4 : budget de connexions visible (`/status` et console) pour que les pauses après redémarrages répétés ne passent plus pour une panne. Ensuite T6 HELP CENTER.

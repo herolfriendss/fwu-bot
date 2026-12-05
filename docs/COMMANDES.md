@@ -101,7 +101,7 @@ Catégorie : Général · Utilisation : `/heure voir [membre] | regler fuseau`
 ### /quota
 
 Owner : quotas de modération partagés entre les 5 bots  
-Catégorie : Modération · Utilisation : `/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · journal`
+Catégorie : Modération · Utilisation : `/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal`
 
 - `/quota exemption ajouter` — Exempte un utilisateur de tous les quotas<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID<br>`raison` (texte, facultatif, 200 caractères max) — Raison
 - `/quota exemption retirer` — Retire une exemption<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID
@@ -109,6 +109,9 @@ Catégorie : Modération · Utilisation : `/quota moi · voir · definir · rein
 - `/quota bot ajouter` — Ajoute un bot à la whitelist<br>`bot` (texte, obligatoire, 40 caractères max) — Mention ou ID du bot
 - `/quota bot retirer` — Retire un bot de la whitelist<br>`bot` (texte, obligatoire, 40 caractères max) — Mention ou ID du bot
 - `/quota bot liste` — Liste les bots whitelistés
+- `/quota action definir` — Fixe une limite (rôle, membre, ou tout le serveur si aucun des deux)<br>`action` (texte, obligatoire, choix : WAKEUP (réveil vocal), DOG (laisse), WAOUF, LOCKNAME (pseudo verrouillé)) — Action à limiter<br>`usages` (nombre entier, obligatoire) — Nombre d'usages dans la fenêtre (0 = interdit)<br>`fenetre` (texte, obligatoire, 20 caractères max) — Fenêtre de temps : 30m, 1h, 1j…<br>`role` (rôle, facultatif) — Limiter ce rôle<br>`membre` (membre, facultatif) — Limiter ce membre (prioritaire sur les rôles)
+- `/quota action retirer` — Supprime une limite (rôle, membre, ou celle du serveur)<br>`action` (texte, obligatoire, choix : WAKEUP (réveil vocal), DOG (laisse), WAOUF, LOCKNAME (pseudo verrouillé)) — Action<br>`role` (rôle, facultatif) — Rôle concerné<br>`membre` (membre, facultatif) — Membre concerné
+- `/quota action voir` — Affiche les limites par action en vigueur
 - `/quota commandes moi` — Ce qu'il te reste pour chaque commande, et quand la suivante se libère
 - `/quota commandes voir` — Affiche les quotas en vigueur (et ton palier)<br>`commande` (texte, facultatif, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Limiter à une commande
 - `/quota commandes definir` — Modifie un quota à chaud (sans redéploiement)<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande de modération<br>`palier` (nombre entier, obligatoire, choix : 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test) — Palier de rôle<br>`valeur` (texte, obligatoire, 10 caractères max) — Nombre d'utilisations (0 = interdit, « illimite » = sans limite)<br>`fenetre` (texte, obligatoire, 20 caractères max) — Fenêtre de temps : 30m, 1h, 1j…
