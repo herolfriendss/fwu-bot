@@ -27,7 +27,7 @@ test("plan : s'arrête quand les places statiques sont pleines", () => {
 
 test("les emojis livrés ont des noms et des tailles acceptés par Discord", () => {
   const files = listEmojiFiles(fileURLToPath(new URL("../public/emojis/", import.meta.url)));
-  assert.equal(files.length, 59);
+  assert.equal(files.length, 118);
   const { plan } = planEmojiImport(files, [], 3);
   assert.deepEqual(plan.filter((e) => e.action !== "create"), []);
   assert.ok(!files.some((f) => /fwu/i.test(f.name)));
