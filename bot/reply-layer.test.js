@@ -77,7 +77,9 @@ test("a sensitive success shows only a minimal public line and keeps the details
   assert.doesNotMatch(text, /insultes|Raison|Durée|Preuve/);
   assert.match(shaped.payload.embeds[0].description, /<@300000000000000003>/);
   assert.equal(shaped.payload.ephemeral, undefined);
-  assert.equal(shaped.payload.components[0].components[0].custom_id.startsWith("reply:dossier:"), true);
+  // Décision 114 : ni bouton ni suppression automatique, le dossier reste enregistré.
+  assert.deepEqual(shaped.payload.components, []);
+  assert.equal(shaped.autoDeleteMs, 0);
   assert.deepEqual(shaped.dossier.embeds, detailed.embeds);
   // A refusal of a sensitive command is a plain refusal (no dossier).
   assert.equal(shapeReply({ content: "⛔ Hiérarchie" }, ctx({ commandName: "ban", targetId: "3" })).level, "error");
@@ -85,8 +87,9 @@ test("a sensitive success shows only a minimal public line and keeps the details
 
 test("every sensitive action has a minimal French public text without product name", () => {
   for (const path of Object.keys(SENSITIVE_ACTIONS)) {
-    const line = publicSensitiveText(path, "300000000000000003");
+    const line = publicSensitiveText(path, "300000000000000003", "300000000000000004");
     assert.match(line, /<@300000000000000003>/, path);
+    assert.match(line, /<@300000000000000004>/, `${path} : l'auteur est affiché`);
     assert.doesNotMatch(line, /FWU|PND/, path);
   }
 });
@@ -155,7 +158,8 @@ test("installed on a prefix message: the bot's refusal message is deleted", asyn
 
 test("the dossier button answers privately to staff only", async () => {
   const shaped = shapeReply({ embeds: [{ description: "Raison : test" }] }, ctx({ commandName: "kick", targetId: "300000000000000003", guildId: "1" }));
-  const id = shaped.payload.components[0].components[0].custom_id;
+  // Plus de bouton public (décision 114) ; les anciens messages qui l'ont gardent un bouton valide.
+  const id = `reply:dossier:${shaped.dossierId}`;
   const replies = [];
   const click = (member) => ({
     customId: id, guildId: "1", user: { id: member.id }, member,
@@ -182,4 +186,40 @@ test("commande sensible : une aide ou une information n'est jamais présentée c
   }
   const done = shapeReply("🔨 <@123456789012345678> banni.", { bot: "guard", commandName: "ban", surface: "prefix", initial: true, targetId: "123456789012345678" });
   assert.equal(done.level, "sensitive");
+});
+
+test("décision 114 : une seule phrase publique « @membre a été bl/wet », « est whitelist »", () => {
+  const T = "123456789012345678";
+  const cases = [
+    [{ commandName: "bl" }, "🚫 <@123456789012345678> a été bl par <@111111111111111111>."],
+    [{ commandName: "wet", subcommand: "ajouter" }, "⛔ <@123456789012345678> a été wet par <@111111111111111111>."],
+    [{ commandName: "wl", subcommand: "add" }, "⭐ <@123456789012345678> a été whitelist par <@111111111111111111>."],
+    [{ commandName: "ban" }, "🚫 <@123456789012345678> a été ban par <@111111111111111111>."],
+    [{ commandName: "unwet" }, "✅ <@123456789012345678> a été unwet par <@111111111111111111>."],
+  ];
+  for (const [ctx, expected] of cases) {
+    const shaped = shapeReply({ embeds: [{ color: 0xff0000, title: "Long texte rouge", description: "Motif, durée, preuves…\n".repeat(10) }] }, { bot: "guard", surface: "slash", targetId: T, actorId: "111111111111111111", guildId: "1", ...ctx });
+    assert.equal(shaped.level, "sensitive", JSON.stringify(ctx));
+    assert.equal(shaped.autoDeleteMs, 0, "le message reste");
+    assert.deepEqual(shaped.payload.components, [], "aucun bouton");
+    const [embed] = shaped.payload.embeds;
+    assert.equal(embed.description, expected);
+    assert.equal(embed.title, undefined, "pas de titre");
+    assert.equal(embed.author, undefined, "pas de bandeau");
+  }
+});
+
+test("décision 114 : « déjà » ou « n'a pas » n'est pas présenté comme une action faite", () => {
+  const shaped = shapeReply("Ce membre a déjà la WHITELIST (permanente).", { bot: "fwu", surface: "slash", commandName: "wl", subcommand: "add", targetId: "123456789012345678" });
+  assert.notEqual(shaped.level, "sensitive");
+  const none = shapeReply("Ce membre n'a pas la WHITELIST.", { bot: "fwu", surface: "slash", commandName: "wl", subcommand: "remove", targetId: "123456789012345678" });
+  assert.notEqual(none.level, "sensitive");
+});
+
+test("décision 114 : registres et preuves restent privés (wet verifier, wl list…)", () => {
+  for (const [commandName, subcommand] of [["wet", "verifier"], ["wet", "liste"], ["wl", "list"], ["blacklist", "check"]]) {
+    const shaped = shapeReply({ content: "Dossier WET 1234" }, { bot: "guard", surface: "slash", commandName, subcommand });
+    assert.equal(shaped.level, "private", `${commandName} ${subcommand}`);
+    assert.equal(shaped.payload.ephemeral, true);
+  }
 });
