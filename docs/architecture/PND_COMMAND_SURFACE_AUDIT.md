@@ -64,7 +64,7 @@
 - /wet
 - /unwet
 - /purge
-- /nettoyer
+- /clear
 - /slowmode
 - /lock
 - /unlock

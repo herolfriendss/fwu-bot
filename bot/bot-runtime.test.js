@@ -43,7 +43,7 @@ test("every catalogue command has exactly one owner (or is shared by all bots)",
 
 test("owner decisions of 2026-11-24 are encoded (FWU = staff + embeds, GUARD = ban/kick)", () => {
   for (const name of ["tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota", "embed", "reglement", "screening"]) assert.equal(slashCommandOwner(name), "fwu", name);
-  for (const name of ["ban", "kick", "blacklist", "wet", "unwet", "guildguard", "purge", "nettoyer", "lock", "unlock", "verify"]) assert.equal(slashCommandOwner(name), "guard", name);
+  for (const name of ["ban", "kick", "blacklist", "wet", "unwet", "guildguard", "purge", "clear", "lock", "unlock", "verify"]) assert.equal(slashCommandOwner(name), "guard", name);
   assert.equal(slashCommandOwner("ia"), "suckme");
   // Flotte du 04/12 : SOCIAL, EVENT, DISPATCH, ARCADE et AUTHORITY reprennent leurs domaines.
   for (const name of ["afk", "profil", "rep", "famille"]) assert.equal(slashCommandOwner(name), "social", name);
@@ -117,7 +117,7 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");
   const guard = slashRegistrationPlan({ profile: "guard", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   // GUARD réorganisé : ses raccourcis (dont /bl et /wet), le reste dans /menu.
-  assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "menu", "bl", "unbl", "wet", "ban", "kick", "tempban", "purge", "lock", "unlock"].sort());
+  assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "menu", "bl", "unbl", "wet", "ban", "kick", "tempban", "clear", "lock", "unlock"].sort());
   for (const name of ["antinuke", "blacklist", "casier", "nuit"]) assert.ok(guard.retire.includes(name), `GUARD retire /${name} (rangée dans /menu)`);
   const voc = slashRegistrationPlan({ profile: "fdpdlavoc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   assert.deepEqual(voc.register.map((c) => c.name).sort(), ["aide", "status", "menu", "music", "voc", "pv", "unpv", "mvall", "pull"].sort());

@@ -2363,7 +2363,7 @@ async function handleCoreSlashInteraction(interaction) {
     return true;
   }
 
-  if (command === "nettoyer") {
+  if (command === "clear") {
     if (!interaction.guild || !interaction.channel || typeof interaction.channel.bulkDelete !== "function") {
       await interaction.reply({ content: "Cette commande doit être utilisée dans un salon textuel d'un serveur.", ephemeral: true });
       return true;

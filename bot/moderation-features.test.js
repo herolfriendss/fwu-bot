@@ -52,6 +52,7 @@ test("GUARD : lecture de +ban / +kick / +unban / +purge", () => {
   assert.equal(parseGuardCommand("=kick 123456789012345678").targetId, "123456789012345678");
   assert.equal(parseGuardCommand("=unban abc").targetId, null);
   assert.equal(parseGuardCommand("=nettoyer 20").command, "purge");
+  assert.equal(parseGuardCommand("=clear 20").command, "purge");
   assert.equal(parseGuardCommand("=banane"), null);
   assert.equal(parseGuardCommand("=play"), null);
 });
