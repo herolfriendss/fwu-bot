@@ -1,0 +1,81 @@
+# FWU V3/V4 UNIFIED — suivi central
+
+Mission OWNER du 05/12/2026 (unification V3/V4, industrialisation, GROWTH SCOUT, LOGS V2).
+Ce fichier remplace les suivis comme point d'entrée ; les détails historiques restent dans
+`docs/FWU_EXECUTION_TRACKER.md`, `docs/V2_PROGRESS.md`, `docs/V2_COMPLETUDE.md` (générée) et
+`DECISIONS.md` (source des décisions, prioritaire en cas de contradiction).
+
+Légende : ✅ fait et vérifié · 🟡 en cours · ⏳ à faire · 🔒 validation OWNER requise · 🧪 staging/manuel requis.
+
+## Phase 0 — inventaire (05/12, vérifié)
+
+### État réel des 11 applications (source : `bot_runtime_status`, 05/12 08:28 UTC)
+
+| Application | Processus | Connectée à Discord | Serveurs | Remarque |
+|---|---|---|---|---|
+| Bot principal (prime) | ✅ | ✅ | 1 (fwu) | base partagée OK |
+| GUARD | ✅ | ✅ | 1 | 🔒 `SHARED_DATABASE_URL_GUARD` absente : quotas/paliers centraux indisponibles → modération gardée refusée (« base injoignable ») |
+| FDPDLAVOC | ✅ | ✅ | 1 | |
+| SUCK ME | ✅ | ✅ | 1 | |
+| LE FISC | ✅ | ✅ | 1 | 🔒 `SHARED_DATABASE_URL_FISC` absente (même effet pour ses actions gardées) |
+| Invest + | ✅ | ✅ | 1 | |
+| SOCIAL | ✅ | ✅ | 1 | |
+| EVENT | ✅ | ✅ | **0** | 🔒 installée nulle part : l'inviter sur « fwu » (lien via `~/liens.mjs`) |
+| DISPATCH | ✅ | ✅ | 1 | |
+| ARCADE | ✅ | ✅ | 1 | relancée le 05/12 |
+| AUTHORITY | ✅ | ✅ | 1 | |
+
+Aucune application n'est encore sur le serveur de logs (Phase 6).
+
+### Qualité (exécuté le 05/12)
+
+| Commande | Résultat |
+|---|---|
+| `npm --prefix bot test` (PostgreSQL 16 local) | ✅ 1641/1641 |
+| `npm --prefix bot run smoke` | ✅ |
+| `npx vitest run` | ✅ 370/370 (372 après le correctif DOG) |
+| `npx tsc --noEmit` | ✅ |
+| `npx eslint .` | ✅ 0 erreur, 6 avertissements |
+| `python3 -m unittest discover -s scripts -p "test_*.py"` | ✅ 21 |
+
+### PR et branches
+
+- Ouverte : #159 Dependabot TypeScript 5.9 → 7.0 (majeure, non fusionnée : à tester séparément).
+- Travail courant : `claude/keen-planck-imynhs`, fusion par PR avec CI verte uniquement.
+
+### Problèmes prioritaires identifiés
+
+| # | Prio | Problème | État |
+|---|---|---|---|
+| P0-1 | P0 | DOG : « modifié ailleurs » à la 1re modification du nombre de laisses (site **et** `/setup`) | ✅ cause trouvée et corrigée (voir T1) |
+| P0-2 | P0 | GUARD et LE FISC sans identifiant SQL dédié : quotas, paliers et sanctions centrales refusés | 🔒 créer les rôles SQL dédiés (matrice de privilèges, `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md`) puis renseigner les variables sur le VPS |
+| P0-3 | P0 | EVENT installée sur aucun serveur | 🔒 action OWNER (invitation) |
+| P1-1 | P1 | `docs/V2_COMPLETUDE.md` ne couvre que 6 bots sur 11 | ⏳ régénérer avec les 11 profils |
+| P1-2 | P1 | Documents anciens et contradictoires (PND_V5_*, REPRISE, PROMPT_REPRISE_CHATGPT…) | ⏳ archiver dans `docs/archives` avec un index |
+| P1-3 | P1 | `scripts/verify-all.sh` sans tests Python et résumé bot illisible | ✅ complété (T2) |
+| P1-4 | P1 | Redémarrages répétés (`/maj`, `pm2 restart all`) déclenchent la pause de budget de connexions : bots « qui ne répondent pas » | ⏳ afficher la pause en cours dans `/status` et le site |
+
+## Plan par tâches (ordre d'exécution)
+
+| T | Phase | Tâche | État | Fichiers / preuve |
+|---|---|---|---|---|
+| T1 | 1 | Correctif conflit DOG (section absente = `null`, côté site et bot-sync) | ✅ code + tests | `src/lib/bot-settings.ts`, `src/components/useSectionSettings.ts`, `src/test/bot-settings-sections.test.ts` (2 tests) |
+| T2 | 2 | QUALITY ENGINE : `scripts/verify-all.sh` complété (tests Python, résumé du nombre de tests bot) | ✅ | `scripts/verify-all.sh` |
+| T3 | 1 | Quotas : audit 11 applis, limites basses 6+, gestion Discord complète (rôle, utilisateur, serveur, fenêtres) | ⏳ moteur existant `bot/shared/quotas.js` (atomique, remboursement, exemptions, ban/kick natifs) | |
+| T4 | 2 | Budget de connexions visible (`/status`, console) | ⏳ | |
+| T5 | 0/2 | Matrice de complétude sur 11 bots + archivage des documents obsolètes | ⏳ | |
+| T6 | 3 | HELP CENTER (salon lecture seule, parcours interactif, IA bornée à FWU KNOWLEDGE) | ⏳ | réutiliser `bot/knowledge*`, `/aide`, guide |
+| T7 | 3 | STAFF CENTER (dossiers, statuts, affectations) | ⏳ | réutiliser tickets/DISPATCH/staff-moderation |
+| T8 | 3 | Rôle 6+ (WAKEUP V2, VOICE CONTROL, MOVE, SUMMON…) avec quotas bas | ⏳ | |
+| T9 | 4 | Refonte par application (une à la fois) | ⏳ | |
+| T10 | 5 | GROWTH SCOUT (annuaires autorisés, validation avant publication, aucun MP non sollicité) | ⏳ | |
+| T11 | 6 | LOGS V2 : bot installateur dédié, ~20 salons / 6 catégories, file locale si Discord indisponible | ⏳ 🔒 (application dédiée à créer par l'OWNER) | existant : `/logs configurer` (décision 85) |
+| T12 | 2 | DISASTER RECOVERY : test de restauration réel | ⏳ 🧪 | `docs/SAUVEGARDES.md` |
+| T13 | 2 | SECURITY : rotation des secrets exposés dans l'historique, RLS/grants | ⏳ 🔒 | `docs/SECURITY_AUDIT_2026-11-29.md` |
+
+## Validations OWNER en attente
+
+1. Rôles SQL dédiés GUARD / LE FISC (et autres profils) puis variables sur le VPS (P0-2).
+2. Inviter EVENT sur le serveur principal (P0-3).
+3. Créer l'application Discord du bot installateur LOGS V2 (T11).
+4. TypeScript 7 (#159) : à tester avant fusion.
