@@ -72,6 +72,7 @@ import { CONTEXT_MENUS, contextMenuBody, contextMenuByName, contextMenusFor, con
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
 import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage } from "./tickets.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
+import { handleWelcomeConfigInteraction, welcomeFor } from "./features/welcome-config.js";
 import { purgeExpiredTranscripts } from "./ticket-records.js";
 import { getKnowledgePage, handleKnowledgeInteraction, handleKnowledgeMessage } from "./pnd-knowledge.js";
 import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
@@ -1290,7 +1291,8 @@ client.on("guildMemberAdd", async (member) => {
   if (!allDomains && !serves("guard") && !(await guildGuardCleared(member, s))) return;
   if (serves("suckme")) await handleAutomationJoin(member, s, record).catch(() => record("automation_error"));
   if (!serves("fwu")) return;
-  const w = s?.welcome;
+  // Réglage Discord (/accueil) puis site ; envoyé dès l'arrivée, règlement accepté ou non.
+  const w = welcomeFor(member.guild.id, s);
   if (!w?.enabled || !w.channelId) return;
   const channel = await member.guild.channels.fetch(w.channelId).catch(() => null);
   if (!channel?.isTextBased()) {
@@ -1309,7 +1311,7 @@ client.on("guildMemberRemove", async (member) => {
   recordAnalyticsMetric(member.guild.id, "leaves");
   const guildSettings = settings[member.guild.id];
   auditLog(member.guild, guildSettings, "🚪 Départ d’un membre", `Membre : <@${member.id}>\nID : \`${member.id}\``, 0xef4444);
-  const departure = buildDeparturePayload(member, guildSettings?.welcome);
+  const departure = buildDeparturePayload(member, welcomeFor(member.guild.id, guildSettings));
   if (!departure) return;
   const channel = await member.guild.channels.fetch(departure.channelId).catch(() => null);
   if (!channel?.isTextBased()) { record("departure_channel_unavailable"); return; }
@@ -2662,6 +2664,7 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleUndogAllInteraction(interaction, settings[interaction.guildId])) return;
     if (await handleWetInteraction(interaction, settings[interaction.guildId], [...client.guilds.cache.values()].filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)))) { auditSlashUsage(interaction, "WET"); return; }
     if (await handleBlacklistInteraction(interaction, settings[interaction.guildId])) return;
+    if (await handleWelcomeConfigInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Accueil"); return; }
     if (await handleAltInteraction(interaction)) { auditSlashUsage(interaction, "Doubles comptes"); return; }
     if (await handleGuardInteraction(interaction, settings[interaction.guildId], { report: guardReport })) { auditSlashUsage(interaction, "GUARD"); return; }
     if (await handleCommunityInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Communauté"); return; }

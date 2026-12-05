@@ -180,7 +180,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
     categories: [
       { id: "moderation", label: "Modération", emoji: "⚖️", description: "Sourdine, avertissements, historique, sanctions prédéfinies, snipe, archive", commands: ["tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "snipe", "archive"] },
       { id: "sysp", label: "SYS+ et quotas", emoji: "👑", description: "Système SYS+, quotas de modération, agents", commands: ["sysp", "quota", "agents"] },
-      { id: "config", label: "Configuration du serveur", emoji: "⚙️", description: "Setup, écran d'adhésion, règlement, embeds, aide publique, export", commands: ["setup", "screening", "reglement", "embed", "aide-publier", "export-config"] },
+      { id: "config", label: "Configuration du serveur", emoji: "⚙️", description: "Setup, arrivées et départs, écran d’adhésion, règlement, embeds, aide publique, export", commands: ["setup", "accueil", "screening", "reglement", "embed", "aide-publier", "export-config"] },
       { id: "outils", label: "Salons et outils", emoji: "🧰", description: "Salon temporaire, résumé IA, citation, heure, défi de la semaine", commands: ["salon-temp", "resume-salon", "citation", "heure", "defi"] },
       { id: "infos", label: "Infos et état", emoji: "ℹ️", description: "Fiche membre, tes permissions, état des bots", commands: ["ui", "aide-perm", "sante"] },
     ],
@@ -231,6 +231,8 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "snipe", "sysp", "setup",
     // 30/11 : aide publique et aperçu personnel des droits
     "aide-publier", "aide-perm",
+    // 05/12 : messages d’arrivée et de départ réglés depuis Discord
+    "accueil",
     // 28/11 : fiche d'un membre
     "ui",
     // 03/12 : FWU CORE, agents en lecture seule
