@@ -15,6 +15,7 @@ import {
   addSanctionType, deleteSanctionType, getSanctionType, listSanctionTypes, parseDurationToSeconds, updateSanctionType,
 } from "./shared/sanctions.js";
 import { TIER_LABELS, canUseModeration, listRoleTiers, memberTier, ownerId, setRoleTier } from "./shared/tiers.js";
+import { publishQuotaBoard } from "./features/quota-board.js";
 
 export const STAFF_COMMANDS = new Set(["tempmute", "sanction", "sanction-type", "quota"]);
 const ACTION_ICONS = { tempmute: "🔇", unmute: "🔊", warn: "⚠️", kick: "👢", ban: "🔨", unban: "♻️", blacklist: "⛔" };
@@ -207,6 +208,11 @@ export function formatRoleTierList(rows, guildRoles = []) {
   return text.length > 1900 ? `${text.slice(0, 1890)}\n…` : text;
 }
 
+/** Actualise le tableau public des quotas s'il a été publié (sans jamais bloquer la commande). */
+function refreshQuotaBoard(guild) {
+  void publishQuotaBoard(guild, { loadQuotas: listQuotas, loadRoleTiers: listRoleTiers }).catch(() => null);
+}
+
 async function handleQuota(interaction, settings, tier, bot) {
   const rawGroup = interaction.options.getSubcommandGroup(false);
   const group = rawGroup === "commandes" ? null : rawGroup;
@@ -241,6 +247,17 @@ async function handleQuota(interaction, settings, tier, bot) {
   if (!owner || actorId !== owner) return reply(interaction, ownerOnlyRefusal(owner));
   await interaction.deferReply({ ephemeral: true });
 
+  if (!group && sub === "publier") {
+    const channel = interaction.options.getChannel("salon", true);
+    const target = await guild.channels.fetch(channel.id).catch(() => null);
+    try {
+      const result = await publishQuotaBoard(guild, { channel: target, loadQuotas: listQuotas, loadRoleTiers: listRoleTiers });
+      const url = `https://discord.com/channels/${guild.id}/${result.channelId}/${result.messageId}`;
+      return reply(interaction, `✅ Tableau des quotas ${result.updated ? "actualisé" : "publié"} dans <#${result.channelId}>. [Ouvrir](${url})\nIl se met à jour tout seul à chaque \`/quota definir\`, \`reinitialiser\` ou \`palier\`.`);
+    } catch (error) {
+      return reply(interaction, `❌ ${error instanceof Error ? error.message : "Publication impossible."} Vérifie que le bot peut écrire et intégrer des liens dans ce salon.`);
+    }
+  }
   if (!group && sub === "definir") {
     const command = interaction.options.getString("commande", true);
     const quotaTier = interaction.options.getInteger("palier", true);
@@ -250,6 +267,7 @@ async function handleQuota(interaction, settings, tier, bot) {
     const { before, after } = await setQuota({ guildId: guild.id, command, tier: quotaTier, maxUses, windowSeconds, actorId, owner, bot });
     await auditConfig(guild, settings, actorId, `Quota modifié · ${command} · ${quotaTier} %`, before, after);
     const fmt = (v) => (!v ? "aucun" : v.maxUses == null ? "illimité" : `${v.maxUses} / ${formatDurationFr(v.windowSeconds)}`);
+    refreshQuotaBoard(guild);
     return reply(interaction, `✅ Quota **${command}** pour **${TIER_LABELS[quotaTier]}** : ${fmt(before)} → **${fmt(after)}**. Effet immédiat sur les 5 bots.`);
   }
   if (!group && sub === "reinitialiser") {
@@ -258,6 +276,7 @@ async function handleQuota(interaction, settings, tier, bot) {
     const result = await resetQuota({ guildId: guild.id, command, tier: quotaTier, actorId, owner, bot });
     if (!result.changed) return reply(interaction, "ℹ️ Ce quota utilise déjà la valeur par défaut.");
     await auditConfig(guild, settings, actorId, `Quota réinitialisé · ${command} · ${quotaTier} %`, result.before, { reset: "défaut" });
+    refreshQuotaBoard(guild);
     return reply(interaction, `♻️ Quota **${command}** / **${TIER_LABELS[quotaTier]}** revenu à la valeur par défaut.`);
   }
   if (!group && sub === "palier") {
@@ -265,6 +284,7 @@ async function handleQuota(interaction, settings, tier, bot) {
     const chosen = interaction.options.getInteger("palier", true);
     const result = await setRoleTier({ guildId: guild.id, roleId: role.id, tier: chosen === -1 ? null : chosen, actorId, bot });
     await auditConfig(guild, settings, actorId, `Palier du rôle ${role.name}`, result.before == null ? null : { palier: result.before }, result.after == null ? null : { palier: result.after });
+    refreshQuotaBoard(guild);
     return reply(interaction, chosen === -1 ? `✅ Association retirée pour <@&${role.id}> : ce rôle ne donne plus de palier.` : `✅ <@&${role.id}> → **${TIER_LABELS[chosen]}**.`);
   }
   if (!group && sub === "journal") {
