@@ -13,7 +13,9 @@ Suivi central : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.md` (ju
   `deploy/oracle/install-profile-db-roles.sh`, tests `bot/shared/privileges.test.js` (9).
 - Musique (capture OWNER, décision 108) : `bot/music/music-resolver.js`, `scripts/installation/fwu-auto-update.sh`.
 - Ajouts OWNER du 05/12 : `/wl` (109), radio 24/7 `/radio playlist` (110), preuves WET en fichier (111), alerte d'abus des outils 6+ (112).
-- Prochaine étape : Phase 4/5 — LOGS V2 (bot installateur, T11).
+- LOGS V2 (113) et sorties de sanction (114) fusionnés (#227, #228). TypeScript 7 (#159) testé : bloqué par typescript-eslint.
+- **Rapport final : `FWU_RAPPORT_FINAL.md`** (matrice des 11 applications, livré, bloqué et pourquoi, essais Discord).
+- Plus aucune tâche de code ouverte : il ne reste que les actions OWNER du rapport.
 
 ## État des dernières PR fusionnées
 
