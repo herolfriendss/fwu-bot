@@ -207,36 +207,54 @@ async function auditExecutor(guild, type, targetId, now = Date.now()) {
 }
 
 /** roleUpdate : alerte quand un rôle gagne Administrateur, Gérer les rôles… */
-export async function handleRoleDrift(oldRole, newRole, { settings = null } = {}) {
+export async function handleRoleDrift(oldRole, newRole, { settings = null, untrusted = null } = {}) {
   const gained = permissionDrift(oldRole?.permissions, newRole?.permissions);
   if (!gained.length || !newRole?.guild) return null;
   const executor = await auditExecutor(newRole.guild, AuditLogEvent.RoleUpdate, newRole.id);
+  let reverted = false;
+  if (untrusted?.(executor) && oldRole?.permissions != null) {
+    reverted = await newRole.setPermissions(oldRole.permissions, "Verrou GUARD : permission dangereuse ajoutée par une personne non autorisée").then(() => true, () => false);
+  }
   await logEvent(newRole.guild, settings, {
     category: "permissions", action: "permission_drift", severity: "critical", actorId: executor,
-    details: `Rôle <@&${newRole.id}> : permissions gagnées ${gained.join(", ")}.\nPorteurs : ${newRole.members?.size ?? "?"}.`,
+    details: `Rôle <@&${newRole.id}> : permissions gagnées ${gained.join(", ")}.\nPorteurs : ${newRole.members?.size ?? "?"}.${reverted ? "\n🔒 Verrou : permissions remises comme avant." : untrusted?.(executor) ? "\n⚠️ Verrou : impossible d'annuler (rôle au-dessus du bot ?)." : ""}`,
   }).catch(() => {});
   return gained;
 }
 
 /** Bot ajouté : signalé (aucune exclusion automatique) tant que l'OWNER n'a pas validé. */
-export async function handleBotAdded(member, { settings = null, approved = () => false } = {}) {
+export async function handleBotAdded(member, { settings = null, approved = () => false, untrusted = null } = {}) {
   if (!member?.user?.bot || approved(member.id)) return false;
   const executor = await auditExecutor(member.guild, AuditLogEvent.BotAdd, member.id);
+  const kicked = untrusted?.(executor)
+    ? await member.kick("Verrou GUARD : bot ajouté par une personne non autorisée").then(() => true, () => false)
+    : false;
   await logEvent(member.guild, settings, {
     category: "security", action: "bot_added", severity: "critical", actorId: executor, targetId: member.id,
-    details: `Bot ajouté : <@${member.id}>. À valider par l'OWNER (vérifier ses permissions).`,
+    details: kicked
+      ? `Bot ajouté : <@${member.id}> par une personne non autorisée. 🔒 Verrou : bot expulsé. Seuls l'OWNER, le propriétaire du serveur et les personnes de confiance de l'anti-nuke peuvent ajouter un bot.`
+      : `Bot ajouté : <@${member.id}>. À valider par l'OWNER (vérifier ses permissions).`,
   }).catch(() => {});
   return true;
 }
 
 /** Webhook créé (hors bots de l'écosystème) : signalé. */
-export async function handleWebhookCreated(channel, { settings = null, trustedIds = new Set() } = {}) {
+export async function handleWebhookCreated(channel, { settings = null, trustedIds = new Set(), untrusted = null, now = Date.now() } = {}) {
   if (!channel?.guild) return false;
   const executor = await auditExecutor(channel.guild, AuditLogEvent.WebhookCreate, null);
   if (!executor || trustedIds.has(executor)) return false;
+  let deleted = 0;
+  if (untrusted?.(executor)) {
+    const hooks = await channel.fetchWebhooks?.().catch(() => null);
+    for (const hook of hooks?.values?.() ?? []) {
+      const ownerId = hook.owner?.id ?? null;
+      if (ownerId !== executor || now - Number(hook.createdTimestamp ?? 0) > 120_000) continue;
+      if (await hook.delete("Verrou GUARD : webhook créé par une personne non autorisée").then(() => true, () => false)) deleted += 1;
+    }
+  }
   await logEvent(channel.guild, settings, {
     category: "webhooks", action: "webhook_created", severity: "warning", actorId: executor,
-    details: `Webhook créé dans <#${channel.id}>.`,
+    details: `Webhook créé dans <#${channel.id}>.${deleted ? ` 🔒 Verrou : ${deleted} webhook${deleted > 1 ? "s" : ""} supprimé${deleted > 1 ? "s" : ""}.` : ""}`,
   }).catch(() => {});
   return true;
 }

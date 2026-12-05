@@ -58,6 +58,7 @@ function antinukeText(config) {
     `🛡️ **Anti-nuke** : ${config.enabled ? "activé" : "désactivé"}`,
     `Seuil : **${config.threshold}** actions destructrices en **${config.windowSeconds} s** par la même personne`,
     "Surveillé : suppression de salons et de rôles, bannissements, expulsions, création de webhooks.",
+    `🔒 Verrou : ${config.lockdown ? "**activé** : un bot ajouté, un webhook créé ou une permission dangereuse donnée par quelqu'un qui n'est pas de confiance est annulé aussitôt" : "désactivé (`/antinuke verrou etat:on` pour l'activer)"}`,
     `Personnes de confiance : ${config.trusted.length ? config.trusted.map((id) => `<@${id}>`).join(", ") : "aucune"} (toi, le propriétaire du serveur et les bots du serveur sont toujours exemptés)`,
   ].join("\n");
 }
@@ -86,6 +87,7 @@ async function handleAntiNuke(interaction) {
   if (sub === "activer") return antinukeText(saveAntiNukeConfig(guild.id, { enabled: true }, actor));
   if (sub === "desactiver") return antinukeText(saveAntiNukeConfig(guild.id, { enabled: false }, actor));
   if (sub === "seuil") return antinukeText(saveAntiNukeConfig(guild.id, { threshold: interaction.options.getInteger("actions", true), windowSeconds: interaction.options.getInteger("secondes") ?? config.windowSeconds }, actor));
+  if (sub === "verrou") return antinukeText(saveAntiNukeConfig(guild.id, { lockdown: interaction.options.getString("etat", true) === "on" }, actor));
   if (sub === "confiance-ajouter") return antinukeText(saveAntiNukeConfig(guild.id, { trusted: [...config.trusted, interaction.options.getUser("membre", true).id] }, actor));
   if (sub === "confiance-retirer") { const id = interaction.options.getUser("membre", true).id; return antinukeText(saveAntiNukeConfig(guild.id, { trusted: config.trusted.filter((t) => t !== id) }, actor)); }
   return antinukeText(config);

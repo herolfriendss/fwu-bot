@@ -32,12 +32,18 @@ db.exec(`
   );
 `);
 
+// Verrou (décision du 05/12, désactivé par défaut) : un bot ajouté, un webhook créé ou un rôle qui
+// gagne une permission dangereuse, par quelqu'un qui n'est pas de confiance, est annulé aussitôt.
+if (!db.prepare("PRAGMA table_info(antinuke_config)").all().some((column) => column.name === "lockdown")) {
+  db.exec("ALTER TABLE antinuke_config ADD COLUMN lockdown INTEGER NOT NULL DEFAULT 0");
+}
+
 export function getAntiNukeConfig(guildId) {
-  const row = db.prepare("SELECT enabled, threshold, window_seconds, trusted_json FROM antinuke_config WHERE guild_id=?").get(guildId);
-  if (!row) return { ...ANTINUKE_DEFAULTS, trusted: [] };
+  const row = db.prepare("SELECT enabled, threshold, window_seconds, trusted_json, lockdown FROM antinuke_config WHERE guild_id=?").get(guildId);
+  if (!row) return { ...ANTINUKE_DEFAULTS, lockdown: false, trusted: [] };
   let trusted = [];
   try { trusted = JSON.parse(row.trusted_json); } catch { trusted = []; }
-  return { enabled: Boolean(row.enabled), threshold: row.threshold, windowSeconds: row.window_seconds, trusted: Array.isArray(trusted) ? trusted : [] };
+  return { enabled: Boolean(row.enabled), threshold: row.threshold, windowSeconds: row.window_seconds, lockdown: Boolean(row.lockdown), trusted: Array.isArray(trusted) ? trusted : [] };
 }
 
 export function saveAntiNukeConfig(guildId, patch, actorId) {
@@ -45,10 +51,11 @@ export function saveAntiNukeConfig(guildId, patch, actorId) {
   next.threshold = Math.min(20, Math.max(2, Math.trunc(Number(next.threshold) || ANTINUKE_DEFAULTS.threshold)));
   next.windowSeconds = Math.min(600, Math.max(10, Math.trunc(Number(next.windowSeconds) || ANTINUKE_DEFAULTS.windowSeconds)));
   next.trusted = [...new Set(next.trusted.filter((id) => /^\d{5,25}$/.test(String(id))))].slice(0, 50);
-  db.prepare(`INSERT INTO antinuke_config(guild_id,enabled,threshold,window_seconds,trusted_json,updated_by,updated_at) VALUES(?,?,?,?,?,?,?)
+  next.lockdown = Boolean(next.lockdown);
+  db.prepare(`INSERT INTO antinuke_config(guild_id,enabled,threshold,window_seconds,trusted_json,lockdown,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?)
     ON CONFLICT(guild_id) DO UPDATE SET enabled=excluded.enabled, threshold=excluded.threshold, window_seconds=excluded.window_seconds,
-    trusted_json=excluded.trusted_json, updated_by=excluded.updated_by, updated_at=excluded.updated_at`)
-    .run(guildId, next.enabled ? 1 : 0, next.threshold, next.windowSeconds, JSON.stringify(next.trusted), actorId ?? null, Date.now());
+    trusted_json=excluded.trusted_json, lockdown=excluded.lockdown, updated_by=excluded.updated_by, updated_at=excluded.updated_at`)
+    .run(guildId, next.enabled ? 1 : 0, next.threshold, next.windowSeconds, JSON.stringify(next.trusted), next.lockdown ? 1 : 0, actorId ?? null, Date.now());
   return next;
 }
 
@@ -65,6 +72,17 @@ export function fwuBotIds() {
 export function isExempt(executorId, { guildOwnerId, ownerId, trusted = [], botIds = new Set(), selfId = null }) {
   if (!executorId) return true;
   return executorId === ownerId || executorId === guildOwnerId || executorId === selfId || trusted.includes(executorId) || botIds.has(executorId);
+}
+
+/**
+ * Verrou actif pour ce serveur ? Renvoie une fonction `untrusted(executorId)` (vrai = à annuler),
+ * ou null si le verrou est coupé. Exécuteur inconnu (journal d'audit illisible) : on n'annule pas.
+ */
+export function lockdownFor(guild, { ownerId = null, selfId = null } = {}) {
+  const config = getAntiNukeConfig(guild.id);
+  if (!config.lockdown) return null;
+  const botIds = fwuBotIds();
+  return (executorId) => Boolean(executorId) && !isExempt(executorId, { guildOwnerId: guild.ownerId, ownerId, trusted: config.trusted, botIds, selfId });
 }
 
 /** Sliding-window counter per guild+executor. Returns true when the threshold is reached. */

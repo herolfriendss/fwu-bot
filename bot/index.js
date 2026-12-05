@@ -173,7 +173,9 @@ import { memberTier, TIER_LABELS } from "./shared/tiers.js";
 import { quotaStatusForUser, formatQuotaStatus } from "./shared/quotas.js";
 import { isSysPlus, isAdminPlus } from "./systems/sysplus/permissions.js";
 import { checkInteractionHierarchy, checkPrefixHierarchy, prefixTargetId } from "./hierarchy-guard.js";
-import { createAntiNuke, fwuBotIds, registerBotIdentity } from "./guard/anti-nuke.js";
+import { createAntiNuke, fwuBotIds, lockdownFor, registerBotIdentity } from "./guard/anti-nuke.js";
+/** Verrou GUARD du serveur (null si coupé) : qui n'a pas le droit d'ajouter bots, webhooks et permissions. */
+const guardLockdown = (guild) => { try { return lockdownFor(guild, { ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID), selfId: client.user?.id ?? null }); } catch { return null; } };
 import { createAutomod } from "./guard/automod.js";
 import { handleShieldInteraction, checkHoneypotMessage } from "./guard/shield-commands.js";
 import { runAutoconfig } from "./autoconfig.js";
@@ -827,15 +829,15 @@ client.on("guildBanAdd", (ban) => { if (guardWatch(ban.guild)) void antiNuke.ban
 client.on("guildMemberRemove", async (member) => { if (guardWatch(member.guild)) void antiNuke.memberRemove(member).catch(() => record("antinuke_error")); });
 client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void antiNuke.webhooksUpdate(channel).catch(() => record("antinuke_error")); });
 // V2 GUARD : webhook créé hors écosystème → signalé ; dérive de permissions d'un rôle → alerte typée.
-client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void handleWebhookCreated(channel, { settings: settings[channel.guild.id], trustedIds: new Set([client.user?.id, ...fwuBotIds()].filter(Boolean)) }).catch(() => record("antinuke_error")); });
+client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void handleWebhookCreated(channel, { settings: settings[channel.guild.id], trustedIds: new Set([client.user?.id, ...fwuBotIds()].filter(Boolean)), untrusted: guardLockdown(channel.guild) }).catch(() => record("antinuke_error")); });
 // Rôles perso (espace membres) : jamais de permission, état restauré si la protection est active.
 client.on("roleUpdate", (oldRole, newRole) => { if (serves("suckme") && guildAllowed(newRole.guild?.id, ALLOWED_GUILDS)) void enforcePersonalRole(newRole, { record }).catch(() => record("personal_role_restore_error")); });
 client.on("guildMemberUpdate", (oldMember, newMember) => { if (serves("suckme") && guildAllowed(newMember.guild?.id, ALLOWED_GUILDS)) void restoreOwnerRole(oldMember, newMember, { record }).catch(() => record("personal_role_restore_error")); });
-client.on("roleUpdate", (oldRole, newRole) => { if (guardWatch(newRole.guild)) void handleRoleDrift(oldRole, newRole, { settings: settings[newRole.guild.id] }).catch(() => record("antinuke_error")); });
+client.on("roleUpdate", (oldRole, newRole) => { if (guardWatch(newRole.guild)) void handleRoleDrift(oldRole, newRole, { settings: settings[newRole.guild.id], untrusted: guardLockdown(newRole.guild) }).catch(() => record("antinuke_error")); });
 client.on("guildMemberAdd", (member) => {
   if (!guardWatch(member.guild)) return;
   void recordJoinForRaid(member, { settings: settings[member.guild.id] }).catch(() => record("guild_guard_error"));
-  if (member.user?.bot && !fwuBotIds().has(member.id)) void handleBotAdded(member, { settings: settings[member.guild.id] }).catch(() => record("guild_guard_error"));
+  if (member.user?.bot && !fwuBotIds().has(member.id)) void handleBotAdded(member, { settings: settings[member.guild.id], untrusted: guardLockdown(member.guild) }).catch(() => record("guild_guard_error"));
   if (guardWatch(member.guild)) { recordFlow(member.guild.id, "join"); reportFlow(member.guild); }
   // Contournement de ban : compte récent avec le pseudo ou l'avatar d'un banni.
   void cachedBans(member.guild).then((bans) => {

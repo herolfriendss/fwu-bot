@@ -298,12 +298,13 @@ Protection du serveur, sécurité et prévention des abus
 ### /antinuke
 
 GUARD : protection contre les destructions en masse (salons, rôles, bans, webhooks)  
-Catégorie : Administration & sécurité · Utilisation : `/antinuke etat | activer | desactiver | seuil | confiance-ajouter | confiance-retirer`
+Catégorie : Administration & sécurité · Utilisation : `/antinuke etat | activer | desactiver | seuil | verrou | confiance-ajouter | confiance-retirer`
 
 - `/antinuke etat` — Affiche la protection anti-nuke · préfixe `+antinuke etat`
 - `/antinuke activer` — Active l'anti-nuke · préfixe `+antinuke activer`
 - `/antinuke desactiver` — Désactive l'anti-nuke · préfixe `+antinuke desactiver`
 - `/antinuke seuil` — Nombre d'actions destructrices tolérées dans la fenêtre · préfixe `+antinuke seuil`<br>`actions` (nombre entier, obligatoire) — Actions avant réaction (2 à 20)<br>`secondes` (nombre entier, facultatif) — Fenêtre en secondes (10 à 600)
+- `/antinuke verrou` — Annule aussitôt bots, webhooks et permissions dangereuses ajoutés par une personne non autorisée · préfixe `+antinuke verrou`<br>`etat` (texte, obligatoire, choix : Activer, Couper) — Choix
 - `/antinuke confiance-ajouter` — Exempte une personne de confiance · préfixe `+antinuke confiance-ajouter`<br>`membre` (membre, obligatoire) — Membre de confiance
 - `/antinuke confiance-retirer` — Retire une personne de confiance · préfixe `+antinuke confiance-retirer`<br>`membre` (membre, obligatoire) — Membre
 
