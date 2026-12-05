@@ -74,38 +74,47 @@ const PLACEHOLDERS = ["membres", "serveurs", "vocal", "prefixe", "bot"];
 const a = (type, text) => ({ type, text });
 /** Statuts par défaut, un jeu par bot (Invest + compris, pour quand il arrive). */
 export const DEFAULT_PRESENCES = Object.freeze({
-  fwu: { status: "online", interval: 60, activities: [
-    a("watching", "{membres} membres"), a("custom", "🛡️ Modération du staff · /aide"), a("listening", "les signalements"),
+  fwu: { status: "online", interval: 45, activities: [
+    a("watching", "{membres} membres"), a("custom", "❄️ Modération et staff · /aide"), a("listening", "les signalements"),
+    a("custom", "🌫️ {vocal} en vocal · {serveurs} serveur(s)"), a("competing", "la meilleure modération"),
   ] },
-  guard: { status: "dnd", interval: 60, activities: [
-    a("watching", "{serveurs} serveur(s) sous protection"), a("custom", "🔒 Anti-nuke actif · {prefixe}aide"), a("competing", "la chasse aux raids"),
+  guard: { status: "dnd", interval: 45, activities: [
+    a("watching", "{serveurs} serveur(s) sous protection"), a("custom", "🔒 Anti-nuke et anti-raid actifs"), a("competing", "la chasse aux raids"),
+    a("custom", "🛡️ Rien ne passe · {prefixe}aide"), a("watching", "les permissions bouger"),
   ] },
-  fdpdlavoc: { status: "online", interval: 60, activities: [
-    a("listening", "{vocal} membre(s) en vocal"), a("custom", "🎶 Musique et vocaux · {prefixe}play"), a("playing", "la radio 24h/24"),
+  fdpdlavoc: { status: "online", interval: 45, activities: [
+    a("listening", "{vocal} membre(s) en vocal"), a("custom", "🎶 Lien, recherche ou playlist · {prefixe}play"), a("playing", "Radio 24h/24"),
+    a("custom", "🎧 YouTube, Spotify, SoundCloud"), a("listening", "tes playlists"),
   ] },
-  suckme: { status: "online", interval: 60, activities: [
-    a("watching", "{membres} membres"), a("custom", "✨ SYS+, tickets et animations · {prefixe}aide"), a("playing", "à la question du jour"),
+  suckme: { status: "online", interval: 45, activities: [
+    a("watching", "{membres} membres"), a("custom", "✨ SYS+, tickets et animations · {prefixe}aide"), a("playing", "Question du jour"),
+    a("custom", "🐕 DOG, menottes et WOUAF"), a("watching", "les pseudos protégés"),
   ] },
-  fisc: { status: "idle", interval: 60, activities: [
-    a("watching", "les comptes de {membres} membres"), a("custom", "💸 Économie et casino · {prefixe}daily"), a("playing", "au morpion · /jeu"),
+  fisc: { status: "idle", interval: 45, activities: [
+    a("watching", "les comptes de {membres} membres"), a("custom", "💸 Économie et casino · {prefixe}daily"), a("playing", "Casino PND"),
+    a("custom", "🏦 Banque, boutique et enchères"), a("competing", "la course aux fortunes"),
   ] },
-  investplus: { status: "online", interval: 60, activities: [
-    a("watching", "les abonnements"), a("custom", "📈 Invest + · {prefixe}abonnement"),
+  investplus: { status: "online", interval: 45, activities: [
+    a("watching", "les abonnements"), a("custom", "📈 Abonnements et avantages · {prefixe}abonnement"), a("watching", "les portefeuilles"),
   ] },
-  social: { status: "online", interval: 60, activities: [
-    a("watching", "{membres} profils"), a("custom", "💬 Profils, réputation et familles · {prefixe}profil"),
+  social: { status: "online", interval: 45, activities: [
+    a("watching", "{membres} profils"), a("custom", "💬 Profils, réputation et familles · {prefixe}profil"), a("listening", "les nouvelles rencontres"),
+    a("custom", "🤝 Mariages, familles et badges"),
   ] },
-  event: { status: "online", interval: 60, activities: [
-    a("watching", "les prochains événements"), a("custom", "🎉 Giveaways, événements et saisons · /event"),
+  event: { status: "online", interval: 45, activities: [
+    a("watching", "les prochains événements"), a("custom", "🎉 Giveaways, événements et saisons · /event"), a("playing", "Soirées et animations"),
+    a("custom", "🏆 Saisons et récompenses"),
   ] },
-  dispatch: { status: "online", interval: 60, activities: [
-    a("watching", "les tickets ouverts"), a("custom", "📨 Tickets et candidatures · {prefixe}ticket"),
+  dispatch: { status: "online", interval: 45, activities: [
+    a("watching", "les tickets ouverts"), a("custom", "📨 Tickets et candidatures · {prefixe}ticket"), a("listening", "vos demandes"),
+    a("custom", "⏱️ Une réponse rapide, promis"),
   ] },
-  arcade: { status: "online", interval: 60, activities: [
-    a("playing", "aux mini-jeux"), a("custom", "🎮 Jeux et défis · /jeu"),
+  arcade: { status: "online", interval: 45, activities: [
+    a("playing", "Mini-jeux"), a("custom", "🎮 Jeux, duels et tournois · /jeu"), a("competing", "la course au titre"),
+    a("custom", "🕹️ Morpion, puissance 4 et plus · /tournoi"),
   ] },
-  authority: { status: "online", interval: 60, activities: [
-    a("watching", "les demandes de dérogation"), a("custom", "📜 Dérogations · /authority"),
+  authority: { status: "online", interval: 45, activities: [
+    a("watching", "les demandes de dérogation"), a("custom", "📜 Dérogations et validations · /authority"), a("watching", "les règles du serveur"),
   ] },
 });
 const GENERIC = { status: "online", interval: 60, activities: [a("watching", "{membres} membres"), a("custom", "{bot} · /aide")] };
