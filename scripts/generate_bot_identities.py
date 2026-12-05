@@ -1,7 +1,9 @@
 """Génère l'identité animée de chaque bot (avatar et bannière GIF).
 
 Thème : le fond animé du serveur (brume, neige, chemin pavé, noir et blanc).
-Aucun nom de produit n'est écrit : chaque bot porte son propre nom (règle de marque).
+Chaque bot porte un logo simple au trait (blanc, contour noir, ombre douce) rendu depuis les icônes
+Lucide (licence ISC, scripts/identity-logos/LICENCE-lucide.txt) ; la bannière ajoute son nom en petit.
+Aucun nom de produit n'est écrit (règle de marque).
 Usage : python3 scripts/generate_bot_identities.py <fond.gif> [dossier de sortie]
 """
 import sys
@@ -10,6 +12,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageSequence
 
 FONT_BOLD = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
 FONT_LIGHT = "/usr/share/fonts/opentype/inter/Inter-Medium.otf"
+FONT_NAME = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
+LOGOS = Path(__file__).resolve().parent / "identity-logos"
 INK = 26  # gris presque noir, comme le logo du serveur
 
 # profil -> (nom affiché, sous-titre de la bannière, décalage horizontal du cadrage 0..1)
@@ -34,7 +38,7 @@ GRAY_PALETTE = [v for i in range(256) for v in (i, i, i)]
 # cette zone est remplacée par la même zone prise sur les images où la barre est absente,
 # avec un bord adouci, pour garder la brume et la neige sans aucun texte.
 BAR_BOX = (145, 200, 835, 340)  # pour une source de 960 x 540
-CLEAN_FRAMES = (0, 1, 2) + tuple(range(114, 125))
+CLEAN_FRAMES = (0, 1) + tuple(range(114, 125))  # la barre apparaît dès l’image 2
 FEATHER = 18
 
 
@@ -116,6 +120,43 @@ def compose(frames, size, offset, text, sub=None, scale=0.78, start=180):
     return out
 
 
+def logo_layer(profile, size, logo_px, top, name=None):
+    """Logo (gris + alpha) centré, et nom espacé en petit dessous (bannière)."""
+    w, h = size
+    logo = Image.open(LOGOS / f"{profile}.png").convert("LA").resize((logo_px, logo_px), Image.LANCZOS)
+    gray = Image.new("L", size, 0)
+    alpha = Image.new("L", size, 0)
+    x = (w - logo_px) // 2
+    gray.paste(logo.getchannel("L"), (x, top))
+    alpha.paste(logo.getchannel("A"), (x, top))
+    if name:
+        spaced = " ".join(name.upper())
+        draw_g = ImageDraw.Draw(gray)
+        font, box = fit_font(draw_g, spaced, FONT_NAME, int(w * 0.6), 22)
+        tx = (w - (box[2] - box[0])) // 2 - box[0]
+        ty = top + int(logo_px * 0.86)
+        shadow = Image.new("L", size, 0)
+        ImageDraw.Draw(shadow).text((tx, ty + 1), spaced, font=font, fill=255, stroke_width=3)
+        shadow = shadow.filter(ImageFilter.GaussianBlur(2))
+        gray = Image.composite(Image.new("L", size, 17), gray, shadow.point(lambda v: 255 if v else 0))
+        alpha = Image.composite(shadow.point(lambda v: int(v * 0.8)), alpha, shadow.point(lambda v: 255 if v else 0))
+        ImageDraw.Draw(gray).text((tx, ty), spaced, font=font, fill=17, stroke_width=2, stroke_fill=17)
+        ImageDraw.Draw(alpha).text((tx, ty), spaced, font=font, fill=235, stroke_width=2, stroke_fill=235)
+        ImageDraw.Draw(gray).text((tx, ty), spaced, font=font, fill=255)
+        ImageDraw.Draw(alpha).text((tx, ty), spaced, font=font, fill=255)
+    return gray, alpha
+
+
+def compose_logo(frames, size, offset, profile, logo_px, top, name=None):
+    gray, alpha = logo_layer(profile, size, logo_px, top, name)
+    out = []
+    n = len(frames)
+    for i in range(n):
+        base = crop(frames[(i + int(offset * n)) % n], *size, offset)
+        out.append(to_gray_p(Image.composite(gray, base, alpha)))
+    return out
+
+
 def to_gray_p(img):
     q = img.point(lambda v: (v // 4) * 4)
     p = Image.new("P", img.size)
@@ -134,8 +175,8 @@ def main():
     outdir.mkdir(parents=True, exist_ok=True)
     frames, durations = frames_of(source)
     for profile, (name, sub, offset) in BOTS.items():
-        save(compose(frames, (320, 320), offset, name, None, 0.80, 130), durations, outdir / f"{profile}-avatar.gif")
-        save(compose(frames, (680, 240), offset, name, sub, 0.55, 110), durations, outdir / f"{profile}-banner.gif")
+        save(compose_logo(frames, (320, 320), offset, profile, 236, 42), durations, outdir / f"{profile}-avatar.gif")
+        save(compose_logo(frames, (680, 240), offset, profile, 160, 18, name), durations, outdir / f"{profile}-banner.gif")
         print(profile, "ok")
 
 
