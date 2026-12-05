@@ -189,7 +189,7 @@ export function logChannelForGuild(guildId, title = "", category = null) {
   return logChannelSetFor(source, primary).find((item) => item.key === (primary ? key : `${source}_${key}`)) ?? null;
 }
 
-export function hasIsolatedLogPermissions(category, source) {
+export function hasIsolatedLogPermissions(category, source, botMember = category?.guild?.members?.me) {
   const known = new Set(["pnd", "mz", ...logSources().map((item) => item.slug)]);
   if (!category?.guild || !known.has(source)) return false;
   const everyone = category.guild.roles.everyone;
@@ -198,7 +198,7 @@ export function hasIsolatedLogPermissions(category, source) {
   const otherSourceRoles = [...known].filter((slug) => slug !== source).flatMap((slug) => logRolesForSource(slug))
     .filter((role) => !sourceRoles.some((own) => own.name === role.name));
   const ownRoles = logRolesForCategory(category.name, source);
-  const bot = category.guild.members.me;
+  const bot = botMember;
   const ownRoleIds = new Set(
     ownRoles
       .map((spec) => category.guild.roles.cache.find((item) => item.name === spec.name)?.id)
@@ -238,7 +238,7 @@ export function hasIsolatedLogPermissions(category, source) {
  * This function deliberately never creates, edits, moves or deletes channels,
  * categories, roles or permission overwrites.
  */
-export function inspectLogsHub(guild) {
+export function inspectLogsHub(guild, { botMember = guild?.members?.me } = {}) {
   if (!guild || guild.id !== logsHubGuildId())
     throw new Error("Serveur central de logs incorrect.");
 
@@ -259,7 +259,7 @@ export function inspectLogsHub(guild) {
       !channel.parent ||
       channel.parent.name !== spec.category ||
       channel.permissionsLocked !== true ||
-      !hasIsolatedLogPermissions(channel.parent, spec.source)
+      !hasIsolatedLogPermissions(channel.parent, spec.source, botMember)
     ) {
       missing.push({ key: spec.key, channel: spec.name, reason: "unsafe_or_misplaced_channel" });
       continue;

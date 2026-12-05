@@ -79,7 +79,7 @@ Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL 
 | T8 | 3 | Rôle 6+ (WAKEUP V2, VOICE CONTROL, MOVE, SUMMON…) avec quotas bas | ✅ décision 104 | SUMMON/MOVE = `mv`, VOICE CONTROL = `/voice`, `/pv`, `/unpv` ; outils 6+ (WAKEUP, DOG, WAOUF, LOCKNAME) limités par `/quota action` |
 | T9 | 4 | Refonte par application (une à la fois) | ✅ passe qualité (décision 106) | 54 commandes jusque-là sans test, lancées par un membre ordinaire : une réponse complète chacune (`bot/command-lifecycle.test.js`) ; une refonte fonctionnelle d'un bot reste à décrire par l'OWNER |
 | T10 | 5 | GROWTH SCOUT (annuaires autorisés, validation avant publication, aucun MP non sollicité) | ✅ code + tests / 🧪 à essayer | `/agents fiche`, `/agents fiche-valider` (OWNER), `/agents annuaires` ; `bot/growth-scout.js`, décision 105 |
-| T11 | 6 | LOGS V2 : bot installateur dédié, ~20 salons / 6 catégories, file locale si Discord indisponible | ⏳ 🔒 (application dédiée à créer par l'OWNER) | existant : `/logs configurer` (décision 85) |
+| T11 | 6 | LOGS V2 : bot installateur dédié, ~20 salons / 6 catégories, file locale si Discord indisponible | ✅ code + tests (décision 113) · 🔒 exécution OWNER sur le VPS (`docs/LOGS_V2.md`) | `bot/logs-installer.js`, `bot/scripts/logs-installer.mjs`, `bot/logs-installer.test.js` |
 | T12 | 2 | DISASTER RECOVERY : test de restauration réel | ✅ automatisé | `scripts/test_backup_restore.py` (vraie sauvegarde → restauration documentée → données identiques) ; doc corrigée (`--if-exists`), décision 103 |
 | T13 | 2 | SECURITY : rotation des secrets exposés dans l'historique, RLS/grants | 🟡 grants PostgreSQL faits (décision 107) · ⏳ 🔒 rotation des secrets | `docs/SECURITY_AUDIT_2026-11-29.md`, `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md` |
 
@@ -99,5 +99,5 @@ Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL 
 
 1. Rôles SQL dédiés GUARD / LE FISC : `sudo bash deploy/oracle/install-profile-db-roles.sh` sur le VPS puis `/maj` (P0-2, tout est prêt).
 2. Inviter EVENT sur le serveur principal (P0-3).
-3. Créer l'application Discord du bot installateur LOGS V2 (T11).
+3. LOGS V2 : application créée ; lancer l'installateur sur le VPS (`docs/LOGS_V2.md`).
 4. TypeScript 7 (#159) : à tester avant fusion.
