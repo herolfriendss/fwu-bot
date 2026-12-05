@@ -101,8 +101,8 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   assert.ok(hosting.retire.includes("ban"));
   // SUCK ME réorganisé (décision 73) : seulement ses raccourcis ; le reste passe par /menu.
   const suckmeNames = suckme.register.map((c) => c.name).sort();
-  assert.deepEqual(suckmeNames, ["aide", "dog", "dogall", "ia", "maj", "menu", "niveau", "rank", "status", "undog"]);
-  for (const name of ["doginfo", "lockname", "malus", "logs"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name} (rangée dans /menu)`);
+  assert.deepEqual(suckmeNames, ["aide", "dog", "dogall", "ia", "lockname", "maj", "menu", "niveau", "rank", "status", "undog"]);
+  for (const name of ["doginfo", "menotte", "malus", "logs"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name} (rangée dans /menu)`);
   const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   // PRIME réorganisé : ses 6 raccourcis, le reste dans /menu.
   assert.deepEqual(fwu.register.map((c) => c.name).sort(), ["aide", "status", "menu", "sysp", "setup", "warn", "tempmute", "sanction", "ui"].sort());
