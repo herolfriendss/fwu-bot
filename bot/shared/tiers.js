@@ -111,6 +111,18 @@ export async function memberTier(member, env = process.env) {
   return resolveTier({ userId: member.id, roles: memberRoles(member), explicit, owner: ownerId(env) });
 }
 
+/**
+ * Comme memberTier, pour une décision d'autorisation : base configurée mais illisible et sans
+ * cache → erreur (l'appelant répond « base injoignable »), jamais « aucun palier ».
+ */
+export async function memberTierStrict(member, env = process.env) {
+  if (!member?.guild) return null;
+  const owner = ownerId(env);
+  if (owner && member.id === owner) return 0; // OWNER : palier 0 même base injoignable
+  const explicit = await loadRoleTiersStrict(member.guild.id, env);
+  return resolveTier({ userId: member.id, roles: memberRoles(member), explicit, owner: ownerId(env) });
+}
+
 export async function listRoleTiers(guildId) {
   const { rows } = await sharedQuery("SELECT role_id, tier, updated_by, updated_at FROM role_tiers WHERE guild_id = $1 ORDER BY tier, role_id", [guildId]);
   return rows.map((row) => ({ roleId: row.role_id, tier: Number(row.tier), updatedBy: row.updated_by, updatedAt: row.updated_at }));
