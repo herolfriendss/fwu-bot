@@ -289,6 +289,22 @@ if command -v python3 >/dev/null 2>&1 && { [[ -x "$H/.local/bin/yt-dlp" ]] || co
     && echo "yt-dlp à jour." || echo "⚠️ yt-dlp non mis à jour (la musique garde l'ancienne version)."
 fi
 
+# Journaux PM2 : sans rotation, ils grossissent sans limite et finissent par remplir le disque.
+# Module officiel pm2-logrotate, installé une seule fois puis réglé à chaque mise à jour
+# (10 Mo par fichier, 14 fichiers gardés, compressés). Un échec n'arrête rien.
+if command -v pm2 >/dev/null 2>&1; then
+  echo "==> Rotation des journaux PM2"
+  if ! pm2 jlist 2>/dev/null | grep -q '"name":"pm2-logrotate"'; then
+    timeout 180 pm2 install pm2-logrotate </dev/null >/dev/null 2>&1 9>&- || echo "⚠️ pm2-logrotate non installé (journaux sans rotation)."
+  fi
+  if pm2 jlist 2>/dev/null | grep -q '"name":"pm2-logrotate"'; then
+    for kv in max_size:10M retain:14 compress:true rotateInterval:'0 3 * * *'; do
+      timeout 30 pm2 set "pm2-logrotate:${kv%%:*}" "${kv#*:}" </dev/null >/dev/null 2>&1 9>&- || true
+    done
+    echo "Rotation des journaux active (10 Mo, 14 fichiers)."
+  fi
+fi
+
 status running "Mise à jour des bots"
 echo "==> Bots"
 cd "$H/fwu-bots" || fail "Dossier des bots introuvable."

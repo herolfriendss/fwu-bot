@@ -129,7 +129,7 @@ export async function handleReportInteraction(interaction, { client, logReport, 
     const above = await checkTargetHierarchy(guild, staff.id, target.id).catch(() => "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.");
     if (above) { await interaction.reply({ content: above, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {}); return true; }
     const gate = await openModerationGate({ member: staff, command: "tempmute", bot: "guard", targetId: target.id, env });
-    if (!gate.ok) { await interaction.reply({ content: gate.message, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {}); return true; }
+    if (!gate.ok) { await interaction.reply({ embeds: [gate.embed], ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {}); return true; }
     try {
       await target.timeout(REPORT.muteMs, `Signalement #${report.id} (par ${staff.user?.username ?? staff.id})`);
       await gate.succeed(`signalement #${report.id}`);

@@ -249,7 +249,8 @@ function fakeVoiceWorld({ authorRoles = ["10% Modérateur"], authorPerms = [P.Vi
   };
   const message = (content, author) => ({
     content, guild, member: author, author: author.user, client: { user: { id: "bot" } },
-    reply: async (payload) => { replies.push(typeof payload === "string" ? payload : payload.content); return null; },
+    // Texte, ou embed aplati (titre + champs) pour vérifier les refus de quota.
+    reply: async (payload) => { replies.push(typeof payload === "string" ? payload : payload.content || (payload.embeds ?? []).map((e) => [e.title, ...(e.fields ?? []).map((f) => `${f.name} : ${f.value}`), e.description].filter(Boolean).join("\n")).join("\n")); return null; },
   });
   return { guild, replies, moves, makeChannel, makeMember, message };
 }
@@ -290,7 +291,8 @@ pgTest(";mv : déplacement réussi, quota partagé appliqué, usage journalisé"
     await handleVoiceMoveCommand(world.message("=mv 123456789012345678", author), null, { bot: "fdpdlavoc" });
   }
   assert.equal(world.moves.length, 5, "50 % : 5 ;mv / 10 min par défaut");
-  assert.match(world.replies.at(-1), /Quota atteint/);
+  assert.match(world.replies.at(-1), /Limite d’utilisation atteinte/);
+  assert.match(world.replies.at(-1), /Action : Déplacement vocal/);
   const { rows } = await sharedQuery("SELECT outcome, count(*)::int AS n FROM command_usage WHERE command = 'mv' GROUP BY outcome ORDER BY outcome");
   assert.deepEqual(rows.map((r) => [r.outcome, r.n]), [["ok", 5], ["quota", 1]]);
 });
@@ -336,7 +338,7 @@ pgTest("+kick : quota du palier 50 % (1 / jour), refus clair au second, usage re
   await handleGuardPrefixCommand(msg("=kick 400000000000000001 flood"), null, { bot: "guard" });
   assert.match(world.replies.at(-1), /expulsé/, "le premier échec n'a pas consommé le quota");
   await handleGuardPrefixCommand(msg("=kick 400000000000000001 encore"), null, { bot: "guard" });
-  assert.match(world.replies.at(-1), /Quota atteint pour `kick` : \*\*1 \/ 1 j\*\*/);
+  assert.match(world.replies.at(-1), /Action : Expulsion\nQuota : 1 \/ 1 par 1 j/);
   await handleGuardPrefixCommand(msg("=ban 400000000000000001"), null, { bot: "guard" });
   assert.match(world.replies.at(-1), /n'a pas accès à `ban`/);
   const { rows } = await sharedQuery("SELECT action, bot FROM sanctions WHERE target_id = '400000000000000001'");
