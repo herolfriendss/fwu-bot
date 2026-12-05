@@ -99,32 +99,21 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   assert.deepEqual(hosting.skipped, [], "SUCK ME hôte reste sous la limite de 100");
   for (const name of ["afk", "giveaway", "ticket", "authority"]) assert.ok(hosting.register.some((c) => c.name === name) && !hosting.retire.includes(name), name);
   assert.ok(hosting.retire.includes("ban"));
-  // SUCK ME réorganisé (décision 73) : seulement ses raccourcis ; le reste passe par /menu.
-  const suckmeNames = suckme.register.map((c) => c.name).sort();
-  assert.deepEqual(suckmeNames, ["aide", "dog", "dogall", "ia", "lockname", "maj", "menu", "niveau", "rank", "status", "undog"]);
-  for (const name of ["doginfo", "menotte", "malus", "logs"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name} (rangée dans /menu)`);
-  const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  // PRIME réorganisé : ses 6 raccourcis, le reste dans /menu.
-  assert.deepEqual(fwu.register.map((c) => c.name).sort(), ["aide", "status", "menu", "sysp", "setup", "warn", "tempmute", "sanction", "ui"].sort());
-  for (const name of ["quota", "embed", "agents", "export-config"]) assert.ok(fwu.retire.includes(name), `PRIME retire /${name} (rangée dans /menu)`);
-  const socialPlan = slashRegistrationPlan({ profile: "social", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  assert.deepEqual(socialPlan.register.map((c) => c.name).sort(), ["aide", "status", "menu", "profil", "moi", "rep", "afk", "confession", "famille"].sort());
-  const eventPlan = slashRegistrationPlan({ profile: "event", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  assert.deepEqual(eventPlan.register.map((c) => c.name).sort(), ["aide", "status", "menu", "giveaway", "event", "sondage", "quete", "saison"].sort());
-  // Hébergés par SUCK ME : seulement leurs raccourcis, le reste dans le /menu de SUCK ME.
-  assert.ok(!hosting.register.some((c) => c.name === "clan") && hosting.retire.includes("clan"));
-  assert.ok(!hosting.register.some((c) => c.name === "radar") && hosting.retire.includes("radar"));
-  assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");
+  // Décision OWNER du 05/12 : chaque bot enregistre de nouveau TOUTES ses commandes
+  // (plus rien n'est caché dans /menu), plus /aide, /status et /menu.
+  for (const id of BOT_PROFILE_IDS) {
+    const plan = slashRegistrationPlan({ profile: id, delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+    const names = new Set(plan.register.map((c) => c.name));
+    for (const name of slashCommandNamesForProfile(id)) assert.ok(names.has(name), `${id} doit enregistrer /${name}`);
+    for (const name of ["aide", "status", "menu"]) assert.ok(names.has(name), `${id} : /${name}`);
+  }
+  for (const name of ["wakeup", "doginfo", "menotte", "malus", "logs", "lockname", "dogall"]) assert.ok(suckme.register.some((c) => c.name === name), `SUCK ME : /${name}`);
   const guard = slashRegistrationPlan({ profile: "guard", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  // GUARD réorganisé : ses raccourcis (dont /bl et /wet), le reste dans /menu.
-  assert.deepEqual(guard.register.map((c) => c.name).sort(), ["aide", "status", "menu", "bl", "unbl", "wet", "ban", "kick", "tempban", "clear", "lock", "unlock"].sort());
-  for (const name of ["antinuke", "blacklist", "casier", "nuit"]) assert.ok(guard.retire.includes(name), `GUARD retire /${name} (rangée dans /menu)`);
-  const voc = slashRegistrationPlan({ profile: "fdpdlavoc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  assert.deepEqual(voc.register.map((c) => c.name).sort(), ["aide", "status", "menu", "music", "voc", "pv", "unpv", "mvall", "pull"].sort());
-  for (const name of ["radio", "vclear", "undo", "lecture"]) assert.ok(voc.retire.includes(name), `FDPDLAVOC retire /${name} (rangée dans /menu)`);
-  const fisc = slashRegistrationPlan({ profile: "fisc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  assert.deepEqual(fisc.register.map((c) => c.name).sort(), ["aide", "status", "menu", "balance", "daily", "work", "pay", "casino", "shop"].sort());
-  for (const name of ["pnd", "braquage", "trade", "impots"]) assert.ok(fisc.retire.includes(name), `LE FISC retire /${name} (rangée dans /menu)`);
+  for (const name of ["antinuke", "blacklist", "casier", "nuit", "purge", "clear", "bl", "unbl", "wet"]) assert.ok(guard.register.some((c) => c.name === name), `GUARD : /${name}`);
+  const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+  for (const name of ["quota", "embed", "agents", "accueil"]) assert.ok(fwu.register.some((c) => c.name === name), `Bot principal : /${name}`);
+  assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");
+  assert.ok(hosting.register.some((c) => c.name === "clan") && !hosting.retire.includes("clan"), "SUCK ME hôte de SOCIAL garde /clan");
   // ARCADE hébergé par LE FISC : ses commandes restent déclarées telles quelles (pas de disposition).
   const fiscHost = slashRegistrationPlan({ profile: "fisc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, ["arcade"]);
   for (const name of ["dice", "coinflip", "trivia", "jeu"]) assert.ok(fiscHost.register.some((c) => c.name === name), name);

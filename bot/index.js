@@ -783,7 +783,8 @@ function misprefixHint(wrong, content) {
 
 /** Replies of a prefix command show this bot's prefix instead of the canonical "=". */
 // Commandes rangées dans /menu (bots réorganisés) : plus tapables en slash, les réponses le signalent.
-const MENU_ONLY_COMMANDS = new Set(Object.entries(PANEL_LAYOUTS).flatMap(([profile, layout]) => slashCommandNamesForProfile(profile).filter((name) => !layout.shortcuts.includes(name) && !["aide", "status", "menu"].includes(name))));
+// Plus aucune commande réservée au menu (décision OWNER du 05/12) : toutes sont enregistrées.
+const MENU_ONLY_COMMANDS = new Set();
 
 function prefixifyMessageReplies(msg, prefix) {
   if (typeof msg.reply !== "function") return;
@@ -2234,7 +2235,7 @@ async function personalHelpFor(interaction) {
   const sections = profiles.map((profile) => {
     const owned = slashCommandNamesForProfile(profile).filter((name) => !["aide", "status", "menu"].includes(name));
     const visible = owned.filter((name) => scope.canSee(name));
-    const shortcuts = new Set(PANEL_LAYOUTS[profile]?.shortcuts ?? (PANEL_LAYOUTS[profile] ? [] : owned));
+    const shortcuts = new Set(owned);
     const prefix = BOT_PREFIXES[profile] ?? null;
     const form = (name) => invocationOf(name, {
       registered: !MONOBOT && shortcuts.has(name),
