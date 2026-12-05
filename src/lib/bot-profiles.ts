@@ -134,7 +134,7 @@ export type PanelLayout = { shortcuts: readonly string[]; categories: readonly P
  */
 export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.freeze({
   suckme: {
-    shortcuts: ["rank", "dog", "dogall", "undog", "niveau", "ia", "maj"],
+    shortcuts: ["rank", "dog", "dogall", "undog", "lockname", "niveau", "ia", "maj"],
     categories: [
       { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "removerole", "rankall", "roletemp", "rolepanel", "pseudo", "lockname"] },
       { id: "staff", label: "Staff", emoji: "👮", description: "Équipe, historique, charte, main courante, annonces", commands: ["staff", "staffhistory", "vocalpresence", "charte", "courante", "annonce", "dmall", "garde"] },
