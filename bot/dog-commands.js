@@ -20,6 +20,7 @@ import {
   resolveMaxActiveLeashes,
 } from "./dog-policy.js";
 import { fetchAllMembers } from "./member-cache.js";
+import { refundActionUsage, runWithActionQuota } from "./shared/action-quotas.js";
 
 const stateFile = process.env.PND_DOG_STATE_PATH
   ? resolve(process.env.PND_DOG_STATE_PATH)
@@ -496,12 +497,20 @@ async function leashMember({ guild, actor, author, target, guildSettings }) {
   const nicknameLock = db.prepare("SELECT 1 FROM protected_nicknames WHERE guild_id=? AND member_id=?").get(guild.id, target.id);
   if (nicknameLock) return { ok: false, text: "⛔ Retire d’abord LOCKNAME avant de modifier le pseudonyme avec DOG." };
 
+  // Limite par action (/quota action), après tous les contrôles ; rendue si la laisse échoue.
+  let actionUsage = null;
+  try {
+    actionUsage = await runWithActionQuota({ member: actor, action: "dog" }, async (decision) => decision.usageId ?? null);
+  } catch (error) {
+    return { ok: false, quota: true, text: error instanceof Error ? error.message : "⛔ Limite DOG atteinte." };
+  }
   const previousNickname = target.nickname;
   const ownerName = actor.displayName || author.username;
   let leashRole;
   try {
     leashRole = await getLeashRole(guild, author.id, ownerName, freshRecords);
   } catch (error) {
+    await refundActionUsage(actionUsage);
     return { ok: false, text: `❌ ${error.message} Vérifie les permissions et la position des rôles du bot.` };
   }
   freshRecords[id] = {
@@ -522,6 +531,7 @@ async function leashMember({ guild, actor, author, target, guildSettings }) {
     await saveState().catch(() => {});
     await target.roles.remove(leashRole, "Annulation de la laisse DOG échouée").catch(() => {});
     await releaseLeashRoleIfUnused(guild, leashRole.id, freshRecords).catch(() => {});
+    await refundActionUsage(actionUsage);
     console.error("DOG command failed:", error.message);
     return { ok: false, text: "❌ Impossible de mettre ce membre en laisse. Vérifie la hiérarchie des rôles et mes permissions." };
   }

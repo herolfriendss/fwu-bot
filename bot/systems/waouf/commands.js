@@ -11,6 +11,7 @@ import {
   randomWaoufResponse,
   formatWaoufAnnouncement,
 } from "./policy.js";
+import { runWithActionQuota } from "../../shared/action-quotas.js";
 
 const P = PermissionFlagsBits;
 const messageCooldowns = new Map();
@@ -221,6 +222,8 @@ async function executeWaouf(interaction, guildSettings) {
       interaction.options.getInteger("duree_minutes") == null
         ? config.durationMinutes
         : parseWaoufDuration(interaction.options.getInteger("duree_minutes"));
+    // Limite par action (/quota action) : consommée après tous les contrôles, juste avant d'agir.
+    await runWithActionQuota({ member: actor, action: "waouf" }, async () => {});
     const startedAt = Date.now();
     const expiresAt = startedAt + duration * 60_000;
     db.prepare(

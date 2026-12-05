@@ -16,6 +16,7 @@ import {
 } from "./shared/sanctions.js";
 import { TIER_LABELS, canUseModeration, listRoleTiers, memberTier, ownerId, setRoleTier } from "./shared/tiers.js";
 import { publishQuotaBoard } from "./features/quota-board.js";
+import { ACTION_QUOTA_LABELS, formatActionQuotaTable, formatWindow, listActionQuotas, removeActionQuota, setActionQuota } from "./shared/action-quotas.js";
 
 export const STAFF_COMMANDS = new Set(["tempmute", "sanction", "sanction-type", "quota"]);
 const ACTION_ICONS = { tempmute: "🔇", unmute: "🔊", warn: "⚠️", kick: "👢", ban: "🔨", unban: "♻️", blacklist: "⛔" };
@@ -309,6 +310,28 @@ async function handleQuota(interaction, settings, tier, bot) {
     const result = await removeExemption({ guildId: guild.id, userId, actorId, owner, bot });
     if (result.changed) await auditConfig(guild, settings, actorId, "Exemption de quota retirée", { utilisateur: userId }, null);
     return reply(interaction, result.changed ? `✅ Exemption retirée pour <@${userId}>.` : `ℹ️ <@${userId}> n'était pas exempté.`);
+  }
+  if (group === "action") {
+    if (sub === "voir") return reply(interaction, `🎚️ **Limites par action** (outils SYS+)\nMembre > rôle (le plus strict) > serveur. OWNER et exemptés : sans limite.\n${formatActionQuotaTable(await listActionQuotas(guild.id))}`.slice(0, 2000));
+    const action = interaction.options.getString("action", true);
+    const role = interaction.options.getRole("role");
+    const member = interaction.options.getUser("membre");
+    if (role && member) return reply(interaction, "❌ Choisis un rôle **ou** un membre, pas les deux (aucun des deux = tout le serveur).");
+    const scope = member ? "user" : role ? "role" : "guild";
+    const scopeId = member?.id ?? role?.id ?? guild.id;
+    const target = member ? `<@${member.id}>` : role ? `<@&${role.id}>` : "tout le serveur";
+    const label = ACTION_QUOTA_LABELS[action] ?? action;
+    if (sub === "definir") {
+      const maxUses = interaction.options.getInteger("usages", true);
+      const windowSeconds = parseDurationToSeconds(interaction.options.getString("fenetre", true));
+      if (!windowSeconds) return reply(interaction, "❌ Fenêtre illisible : utilise 30m, 1h, 1j…");
+      const result = await setActionQuota({ guildId: guild.id, action, scope, scopeId, maxUses, windowSeconds, actorId, owner, bot });
+      await auditConfig(guild, settings, actorId, `Limite d'action · ${label} · ${scope === "guild" ? "serveur" : scopeId}`, result.before, result.after);
+      return reply(interaction, `✅ **${label}** pour ${target} : ${maxUses === 0 ? "**interdit**" : `**${maxUses} / ${formatWindow(windowSeconds)}**`}. Effet immédiat sur tous les bots.`);
+    }
+    const result = await removeActionQuota({ guildId: guild.id, action, scope, scopeId, actorId, owner, bot });
+    if (result.changed) await auditConfig(guild, settings, actorId, `Limite d'action retirée · ${label}`, { portée: scope, id: scopeId }, null);
+    return reply(interaction, result.changed ? `✅ Limite **${label}** retirée pour ${target}.` : `ℹ️ Aucune limite **${label}** pour ${target}.`);
   }
   if (group === "bot") {
     if (sub === "liste") {
