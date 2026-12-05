@@ -1,9 +1,47 @@
 # FWU — passation de session
 
-Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
+Dernière synchronisation : 06/12/2026 ~01:00 (Paris).
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`
-Dernier HEAD vérifié : `d0a7628efe27236abb86a684dc02496e6aecd0cc`
-Suivi central : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.md` (jusqu’à la n° 108).
+Dernier HEAD vérifié : `9447408` (PR #241), CI verte (quality gates, CodeQL, audit npm).
+Programme : `docs/FWU_MASTER_PLAN.md` · backlog : `docs/FWU_MASTER_BACKLOG.md` · ordre : `docs/FWU_EXECUTION_ROADMAP.md`
+Suivi opérationnel : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.md` (jusqu'à la n° 126 sur `main`, 127 dans la PR #242).
+
+## Session du 06/12 (nuit)
+
+**Travaux effectués**
+
+| Branche / PR | Contenu | État |
+|---|---|---|
+| `claude/hotfix-mute-vocal` · PR #242 | Mute au clic droit annulé : cause identifiée (quota « tempmute » refusé → SUCK ME rétablit le micro ; palier illisible lu comme « aucun »), contrôle hiérarchique central, démute contrôlé, bypass OWNER, MP d'explication. Décision 127. | CI 3/3 verte, **non fusionnée** |
+| `claude/fwu-master-plan-2026-12-06` · PR (documentation) | 6 documents du programme consolidé, bannières « historique » sur les anciens plans, rapport final corrigé (rotation de secrets caduque), ce handoff | ouverte, non fusionnée |
+
+**Fichiers modifiés (documentation)** : `docs/FWU_MASTER_PLAN.md`, `docs/FWU_MASTER_BACKLOG.md`,
+`docs/FWU_AGENT_ARCHITECTURE.md`, `docs/FWU_SAAS_ARCHITECTURE.md`, `docs/FWU_SECURITY_TARGET.md`,
+`docs/FWU_EXECUTION_ROADMAP.md`, `FWU_SESSION_HANDOFF.md`, `FWU_RAPPORT_FINAL.md`, `docs/archives/README.md`,
+bannières dans `docs/FWU_ULTIMATE_MASTER_PLAN.md`, `docs/ECOSYSTEME_FWU_V2_MASTER_PLAN.md`,
+`docs/FWU_ULTIMATE_BACKLOG.md`, `docs/FEUILLE_DE_ROUTE.md`.
+
+**Tests exécutés (Node 22 local, sans PostgreSQL)** sur `main` 9447408 : bot 1761 réussis / 0 échec / 36 ignorés (PG) ;
+Vitest 372/372 ; tsc OK ; ESLint 0. Sur la PR #242 : bot 1773 / 0 échec / 36 ignorés, smoke et audit des réponses
+0 anomalie, CI GitHub complète verte (avec PostgreSQL).
+
+**Problèmes découverts**
+
+1. **`main` non protégée** : le ruleset « fwu » est actif mais sa cible (`ref_name.include`) est vide ;
+   `GET /repos/herolfriendss/fwu-bot/rules/branches/main` renvoie 0 règle. Contredit la décision 120.
+   Correction OWNER : Settings → Rules → « fwu » → Target branches → *Include default branch*.
+2. Documents contradictoires : stratégie monobot (remplacée par la décision 72), rotation de secrets « à faire »
+   (caduque, décision 120), handoff figé sur `d0a7628` — corrigés dans la PR de documentation.
+3. Bouclier 0 % vs OWNER : un mute de l'OWNER sur un membre 0 % est rétabli (règle AGENTS.md) → 🔒 décision OWNER.
+4. Environnement local : `engines` exige Node ≥ 24 ; sans PostgreSQL 36 tests bot sont ignorés.
+
+**Prochaine tâche exacte** : Phase 0, dans l'ordre de `docs/FWU_EXECUTION_ROADMAP.md`. Côté agent, la première
+tâche faisable sans OWNER est **P0-07** (alerte automatique de boucle de redémarrage, réutilise `fleet-watch.js`
+et `gateway-watchdog.js`), puis **P1-01** (registre d'état à 6 niveaux). Côté OWNER : P0-01, fusion #242, `/maj`,
+`/quota palier`.
+
+**Reprendre sans refaire l'analyse** : lire ce bloc, puis le backlog (colonne État) ; vérifier seulement
+`git log -5 origin/main`, la liste des PR ouvertes et `rules/branches/main`. Ne pas relire les anciens plans.
 
 ## Session du 05/12 après-midi (branche `claude/fwu-pg-roles-logs-v2`, empilée sur la PR #225)
 

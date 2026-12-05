@@ -1,5 +1,7 @@
 # FWU ULTIMATE — backlog vérifié
 
+> **Document historique (06/12/2026)** : le backlog en vigueur est `docs/FWU_MASTER_BACKLOG.md`.
+
 État relevé le 1 décembre 2026 sur `work/fwu-ultimate-autonomous-2026-11-28`.
 Ce document sépare les fonctions présentes dans le dépôt des capacités livrées et validées. Une commande définie ou une page rendue ne prouve pas qu'un parcours complet fonctionne en production.
 

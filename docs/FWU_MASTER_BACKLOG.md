@@ -23,6 +23,7 @@ Complexité : S (≤ ½ j) · M (1–2 j) · L (3–5 j) · XL (> 1 semaine, à 
 | P0-09 | Musique : YouTube bloque l'IP du VPS | 🟡 repli SoundCloud (décision 115) · 🧪 | — | M | taux de lecture réussie mesuré ; cookies facultatifs documentés |
 | P0-10 | TypeScript 7 (#159) | ⏳ bloqué par typescript-eslint | amont | S | ne pas fusionner avant support officiel ; CI verte complète |
 | P0-11 | Contradictions documentaires | 🟡 corrigées partiellement le 06/12 (voir handoff) | — | S | aucun document actif n'affirme une rotation de secrets due ni un monobot ; handoff = HEAD réel |
+| P0-14 | Mute vocal au clic droit annulé | ✅ ①② PR #242 (décision 127), CI verte · 🔒 fusion, `/maj`, `/quota palier` des rôles staff · 🧪 | — | M | ADMIN+→SYS+ annulé, SYS+→ADMIN+ maintenu, démute par un inférieur remis |
 | P0-12 | Valeurs des quotas 6+ | 🔒 aucune limite imposée par le code | — | S | `/quota action` réglé pour WAKEUP, DOG, WAOUF, LOCKNAME, TIPEU |
 | P0-13 | Environnement de test local aligné CI | 🟡 Node 24 exigé (`engines`) ; 36 tests bot ignorés sans PostgreSQL | — | S | `verify-all.sh` documente le démarrage PG ; résultat identique local/CI |
 
