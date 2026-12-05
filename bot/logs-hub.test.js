@@ -45,7 +45,16 @@ test("an explicit runtime guild allowlist cannot activate MZ without its separat
 test("log titles route into the intended private channels", () => {
   assert.equal(logChannelKey("DOG — membre en laisse"), "dog");
   assert.equal(logChannelKey("Économie PND — achat"), "economy");
-  assert.equal(logChannelKey("Arrivée d’un membre"), "members");
+  assert.equal(logChannelKey("Arrivée d’un membre"), "joins");
+  // Refonte du 05/12 : nouveaux salons, chacun avec un repli sur son salon d'origine.
+  assert.equal(logChannelKey("⛔ Blacklist — compte rebanni à son arrivée"), "blacklist");
+  assert.equal(logChannelKey("⛔ WET — dossier créé"), "blacklist");
+  assert.equal(logChannelKey("Quota modifié · ban · 10 %"), "quotas");
+  assert.equal(logChannelKey("🎉 Giveaway terminé"), "events");
+  assert.equal(logChannelKey("Invest + — parrainage récompensé"), "invest");
+  assert.notEqual(logChannelKey("Investissement PND — placement ouvert"), "invest", "les placements de LE FISC restent en économie");
+  assert.equal(logChannelKey("Radio — lecture lancée"), "music");
+  for (const spec of LOG_CHANNELS.filter((c) => c.optional)) assert.ok(LOG_CHANNELS.some((c) => c.key === spec.fallback && !c.optional), `${spec.key} : repli valide`);
   assert.equal(logChannelKey("Erreur bot"), "errors");
   assert.equal(new Set(LOG_CHANNELS.map((c) => c.key)).size, LOG_CHANNELS.length);
 });

@@ -1,0 +1,123 @@
+// /logs configurer (OWNER, décision du 05/12) : crée ou répare le serveur de logs.
+// Sans « appliquer », simple aperçu. Avec : crée les rôles de lecture, les catégories
+// isolées (personne ne voit sauf les rôles prévus et le bot) et les salons manquants,
+// replace les salons mal rangés et resynchronise leurs permissions.
+// Ne supprime jamais rien : les anciens salons hors liste sont seulement signalés.
+import { ChannelType, PermissionFlagsBits } from "discord.js";
+import { activeSourceGuildIds } from "./logs-config.js";
+import { allLogChannels, hasIsolatedLogPermissions, logRolesForCategory, logRolesForSource, logSourceForGuild } from "./logs-hub.js";
+
+const REASON = "Serveur de logs : configuration demandée par l'OWNER";
+const BOT_ALLOW = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory];
+const READER_ALLOW = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory];
+
+/** Salons attendus (facultatifs compris) pour les serveurs sources actifs. */
+export function expectedLogSpecs() {
+  const active = new Set(activeSourceGuildIds().map(logSourceForGuild).filter(Boolean));
+  return allLogChannels().filter((spec) => active.has(spec.source));
+}
+
+export function missingHubPermissions(me) {
+  const missing = [];
+  if (!me?.permissions?.has?.(PermissionFlagsBits.ManageChannels)) missing.push("Gérer les salons");
+  if (!me?.permissions?.has?.(PermissionFlagsBits.ManageRoles)) missing.push("Gérer les rôles");
+  return missing;
+}
+
+/**
+ * Aperçu (apply = false) ou application. Retourne le compte rendu ; jamais de suppression.
+ */
+export async function syncLogsHub(hub, { apply = false } = {}) {
+  const report = { rolesCreated: [], categoriesCreated: [], categoriesFixed: [], channelsCreated: [], channelsMoved: [], channelsSynced: [], strays: [], warnings: [] };
+  const me = hub.members?.me;
+  if (apply) {
+    const missing = missingHubPermissions(me);
+    if (missing.length) throw new Error(`Il manque au bot dans le serveur de logs : ${missing.join(", ")}.`);
+  }
+  const specs = expectedLogSpecs();
+  const sources = [...new Set(specs.map((spec) => spec.source))];
+
+  // 1. Rôles de lecture (sans aucune permission : ils ne servent qu'à voir les salons).
+  for (const source of sources) {
+    for (const roleSpec of logRolesForSource(source)) {
+      const existing = hub.roles.cache.find((role) => role.name === roleSpec.name);
+      if (existing) {
+        if (existing.permissions?.has?.(PermissionFlagsBits.Administrator)) report.warnings.push(`Le rôle « ${roleSpec.name} » a la permission Administrateur : retire-la, sinon l'isolation des logs est refusée.`);
+        continue;
+      }
+      report.rolesCreated.push(roleSpec.name);
+      if (apply) await hub.roles.create({ name: roleSpec.name, color: roleSpec.color, permissions: [], mentionable: false, hoist: false, reason: REASON });
+    }
+  }
+
+  // 2. Catégories isolées.
+  const categories = new Map();
+  for (const spec of specs) if (!categories.has(spec.category)) categories.set(spec.category, spec.source);
+  const categoryChannels = new Map();
+  for (const [name, source] of categories) {
+    const overwrites = () => [
+      { id: hub.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+      ...(me ? [{ id: me.id, allow: BOT_ALLOW }] : []),
+      ...logRolesForCategory(name, source)
+        .map((spec) => hub.roles.cache.find((role) => role.name === spec.name))
+        .filter(Boolean)
+        .map((role) => ({ id: role.id, allow: READER_ALLOW })),
+    ];
+    let category = hub.channels.cache.find((channel) => channel.type === ChannelType.GuildCategory && channel.name === name);
+    if (!category) {
+      report.categoriesCreated.push(name);
+      if (apply) category = await hub.channels.create({ name, type: ChannelType.GuildCategory, permissionOverwrites: overwrites(), reason: REASON });
+    } else if (!hasIsolatedLogPermissions(category, source)) {
+      report.categoriesFixed.push(name);
+      if (apply) await category.permissionOverwrites.set(overwrites(), REASON);
+    }
+    if (category) categoryChannels.set(name, category);
+  }
+
+  // 3. Salons : créés, replacés ou resynchronisés avec leur catégorie.
+  for (const spec of specs) {
+    const category = categoryChannels.get(spec.category) ?? null;
+    const channel = hub.channels.cache.find((item) => item.name === spec.name && item.type === ChannelType.GuildText);
+    if (!channel) {
+      report.channelsCreated.push(spec.name);
+      if (apply && category) await hub.channels.create({ name: spec.name, type: ChannelType.GuildText, parent: category.id, reason: REASON });
+      continue;
+    }
+    if (channel.parentId !== category?.id) {
+      report.channelsMoved.push(spec.name);
+      if (apply && category) await channel.setParent(category.id, { lockPermissions: true, reason: REASON });
+      continue;
+    }
+    if (channel.permissionsLocked !== true) {
+      report.channelsSynced.push(spec.name);
+      if (apply) await channel.lockPermissions();
+    }
+  }
+
+  // Anciens salons « logs-… » hors liste : signalés, jamais supprimés.
+  const expected = new Set(specs.map((spec) => spec.name));
+  report.strays = [...hub.channels.cache.values()]
+    .filter((channel) => channel.type === ChannelType.GuildText && /logs-/.test(channel.name) && !expected.has(channel.name))
+    .map((channel) => channel.name);
+  return report;
+}
+
+export function formatHubReport(report, { apply, ready = null }) {
+  const list = (items) => (items.length ? items.map((name) => `\`${name}\``).join(", ") : "aucun");
+  const verb = apply ? "" : " (à faire)";
+  const lines = [
+    apply ? "✅ **Serveur de logs configuré**" : "🔎 **Aperçu de la configuration du serveur de logs** : rien n'a encore été modifié.",
+    `Rôles créés${verb} : ${list(report.rolesCreated)}`,
+    `Catégories créées${verb} : ${list(report.categoriesCreated)}`,
+    `Catégories réisolées${verb} : ${list(report.categoriesFixed)}`,
+    `Salons créés${verb} : ${list(report.channelsCreated)}`,
+    `Salons replacés${verb} : ${list(report.channelsMoved)}`,
+    `Salons resynchronisés${verb} : ${list(report.channelsSynced)}`,
+  ];
+  if (report.strays.length) lines.push(`Anciens salons gardés tels quels (supprime-les à la main si besoin) : ${list(report.strays)}`);
+  for (const warning of report.warnings) lines.push(`⚠️ ${warning}`);
+  if (ready != null) lines.push(ready ? "🟢 Tous les salons obligatoires sont prêts : les journaux arrivent." : "🟠 Des salons obligatoires manquent encore : relance avec `appliquer:true`.");
+  if (!apply) lines.push("Pour appliquer : `/logs configurer appliquer:true`.");
+  lines.push("Donne les rôles « Logs … » aux personnes qui doivent lire chaque catégorie.");
+  return lines.join("\n").slice(0, 1990);
+}

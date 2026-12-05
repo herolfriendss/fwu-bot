@@ -1522,7 +1522,8 @@ client.on("voiceStateUpdate", (oldState, newState) => {
   const logTempVoice = (code) => {
     record(code);
     const guild = newState.guild ?? oldState.guild;
-    if (!guild || !guildSettings?.logs?.channelId) return;
+    // Toujours relayé vers le serveur de logs (avant : seulement avec un salon local configuré).
+    if (!guild) return;
     const labels = { temp_voice_created: "Salon vocal temporaire créé", temp_voice_deleted: "Salon vocal temporaire supprimé", temp_voice_transferred: "Propriété transférée (propriétaire parti)", temp_voice_error: "Erreur Join-to-Create" };
     void sendCentralLog(guild, guildSettings, systemLogEmbed({
       category: "voice",

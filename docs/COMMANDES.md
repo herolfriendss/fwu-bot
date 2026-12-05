@@ -936,9 +936,10 @@ Catégorie : SYS+ · Utilisation : `/lockname proteger|retirer|liste`
 ### /logs
 
 Staff : journaux typés (recherche, chronologie) ; OWNER : configuration du hub  
-Catégorie : Administration & sécurité · Utilisation : `/logs statut · rechercher · chronologie · hub · source-ajouter · source-activer · source-retirer · alertes · conservation · resume`
+Catégorie : Administration & sécurité · Utilisation : `/logs statut · configurer · rechercher · chronologie · hub · source-ajouter · source-activer · source-retirer · alertes · conservation · resume`
 
 - `/logs statut` — Hub, serveurs sources, logs en attente et logs perdus · préfixe `slogs statut`
+- `/logs configurer` — OWNER : crée ou répare les catégories, salons et rôles du serveur de logs · préfixe `slogs configurer`<br>`appliquer` (oui/non, facultatif) — Oui : applique ; sinon simple aperçu
 - `/logs rechercher` — Cherche dans la copie en base des journaux · préfixe `slogs rechercher`<br>`membre` (membre, facultatif) — Membre concerné (acteur ou cible)<br>`action` (texte, facultatif, 40 caractères max) — Code d'action (ban, warn, blr_set…)<br>`periode` (texte, facultatif, 10 caractères max) — Période : 1h, 7j, 30j…
 - `/logs chronologie` — Chronologie d'un membre · préfixe `slogs chronologie`<br>`membre` (membre, obligatoire) — Membre
 - `/logs hub` — OWNER : serveur qui reçoit les journaux · préfixe `slogs hub`<br>`serveur` (texte, obligatoire, 20 caractères max) — ID du serveur hub

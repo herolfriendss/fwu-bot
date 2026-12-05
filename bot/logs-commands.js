@@ -9,6 +9,8 @@ import {
 } from "./logs-config.js";
 import { formatRelayLossLine, pendingRelayedLogs } from "./bot-runtime.js";
 import { parseDurationToSeconds } from "./shared/sanctions.js";
+import { inspectLogsHub } from "./logs-hub.js";
+import { formatHubReport, syncLogsHub } from "./logs-hub-setup.js";
 
 const OWNER_SUBS = new Set(["hub", "source-ajouter", "source-activer", "source-retirer", "alertes", "conservation", "resume"]);
 
@@ -102,6 +104,10 @@ export async function handleLogsInteraction(interaction, settings) {
   if (!interaction?.isChatInputCommand?.() || !["logs", "dossier"].includes(interaction.commandName) || !interaction.guild) return false;
   const o = interaction.options;
   const sub = interaction.commandName === "dossier" ? "dossier" : o.getSubcommand();
+  if (sub === "configurer") {
+    await interaction.reply({ ...(await runHubSetup(interaction)), ephemeral: true });
+    return true;
+  }
   const payload = await runLogsCommand({
     guild: interaction.guild, member: interaction.member, userId: interaction.user.id, sub, settings,
     membreId: o.getUser?.("membre", false)?.id ?? null, action: o.getString?.("action", false) ?? null,
@@ -113,6 +119,24 @@ export async function handleLogsInteraction(interaction, settings) {
   });
   await interaction.reply({ ...payload, ephemeral: true });
   return true;
+}
+
+/** /logs configurer : OWNER uniquement ; aperçu par défaut, création/réparation avec appliquer. */
+export async function runHubSetup(interaction, { env = process.env } = {}) {
+  const priv = (content) => ({ content, allowedMentions: { parse: [] } });
+  if (!isOwner(interaction.user?.id, env)) return priv("⛔ La configuration du serveur de logs est réservée à l'OWNER.");
+  const hubId = logsHubGuildId(env);
+  const hub = interaction.client?.guilds?.cache?.get?.(hubId);
+  if (!hub) return priv(`❌ Ce bot n'est pas dans le serveur de logs (\`${hubId}\`). Invite-le avec les permissions « Gérer les salons » et « Gérer les rôles », ou change le serveur avec \`/logs hub\`.`);
+  const apply = interaction.options?.getBoolean?.("appliquer", false) === true;
+  try {
+    const report = await syncLogsHub(hub, { apply });
+    let ready = null;
+    if (apply) { try { ready = inspectLogsHub(hub).ready; } catch { ready = false; } }
+    return priv(formatHubReport(report, { apply, ready }));
+  } catch (error) {
+    return priv(`❌ ${error instanceof Error ? error.message : "Configuration impossible."}`);
+  }
 }
 
 /** =logs <sous-commande> … et =dossier <n>. */
