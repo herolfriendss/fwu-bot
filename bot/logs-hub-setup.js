@@ -27,9 +27,12 @@ export function missingHubPermissions(me) {
 /**
  * Aperçu (apply = false) ou application. Retourne le compte rendu ; jamais de suppression.
  */
-export async function syncLogsHub(hub, { apply = false } = {}) {
+export async function syncLogsHub(hub, { apply = false, writer = null } = {}) {
   const report = { rolesCreated: [], categoriesCreated: [], categoriesFixed: [], channelsCreated: [], channelsMoved: [], channelsSynced: [], strays: [], warnings: [] };
   const me = hub.members?.me;
+  // Bot qui écrit les journaux : celui qui lance la commande (/logs configurer), ou le bot
+  // désigné quand c'est l'installateur LOGS V2 qui prépare le serveur (décision 113).
+  const author = writer ?? me;
   if (apply) {
     const missing = missingHubPermissions(me);
     if (missing.length) throw new Error(`Il manque au bot dans le serveur de logs : ${missing.join(", ")}.`);
@@ -57,7 +60,7 @@ export async function syncLogsHub(hub, { apply = false } = {}) {
   for (const [name, source] of categories) {
     const overwrites = () => [
       { id: hub.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-      ...(me ? [{ id: me.id, allow: BOT_ALLOW }] : []),
+      ...(author ? [{ id: author.id, allow: BOT_ALLOW }] : []),
       ...logRolesForCategory(name, source)
         .map((spec) => hub.roles.cache.find((role) => role.name === spec.name))
         .filter(Boolean)
@@ -67,7 +70,7 @@ export async function syncLogsHub(hub, { apply = false } = {}) {
     if (!category) {
       report.categoriesCreated.push(name);
       if (apply) category = await hub.channels.create({ name, type: ChannelType.GuildCategory, permissionOverwrites: overwrites(), reason: REASON });
-    } else if (!hasIsolatedLogPermissions(category, source)) {
+    } else if (!hasIsolatedLogPermissions(category, source, author)) {
       report.categoriesFixed.push(name);
       if (apply) await category.permissionOverwrites.set(overwrites(), REASON);
     }
