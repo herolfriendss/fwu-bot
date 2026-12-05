@@ -18,6 +18,10 @@ Décisions : `DECISIONS.md` (jusqu'à la n° 100).
 « Reprends tout le travail, vois ce qui a été fait et pas fait, fais-le, fais tous les tests, et
 travaille maintenant sur toute l'optimisation, la sécurité et la stabilisation. »
 
+Précision OWNER (05/12) : « à ta reprise, occupe-toi de tout le projet de A à Z » → après
+stabilisation/sécurité/optimisation, enchaîner TOUS les chantiers du suivi (Phases 3 à 7), un par
+un, sans attendre de nouvelle consigne ; ne demander que les validations sensibles listées plus bas.
+
 ## Prochaines actions, dans l'ordre
 
 1. Vérifier la PR 218 (`gh api repos/herolfriendss/fwu-bot/pulls/218 --jq .merged`). Si non fusionnée :
