@@ -20,12 +20,12 @@ function leafPaths(options: Node[] | undefined, prefix: string[] = []): string[]
     option.type === 2 ? leafPaths(option.options, [...prefix, option.name]) : [[...prefix, option.name].join(" ")]);
 }
 
-// Every subcommand that existed before this change, plus the new ones. None may disappear.
+// Every subcommand that existed before this change, plus the new ones. None may disappear,
+// except whitelist-add/remove/list, moved to /wl by OWNER decision 109 (05/12).
 const EXISTING_SYSP_LEAVES = [
   "panel", "audit", "role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle",
   "supervisor-set", "supervisor-remove", "supervisor-list", "ghost", "composer", "search", "incident",
-  "blueprint", "add", "annuler", "remove", "permissions", "permissions-edit", "whitelist-add", "whitelist-remove",
-  "whitelist-list", "clone", "pack", "studio",
+  "blueprint", "add", "annuler", "remove", "permissions", "permissions-edit", "clone", "pack", "studio",
 ];
 const DIAGNOSTIC_LEAVES = ["acl", "sante", "logs-couverture", "matrice", "economie", "bots", "installation"];
 const URGENCE_LEAVES = ["gel", "degel", "alerte-abus", "double-validation", "auto-gel"];

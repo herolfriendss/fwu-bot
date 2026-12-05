@@ -135,7 +135,7 @@ partagées ; on passera à un service HTTP seulement si les bots quittent le mê
 | Exemptions de quota | `bot/shared/quotas.js` (`quota_exemptions`), `/quota exemption` | OWNER |
 | Whitelist de bots | `bot/shared/db.js` (`bot_whitelist`) | OWNER |
 | Packs premium (droits temporaires) | `bot/entitlements.js`, `bot/systems/entitlements/` | OWNER, expiration calculée à la lecture |
-| WHITELIST SYS+ | `/sysp whitelist` | OWNER |
+| WHITELIST SYS+ | `/wl add|temp|remove|list` | OWNER |
 | Accès vocaux | `voice-access-requests.js`, `voice-access-store.js` | selon `voiceAccess` |
 | Double validation, gel du staff | `/sysp urgence`, `shared/freeze.js` | OWNER / SYS+ |
 | Coupure de commande | `/stabilite` | OWNER / admins |

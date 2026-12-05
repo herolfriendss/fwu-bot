@@ -6,6 +6,6 @@ Les scopes ADMIN+ et son rôle sont persistés par `guild_id` dans SQLite. Les v
 
 Le panneau `/sys-panel` (également `=sysp`) expose l’historique SYS+, la gestion SYS+ propriétaire-only, les réglages ADMIN+ et les commandes WHITELIST. Il rappelle que ces niveaux restent indépendants des permissions natives.
 
-WHITELIST est géré uniquement par le propriétaire. Elle ne donne aucun privilège SYS+/ADMIN+ et n’outrepasse ni les permissions natives Discord ni la hiérarchie des rôles. `/whitelist-list` affiche jusqu’à 50 membres déjà visibles dans le cache Discord et indique explicitement que l’échantillon peut être incomplet.
+WHITELIST est gérée uniquement par le propriétaire avec `/wl add|temp|remove|list` (décision 109). Elle ne donne aucun privilège SYS+/ADMIN+ et n’outrepasse pas la hiérarchie des rôles ; son rôle porte la seule permission Discord « Vidéo » (stream et caméra en vocal). `/wl temp` fixe une échéance (10 min à 90 jours) ; `/wl list` affiche jusqu’à 50 membres avec leur échéance.
 
 Les détails d’audit restent du JSON valide : ils dépassant 2 000 caractères sont remplacés par un indicateur `truncated`, les valeurs non sérialisables par un indicateur sûr et les lignes historiques invalides ne bloquent pas l’historique. Tests temporaires : `node --test bot/systems/sysplus/admin-plus-scopes-runtime.test.js bot/systems/sysplus/audit.test.js`.

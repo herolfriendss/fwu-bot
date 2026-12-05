@@ -131,11 +131,17 @@ describe("V4 slash commands", () => {
     }
   });
 
-  it("registers WHITELIST commands and limits them to the live bot process", () => {
+  it("registers WHITELIST as /wl on the main bot only (decision 109)", () => {
     const sysp = SLASH_COMMANDS.find((command) => command.name === "sysp");
     const names = leafNames(sysp?.options as SlashOptionLike[] | undefined);
-    expect(names).toEqual(expect.arrayContaining(["whitelist-add", "whitelist-remove", "whitelist-list", "whitelist-role"]));
+    expect(names).toContain("whitelist-role");
+    expect(names).not.toEqual(expect.arrayContaining(["whitelist-add"]));
     expect(sysp?.requiresBotProcess && sysp.dmPermission === false).toBe(true);
+    const wl = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].find((command) => command.name === "wl");
+    expect(wl?.options?.map((option) => option.name)).toEqual(["add", "temp", "remove", "list"]);
+    expect(wl?.requiresBotProcess && wl.dmPermission === false).toBe(true);
+    expect(slashCommandNamesForProfile("fwu")).toContain("wl");
+    expect(slashCommandNamesForProfile("suckme")).not.toContain("wl");
     expect(slashCommandNamesForProfile("fwu")).toContain("sysp");
     expect(slashCommandNamesForProfile("suckme")).not.toContain("sysp");
   });

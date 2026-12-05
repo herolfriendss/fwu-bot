@@ -10,7 +10,7 @@ Commandes communes à tous les bots : `/aide`, `/status`, `/menu`.
 
 Centre général, OWNER, SYS+, permissions, supervision et outils staff — slash en priorité
 
-26 commandes.
+27 commandes.
 
 ### /accueil
 
@@ -217,9 +217,6 @@ Catégorie : SYS+ · Utilisation : `/sysp staff panel|audit|add|remove|incident 
 - `/sysp staff supervisor-set` — Assigne un responsable direct à un membre du staff<br>`membre` (membre, obligatoire) — Modérateur ou membre du staff<br>`responsable` (membre, obligatoire) — Chef ou superviseur en charge
 - `/sysp staff supervisor-remove` — Retire le responsable direct d'un membre du staff<br>`membre` (membre, obligatoire) — Modérateur ou membre du staff
 - `/sysp staff supervisor-list` — Affiche la hiérarchie des responsables configurés
-- `/sysp whitelist whitelist-add` — Attribue WHITELIST (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné
-- `/sysp whitelist whitelist-remove` — Retire WHITELIST (propriétaire)<br>`membre` (membre, obligatoire) — Membre concerné
-- `/sysp whitelist whitelist-list` — Liste les membres WHITELIST (propriétaire)
 - `/sysp outils ghost` — Ghost Mode : consultation staff privée et non intrusive
 - `/sysp outils composer` — Procédures staff réutilisables<br>`action` (texte, obligatoire, choix : Créer, Lister, Consulter, Supprimer) — Opération<br>`nom` (texte, facultatif, 40 caractères max) — Nom du runbook<br>`description` (texte, facultatif, 180 caractères max) — Description<br>`contenu` (texte, facultatif, 6000 caractères max) — Procédure documentée
 - `/sysp outils search` — Smart Search : recherche dans les données SYS+ du serveur<br>`requete` (texte, obligatoire, 120 caractères max) — Termes à rechercher
@@ -295,6 +292,16 @@ Affiche les avertissements actifs d’un membre
 Catégorie : Modération · Utilisation : `/warnings [membre]`
 
 - `membre` (membre, facultatif) — Membre à consulter (par défaut : toi)
+
+### /wl
+
+Propriétaire : WHITELIST (exemption des limites + stream en vocal), permanente ou temporaire  
+Catégorie : Administration & sécurité · Utilisation : `/wl add|temp|remove|list`
+
+- `/wl add` — Donne la WHITELIST jusqu'à ce que tu la retires<br>`membre` (membre, obligatoire) — Membre concerné
+- `/wl temp` — Donne la WHITELIST pour une durée (retirée toute seule)<br>`membre` (membre, obligatoire) — Membre concerné<br>`duree` (texte, obligatoire, 12 caractères max) — Durée : 30m, 2h, 3j… (10 min à 90 jours)
+- `/wl remove` — Retire la WHITELIST<br>`membre` (membre, obligatoire) — Membre concerné
+- `/wl list` — Membres WHITELIST et fins prévues
 
 ## GUARD (préfixe `+`)
 

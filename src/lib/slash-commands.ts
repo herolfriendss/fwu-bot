@@ -89,7 +89,6 @@ export type SubcommandLayoutEntry = string | { group: string; description: strin
 export const SYSP_LAYOUT: SubcommandLayoutEntry[] = [
   { group: "config", description: "Rôles, permissions ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle", "permissions", "permissions-edit"] },
   { group: "staff", description: "Centre SYS+, gestion du staff et incidents", members: ["panel", "audit", "add", "annuler", "remove", "incident", "supervisor-set", "supervisor-remove", "supervisor-list"] },
-  { group: "whitelist", description: "Exemption WHITELIST (propriétaire)", members: ["whitelist-add", "whitelist-remove", "whitelist-list"] },
   { group: "outils", description: "Ghost, composer, recherche, blueprints, clone, studio, packs", members: ["ghost", "composer", "search", "blueprint", "clone", "studio", "pack"] },
   { group: "diagnostic", description: "Audit ACL, santé du bot et couverture des logs (lecture seule)", members: ["acl", "sante", "logs-couverture", "matrice", "economie", "bots", "installation"] },
   { group: "suivi", description: "Fiche d'un membre, notes du staff et activité du staff", members: ["fiche", "stats", "notes", "note-ajouter", "note-retirer", "vote"] },
@@ -624,9 +623,6 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
         ] }),
         opt(5, "autorise", "Autoriser ADMIN+ sur ce module", { required: true }),
       ]),
-      sub("whitelist-add", "Attribue WHITELIST (propriétaire)", [opt(6, "membre", "Membre concerné", { required: true })]),
-      sub("whitelist-remove", "Retire WHITELIST (propriétaire)", [opt(6, "membre", "Membre concerné", { required: true })]),
-      sub("whitelist-list", "Liste les membres WHITELIST (propriétaire)"),
       sub("catalog", "Catalogue du Marketplace (lecture)"),
       sub("installed", "Extensions installées sur ce serveur"),
       sub("publish", "Propriétaires : ajouter une extension au catalogue", [
@@ -2283,6 +2279,24 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
       opt(6, "membre", "Membre à blacklister"),
       opt(3, "id", "Ou identifiant Discord du compte (absent du serveur)", { max_length: 25 }),
       opt(3, "raison", "Raison (facultatif)", { max_length: 300 }),
+    ],
+  },
+  {
+    name: "wl",
+    description: "Propriétaire : WHITELIST (exemption des limites + stream en vocal), permanente ou temporaire",
+    usage: "/wl add|temp|remove|list",
+    category: "Administration & sécurité",
+    dmPermission: false,
+    requiresBotProcess: true,
+    prefixEnabled: false,
+    options: [
+      sub("add", "Donne la WHITELIST jusqu'à ce que tu la retires", [opt(6, "membre", "Membre concerné", { required: true })]),
+      sub("temp", "Donne la WHITELIST pour une durée (retirée toute seule)", [
+        opt(6, "membre", "Membre concerné", { required: true }),
+        opt(3, "duree", "Durée : 30m, 2h, 3j… (10 min à 90 jours)", { required: true, max_length: 12 }),
+      ]),
+      sub("remove", "Retire la WHITELIST", [opt(6, "membre", "Membre concerné", { required: true })]),
+      sub("list", "Membres WHITELIST et fins prévues"),
     ],
   },
   {
