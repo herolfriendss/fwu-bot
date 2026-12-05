@@ -1,16 +1,16 @@
 {
-  "_doc": "Copie ce fichier en config/bots.json pour personnaliser les préfixes. Chaque bot utilise exactement une lettre minuscule unique. FWU PRIME = p (aide rapide), GUARD = g, FDPDLAVOC = v, SUCK ME = s, LE FISC = f, INVEST PLUS = i. SOCIAL = c, EVENT = e, DISPATCH = d, ARCADE = a, AUTHORITY = h. Relance les bots après modification. bots.json n'est jamais écrasé par une mise à jour.",
+  "_doc": "Copie ce fichier en config/bots.json pour personnaliser les préfixes : 1 à 3 symboles (ou une lettre minuscule), tous différents. Bot principal = *, GUARD = +, FDPDLAVOC = ;, SUCK ME = =, LE FISC = -, INVEST PLUS = $, SOCIAL = ?, EVENT = !, DISPATCH = &, ARCADE = ~, AUTHORITY = ^. Relance les bots après modification. bots.json n'est jamais écrasé par une mise à jour ; les anciennes lettres par défaut (p, g, v, s, f, i, c, e, d, a, h) reprennent automatiquement ces symboles.",
   "prefixes": {
-    "fwu": "p",
-    "guard": "g",
-    "fdpdlavoc": "v",
-    "suckme": "s",
-    "fisc": "f",
-    "investplus": "i",
-    "social": "c",
-    "event": "e",
-    "dispatch": "d",
-    "arcade": "a",
-    "authority": "h"
+    "fwu": "*",
+    "guard": "+",
+    "fdpdlavoc": ";",
+    "suckme": "=",
+    "fisc": "-",
+    "investplus": "$",
+    "social": "?",
+    "event": "!",
+    "dispatch": "&",
+    "arcade": "~",
+    "authority": "^"
   }
 }

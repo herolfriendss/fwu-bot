@@ -7,48 +7,48 @@ import { runBotCommands } from "./scripts/prefix-e2e.mjs";
 
 const answered = (results, command) => (results[command] ?? []).join("\n");
 
-test("FDPDLAVOC répond avec le préfixe v et corrige les préfixes d'autres bots", async () => {
-  const r = await runBotCommands("fdpdlavoc", ["vpv", "vunpv", "vpanel", "vmoveall", "vmv", "vaide", "spv", "gpanel", "sunpv"]);
-  for (const command of ["vpv", "vunpv", "vpanel"]) assert.match(answered(r, command), /Rejoins le salon vocal/, command);
-  assert.match(answered(r, "vmoveall"), /mvall #vocal-cible/);
-  assert.match(answered(r, "vmv"), /`vmv @membre`/, "l'aide montre le préfixe v");
-  assert.match(answered(r, "vaide"), /Commandes de FDPDLAVOC/);
-  assert.match(answered(r, "spv"), /`vpv`/);
-  assert.match(answered(r, "gpanel"), /`vpanel`/);
-  assert.match(answered(r, "sunpv"), /`vunpv`/);
+test("FDPDLAVOC répond avec le préfixe ; et corrige les préfixes d'autres bots", async () => {
+  const r = await runBotCommands("fdpdlavoc", [";pv", ";unpv", ";panel", ";moveall", ";mv", ";aide", "=pv", "+panel", "=unpv"]);
+  for (const command of [";pv", ";unpv", ";panel"]) assert.match(answered(r, command), /Rejoins le salon vocal/, command);
+  assert.match(answered(r, ";moveall"), /mvall #vocal-cible/);
+  assert.match(answered(r, ";mv"), /`;mv @membre`/, "l'aide montre le préfixe ;");
+  assert.match(answered(r, ";aide"), /Commandes de FDPDLAVOC/);
+  assert.match(answered(r, "=pv"), /`;pv`/);
+  assert.match(answered(r, "+panel"), /`;panel`/);
+  assert.match(answered(r, "=unpv"), /`;unpv`/);
 });
 
-test("GUARD : gban sans cible affiche l'aide, jamais « a été banni »", async () => {
-  const r = await runBotCommands("guard", ["gban", "gkick", "gaide", "vban", "sban"]);
-  assert.match(answered(r, "gban"), /Utilisation : `gban/);
-  assert.doesNotMatch(answered(r, "gban"), /banni\./);
-  assert.match(answered(r, "gkick"), /Utilisation : `gkick/);
-  assert.match(answered(r, "gaide"), /Commandes de GUARD/);
-  assert.match(answered(r, "vban"), /`gban`/);
-  assert.match(answered(r, "sban"), /`gban`/);
+test("GUARD : +ban sans cible affiche l'aide, jamais « a été banni »", async () => {
+  const r = await runBotCommands("guard", ["+ban", "+kick", "+aide", ";ban", "=ban"]);
+  assert.match(answered(r, "+ban"), /Utilisation : `\+ban/);
+  assert.doesNotMatch(answered(r, "+ban"), /banni\./);
+  assert.match(answered(r, "+kick"), /Utilisation : `\+kick/);
+  assert.match(answered(r, "+aide"), /Commandes de GUARD/);
+  assert.match(answered(r, ";ban"), /`\+ban`/);
+  assert.match(answered(r, "=ban"), /`\+ban`/);
 });
 
 test("SUCK ME, LE FISC et INVEST PLUS répondent avec leur préfixe", async () => {
-  const s = await runBotCommands("suckme", ["sdog", "saide", "shelp", "spv", "fdog"]);
-  assert.match(answered(s, "sdog"), /`sdog @membre`/);
-  assert.match(answered(s, "saide"), /Commandes de SUCK ME/);
-  assert.match(answered(s, "shelp"), /Commandes de SUCK ME/);
-  assert.deepEqual(s["spv"], [], "SUCK ME ne répond pas aux commandes possédées par FDPDLAVOC");
-  assert.match(answered(s, "fdog"), /`sdog/);
-  const f = await runBotCommands("fisc", ["fbalance", "faide", "sbalance"]);
-  assert.match(answered(f, "fbalance"), /Solde/);
-  assert.match(answered(f, "faide"), /Commandes de LE FISC/);
-  assert.match(answered(f, "sbalance"), /`fbalance`/);
-  const i = await runBotCommands("investplus", ["iaide"]);
-  assert.match(answered(i, "iaide"), /Commandes de Invest \+/);
+  const s = await runBotCommands("suckme", ["=dog", "=aide", "=help", "=pv", "-dog"]);
+  assert.match(answered(s, "=dog"), /`=dog @membre`/);
+  assert.match(answered(s, "=aide"), /Commandes de SUCK ME/);
+  assert.match(answered(s, "=help"), /Commandes de SUCK ME/);
+  assert.deepEqual(s["=pv"], [], "SUCK ME ne répond pas aux commandes possédées par FDPDLAVOC");
+  assert.match(answered(s, "-dog"), /`=dog/);
+  const f = await runBotCommands("fisc", ["-balance", "-aide", "=balance"]);
+  assert.match(answered(f, "-balance"), /Solde/);
+  assert.match(answered(f, "-aide"), /Commandes de LE FISC/);
+  assert.match(answered(f, "=balance"), /`-balance`/);
+  const i = await runBotCommands("investplus", ["$aide"]);
+  assert.match(answered(i, "$aide"), /Commandes de Invest \+/);
 });
 
-test("FWU PRIME utilise p pour l'aide partagée ; les commandes de domaine restent slash-only", async () => {
-  const r = await runBotCommands("fwu", ["paide", "phelp", "pcommandes", "pban"]);
-  assert.match(answered(r, "paide"), /Commandes|Aide/);
-  assert.match(answered(r, "phelp"), /Commandes|Aide/);
-  assert.match(answered(r, "pcommandes"), /Commandes|Aide/);
-  assert.deepEqual(r["pban"], [], "p ne doit pas exécuter les commandes réservées à GUARD");
+test("FWU PRIME utilise * pour l'aide partagée ; les commandes de domaine restent slash-only", async () => {
+  const r = await runBotCommands("fwu", ["*aide", "*help", "*commandes", "*ban"]);
+  assert.match(answered(r, "*aide"), /Commandes|Aide/);
+  assert.match(answered(r, "*help"), /Commandes|Aide/);
+  assert.match(answered(r, "*commandes"), /Commandes|Aide/);
+  assert.deepEqual(r["*ban"], [], "* ne doit pas exécuter les commandes réservées à GUARD");
 });
 
 // Balayage : chaque commande à préfixe de chaque bot, tapée par un simple membre, reçoit

@@ -21,9 +21,9 @@ const fresh = () => {
   for (const table of ["investplus_plans", "investplus_subscriptions", "investplus_spaces", "investplus_history", "investplus_requests", "investplus_config"]) db.prepare(`DELETE FROM ${table}`).run();
 };
 
-test("Invest + est un bot à part entière : profil, commandes slash et préfixe i", () => {
+test("Invest + est un bot à part entière : profil, commandes slash et préfixe $", () => {
   assert.equal(BOT_PROFILES.investplus.tokenEnv, "PND_INVESTPLUS_TOKEN");
-  assert.equal(DEFAULT_PREFIXES.investplus, "i");
+  assert.equal(DEFAULT_PREFIXES.investplus, "$");
   for (const name of INVESTPLUS_COMMANDS) {
     assert.equal(slashCommandOwner(name), "investplus", name);
     const def = SLASH_COMMANDS.find((c) => c.name === name);
@@ -32,9 +32,9 @@ test("Invest + est un bot à part entière : profil, commandes slash et préfixe
   }
   assert.equal(SLASH_COMMANDS.find((c) => c.name === "investadmin").defaultMemberPermissions, "32", "caché aux membres par défaut (Gérer le serveur)");
   assert.equal(slashCommandOwner("invest"), "fisc", "l'/invest de l'économie reste au FISC");
-  const prefixed = parsePrefixedMessage("iabonnement", DEFAULT_PREFIXES);
+  const prefixed = parsePrefixedMessage("$abonnement", DEFAULT_PREFIXES);
   assert.equal(prefixed.owner, "investplus");
-  assert.equal(prefixed.prefix, "i");
+  assert.equal(prefixed.prefix, "$");
   assert.equal(prefixed.canonical, "=abonnement");
 });
 

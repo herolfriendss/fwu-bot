@@ -247,8 +247,8 @@ const MONOBOT_DEPS = {
   facade: monobotModule.legacyInteractionFacade,
 };
 if (MONOBOT) console.log(`[bot] Mode monobot : ${monobotModule.MONOBOT_SLASH_COMMANDS.length} racines slash, ${monobotModule.MONOBOT_SLASH_ROUTES.size} routes.`);
-// Chaque application possède un préfixe minuscule d'une lettre (bot/config/bots.json).
-// Le préfixe p du profil PRIME sert aux raccourcis d'aide ; les commandes d'administration
+// Chaque application possède son préfixe (= + ; - $ …, bot/config/bots.json).
+// Le préfixe * du profil PRIME sert aux raccourcis d'aide ; les commandes d'administration
 // restent slash-only. Une commande métier n'est traitée que par son propriétaire.
 let BOT_PREFIXES;
 try { BOT_PREFIXES = loadBotPrefixes(process.env); } catch (error) {
