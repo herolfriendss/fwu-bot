@@ -287,7 +287,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "saison", "quete", "decompte", "sondage", "anim",
   ],
   dispatch: ["ticket", "candidature", "suggestion", "outils", "rapportstaff"],
-  arcade: ["dice", "coinflip", "trivia", "jeu"],
+  arcade: ["dice", "coinflip", "trivia", "jeu", "tournoi"],
   authority: ["authority"],
 };
 

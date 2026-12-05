@@ -1,7 +1,7 @@
 # Audit du catalogue slash FWU
 
 - Profils de runtime pris en charge : **11**.
-- Définitions racine : **195** commandes uniques.
+- Définitions racine : **196** commandes uniques.
 - Commandes communes à chaque profil actif : **/aide, /status, /menu**.
 - Doublons de définition : **0**.
 - Commandes attribuées à plusieurs bots : **0**.
@@ -20,7 +20,7 @@
 | SOCIAL | 14 | 3 | 17/100 | OK |
 | EVENT | 14 | 3 | 17/100 | OK |
 | DISPATCH | 5 | 3 | 8/100 | OK |
-| ARCADE | 4 | 3 | 7/100 | OK |
+| ARCADE | 5 | 3 | 8/100 | OK |
 | AUTHORITY | 1 | 3 | 4/100 | OK |
 
 ## FWU PRIME
@@ -243,6 +243,7 @@
 - /coinflip
 - /trivia
 - /jeu
+- /tournoi
 
 ## AUTHORITY
 
