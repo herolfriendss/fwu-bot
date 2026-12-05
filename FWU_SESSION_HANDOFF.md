@@ -1,36 +1,64 @@
 # FWU — passation de session
 
-Dernière mise à jour : 2026-12-05 (mission FWU V3/V4 UNIFIED, Phase 0 terminée).
-Suivi complet : `FWU_V3_V4_MASTER_TRACKER.md`.
+Dernière mise à jour : 2026-12-05, fin de quota. Suivi complet : `FWU_V3_V4_MASTER_TRACKER.md`.
+Décisions : `DECISIONS.md` (jusqu'à la n° 100).
 
-## Dernière tâche terminée
+## Fait et fusionné dans `main` le 05/12
 
-- T1 : conflit « modifié ailleurs » à la première modification du nombre de DOG.
-  Cause réelle : une section jamais enregistrée (`dog`, `wakeup`) vaut `undefined` ; côté site,
-  `undefined` disparaît à la sérialisation et le serveur prenait l'absence de valeur de départ pour
-  une modification concurrente ; côté `/setup`, le bot envoyait `null` et le serveur comparait à
-  `undefined`. Correctif : `null` = « section absente » dans `sectionConflicts` et `applyModuleChanges`.
-- T2 : `scripts/verify-all.sh` exécute aussi les tests Python et affiche le nombre de tests bot.
+| PR | Contenu |
+|---|---|
+| 214 | Logos des bots (style A) + script `bot/scripts/import-emojis.mjs` |
+| 215 | Bug DOG « modifié ailleurs » (cause : section absente = `undefined` perdu) + `scripts/verify-all.sh` complété + suivi de mission |
+| 216 | Rôle 6+ = rôle SYS+ `1572780577696915556` ; `/quota action` (WAKEUP, DOG, WAOUF, LOCKNAME) par rôle/membre/serveur ; migration additive `006_action_quotas.sql` |
+| 217 | Pause de connexion (`gateway_wait_*`) visible sur la page d'état |
+| 218 | 264 emojis (`public/emojis`) + emojis animés en tête des réponses (`bot/emoji-theme.js`, `bot/reply-layer.js`) — vérifier qu'elle est bien fusionnée (CI en cours à l'arrêt) |
 
-## Tests exécutés (05/12)
+## Consigne OWNER pour la reprise (05/12)
 
-`npm --prefix bot test` 1641/1641 · smoke OK · `npx vitest run` 370/370 avant correctif, test ciblé
-10/10 après · `npx tsc --noEmit` OK · `npx eslint .` 0 erreur (6 avertissements) · Python 21 OK.
+« Reprends tout le travail, vois ce qui a été fait et pas fait, fais-le, fais tous les tests, et
+travaille maintenant sur toute l'optimisation, la sécurité et la stabilisation. »
 
-## Blocages (validation OWNER)
+## Prochaines actions, dans l'ordre
 
-1. GUARD et LE FISC n'ont pas `SHARED_DATABASE_URL_<PROFIL>` : leurs actions gardées par les
-   quotas centraux sont refusées. Rôles SQL dédiés à créer (procédure
-   `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md`), puis variables dans leur `.env` sur le VPS.
-2. EVENT n'est installée sur aucun serveur.
-3. Bot installateur LOGS V2 : application Discord dédiée à créer.
+1. Vérifier la PR 218 (`gh api repos/herolfriendss/fwu-bot/pulls/218 --jq .merged`). Si non fusionnée :
+   regarder la CI, corriger, refusionner.
+2. Lancer `scripts/verify-all.sh` (PostgreSQL local : `service postgresql start`,
+   `SHARED_DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/fwu_test`, Node `/opt/node24/bin`).
+3. STABILISATION (priorité) :
+   - Les 6 avertissements eslint.
+   - Redémarrages : `/maj` relance tous les bots d'un coup → pauses de budget de connexion.
+     Étudier un redémarrage échelonné dans `scripts/installation/fwu-auto-update.sh` (un bot à la
+     fois, attendre « connecté » avant le suivant) et ne relancer que les bots dont le code a changé.
+   - Mémoire / CPU : `setInterval` sans `unref`, caches sans borne (Map qui grossit).
+   - Erreurs silencieuses : `catch {}` qui masquent des pannes réelles dans les chemins critiques.
+4. SÉCURITÉ :
+   - P0 : GUARD et LE FISC sans `SHARED_DATABASE_URL_<PROFIL>` → sanctions gardées refusées.
+     Préparer le SQL des rôles dédiés (grants minimaux, `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md`)
+     et le faire VALIDER par l'OWNER avant toute application (production).
+   - Revue des routes `src/routes/api/public/*` (signature, secret, limites de taille, 401/403).
+   - `npm audit` (racine et `bot/`) ; Dependabot #159 (TypeScript 7, majeure : tester à part).
+   - Supabase : `get_advisors` (sécurité + performance), RLS de toutes les tables publiques.
+5. OPTIMISATION : index manquants sur les chemins chauds (quota_usage, logs), taille de
+   `bot-oracle.zip`, temps de démarrage des bots.
+6. Puis le plan du suivi : T5 (matrice 11 bots + archivage des docs obsolètes), T6 HELP CENTER,
+   T7 STAFF CENTER, T8 outils 6+ supplémentaires, T10 GROWTH SCOUT, T11 LOGS V2.
 
-## Ajout du 05/12 (suite)
+## Validations OWNER en attente
 
-- T3 : quotas par action pour le rôle 6+ (= rôle SYS+ `1572780577696915556`) : `/quota action`, `bot/shared/action-quotas.js`, migration 006 (appliquée par le bot principal au démarrage sur le VPS après `/maj`).
+1. Rôles SQL dédiés GUARD / LE FISC (production + secrets VPS).
+2. Inviter EVENT sur le serveur « fwu » (installée nulle part).
+3. Application Discord du bot installateur LOGS V2.
+4. Valeurs de `/quota action` pour le rôle 6+ (aucune imposée).
 
-- T4 : pause de connexion visible sur la page d'état (`gateway_wait_*`).
+## Actions VPS de l'OWNER après fusion
 
-## Prochaine action précise
+`/maj`, puis depuis `~/her-v5-production/bot` :
+`node --env-file=.env scripts/import-emojis.mjs --guild 1562643485981544559 --confirm`
+(boost de niveau 3 nécessaire pour les 163 emojis fixes).
 
-T6 HELP CENTER : partir de l'existant (`/aide`, guide, `bot/knowledge*`, `/aide-publier`) ; panneau publié dans un salon en lecture seule, catégories interactives, réponses IA bornées à la base de connaissances et aux permissions du membre.
+## Procédure de fusion
+
+Branche `claude/keen-planck-imynhs` → PR vers `main`, fusion seulement si la CI est verte.
+Étapes : tests bot + eslint + Python, `git merge origin/main`, `python3 scripts/package-bot.py`
+(régénère `public/downloads/bot-oracle.zip`), `npm --prefix bot run audit:commands`, commit, push,
+PR, attente de la CI, merge.
