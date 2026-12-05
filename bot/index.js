@@ -27,7 +27,7 @@ import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
 import { handleTier0Ban, handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, primeTier0Members } from "./tier0-shield.js";
 import { handleManualRoleUpdate } from "./manual-role-guard.js";
-import { handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
+import { handleNativeBan, handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
 import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
 import { reportInteractionFailure } from "./interaction-reply.js";
 import { labelPermissions, newlyGrantedDangerous, newlyRiskyOverwrites } from "./acl-risk.js";
@@ -1318,6 +1318,7 @@ client.on("guildMemberRemove", async (member) => {
   if (!guildAllowed(member.guild.id, ALLOWED_GUILDS)) return;
   if (serves("suckme")) void previewGuildAutomationRules(member.guild, "member_leave", `${member.id}:${Date.now()}`, buildAutomationEventFromMember(member), client, record);
   if (serves("suckme")) void handleTier0Kick(member, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("tier0_error"));
+  if (serves("suckme")) void handleNativeKick(member, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("native_quota_error"));
   if (!serves("fwu")) return;
   recordAnalyticsMetric(member.guild.id, "leaves");
   const guildSettings = settings[member.guild.id];
@@ -1602,6 +1603,7 @@ client.on("guildBanAdd", (ban) => {
   forgetBanList(ban.guild.id);
   if (serves("suckme") && guildAllowed(ban.guild.id, ALLOWED_GUILDS)) {
     void handleTier0Ban(ban, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("tier0_error"));
+    void handleNativeBan(ban, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("native_quota_error"));
   }
   if (serves("fwu") && guildAllowed(ban.guild.id, ALLOWED_GUILDS)) auditLog(ban.guild, settings[ban.guild.id], "⛔ Membre banni", `Membre : <@${ban.user.id}>\nID : \`${ban.user.id}\`` , 0xef4444);
 });

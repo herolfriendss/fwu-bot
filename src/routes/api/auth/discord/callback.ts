@@ -1,12 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { clearOwnerSession, consumeOAuthState } from "@/lib/discord.server";
+import { clearOwnerSession, configuredPndOwners, consumeOAuthState } from "@/lib/discord.server";
+import { safeOAuthDetail } from "@/lib/oauth-errors";
 
 const clearPendingOAuth = clearOwnerSession;
 
-const redirectToLogin = (reason: string) => new Response(null, {
+const redirectToLogin = (reason: string, detail?: string | null) => new Response(null, {
   status: 303,
-  headers: { Location: `/connexion?error=${encodeURIComponent(reason)}`, "Cache-Control": "no-store" },
+  headers: {
+    Location: `/connexion?error=${encodeURIComponent(reason)}${detail ? `&detail=${encodeURIComponent(detail)}` : ""}`,
+    "Cache-Control": "no-store",
+  },
 });
+
+/** Journal serveur sans secret : étape, statut HTTP et code d'erreur Discord (liste fermée). */
+function logOAuthFailure(step: string, status: number | null, detail: string | null) {
+  console.error(`[connexion Discord] échec ${step}${status ? ` (HTTP ${status})` : ""}${detail ? ` : ${detail}` : ""}`);
+}
 
 type DiscordToken = { access_token?: string; token_type?: string; expires_in?: number; error?: string };
 type DiscordUser = { id?: string; username?: string };
@@ -16,17 +25,25 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
     GET: async ({ request }) => {
       const url = new URL(request.url);
       if (url.searchParams.has("error")) {
-        await clearPendingOAuth();
-        return redirectToLogin("discord_denied");
+        await clearPendingOAuth().catch(() => {});
+        const detail = safeOAuthDetail(url.searchParams.get("error"));
+        logOAuthFailure("autorisation", null, detail);
+        return detail && detail !== "access_denied" ? redirectToLogin("token_exchange_failed", detail) : redirectToLogin("discord_denied");
       }
       const code = url.searchParams.get("code");
       const state = url.searchParams.get("state");
       if (!code || !state || code.length > 2048 || state.length > 256) {
-        await clearPendingOAuth();
+        await clearPendingOAuth().catch(() => {});
         return redirectToLogin("invalid_callback");
       }
 
-      const oauthSession = await consumeOAuthState(state);
+      let oauthSession: Awaited<ReturnType<typeof consumeOAuthState>>;
+      try {
+        oauthSession = await consumeOAuthState(state);
+      } catch {
+        logOAuthFailure("session", null, null);
+        return redirectToLogin("session_unavailable");
+      }
       if (!oauthSession) return redirectToLogin("invalid_state");
       const verifier = oauthSession.verifier;
       const clientId = process.env["DISCORD_CLIENT_ID"];
@@ -49,7 +66,12 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
           body: form,
           signal: AbortSignal.timeout(10_000),
         });
-        if (!tokenResponse.ok) return redirectToLogin("token_exchange_failed");
+        if (!tokenResponse.ok) {
+          const body = await tokenResponse.json().catch(() => ({})) as DiscordToken;
+          const detail = tokenResponse.status === 429 ? "rate_limited" : safeOAuthDetail(body.error);
+          logOAuthFailure("échange du code", tokenResponse.status, detail);
+          return redirectToLogin("token_exchange_failed", detail);
+        }
         const token = await tokenResponse.json() as DiscordToken;
         if (!token.access_token || token.token_type?.toLowerCase() !== "bearer") return redirectToLogin("invalid_token_response");
 
@@ -57,9 +79,17 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
           headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/json" },
           signal: AbortSignal.timeout(10_000),
         });
-        if (!userResponse.ok) return redirectToLogin("identity_lookup_failed");
+        if (!userResponse.ok) {
+          logOAuthFailure("identité", userResponse.status, null);
+          return redirectToLogin("identity_lookup_failed");
+        }
         const user = await userResponse.json() as DiscordUser;
         if (!user.id || !/^\d{5,25}$/.test(user.id)) return redirectToLogin("invalid_identity");
+        // Seul l'OWNER configuré ouvre une session (contrôle serveur, l'identifiant n'est jamais renvoyé).
+        if (!configuredPndOwners().includes(user.id)) {
+          logOAuthFailure("compte non OWNER", null, null);
+          return redirectToLogin("not_owner");
+        }
         await oauthSession.establish(user.id);
         // Alerte de connexion à la console (webhook des alertes, s'il est configuré). Jamais bloquant.
         void import("@/lib/ops-alert.server").then(({ describeDevice, postOpsAlert }) =>
