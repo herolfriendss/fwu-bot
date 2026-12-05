@@ -212,7 +212,7 @@ import { db } from "./database.js";
 import { installDiscordCompat } from "./discord-compat.js";
 import { clearConnectedMarker, clearGatewayFailures, createGatewayWatchdog, listGatewayFailures, parseSessionLimit, recordGatewayFailure, writeConnectedMarker } from "./gateway-watchdog.js";
 import { clearGatewayWait, clearSessionWaitMarker, listGatewayWaits, planGatewayLogin, recentlyStartedProfiles, recordGatewayStart, recordGatewayWait, sessionReserveFromEnv, writeSessionWaitMarker } from "./session-budget.js";
-import { createFleetWatcher, describeFleetChange, profileState, watchedProfiles } from "./fleet-watch.js";
+import { createFleetWatcher, describeFleetChange, installedProfiles, profileState, watchedProfiles } from "./fleet-watch.js";
 import { pruneJobs, runJobs } from "./core-queue.js";
 import { expireDue as expireAuthorityExceptions } from "./authority.js";
 import { handleAuthorityInteraction } from "./features/authority-commands.js";
@@ -309,14 +309,23 @@ setInterval(guardedJob("lease_tick_error", () => { tickDomainLease(); watchRelay
 // for the main bot. Owner DM only for a definitive stop (and the return after it).
 const FLEET_WATCHED = watchedProfiles(RUNTIME.profile, ACTIVE_BOT_PROFILE_IDS);
 const fleetWatcher = createFleetWatcher();
-const FLEET_EVENT_CODES = { down: "fleet_bot_down", waiting: "fleet_bot_waiting", stopped: "fleet_bot_stopped", online: "fleet_bot_online" };
+const FLEET_EVENT_CODES = { down: "fleet_bot_down", waiting: "fleet_bot_waiting", stopped: "fleet_bot_stopped", not_started: "fleet_bot_not_started", online: "fleet_bot_online" };
+let fleetInstalled = { at: 0, set: new Set() };
+function fleetInstalledProfiles(now = Date.now()) {
+  // Relu toutes les 5 minutes : un bot installé entre-temps est pris en compte sans redémarrage.
+  if (now - fleetInstalled.at > 5 * 60_000) {
+    try { fleetInstalled = { at: now, set: installedProfiles(FLEET_WATCHED, (id) => BOT_PROFILES[id]?.tokenEnv) }; } catch { fleetInstalled = { at: now, set: new Set() }; }
+  }
+  return fleetInstalled.set;
+}
 function fleetStates(now = Date.now()) {
   const leases = new Map(listDomainLeases(now).map((lease) => [lease.domain, lease]));
   const failures = new Map(listGatewayFailures(db).map((failure) => [failure.profile, failure]));
   const waits = new Map(listGatewayWaits(db).map((wait) => [wait.profile, wait]));
   const started = recentlyStartedProfiles(db, now);
+  const installed = fleetInstalledProfiles(now);
   return Object.fromEntries(FLEET_WATCHED.map((profile) => [profile, profileState({
-    lease: leases.get(profile) ?? null, failure: failures.get(profile) ?? null, wait: waits.get(profile) ?? null, startedRecently: started.has(profile), now,
+    lease: leases.get(profile) ?? null, failure: failures.get(profile) ?? null, wait: waits.get(profile) ?? null, startedRecently: started.has(profile), installed: installed.has(profile), now,
   })]));
 }
 async function watchFleet() {

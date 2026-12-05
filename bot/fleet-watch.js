@@ -8,7 +8,27 @@
 // Sources are the shared SQLite tables only (leases, gateway failures, gateway waits): no
 // Discord call, no secret, works for the 6 current profiles and the future ones.
 
-export const FLEET_STATES = Object.freeze(["online", "down", "waiting", "stopped", "absent"]);
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+export const FLEET_STATES = Object.freeze(["online", "down", "waiting", "stopped", "not_started", "absent"]);
+
+/**
+ * Profils installés sur ce VPS : dossier ~/fwu-bots/fwu-<profil> avec un token non vide dans son .env.
+ * Seule la présence du token est lue (jamais sa valeur gardée ou affichée).
+ */
+export function installedProfiles(profiles, tokenEnvOf, { home = process.env.FWU_HOME || homedir(), read = (path) => (existsSync(path) ? readFileSync(path, "utf8") : null) } = {}) {
+  const out = new Set();
+  for (const profile of profiles) {
+    const key = tokenEnvOf(profile);
+    if (!key) continue;
+    let text = null;
+    try { text = read(join(home, "fwu-bots", `fwu-${profile}`, ".env")); } catch { text = null; }
+    if (text && new RegExp(`^\\s*(?:export\\s+)?${key}\\s*=\\s*['"]?[^\\s'"#]+`, "m").test(text)) out.add(profile);
+  }
+  return out;
+}
 
 /**
  * Pure state of one profile.
@@ -18,11 +38,12 @@ export const FLEET_STATES = Object.freeze(["online", "down", "waiting", "stopped
  * A profile with neither a lease nor a recent start was never run here → "absent", no alert
  * (e.g. Invest + without token, a future bot not installed yet).
  */
-export function profileState({ lease, failure, wait, startedRecently = false, now = Date.now() }) {
+export function profileState({ lease, failure, wait, startedRecently = false, installed = false, now = Date.now() }) {
   if (lease?.live) return "online";
   if (failure?.stopped) return "stopped";
   if (wait && Number(wait.until) > now) return "waiting";
-  if (!lease && !startedRecently) return "absent";
+  // Installé (token présent) mais aucun signe de vie depuis 24 h : processus arrêté ou jamais lancé.
+  if (!lease && !startedRecently) return installed ? "not_started" : "absent";
   return "down";
 }
 
@@ -47,7 +68,7 @@ export function createFleetWatcher({ stableTicks = 3 } = {}) {
         pending.delete(profile);
         known.set(profile, state);
         if (current === undefined) {
-          if (state === "stopped" || state === "waiting") changes.push({ profile, from: null, to: state });
+          if (state === "stopped" || state === "waiting" || state === "not_started") changes.push({ profile, from: null, to: state });
           continue;
         }
         if (state === "absent") continue;
@@ -70,6 +91,8 @@ export function describeFleetChange({ to, from }, label, { pm2Name } = {}) {
       return { title: `⏳ ${label} en attente de connexion`, description: `${label} attend avant de se connecter à Discord (trop de redémarrages récents ou connexions du jour presque épuisées). Il repartira tout seul : ne pas le relancer à la main, chaque relance consomme une connexion.`, color: 0xf59e0b, owner: false };
     case "stopped":
       return { title: `⛔ ${label} arrêté définitivement`, description: `${label} n'a pas réussi à se connecter à Discord après plusieurs essais et s'est arrêté pour ne pas boucler. Causes fréquentes : token réinitialisé, intents désactivés dans le portail Discord.${restart}`, color: 0x991b1b, owner: true };
+    case "not_started":
+      return { title: `🟠 ${label} installé mais arrêté`, description: `${label} est installé sur le VPS (token présent) mais ne tourne pas depuis plus de 24 h : ses commandes sont indisponibles. Sur le VPS : \`pm2 logs ${pm2Name ?? "<processus>"} --lines 40 --nostream\`, puis \`pm2 restart ${pm2Name ?? "<processus>"}\` ; s'il n'existe pas dans PM2, relance son installateur.`, color: 0xf97316, owner: true };
     case "online":
       return { title: `✅ ${label} de retour`, description: `${label} est de nouveau connecté${from === "stopped" ? " après un arrêt définitif" : ""}.`, color: 0x22c55e, owner: from === "stopped" };
     default:

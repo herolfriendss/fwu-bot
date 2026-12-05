@@ -22,7 +22,7 @@ export const runtimeEventCodes = [
   // Console du site : redémarrage individuel demandé par l'OWNER.
   "remote_restart", "remote_command_ignored", "voice_drop_guard", "voice_drop_guard_error", "relay_takeover", "relay_released", "degraded_mode_on", "degraded_mode_off", "degraded_mode_error", "native_automod_installed", "native_automod_error", "malus_applied", "malus_expired", "malus_error", "malus_permission_error", "garde_error", "ban_evader_suspected", "phishing_quarantine", "integration_changed", "bot_permission_lost", "fwu_plus_error", "voice_plus_error", "vps_health_warning", "vps_health_ok", "member_flow_abnormal",
   // Surveillance de la flotte (bot/fleet-watch.js).
-  "fleet_bot_down", "fleet_bot_waiting", "fleet_bot_stopped", "fleet_bot_online", "fleet_watch_error",
+  "fleet_bot_down", "fleet_bot_waiting", "fleet_bot_stopped", "fleet_bot_not_started", "fleet_bot_online", "fleet_watch_error",
   // File persistante FWU CORE (bot/core-queue.js).
   "core_job_dead", "core_job_error",
   "ticket_reminder_sent", "ticket_followup_error", "lease_tick_error", "permission_check_error", "vps_health_error", "automation_schedule_error", "update_announce_error",
@@ -340,6 +340,7 @@ export const EVENT_LABELS: Record<typeof runtimeEventCodes[number], string> = {
   fleet_bot_down: "Un autre bot est hors ligne",
   fleet_bot_waiting: "Un autre bot attend son budget de connexions Discord",
   fleet_bot_stopped: "Un autre bot s’est arrêté définitivement",
+  fleet_bot_not_started: "Flotte : un bot installé ne tourne pas (processus arrêté ou jamais lancé)",
   fleet_bot_online: "Un autre bot est de retour",
   fleet_watch_error: "Échec de la surveillance des bots",
   core_job_dead: "Tâche entre bots en échec définitif",
