@@ -42,9 +42,10 @@ Catégorie : Général · Utilisation : `/aide-perm`
 ### /aide-publier
 
 Publie ou actualise le panneau d'aide public dans un salon  
-Catégorie : Général · Utilisation : `/aide-publier salon:#aide`
+Catégorie : Général · Utilisation : `/aide-publier salon:#aide [lecture_seule:oui]`
 
 - `salon` (salon, obligatoire) — Salon textuel où publier le panneau d'aide
+- `lecture_seule` (oui/non, facultatif) — Empêche les membres d'écrire dans ce salon (boutons toujours utilisables)
 
 ### /archive
 

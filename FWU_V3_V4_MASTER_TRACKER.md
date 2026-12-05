@@ -65,7 +65,7 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 | T4 | 2 | Pause de connexion visible sur la page d'état de la console (événements `gateway_wait_restarts` / `gateway_wait_reserve`) ; `/status` inchangé (règle : aucun événement de surveillance montré aux membres) | ✅ | `bot/index.js`, `src/lib/bot-status.ts` |
 | T14 | 2 | Interactions bloquées sur « réfléchit… » dans le serveur de logs (watchdog non désarmé après un `return` silencieux) | ✅ code + tests / 🧪 à revérifier sur Discord après `/maj` | `bot/interaction-gate.js`, `bot/interaction-watchdog.js`, décision 101 |
 | T5 | 0/2 | Matrice de complétude sur 11 bots + archivage des documents obsolètes | ✅ | `docs/V2_COMPLETUDE.md`, `docs/archives/README.md` |
-| T6 | 3 | HELP CENTER (salon lecture seule, parcours interactif, IA bornée à FWU KNOWLEDGE) | ⏳ | réutiliser `bot/knowledge*`, `/aide`, guide |
+| T6 | 3 | HELP CENTER (salon lecture seule, parcours interactif, IA bornée à FWU KNOWLEDGE) | ✅ code + tests / 🧪 à essayer sur Discord | `/aide-publier salon lecture_seule:oui` ; bouton « Poser une question » (`bot/help-assistant.js`), décision 102 |
 | T7 | 3 | STAFF CENTER (dossiers, statuts, affectations) | ⏳ | réutiliser tickets/DISPATCH/staff-moderation |
 | T8 | 3 | Rôle 6+ (WAKEUP V2, VOICE CONTROL, MOVE, SUMMON…) avec quotas bas | ⏳ | |
 | T9 | 4 | Refonte par application (une à la fois) | ⏳ | |

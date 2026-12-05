@@ -58,9 +58,17 @@ export function hasUnknownCommandReference(reply, commands = []) {
 export async function handleHelpAssistantInteraction(interaction, { apiUrl, secret, commands = [], knowledge = [], fetchImpl = fetch } = {}) {
   if (!interaction?.isChatInputCommand?.() || interaction.commandName !== "ia") return false;
   if (interaction.options.getSubcommand() !== "question") return false;
+  return answerHelpQuestion(interaction, interaction.options.getString("question", true), { apiUrl, secret, commands, knowledge, fetchImpl });
+}
+
+/**
+ * Cœur commun de /ia question et du bouton « Poser une question » du centre d'aide
+ * (commande slash ou modale) : mêmes limites, même masquage, même contrôle du catalogue.
+ */
+export async function answerHelpQuestion(interaction, question0, { apiUrl, secret, commands = [], knowledge = [], fetchImpl = fetch } = {}) {
   const guildId = interaction.guildId;
   const userId = interaction.user?.id;
-  const rawQuestion = String(interaction.options.getString("question", true) ?? "").trim().slice(0, 1000);
+  const rawQuestion = String(question0 ?? "").trim().slice(0, 1000);
   if (!guildId || !userId || !rawQuestion) {
     await interaction.reply({ content: "Cette aide doit être utilisée depuis un serveur avec une question.", ephemeral: true, allowedMentions: noMentions });
     return true;
@@ -118,4 +126,43 @@ export async function handleHelpAssistantInteraction(interaction, { apiUrl, secr
     await interaction.editReply({ content: `⚠️ ${message} Utilise \`/aide\` ou le support si besoin.`, allowedMentions: noMentions }).catch(() => {});
   }
   return true;
+}
+
+// ── Centre d'aide : bouton « Poser une question » du panneau public (T6) ──
+export const HELP_ASK_PREFIX = "helpask:";
+export const HELP_ASK_BUTTON_ID = `${HELP_ASK_PREFIX}open`;
+export const HELP_ASK_MODAL_ID = `${HELP_ASK_PREFIX}submit`;
+
+/** Modale (données Discord brutes) : une seule question, 1000 caractères au plus. */
+export function helpAskModal() {
+  return {
+    custom_id: HELP_ASK_MODAL_ID,
+    title: "Poser une question",
+    components: [{ type: 1, components: [{
+      type: 4, custom_id: "question", label: "Ta question sur le serveur ou les bots", style: 2,
+      min_length: 3, max_length: 1000, required: true,
+      placeholder: "Ex. : comment ouvrir un ticket ? Ne partage jamais de mot de passe.",
+    }] }],
+  };
+}
+
+/** Bouton → modale ; modale → réponse privée de l'assistant (catalogue + pages /knowledge). */
+export async function handleHelpAskInteraction(interaction, deps = {}) {
+  const id = String(interaction?.customId ?? "");
+  if (!id.startsWith(HELP_ASK_PREFIX)) return false;
+  if (interaction.isButton?.() && id === HELP_ASK_BUTTON_ID) {
+    if (!interaction.guildId) {
+      await interaction.reply({ content: "Cette aide doit être utilisée depuis un serveur.", ephemeral: true, allowedMentions: noMentions }).catch(() => {});
+      return true;
+    }
+    await interaction.showModal(helpAskModal()).catch(() => {});
+    return true;
+  }
+  if (interaction.isModalSubmit?.() && id === HELP_ASK_MODAL_ID) {
+    let question = "";
+    try { question = interaction.fields.getTextInputValue("question"); } catch { question = ""; }
+    await answerHelpQuestion(interaction, question, deps);
+    return true;
+  }
+  return false;
 }

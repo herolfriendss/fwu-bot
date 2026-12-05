@@ -149,3 +149,53 @@ test("a single guild cannot exhaust the shared AI budget", async () => {
   const refused = seen.filter((c) => /beaucoup de questions sur ce serveur/.test(c)).length;
   assert.equal(refused, 5);
 });
+
+// --- Centre d'aide : bouton « Poser une question » (T6) ---
+const { HELP_ASK_BUTTON_ID, HELP_ASK_MODAL_ID, handleHelpAskInteraction, helpAskModal } = await import("./help-assistant.js");
+
+function askInteraction({ button = false, modal = false, question = "", guildId = "200000000000000001" } = {}) {
+  const calls = [];
+  return {
+    calls, guildId, user: { id: "300000000000000001" },
+    customId: button ? HELP_ASK_BUTTON_ID : HELP_ASK_MODAL_ID,
+    isButton: () => button, isModalSubmit: () => modal,
+    fields: { getTextInputValue: () => question },
+    showModal: async (p) => calls.push(["modal", p]),
+    reply: async (p) => calls.push(["reply", p]),
+    deferReply: async (p) => calls.push(["defer", p]),
+    editReply: async (p) => calls.push(["edit", p]),
+  };
+}
+
+test("centre d'aide : le bouton ouvre une modale d'une seule question bornée à 1000 caractères", async () => {
+  const i = askInteraction({ button: true });
+  assert.equal(await handleHelpAskInteraction(i, {}), true);
+  assert.equal(i.calls[0][0], "modal");
+  assert.equal(i.calls[0][1].custom_id, HELP_ASK_MODAL_ID);
+  assert.equal(helpAskModal().components[0].components[0].max_length, 1000);
+});
+
+test("centre d'aide : la modale passe par les mêmes protections que /ia question (secret refusé, rien envoyé)", async () => {
+  let fetched = false;
+  const i = askInteraction({ modal: true, question: "mon bot token: abcdefghijklmnopqrstuvwxyz" });
+  await handleHelpAskInteraction(i, { apiUrl: "http://x", secret: "s", fetchImpl: async () => { fetched = true; } });
+  assert.equal(fetched, false);
+  assert.match(i.calls[0][1].content, /ne partage jamais/i);
+  assert.equal(i.calls[0][1].ephemeral, true);
+});
+
+test("centre d'aide : réponse privée de l'assistant, commandes inventées refusées", async () => {
+  const commands = [{ name: "ticket", paths: ["ticket", "ticket ouvrir"] }];
+  const ok = askInteraction({ modal: true, question: "Comment ouvrir un ticket ?" });
+  await handleHelpAskInteraction(ok, { apiUrl: "http://x", secret: "s", commands, fetchImpl: async () => ({ ok: true, json: async () => ({ reply: "Utilise /ticket ouvrir." }) }) });
+  assert.deepEqual(ok.calls.map((c) => c[0]), ["defer", "edit"]);
+  assert.equal(ok.calls[0][1].ephemeral, true);
+  assert.match(ok.calls[1][1].content, /\/ticket ouvrir/);
+  const bad = askInteraction({ modal: true, question: "Comment tricher ?" });
+  await handleHelpAskInteraction(bad, { apiUrl: "http://x", secret: "s", commands, fetchImpl: async () => ({ ok: true, json: async () => ({ reply: "Tape /hack maintenant." }) }) });
+  assert.match(bad.calls[1][1].content, /ne peux pas confirmer/);
+});
+
+test("centre d'aide : identifiants étrangers ignorés", async () => {
+  assert.equal(await handleHelpAskInteraction({ customId: "aidepub:menu" }, {}), false);
+});

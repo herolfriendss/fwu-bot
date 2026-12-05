@@ -121,7 +121,7 @@ describe("V4 slash commands", () => {
     const publish = SLASH_COMMANDS.find((command) => command.name === "aide-publier");
     const personal = SLASH_COMMANDS.find((command) => command.name === "aide-perm");
     expect(publish).toMatchObject({ requiresBotProcess: true, dmPermission: false });
-    expect(publish?.options?.map((option) => option.name)).toEqual(["salon"]);
+    expect(publish?.options?.map((option) => option.name)).toEqual(["salon", "lecture_seule"]);
     expect(publish?.options?.[0]).toMatchObject({ type: 7, required: true, channel_types: [0, 5] });
     expect(personal).toMatchObject({ requiresBotProcess: true, dmPermission: false });
     expect(slashCommandNamesForProfile("fwu")).toEqual(expect.arrayContaining(["aide-publier", "aide-perm"]));

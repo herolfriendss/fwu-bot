@@ -1,7 +1,7 @@
 # FWU — passation de session
 
 Dernière mise à jour : 2026-12-05, fin de quota. Suivi complet : `FWU_V3_V4_MASTER_TRACKER.md`.
-Décisions : `DECISIONS.md` (jusqu'à la n° 101).
+Décisions : `DECISIONS.md` (jusqu'à la n° 102).
 
 ## Fait et fusionné dans `main` le 05/12
 
@@ -13,6 +13,8 @@ Décisions : `DECISIONS.md` (jusqu'à la n° 101).
 | 217 | Pause de connexion (`gateway_wait_*`) visible sur la page d'état |
 | 218 | 264 emojis (`public/emojis`) + emojis animés en tête des réponses (`bot/emoji-theme.js`, `bot/reply-layer.js`) ✅ fusionnée |
 | 219 | « Réfléchit… » infini dans le serveur de logs : filtre central `bot/interaction-gate.js` (refus privés), `watchdog.settle()` en fin de dispatcher, `/logs configurer` permise à l'OWNER dans le hub (décision 101) ; 6 avertissements eslint shadcn traités |
+| 220 | T5 : matrice de complétude 11 bots, 10 documents obsolètes archivés, revue sécurité/stabilité/optimisation consignée dans le suivi |
+| 221 | T6 HELP CENTER : bouton « Poser une question » (IA bornée au catalogue et à /knowledge) et option `lecture_seule` de `/aide-publier` |
 
 ## Consigne OWNER pour la reprise (05/12)
 
@@ -45,7 +47,7 @@ un, sans attendre de nouvelle consigne ; ne demander que les validations sensibl
    - Supabase : `get_advisors` (sécurité + performance), RLS de toutes les tables publiques.
 5. OPTIMISATION : index manquants sur les chemins chauds (quota_usage, logs), taille de
    `bot-oracle.zip`, temps de démarrage des bots.
-6. Puis le plan du suivi : T5 (matrice 11 bots + archivage des docs obsolètes), T6 HELP CENTER,
+6. Fait le 05/12 : revue stabilité/sécurité/optimisation, T5, T6. Suite du plan :
    T7 STAFF CENTER, T8 outils 6+ supplémentaires, T10 GROWTH SCOUT, T11 LOGS V2.
 
 ## Validations OWNER en attente

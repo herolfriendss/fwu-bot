@@ -213,3 +213,25 @@ test("=help : seulement les commandes du public du membre (description, jamais u
   const page = botPageEmbed({ ...filtered, botId: "guard" });
   assert.match(page.embed.footer.text, /que tu peux utiliser/);
 });
+
+test("centre d'aide (T6) : le panneau public propose « Poser une question » sur une ligne à part", async () => {
+  const { HELP_ASK_BUTTON_ID } = await import("../help-assistant.js");
+  const ctx = { profiles: { fwu: { label: "Bot principal" } }, prefixes: { fwu: "*" }, commands: { fwu: [] } };
+  const payload = publicHelpPayload(ctx);
+  const last = payload.components.at(-1).toJSON();
+  assert.equal(last.components[0].custom_id, HELP_ASK_BUTTON_ID);
+  assert.ok(payload.components.length <= 5, "limite Discord de 5 lignes");
+});
+
+test("centre d'aide (T6) : lecture seule = @everyone sans écriture ni fil, le bot garde l'envoi", async () => {
+  const { lockHelpChannel } = await import("./help-panel.js");
+  const edits = [];
+  const channel = { permissionOverwrites: { edit: async (target, perms, opts) => edits.push([target, perms, opts]) } };
+  const everyone = { id: "1" };
+  await lockHelpChannel(channel, { roles: { everyone } }, "99");
+  assert.equal(edits[0][0], everyone);
+  assert.equal(edits[0][1].SendMessages, false);
+  assert.equal(edits[0][1].CreatePublicThreads, false);
+  assert.equal("ViewChannel" in edits[0][1], false, "la lecture n'est pas touchée");
+  assert.deepEqual(edits[1].slice(0, 2), ["99", { ViewChannel: true, SendMessages: true, EmbedLinks: true }]);
+});
