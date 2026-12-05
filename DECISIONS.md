@@ -1,8 +1,8 @@
 # FWU — Décisions en vigueur
 
-Mis à jour le 27/11/2026. Ce fichier liste les choix **actuels**. Quand une décision en remplace une autre, l'ancienne est rayée dans la section « Remplacées » en bas, avec la date du changement.
+Mis à jour le 05/12/2026 (décisions jusqu’à la n° 106). Ce fichier liste les choix **actuels**. Quand une décision en remplace une autre, l'ancienne est rayée dans la section « Remplacées » en bas, avec la date du changement.
 
-Chaque choix se change sans toucher au code (variable d'environnement ou commande Discord), sauf mention contraire. Le détail des 5 bots est dans `MULTI_BOTS_FWU.md`, celui des quotas dans `docs/FWU_BASE_PARTAGEE.md`.
+Les 11 profils d’application sont définis dans `src/lib/bot-profiles.ts` ; la matrice des commandes est `docs/V2_COMPLETUDE.md` et le suivi opérationnel est `FWU_V3_V4_MASTER_TRACKER.md`. `MULTI_BOTS_FWU.md` est un document historique du 25/11/2026, pas la référence de la flotte actuelle. Le détail des quotas est dans `docs/FWU_BASE_PARTAGEE.md`.
 
 ## Droits et rôles
 

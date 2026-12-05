@@ -1,6 +1,7 @@
 # FWU V3/V4 UNIFIED — suivi central
 
 Mission OWNER du 05/12/2026 (unification V3/V4, industrialisation, GROWTH SCOUT, LOGS V2).
+Dernière synchronisation documentaire : après la fusion de la PR #224 sur `main` (`d0a7628`).
 Ce fichier remplace les suivis comme point d'entrée ; les détails historiques restent dans
 `docs/FWU_EXECUTION_TRACKER.md`, `docs/V2_PROGRESS.md`, `docs/V2_COMPLETUDE.md` (générée) et
 `DECISIONS.md` (source des décisions, prioritaire en cas de contradiction).
@@ -31,17 +32,20 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 
 | Commande | Résultat |
 |---|---|
-| `npm --prefix bot test` (PostgreSQL 16 local) | ✅ 1641/1641 |
-| `npm --prefix bot run smoke` | ✅ |
-| `npx vitest run` | ✅ 370/370 (372 après le correctif DOG) |
-| `npx tsc --noEmit` | ✅ |
-| `npx eslint .` | ✅ 0 erreur, 6 avertissements |
-| `python3 -m unittest discover -s scripts -p "test_*.py"` | ✅ 21 |
+| `npm --prefix bot test` (PostgreSQL 16 local) | ✅ 1734/1734 (validation PR #224) |
+| `npm --prefix bot run smoke` | ✅ (validation PR #224) |
+| Audits des commandes et des réponses | ✅ 0 constat (validation PR #224) |
+| `npx vitest run` | ✅ 370/370 (validation PR #224) |
+| `npx tsc --noEmit` | ✅ (validation PR #224) |
+| `npx eslint .` | ✅ (validation PR #224) |
+| `python3 -m unittest discover -s scripts -p "test_*.py"` | ✅ 23 (validation PR #224) |
+
+Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL local était arrêté ; après son redémarrage, la suite complète a réussi.
 
 ### PR et branches
 
 - Ouverte : #159 Dependabot TypeScript 5.9 → 7.0 (majeure, non fusionnée : à tester séparément).
-- Travail courant : `claude/keen-planck-imynhs`, fusion par PR avec CI verte uniquement.
+- Dernier HEAD vérifié de `main` : `d0a7628efe27236abb86a684dc02496e6aecd0cc` (fusion PR #224). Les prochains changements doivent repartir de `main` sur une branche dédiée et passer par une PR avec CI verte.
 
 ### Problèmes prioritaires identifiés
 
@@ -61,7 +65,7 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 |---|---|---|---|---|
 | T1 | 1 | Correctif conflit DOG (section absente = `null`, côté site et bot-sync) | ✅ code + tests | `src/lib/bot-settings.ts`, `src/components/useSectionSettings.ts`, `src/test/bot-settings-sections.test.ts` (2 tests) |
 | T2 | 2 | QUALITY ENGINE : `scripts/verify-all.sh` complété (tests Python, résumé du nombre de tests bot) | ✅ | `scripts/verify-all.sh` |
-| T3 | 1 | Quotas : rôle 6+ = rôle SYS+ ; limites par action (WAKEUP, DOG, WAOUF, LOCKNAME) réglables par rôle / membre / serveur depuis Discord (`/quota action`) | ✅ code + tests / 🧪 staging · 🔒 valeurs à fixer par l'OWNER | `bot/shared/action-quotas.js` (+5 tests dont concurrence), migration `006_action_quotas.sql`, décision 99. Reste : étendre aux futurs outils 6+ (SUMMON, VOICE CONTROL…) au fur et à mesure |
+| T3 | 1 | Quotas : rôle 6+ = rôle SYS+ ; limites par action (WAKEUP, DOG, WAOUF, LOCKNAME) réglables par rôle / membre / serveur depuis Discord (`/quota action`) | ✅ code + tests / 🧪 staging · 🔒 valeurs à fixer par l'OWNER | `bot/shared/action-quotas.js` (+5 tests dont concurrence), migration `006_action_quotas.sql`, décision 99. Tout nouvel outil 6+ doit réutiliser `runWithActionQuota`. Les décisions 104 écartent les commandes distinctes SUMMON et VOICE CONTROL pour éviter les doublons. |
 | T4 | 2 | Pause de connexion visible sur la page d'état de la console (événements `gateway_wait_restarts` / `gateway_wait_reserve`) ; `/status` inchangé (règle : aucun événement de surveillance montré aux membres) | ✅ | `bot/index.js`, `src/lib/bot-status.ts` |
 | T14 | 2 | Interactions bloquées sur « réfléchit… » dans le serveur de logs (watchdog non désarmé après un `return` silencieux) | ✅ code + tests / 🧪 à revérifier sur Discord après `/maj` | `bot/interaction-gate.js`, `bot/interaction-watchdog.js`, décision 101 |
 | T5 | 0/2 | Matrice de complétude sur 11 bots + archivage des documents obsolètes | ✅ | `docs/V2_COMPLETUDE.md`, `docs/archives/README.md` |
