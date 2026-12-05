@@ -47,8 +47,9 @@ un, sans attendre de nouvelle consigne ; ne demander que les validations sensibl
    - Supabase : `get_advisors` (sécurité + performance), RLS de toutes les tables publiques.
 5. OPTIMISATION : index manquants sur les chemins chauds (quota_usage, logs), taille de
    `bot-oracle.zip`, temps de démarrage des bots.
-6. Fait le 05/12 : revue stabilité/sécurité/optimisation, T5, T6. Suite du plan :
-   T7 STAFF CENTER, T8 outils 6+ supplémentaires, T10 GROWTH SCOUT, T11 LOGS V2.
+6. Fait le 05/12 : revue stabilité/sécurité/optimisation, T5, T6 ; T7 déjà en place.
+   Suite : T8 (périmètre SUMMON / VOICE CONTROL à préciser par l'OWNER), T9 refonte par bot,
+   T10 GROWTH SCOUT, T11 LOGS V2 (application dédiée à créer par l'OWNER), T12 test de restauration.
 
 ## Validations OWNER en attente
 
