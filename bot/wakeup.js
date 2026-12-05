@@ -8,7 +8,7 @@ import { ChannelType, PermissionFlagsBits } from "discord.js";
  * response handling stay in voice-commands.js.
  */
 
-export const WAKEUP_MAX_CHANNELS = 25;
+export const WAKEUP_MAX_CHANNELS = 50;
 export const WAKEUP_MESSAGE_MAX = 300;
 const DEFAULT_STEP_DELAY_MS = 1500;
 const DEFAULT_COOLDOWN_MS = 60_000;
@@ -23,7 +23,7 @@ export const wakeupCooldownMs = () =>
   clampMs(process.env.PND_WAKEUP_COOLDOWN_MS, DEFAULT_COOLDOWN_MS, 3_600_000);
 
 /**
- * Intensité : nombre de salons du parcours et rythme. « normale » est le choix par défaut ;
+ * Intensité : nombre de salons du parcours et rythme. « forte » (tous les salons) est le choix par défaut ;
  * le délai de base (PND_WAKEUP_STEP_DELAY_MS) est multiplié par le facteur.
  */
 export const WAKEUP_INTENSITIES = Object.freeze({
@@ -31,7 +31,8 @@ export const WAKEUP_INTENSITIES = Object.freeze({
   normale: Object.freeze({ label: "normale", maxChannels: 8, delayFactor: 1 }),
   forte: Object.freeze({ label: "forte", maxChannels: WAKEUP_MAX_CHANNELS, delayFactor: 0.6 }),
 });
-export const DEFAULT_WAKEUP_INTENSITY = "normale";
+// Par défaut (décision OWNER du 05/12) : tous les salons vocaux, du haut vers le bas.
+export const DEFAULT_WAKEUP_INTENSITY = "forte";
 
 /** Nom d'intensité reconnu (sans accent ni casse) ou null. */
 export function parseWakeupIntensity(value) {
@@ -56,6 +57,8 @@ export function normalizeWakeupConfig(settings) {
       ? value.trim()
       : null;
   return {
+    // Salon « rejoindre pour créer » des vocaux temporaires : jamais dans le parcours.
+    hubChannelId: id(settings?.tempVoice?.hubChannelId),
     ownerChannelId: id(raw.ownerChannelId),
     waitingChannelId: id(raw.waitingChannelId),
     excludedChannelIds: new Set(
@@ -90,6 +93,8 @@ export function isReservedByName(channel, config) {
   if (!config.ownerChannelId && /\bowner\b/.test(name)) return true;
   if (!config.waitingChannelId && /\b(attente|waiting)\b/.test(name))
     return true;
+  // Salons « rejoindre pour créer » d'autres bots (le nôtre est exclu par son id).
+  if (/\b(join (2|to) create|rejoindre pour creer|creer (un|ton|ta|son) (vocal|salon|voc))\b/.test(name)) return true;
   return false;
 }
 
@@ -97,31 +102,47 @@ function hasAll(permissions, flags) {
   return Boolean(permissions) && flags.every((flag) => permissions.has(flag));
 }
 
+/** Ordre affiché par Discord : salons hors catégorie en haut, puis catégorie par catégorie, de haut en bas. */
+function displayOrder(guild, channel) {
+  const position = (item) => item?.rawPosition ?? item?.position ?? 0;
+  const parent = channel.parentId ? guild.channels?.cache?.get?.(channel.parentId) ?? null : null;
+  return [channel.parentId ? 1 : 0, parent ? position(parent) : 0, String(channel.parentId ?? ""), position(channel)];
+}
+
+function compareDisplayOrder(guild) {
+  return (a, b) => {
+    const left = displayOrder(guild, a);
+    const right = displayOrder(guild, b);
+    for (let i = 0; i < left.length; i += 1) {
+      if (left[i] < right[i]) return -1;
+      if (left[i] > right[i]) return 1;
+    }
+    return String(a.id).localeCompare(String(b.id));
+  };
+}
+
 /**
- * Eligible = voice channel that @everyone OR the members' role (verification / auto-role) can see and join, that is not the AFK,
- * Owner or waiting channel, that the target can access and that the bot can use to move them.
+ * Parcours = tous les salons vocaux du serveur, du haut vers le bas, que la cible peut voir et
+ * rejoindre et où le bot peut déplacer des membres. Exclus : salon de départ, « rejoindre pour
+ * créer », vocaux temporaires (skipChannelIds), salons privatisés en cours, AFK, Owner, attente
+ * et salons exclus dans la configuration.
  */
-export function eligibleWakeupChannels({ guild, target, bot, config, maxChannels = WAKEUP_MAX_CHANNELS }) {
+export function eligibleWakeupChannels({ guild, target, bot, config, maxChannels = WAKEUP_MAX_CHANNELS, skipChannelIds = [] }) {
   const reserved = new Set(
     [
+      config.hubChannelId,
       config.ownerChannelId,
       config.waitingChannelId,
       guild.afkChannelId,
+      target?.voice?.channelId,
       ...config.excludedChannelIds,
+      ...skipChannelIds,
     ].filter(Boolean),
   );
-  const everyone = guild.roles?.everyone ?? guild.id;
-  const publicRoles = [everyone, ...(config.publicRoleIds ?? []).map((roleId) => guild.roles?.cache?.get?.(roleId) ?? null).filter(Boolean)];
   const channels = [...(guild.channels?.cache?.values?.() ?? [])]
     .filter((channel) => channel?.type === ChannelType.GuildVoice)
     .filter((channel) => !reserved.has(channel.id))
     .filter((channel) => !isReservedByName(channel, config))
-    .filter((channel) =>
-      publicRoles.some((role) => hasAll(channel.permissionsFor?.(role), [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.Connect,
-      ])),
-    )
     .filter((channel) =>
       hasAll(channel.permissionsFor?.(target), [
         PermissionFlagsBits.ViewChannel,
@@ -135,15 +156,9 @@ export function eligibleWakeupChannels({ guild, target, bot, config, maxChannels
         PermissionFlagsBits.MoveMembers,
       ]),
     );
-  channels.sort(
-    (a, b) =>
-      (a.rawPosition ?? a.position ?? 0) - (b.rawPosition ?? b.position ?? 0) ||
-      String(a.id).localeCompare(String(b.id)),
-  );
+  channels.sort(compareDisplayOrder(guild));
   const limit = Math.max(1, Math.min(WAKEUP_MAX_CHANNELS, Math.floor(Number(maxChannels) || WAKEUP_MAX_CHANNELS)));
-  // Origin excluded so a short route never "moves" the member into the channel they are already in.
-  const originId = target?.voice?.channelId ?? null;
-  return channels.filter((channel) => channel.id !== originId).slice(0, limit);
+  return channels.slice(0, limit);
 }
 
 /** The optional custom message can never ping anyone: mass mentions and user/role mentions are neutralised. */

@@ -1415,18 +1415,18 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
 
   {
     name: "wakeup",
-    description: "Réveille un membre en le faisant passer par chaque salon vocal public",
+    description: "Réveille un membre en le faisant passer par tous les salons vocaux, du haut vers le bas",
     usage: "/wakeup membre [intensite] [message]",
     category: "Vocal & DOG",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
       opt(6, "membre", "Membre à réveiller (connecté en vocal)", { required: true }),
-      opt(3, "intensite", "Douce : 3 salons, normale : 8 (par défaut), forte : jusqu'à 25 et plus rapide", {
+      opt(3, "intensite", "Forte (par défaut) : tous les salons du haut en bas ; normale : 8 ; douce : 3", {
         choices: [
           { name: "Douce (3 salons, lent)", value: "douce" },
           { name: "Normale (8 salons)", value: "normale" },
-          { name: "Forte (jusqu'à 25 salons, rapide)", value: "forte" },
+          { name: "Forte (tous les salons, par défaut)", value: "forte" },
         ],
       }),
       opt(3, "message", "Message d'accompagnement (facultatif)", { max_length: 300 }),

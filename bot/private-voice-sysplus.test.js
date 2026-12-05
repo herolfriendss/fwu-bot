@@ -15,12 +15,12 @@ test("without a configured SYS+ role the lock stays strict (never opens @everyon
   assert.equal(plan.find((o) => o.id === "guild").Connect, false);
 });
 
-test("both private-voice entry points pass the SYS+ role", () => {
+test("both private-voice entry points pass the SYS+ and WHITELIST roles", () => {
   const commands = readFileSync(new URL("./voice-commands.js", import.meta.url), "utf8");
   const v2 = readFileSync(new URL("./voice-v2.js", import.meta.url), "utf8");
-  assert.match(commands, /lock\(channel, member, bot, settings\.sysPlus\?\.roleId \?\? null\)/);
-  assert.match(commands, /lock\(channel, member, bot, sysPlusRoleId\)/);
-  assert.match(v2, /lockPrivateVoiceChannel\(channel, member, channel\.guild\.members\.me \?\? channel\.client, guildSettings\?\.sysPlus\?\.roleId \?\? null\)/);
+  assert.match(commands, /lock\(channel, member, bot, \{ sysPlusRoleId: settings\.sysPlus\?\.roleId \?\? null, whitelistRoleId: settings\.sysPlus\?\.whitelistRoleId \?\? null \}\)/);
+  assert.match(commands, /lock\(channel, member, bot, \{ sysPlusRoleId, whitelistRoleId: settings\.sysPlus\?\.whitelistRoleId \?\? null \}\)/);
+  assert.match(v2, /lockPrivateVoiceChannel\(channel, member, channel\.guild\.members\.me \?\? channel\.client, \{ sysPlusRoleId: guildSettings\?\.sysPlus\?\.roleId \?\? null, whitelistRoleId: guildSettings\?\.sysPlus\?\.whitelistRoleId \?\? null \}\)/);
 });
 
 test("/sondage is staff only", () => {
