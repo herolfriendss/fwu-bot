@@ -29,6 +29,8 @@ Suivi complet : `FWU_V3_V4_MASTER_TRACKER.md`.
 
 - T3 : quotas par action pour le rôle 6+ (= rôle SYS+ `1572780577696915556`) : `/quota action`, `bot/shared/action-quotas.js`, migration 006 (appliquée par le bot principal au démarrage sur le VPS après `/maj`).
 
+- T4 : pause de connexion visible sur la page d'état (`gateway_wait_*`).
+
 ## Prochaine action précise
 
-T4 : budget de connexions visible (`/status` et console) pour que les pauses après redémarrages répétés ne passent plus pour une panne. Ensuite T6 HELP CENTER.
+T6 HELP CENTER : partir de l'existant (`/aide`, guide, `bot/knowledge*`, `/aide-publier`) ; panneau publié dans un salon en lecture seule, catégories interactives, réponses IA bornées à la base de connaissances et aux permissions du membre.

@@ -2993,6 +2993,8 @@ if (loginPlan.waitMs > 0) {
   console.error(loginPlan.reason === "session_reserve"
     ? `⏳ ${BOT_LABEL} : plus que ${loginPlan.remaining} connexions Discord disponibles aujourd'hui. Attente de ${minutes} min (réinitialisation Discord) avant de se connecter${RUNTIME.profile === "fwu" ? "" : " ; le bot principal couvre ce domaine en attendant"}.`
     : `⏳ ${BOT_LABEL} : ${loginPlan.recentStarts} démarrages en moins de 6 h (boucle de redémarrage ?). Pause de ${minutes} min avant de se connecter pour ne pas épuiser les connexions Discord.`);
+  // Visible sur la page d’état : un bot en pause n’est pas en panne, ne pas le relancer.
+  record(loginPlan.reason === "session_reserve" ? "gateway_wait_reserve" : "gateway_wait_restarts");
   writeSessionWaitMarker(Date.now() + loginPlan.waitMs, loginPlan.reason);
   try { recordGatewayWait(db, RUNTIME.profile, Date.now() + loginPlan.waitMs, loginPlan.reason); } catch { /* diagnostic only */ }
   await new Promise((resolve) => setTimeout(resolve, loginPlan.waitMs));
