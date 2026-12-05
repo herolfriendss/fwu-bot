@@ -18,6 +18,7 @@ import { randomUUID } from "node:crypto";
 import { PermissionFlagsBits as P } from "discord.js";
 import { db } from "./database.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
+import { themeEmojisFor } from "./emoji-theme.js";
 
 export const REFUSAL_DELETE_MS = 10_000;
 const DOSSIER_RETENTION_MS = 90 * 24 * 60 * 60_000;
@@ -155,12 +156,14 @@ function pingingMentions(payload) {
   });
 }
 
-function embedFor(style, kind, description) {
+function embedFor(style, kind, description, emojis = null) {
+  // Emoji animé du serveur en tête du texte (les titres d'embed n'affichent pas les emojis personnalisés).
+  const emoji = emojis?.[kind] ?? null;
   return {
     color: style.colors[kind] ?? style.colors.info,
     author: { name: `${style.icon} ${style.label}` },
     title: KIND_TITLES[kind],
-    description: String(description).slice(0, 4096),
+    description: `${emoji ? `${emoji} ` : ""}${String(description)}`.slice(0, 4096),
   };
 }
 
@@ -226,7 +229,7 @@ export function shapeReply(input, ctx = {}) {
     const sensitivePath = SENSITIVE_ACTIONS[path] ? path : ctx.commandName;
     const saved = saveDossier({ guildId: ctx.guildId, targetId: ctx.targetId, path: sensitivePath, payload });
     dossier = saved.stored ?? { content: payload.content ?? null, embeds: payload.embeds ?? [] };
-    const minimal = { embeds: [embedFor(style, "success", publicSensitiveText(sensitivePath, ctx.targetId))], allowedMentions: { parse: [] } };
+    const minimal = { embeds: [embedFor(style, "success", publicSensitiveText(sensitivePath, ctx.targetId), ctx.emojis)], allowedMentions: { parse: [] } };
     if (saved.id) {
       minimal.components = [{ type: 1, components: [{ type: 2, style: 2, label: "Voir le dossier", emoji: { name: "📁" }, custom_id: `reply:dossier:${saved.id}` }] }];
     }
@@ -237,7 +240,7 @@ export function shapeReply(input, ctx = {}) {
   // compléterait un panneau existant (le panneau ne doit jamais être écrasé).
   if (isPlainText(payload) && !(edit && ctx.previousVisual)) {
     const pings = pingingMentions(payload);
-    const embed = embedFor(style, kind, stripLeadingMarker(payload.content));
+    const embed = embedFor(style, kind, stripLeadingMarker(payload.content), ctx.emojis);
     payload.embeds = [embed];
     if (pings.length) payload.content = [...new Set(pings)].join(" ");
     else delete payload.content;
@@ -281,7 +284,7 @@ function interactionContext(interaction, bot) {
   let targetId = null;
   try { targetId = options?.getUser?.("membre", false)?.id ?? options?.getUser?.("cible", false)?.id ?? null; } catch { targetId = null; }
   const component = interaction.isMessageComponent?.() || interaction.isModalSubmit?.();
-  return { bot, commandName, subcommand, targetId, guildId: interaction.guildId, surface: component ? "component" : "slash" };
+  return { bot, commandName, subcommand, targetId, guildId: interaction.guildId, surface: component ? "component" : "slash", emojis: themeEmojisFor(interaction.guild, bot) };
 }
 
 /**
@@ -337,7 +340,7 @@ export function installMessageReplyLayer(message, { bot, commandName = null, sub
   message.__replyLayer = true;
   const original = message.reply;
   message.reply = async (payload, ...rest) => {
-    const shaped = shapeReply(transform(payload), { bot, commandName, subcommand, targetId, guildId: message.guild?.id ?? message.guildId, surface: "prefix", initial: true });
+    const shaped = shapeReply(transform(payload), { bot, commandName, subcommand, targetId, guildId: message.guild?.id ?? message.guildId, surface: "prefix", initial: true, emojis: themeEmojisFor(message.guild, bot) });
     delete shaped.payload.ephemeral;
     const sent = await original.call(message, shaped.payload, ...rest);
     if (shaped.autoDeleteMs && sent?.delete) schedule(() => sent.delete().catch?.(() => {}), shaped.autoDeleteMs);
