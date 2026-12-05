@@ -101,7 +101,7 @@ function world({
           ? grant(pub ? [P.ViewChannel, P.Connect] : [])
           : who === bot
             ? grant([P.ViewChannel, P.Connect, P.MoveMembers])
-            : grant([P.ViewChannel, P.Connect]),
+            : grant(pub ? [P.ViewChannel, P.Connect] : []), // salon caché : la cible ne le voit pas
     });
   };
   channel("1", "👑 Owner", 0, { pub: false });
@@ -326,7 +326,7 @@ test("the movement is audited once per sequence", async () => {
     visited: 3,
     total: 3,
     failed: 0,
-    intensity: "normale",
+    intensity: "forte",
   });
 });
 

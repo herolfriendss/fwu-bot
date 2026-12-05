@@ -410,7 +410,7 @@ const ACTIONS = {
   },
   async lock({ channel, row, member, guildSettings }) {
     requireManager(row, member, guildSettings);
-    await lockPrivateVoiceChannel(channel, member, channel.guild.members.me ?? channel.client, guildSettings?.sysPlus?.roleId ?? null);
+    await lockPrivateVoiceChannel(channel, member, channel.guild.members.me ?? channel.client, { sysPlusRoleId: guildSettings?.sysPlus?.roleId ?? null, whitelistRoleId: guildSettings?.sysPlus?.whitelistRoleId ?? null });
     await applyListOverwrites(channel, row.owner_id);
     return "🔒 Salon verrouillé. Les demandes d'accès sont activées ; tes membres de confiance entrent toujours.";
   },

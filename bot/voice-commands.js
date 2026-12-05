@@ -10,7 +10,7 @@ import {
 } from "discord.js";
 import { deleteVoiceLockSnapshot, getVoiceLockSnapshot, importLegacyVoiceLocks, listVoiceLockSnapshots, reconcileVoiceLocks, saveVoiceLockSnapshotIfAbsent } from "./voice-lock-store.js";
 import { db } from "./database.js";
-import { canUseVoiceCommand, privateVoicePlan, restoreVoicePlan, voiceCommand } from "./voice-permissions.js";
+import { canUseVoiceCommand, privateVoiceBypassRoles, privateVoicePlan, restoreVoicePlan, voiceCommand } from "./voice-permissions.js";
 import { isSysPlus } from "./systems/sysplus/permissions.js";
 import { canUseAdminPlusScope, getAdminPlusScope } from "./systems/sysplus/admin-plus-scopes.js";
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
@@ -27,6 +27,7 @@ import { handleVoicePresenceMessage } from "./voice-audit.js";
 import { withVoiceChannelLock } from "./voice-channel-lock.js";
 import { handleAntiMoveMessage } from "./anti-move.js";
 import { runWithActionQuota } from "./shared/action-quotas.js";
+import { listRoleTiers, memberTier } from "./shared/tiers.js";
 
 const enforcingMenottes = new Set();
 // PV/UNPV snapshots now live in SQLite (voice-lock-store.js). The legacy
@@ -96,13 +97,33 @@ async function apply(channel, plan) {
   }
 }
 
-async function lock(channel, member, bot, sysPlusRoleId = null) {
+/** Accepte l'ancien appel (id du rôle SYS+) ou { sysPlusRoleId, whitelistRoleId }. */
+function lockRoles(roles) {
+  if (roles && typeof roles === "object") return { sysPlusRoleId: roles.sysPlusRoleId ?? null, whitelistRoleId: roles.whitelistRoleId ?? null };
+  return { sysPlusRoleId: roles ?? null, whitelistRoleId: null };
+}
+
+/** Palier du responsable et paliers des rôles ; base illisible → aucun palier (règle « membre »). */
+async function privateVoiceAccess(member, { sysPlusRoleId, whitelistRoleId }) {
+  let lockerTier = null;
+  let roleTiers = [];
+  try { lockerTier = await memberTier(member); } catch { lockerTier = null; }
+  const lockerIsSysPlus = Boolean(sysPlusRoleId && member?.roles?.cache?.has?.(sysPlusRoleId));
+  if (lockerIsSysPlus && lockerTier != null) {
+    try { roleTiers = await listRoleTiers(member.guild.id); } catch { roleTiers = []; }
+  }
+  return privateVoiceBypassRoles({ lockerTier, lockerIsSysPlus, sysPlusRoleId, whitelistRoleId, roleTiers });
+}
+
+async function lock(channel, member, bot, roles = null) {
   ensureLegacyImport();
+  const { sysPlusRoleId, whitelistRoleId } = lockRoles(roles);
+  const access = await privateVoiceAccess(member, { sysPlusRoleId, whitelistRoleId });
   const tempOwner = db.prepare("SELECT owner_id FROM temp_voice WHERE guild_id=? AND channel_id=?").get(channel.guild.id, channel.id);
   const ownerId = tempOwner?.owner_id ?? member.id;
   // Snapshot BEFORE any overwrite edit; the first snapshot always wins.
   saveVoiceLockSnapshotIfAbsent({ guildId: channel.guild.id, channelId: channel.id, ownerId, overwrites: serialOverwrites(channel) });
-  await apply(channel, privateVoicePlan(serialOverwrites(channel), channel.guild.id, ownerId, bot?.user?.id ?? bot?.id, { sysPlusRoleId, pndOwnerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) }));
+  await apply(channel, privateVoicePlan(serialOverwrites(channel), channel.guild.id, ownerId, bot?.user?.id ?? bot?.id, { sysPlusRoleId, whitelistRoleId, bypassRoleIds: access.roleIds, strict: access.strict, pndOwnerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) }));
   registerPrivateVoiceChannel({
     guildId: channel.guild.id,
     channelId: channel.id,
@@ -135,8 +156,8 @@ async function unlock(channel) {
 // Shared entry points used by both prefix commands and /voc lock|unlock.
 // Keeping one implementation preserves overwrite snapshots and the Voice
 // Access registry regardless of how the owner invokes the action.
-export async function lockPrivateVoiceChannel(channel, member, bot, sysPlusRoleId = null) {
-  return withVoiceChannelLock(channel.id, () => lock(channel, member, bot, sysPlusRoleId));
+export async function lockPrivateVoiceChannel(channel, member, bot, roles = null) {
+  return withVoiceChannelLock(channel.id, () => lock(channel, member, bot, roles));
 }
 
 export async function unlockPrivateVoiceChannel(channel) {
@@ -437,7 +458,10 @@ async function prepareWakeup(guild, actorId, targetId, announcement, rawSettings
     throw new Error("ADMIN+ ne peut déplacer que les membres dont le rôle le plus élevé est inférieur au sien.");
   }
   const intensity = wakeupIntensity(intensityName);
-  const channels = eligibleWakeupChannels({ guild, target, bot, config: normalizeWakeupConfig(settings), maxChannels: intensity.maxChannels });
+  // Vocaux temporaires et salons privatisés (/pv) : jamais dans le parcours.
+  const tempVoiceIds = db.prepare("SELECT channel_id FROM temp_voice WHERE guild_id=?").all(guild.id).map((row) => row.channel_id);
+  const lockedIds = listPrivateVoiceLocks(guild.id).map((lockRow) => lockRow.channelId);
+  const channels = eligibleWakeupChannels({ guild, target, bot, config: normalizeWakeupConfig(settings), maxChannels: intensity.maxChannels, skipChannelIds: [...tempVoiceIds, ...lockedIds] });
   if (!channels.length) throw new Error("Aucun salon vocal public éligible : rien n’a été déplacé. Un salon compte s’il est ouvert à @everyone ou au rôle des membres (rôle de vérification ou rôle automatique), et si le bot peut y déplacer des membres.");
   const claim = claimWakeup(guild.id, actorId, target.id);
   if (!claim.ok) throw new Error(claim.reason);
@@ -553,7 +577,7 @@ export async function handleVoiceMessage(message, rawSettings) {
       await unlockPrivateVoiceChannel(channel);
       await message.reply({ content: `🔓 **${channel.name}** est de nouveau accessible : les permissions d’origine sont restaurées.`, allowedMentions: { parse: [] } });
     } else if (command === "=pv") {
-      await withVoiceChannelLock(channel.id, () => lock(channel, member, bot, settings.sysPlus?.roleId ?? null));
+      await withVoiceChannelLock(channel.id, () => lock(channel, member, bot, { sysPlusRoleId: settings.sysPlus?.roleId ?? null, whitelistRoleId: settings.sysPlus?.whitelistRoleId ?? null }));
       await message.reply({
         content: `🔒 **${channel.name}** est privé. Les membres sans accès ne peuvent plus rejoindre ; les administrateurs Discord et le propriétaire restent exemptés selon les règles Discord. Les personnes déjà présentes restent dans le vocal.`,
         allowedMentions: { parse: [] },
@@ -623,7 +647,7 @@ export async function handleVoiceInteraction(interaction, rawSettings) {
       if (action === "lock" || action === "unlock") {
         const canUsePv = canUseVoiceCommand("=pv", memberPermissions, roles, settings.voiceAccess, interaction.guild.ownerId === member.id, adminPlusRoleId, sysPlusRoleId);
         if (!canUsePv) throw new Error("Le verrouillage demande aussi l'accès à =pv.");
-        if (action === "lock") await lock(channel, member, bot, sysPlusRoleId);
+        if (action === "lock") await lock(channel, member, bot, { sysPlusRoleId, whitelistRoleId: settings.sysPlus?.whitelistRoleId ?? null });
         else await unlock(channel);
       } else if ((action === "allow" || action === "block") && interaction.isUserSelectMenu()) {
         const targetId = interaction.values[0];

@@ -50,7 +50,7 @@ const guildWith = (channels, extra = {}) => ({
 const names = (list) => list.map((c) => c.name);
 const config = (settings) => normalizeWakeupConfig(settings);
 
-test("only public, accessible voice channels are eligible, ordered by position", () => {
+test("every voice channel the target can join is eligible (public or not), ordered by position", () => {
   const guild = guildWith([
     voice("1", "Général", 3),
     voice("2", "Détente", 1),
@@ -62,7 +62,7 @@ test("only public, accessible voice channels are eligible, ordered by position",
   ]);
   assert.deepEqual(
     names(eligibleWakeupChannels({ guild, target, bot, config: config({}) })),
-    ["Détente", "Général"],
+    ["Détente", "Privé", "Général"],
   );
 });
 
@@ -139,7 +139,7 @@ test("the AFK channel and explicitly excluded channels are skipped", () => {
 
 test("the number of visited channels is capped", () => {
   const guild = guildWith(
-    Array.from({ length: 40 }, (_, i) =>
+    Array.from({ length: 60 }, (_, i) =>
       voice(String(i + 1), `Salon ${i + 1}`, i),
     ),
   );
@@ -300,14 +300,14 @@ test("a pause is applied between moves only", async () => {
   assert.deepEqual(waits, [1500, 1500]);
 });
 
-test("channels hidden from @everyone but open to the members' role (verification / auto-role) are public", () => {
+test("channels hidden from @everyone but open to the target are in the route, whatever the role config", () => {
   const verified = { id: "500000000000000001", name: "Vérifié" };
   const membersOnly = {
     id: "9", name: "Routine rouge", type: 2, rawPosition: 1,
     permissionsFor: (who) => ({ has: (flag) => (who === verified || who === target ? [P.ViewChannel, P.Connect] : who === bot ? ALL : []).includes(flag) }),
   };
   const guild = guildWith([membersOnly], { roles: { everyone, cache: new Map([[verified.id, verified]]) } });
-  assert.deepEqual(names(eligibleWakeupChannels({ guild, target, bot, config: config({}) })), []);
+  assert.deepEqual(names(eligibleWakeupChannels({ guild, target, bot, config: config({}) })), ["Routine rouge"]);
   assert.deepEqual(names(eligibleWakeupChannels({ guild, target, bot, config: config({ verification: { roleId: verified.id } }) })), ["Routine rouge"]);
   assert.deepEqual(names(eligibleWakeupChannels({ guild, target, bot, config: config({ automation: { autoRoleIds: [verified.id] } }) })), ["Routine rouge"]);
 });
@@ -319,4 +319,27 @@ test("V2: =wakeup test simulates the route without moving anyone", async () => {
   assert.deepEqual(dms, []);
   assert.deepEqual(summary.route, ["Salon a", "Salon b"]);
   assert.match(formatWakeupSummary("1", summary), /Simulation/);
+});
+
+test("route = Discord display order: uncategorised first, then category by category, top to bottom", () => {
+  const cat = (id, position) => ({ id, name: `Cat ${id}`, type: 4, rawPosition: position, permissionsFor: () => ({ has: () => true }) });
+  const inCat = (id, name, position, parentId) => ({ ...voice(id, name, position), parentId });
+  const guild = guildWith([
+    cat("A", 1), cat("B", 0),
+    inCat("1", "A-haut", 0, "A"), inCat("2", "A-bas", 5, "A"),
+    inCat("3", "B-seul", 9, "B"),
+    voice("4", "Sans catégorie", 7),
+  ]);
+  assert.deepEqual(names(eligibleWakeupChannels({ guild, target, bot, config: config({}) })), ["Sans catégorie", "B-seul", "A-haut", "A-bas"]);
+});
+
+test("join-to-create hub, temporary voices and the origin channel are never in the route", () => {
+  const guild = guildWith([voice("900001", "Hub", 0), voice("2", "Vocal de Ryan", 1), voice("3", "Général", 2), voice("4", "Départ", 3), voice("5", "➕ Join 2 Create", 4)]);
+  target.voice = { channelId: "4" };
+  try {
+    const route = eligibleWakeupChannels({ guild, target, bot, config: config({ tempVoice: { hubChannelId: "900001" } }), skipChannelIds: ["2"] });
+    assert.deepEqual(names(route), ["Général"]);
+  } finally {
+    delete target.voice;
+  }
 });

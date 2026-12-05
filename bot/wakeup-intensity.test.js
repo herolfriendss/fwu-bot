@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { PermissionFlagsBits as P } from "discord.js";
 import { eligibleWakeupChannels, normalizeWakeupConfig, parseWakeupIntensity, wakeupIntensity, WAKEUP_MAX_CHANNELS } from "./wakeup.js";
 
-test("les trois intensités sont reconnues, sans accent ni casse ; le reste vaut normale", () => {
+test("les trois intensités sont reconnues, sans accent ni casse ; le reste vaut forte (tous les salons)", () => {
   assert.equal(parseWakeupIntensity("Forte"), "forte");
   assert.equal(parseWakeupIntensity("DOUCE"), "douce");
   assert.equal(parseWakeupIntensity("debout"), null);
   assert.equal(parseWakeupIntensity("__proto__"), null);
-  assert.equal(wakeupIntensity(null).label, "normale");
+  assert.equal(wakeupIntensity(null).label, "forte");
   assert.equal(wakeupIntensity("douce").maxChannels, 3);
   assert.equal(wakeupIntensity("normale").maxChannels, 8);
   assert.equal(wakeupIntensity("forte").maxChannels, WAKEUP_MAX_CHANNELS);
