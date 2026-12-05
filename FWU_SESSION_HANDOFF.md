@@ -1,74 +1,66 @@
 # FWU — passation de session
 
-Dernière mise à jour : 2026-12-05, fin de quota. Suivi complet : `FWU_V3_V4_MASTER_TRACKER.md`.
-Décisions : `DECISIONS.md` (jusqu'à la n° 106).
+Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
+Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`
+Dernier HEAD vérifié : `d0a7628efe27236abb86a684dc02496e6aecd0cc`
+Suivi central : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.md` (jusqu’à la n° 106).
 
-## Fait et fusionné dans `main` le 05/12
+## État des dernières PR fusionnées
 
-| PR | Contenu |
+Les PR #214 à #224 sont fusionnées dans `main`.
+
+| PR | Résultat |
 |---|---|
-| 214 | Logos des bots (style A) + script `bot/scripts/import-emojis.mjs` |
-| 215 | Bug DOG « modifié ailleurs » (cause : section absente = `undefined` perdu) + `scripts/verify-all.sh` complété + suivi de mission |
-| 216 | Rôle 6+ = rôle SYS+ `1572780577696915556` ; `/quota action` (WAKEUP, DOG, WAOUF, LOCKNAME) par rôle/membre/serveur ; migration additive `006_action_quotas.sql` |
-| 217 | Pause de connexion (`gateway_wait_*`) visible sur la page d'état |
-| 218 | 264 emojis (`public/emojis`) + emojis animés en tête des réponses (`bot/emoji-theme.js`, `bot/reply-layer.js`) ✅ fusionnée |
-| 219 | « Réfléchit… » infini dans le serveur de logs : filtre central `bot/interaction-gate.js` (refus privés), `watchdog.settle()` en fin de dispatcher, `/logs configurer` permise à l'OWNER dans le hub (décision 101) ; 6 avertissements eslint shadcn traités |
-| 220 | T5 : matrice de complétude 11 bots, 10 documents obsolètes archivés, revue sécurité/stabilité/optimisation consignée dans le suivi |
-| 221 | T6 HELP CENTER : bouton « Poser une question » (IA bornée au catalogue et à /knowledge) et option `lecture_seule` de `/aide-publier` |
+| #214 | Identité graphique des 11 bots, logos et import idempotent des emojis |
+| #215 | Correction du conflit DOG et intégration des tests Python à `verify-all.sh` |
+| #216 | Quotas configurables pour les outils 6+ via le moteur existant |
+| #217 | Pause du budget de connexions Discord visible dans la console |
+| #218 | 264 emojis et thème de réponses centralisé |
+| #219 | Correction du « réfléchit… » infini avec filtre d'interactions et watchdog finalisé |
+| #220 | Matrice de complétude des 11 bots, archivage des documents obsolètes et revue technique |
+| #221 | HELP CENTER : questions privées à l’assistant et option de salon en lecture seule |
+| #222 | Test de restauration de bout en bout SQLite/PostgreSQL ; procédure corrigée |
+| #223 | GROWTH SCOUT : fiche d’annuaire préparée et validée par l’OWNER, aucune publication ni prospection automatique |
+| #224 | Passe qualité : les 54 commandes jusque-là non testées répondent correctement |
 
-## Consigne OWNER pour la reprise (05/12)
+## Dernière validation automatisée connue
 
-« Reprends tout le travail, vois ce qui a été fait et pas fait, fais-le, fais tous les tests, et
-travaille maintenant sur toute l'optimisation, la sécurité et la stabilisation. »
+La PR #224 rapporte, après démarrage de PostgreSQL local, le succès de `scripts/verify-all.sh` :
+- Bot : 1734/1734 tests.
+- Smoke tests, audits des commandes et des réponses : réussis, 0 constat.
+- Vitest : 370/370.
+- TypeScript : réussi.
+- ESLint : réussi.
+- Python : 23 tests.
 
-Précision OWNER (05/12) : « à ta reprise, occupe-toi de tout le projet de A à Z » → après
-stabilisation/sécurité/optimisation, enchaîner TOUS les chantiers du suivi (Phases 3 à 7), un par
-un, sans attendre de nouvelle consigne ; ne demander que les validations sensibles listées plus bas.
+Le premier lancement avait échoué uniquement parce que PostgreSQL local était arrêté ; le lancement complet après redémarrage a réussi. Les résultats sont ceux de la CI et de la session de travail de la PR, pas une exécution actuelle dans l’environnement de cette passation.
 
-## Prochaines actions, dans l'ordre
+## Priorités encore ouvertes
 
-1. Vérifier la PR 218 (`gh api repos/herolfriendss/fwu-bot/pulls/218 --jq .merged`). Si non fusionnée :
-   regarder la CI, corriger, refusionner.
-2. Lancer `scripts/verify-all.sh` (PostgreSQL local : `service postgresql start`,
-   `SHARED_DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/fwu_test`, Node `/opt/node24/bin`).
-3. STABILISATION (priorité) :
-   - Les 6 avertissements eslint.
-   - Redémarrages : `/maj` relance tous les bots d'un coup → pauses de budget de connexion.
-     Étudier un redémarrage échelonné dans `scripts/installation/fwu-auto-update.sh` (un bot à la
-     fois, attendre « connecté » avant le suivant) et ne relancer que les bots dont le code a changé.
-   - Mémoire / CPU : `setInterval` sans `unref`, caches sans borne (Map qui grossit).
-   - Erreurs silencieuses : `catch {}` qui masquent des pannes réelles dans les chemins critiques.
-4. SÉCURITÉ :
-   - P0 : GUARD et LE FISC sans `SHARED_DATABASE_URL_<PROFIL>` → sanctions gardées refusées.
-     Préparer le SQL des rôles dédiés (grants minimaux, `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md`)
-     et le faire VALIDER par l'OWNER avant toute application (production).
-   - Revue des routes `src/routes/api/public/*` (signature, secret, limites de taille, 401/403).
-   - `npm audit` (racine et `bot/`) ; Dependabot #159 (TypeScript 7, majeure : tester à part).
-   - Supabase : `get_advisors` (sécurité + performance), RLS de toutes les tables publiques.
-5. OPTIMISATION : index manquants sur les chemins chauds (quota_usage, logs), taille de
-   `bot-oracle.zip`, temps de démarrage des bots.
-6. Fait le 05/12 : revue stabilité/sécurité/optimisation, T5, T6 ; T7 déjà en place.
-   T8 tranché (décision 104), T12 test de restauration automatisé (décision 103).
-   T10 GROWTH SCOUT fait (décision 105).
-   T9 passe qualité par bot (décision 106).
-   Reste : T11 LOGS V2 (application dédiée à créer par l'OWNER) et les validations OWNER ci-dessous.
+Les dernières informations consolidées sont dans `FWU_V3_V4_MASTER_TRACKER.md`. Les principales validations OWNER recensées sont :
 
-## Validations OWNER en attente
+1. **PostgreSQL GUARD / LE FISC** : valider la matrice de privilèges et les scripts SQL, créer les rôles/credentials dédiés hors dépôt, puis configurer les variables privées sur le VPS. Ne pas appliquer de modification en production sans validation explicite.
+2. **EVENT** : installer l’application sur le serveur Discord principal via le parcours officiel d’invitation/consentement.
+3. **LOGS V2** : créer l’application Discord du bot installateur dédié. Le serveur de logs existant doit être conservé ; ne pas créer un second serveur.
+4. **Quotas 6+** : définir les valeurs basses souhaitées avec `/quota action`. Aucune limite numérique n’est imposée par le code.
+5. **Secrets** : planifier la rotation des secrets qui ont été exposés dans l’historique, sans jamais demander, afficher ou committer leurs valeurs.
+6. **TypeScript 7** : PR #159 toujours à évaluer séparément ; ne pas fusionner une mise à jour majeure sans validation complète.
 
-1. Rôles SQL dédiés GUARD / LE FISC (production + secrets VPS).
-2. Inviter EVENT sur le serveur « fwu » (installée nulle part).
-3. Application Discord du bot installateur LOGS V2.
-4. Valeurs de `/quota action` pour le rôle 6+ (aucune imposée).
+## Recette réelle encore nécessaire
 
-## Actions VPS de l'OWNER après fusion
+- Sur Discord, tester le bouton « Poser une question » du HELP CENTER et le mode `lecture_seule` de `/aide-publier`.
+- Sur Discord, vérifier le correctif de l’interaction bloquée dans le serveur de logs après `/maj`.
+- Tester GROWTH SCOUT : brouillon, validation OWNER et règles des annuaires. La soumission reste manuelle par l’OWNER.
+- Vérifier les états runtime actuels des 11 applications ; ne pas déduire « opérationnel » du seul fait qu’un profil existe dans le catalogue.
+- Exécuter un cycle de sauvegarde/restauration dans l’environnement de production uniquement selon la procédure documentée et avec fenêtre/validation appropriée.
 
-`/maj`, puis depuis `~/her-v5-production/bot` :
-`node --env-file=.env scripts/import-emojis.mjs --guild 1562643485981544559 --confirm`
-(boost de niveau 3 nécessaire pour les 163 emojis fixes).
+## Règles de reprise
 
-## Procédure de fusion
+- Lire `AGENTS.md`, `DECISIONS.md` et `FWU_V3_V4_MASTER_TRACKER.md` avant tout nouveau chantier.
+- Les 11 profils sont définis dans `src/lib/bot-profiles.ts`. Un profil enregistré, une application créée, une application installée sur un serveur, une Gateway connectée et un service opérationnel sont cinq états distincts.
+- Travailler une tâche à la fois, sur une branche dédiée, avec changements atomiques et PR.
+- Ne pas réécrire l’historique Git, ne pas pousser directement sur `main`, ne pas inclure de secrets.
+- Ne pas toucher au VPS, à Supabase de production, aux permissions Discord, aux invitations d’applications ni aux secrets sans la validation OWNER requise.
+- Exécuter les tests ciblés puis `scripts/verify-all.sh` lorsque l’environnement PostgreSQL de test est disponible.
+- Ne fusionner qu’après CI verte et vérification du diff ; ne pas fusionner automatiquement la PR #159.
 
-Branche `claude/keen-planck-imynhs` → PR vers `main`, fusion seulement si la CI est verte.
-Étapes : tests bot + eslint + Python, `git merge origin/main`, `python3 scripts/package-bot.py`
-(régénère `public/downloads/bot-oracle.zip`), `npm --prefix bot run audit:commands`, commit, push,
-PR, attente de la CI, merge.
