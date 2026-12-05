@@ -68,8 +68,8 @@ export async function handleFreezeCommand(interaction, { bot, audit = () => {} }
     }
     recordSysPlusAudit(guild.id, owner, "owner.staff_freeze", null, { seconds, adminPlusRemoved: removed.length });
     const t = Math.floor(freeze.until / 1000);
-    audit(guild, "🧊 Gel d'urgence du staff", `Par l'owner, jusqu'à <t:${t}:f> (${formatDurationFr(seconds)}).${reason ? `\nRaison : ${reason}` : ""}\nCommandes du staff suspendues sur les 5 bots.${withAdmin ? `\nADMIN+ retiré à ${removed.length} membre(s), rendu au dégel.` : ""}`);
-    await interaction.editReply(`🧊 **Staff gelé** jusqu'à <t:${t}:f> (<t:${t}:R>). Toutes les commandes du staff sont suspendues sur les 5 bots (toi, l'owner, tu gardes tout).${withAdmin ? `\nADMIN+ retiré à **${removed.length}** membre(s) : il leur sera rendu au dégel.` : ""}\nFin anticipée : \`/sysp degel\`.`);
+    audit(guild, "🧊 Gel d'urgence du staff", `Par l'owner, jusqu'à <t:${t}:f> (${formatDurationFr(seconds)}).${reason ? `\nRaison : ${reason}` : ""}\nCommandes du staff suspendues sur tous les bots.${withAdmin ? `\nADMIN+ retiré à ${removed.length} membre(s), rendu au dégel.` : ""}`);
+    await interaction.editReply(`🧊 **Staff gelé** jusqu'à <t:${t}:f> (<t:${t}:R>). Toutes les commandes du staff sont suspendues sur tous les bots (toi, l'owner, tu gardes tout).${withAdmin ? `\nADMIN+ retiré à **${removed.length}** membre(s) : il leur sera rendu au dégel.` : ""}\nFin anticipée : \`/sysp degel\`.`);
     return true;
   }
   // degel

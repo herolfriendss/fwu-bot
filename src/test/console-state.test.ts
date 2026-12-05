@@ -105,3 +105,17 @@ describe("console health light and restart history", () => {
     expect(computeHealth([bot("GUARD", "online")], old, now).level).toBe("ok");
   });
 });
+
+describe("console : 11 bots et catalogue des commandes (05/12)", () => {
+  it("chaque bot actif a un catalogue avec description et catégorie de /menu", async () => {
+    const { buildConsoleState, commandCatalog } = await import("@/lib/console-state");
+    const state = buildConsoleState({ rows: [], activity: [], commands: [], now: Date.parse("2026-12-05T12:00:00Z") });
+    expect(state.bots).toHaveLength(11);
+    for (const bot of state.bots) {
+      expect(bot.catalog.length).toBeGreaterThan(0);
+      expect(bot.catalog.every((c) => c.description.length > 0)).toBe(true);
+      expect(bot.catalog.some((c) => c.category === "Autres")).toBe(false);
+    }
+    expect(commandCatalog("arcade").find((c) => c.name === "tournoi")?.category).toBe("Compétitions");
+  });
+});

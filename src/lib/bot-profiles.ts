@@ -204,6 +204,36 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
       { id: "communaute", label: "Communauté", emoji: "🌟", description: "Academy, stories, animations, statistiques", commands: ["academy", "story", "anim", "radar"] },
     ],
   },
+  // 05/12 (OWNER : « refaire les catégories ») : les 4 bots qui n'en avaient pas.
+  investplus: {
+    shortcuts: ["abonnement", "investadmin"],
+    categories: [
+      { id: "abonnements", label: "Abonnements", emoji: "📈", description: "Abonnements, avantages et parrainage", commands: ["abonnement"] },
+      { id: "gestion", label: "Gestion", emoji: "⚙️", description: "Réglages et suivi des abonnements (staff)", commands: ["investadmin"] },
+    ],
+  },
+  dispatch: {
+    shortcuts: ["ticket", "suggestion", "candidature"],
+    categories: [
+      { id: "support", label: "Support", emoji: "🎫", description: "Tickets et demandes d'aide", commands: ["ticket"] },
+      { id: "recrutement", label: "Recrutement", emoji: "📝", description: "Candidatures au staff", commands: ["candidature"] },
+      { id: "idees", label: "Suggestions", emoji: "💡", description: "Proposer et voter des idées", commands: ["suggestion"] },
+      { id: "staff", label: "Outils du staff", emoji: "🧰", description: "Outils et rapports du staff", commands: ["outils", "rapportstaff"] },
+    ],
+  },
+  arcade: {
+    shortcuts: ["jeu", "trivia", "tournoi"],
+    categories: [
+      { id: "jeux", label: "Jeux", emoji: "🎮", description: "Dés, pile ou face, quiz et jeux multijoueurs", commands: ["dice", "coinflip", "trivia", "jeu"] },
+      { id: "competitions", label: "Compétitions", emoji: "🏆", description: "Tournois", commands: ["tournoi"] },
+    ],
+  },
+  authority: {
+    shortcuts: ["authority"],
+    categories: [
+      { id: "delegations", label: "Délégations", emoji: "📜", description: "Permissions, délégations et autorisations temporaires", commands: ["authority"] },
+    ],
+  },
 });
 
 /** Commandes slash que `profile` enregistre lui-même (hors /aide, /status, /menu). */

@@ -1507,7 +1507,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     options: [opt(7, "salon", "Salon (celui-ci par défaut)", { channel_types: [0] }), opt(4, "heures", "Fenêtre (1 à 24 h, 3 par défaut)", { min_value: 1, max_value: 24 })] },
   { name: "salon-temp", description: "Crée un salon texte supprimé tout seul après l'événement", usage: "/salon-temp nom [heures]", category: "Administration & sécurité", dmPermission: false, requiresBotProcess: true,
     options: [opt(3, "nom", "Nom du salon", { required: true, max_length: 90 }), opt(4, "heures", "Durée (1 à 168 h, 24 par défaut)", { min_value: 1, max_value: 168 })] },
-  { name: "sante", description: "Staff : état des 6 bots", usage: "/sante", category: "Administration & sécurité", dmPermission: false, requiresBotProcess: true, options: [] },
+  { name: "sante", description: "Staff : état de tous les bots", usage: "/sante", category: "Administration & sécurité", dmPermission: false, requiresBotProcess: true, options: [] },
   {
     name: "defi",
     description: "Défi collectif de la semaine : un objectif commun récompensé",
@@ -2588,7 +2588,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "fwu",
-    description: "Vue d'ensemble des cinq bots et de leur état",
+    description: "Vue d'ensemble de tous les bots et de leur état",
     usage: "/fwu",
     category: "Communauté",
     dmPermission: false,
@@ -3227,7 +3227,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "maj",
-    description: "OWNER : met à jour les 5 bots depuis GitHub, sans ordinateur",
+    description: "OWNER : met à jour tous les bots depuis GitHub, sans ordinateur",
     usage: "/maj lancer [version] · /maj etat",
     category: "SYS+",
     dmPermission: false,
@@ -3364,7 +3364,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "quota",
-    description: "Owner : quotas de modération partagés entre les 5 bots",
+    description: "Owner : quotas de modération partagés entre tous les bots",
     usage: "/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal",
     category: "Modération",
     dmPermission: false,
@@ -3592,7 +3592,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     dmPermission: false,
     requiresBotProcess: true,
     options: [
-      sub("commande-off", "Coupe une commande sur les 6 bots sans redémarrer", [opt(3, "commande", "Nom de la commande", { required: true, max_length: 32 }), opt(3, "raison", "Raison affichée", { max_length: 200 })]),
+      sub("commande-off", "Coupe une commande sur tous les bots sans redémarrer", [opt(3, "commande", "Nom de la commande", { required: true, max_length: 32 }), opt(3, "raison", "Raison affichée", { max_length: 200 })]),
       sub("commande-on", "Rétablit une commande", [opt(3, "commande", "Nom de la commande", { required: true, max_length: 32 })]),
       sub("maintenance-on", "Met un bot en maintenance (message clair aux membres)", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }, { name: "SOCIAL", value: "social" }, { name: "EVENT", value: "event" }, { name: "DISPATCH", value: "dispatch" }, { name: "ARCADE", value: "arcade" }, { name: "AUTHORITY", value: "authority" }] }), opt(3, "raison", "Message", { max_length: 200 })]),
       sub("maintenance-off", "Termine la maintenance d'un bot", [opt(3, "bot", "Bot", { required: true, choices: [{ name: "FWU PRIME", value: "fwu" }, { name: "GUARD", value: "guard" }, { name: "FDPDLAVOC", value: "fdpdlavoc" }, { name: "SUCK ME", value: "suckme" }, { name: "LE FISC", value: "fisc" }, { name: "Invest +", value: "investplus" }, { name: "SOCIAL", value: "social" }, { name: "EVENT", value: "event" }, { name: "DISPATCH", value: "dispatch" }, { name: "ARCADE", value: "arcade" }, { name: "AUTHORITY", value: "authority" }] })]),

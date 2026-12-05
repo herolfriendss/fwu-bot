@@ -2,8 +2,9 @@
 // pour la page /console/. Fonctions pures, testées : aucune donnée sensible, aucun log brut, aucun contenu de message.
 import {
   ACTIVE_BOT_PROFILE_IDS, BOT_PROFILES, BRIDGED_PREFIX_COMMANDS, DEFAULT_PREFIXES, isActiveBotProfileId,
-  PREFIX_COMMAND_OWNERS, SLASH_COMMAND_OWNERS, type ActiveBotProfileId,
+  PANEL_LAYOUTS, PREFIX_COMMAND_OWNERS, SLASH_COMMAND_OWNERS, type ActiveBotProfileId,
 } from "./bot-profiles";
+import { EXTRA_SLASH_COMMANDS, SLASH_COMMANDS } from "./slash-commands";
 import { EVENT_LABELS, runtimeEventCodes, runtimeStatusRowId } from "./bot-status";
 import { ONLINE_WINDOW_MS, restartPhase, type BotCommand, type RestartPhase } from "./bot-control";
 import { ACTIVITY_STALE_MS, activityTotals, fillActivityDays, type ActivitySnapshot } from "./activity";
@@ -70,6 +71,8 @@ export type ConsoleBot = {
   uptimeSeconds: number | null;
   guilds: { id: string; name: string }[];
   commands: { slash: string[]; prefix: string[] };
+  /** Catalogue lisible : chaque commande slash avec sa description et sa catégorie de /menu. */
+  catalog: { name: string; description: string; category: string }[];
   restart: { phase: RestartPhase; requestedAt: string | null; requestedBy: string | null };
 };
 
@@ -130,6 +133,18 @@ function readGuilds(value: unknown): { id: string; name: string }[] {
     .map((g) => ({ id: g.id, name: g.name }));
 }
 
+const SLASH_DESCRIPTIONS = new Map([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((c) => [c.name, c.description]));
+
+/** Pur : commandes d'un bot avec description et catégorie (celle de /menu, sinon « Autres »). */
+export function commandCatalog(id: ActiveBotProfileId): ConsoleBot["catalog"] {
+  const categories = PANEL_LAYOUTS[id]?.categories ?? [];
+  return SLASH_COMMAND_OWNERS[id].map((name) => ({
+    name,
+    description: SLASH_DESCRIPTIONS.get(name) ?? "",
+    category: categories.find((c) => c.commands.includes(name))?.label ?? "Autres",
+  }));
+}
+
 export function buildConsoleState(input: { rows: RuntimeRow[]; activity: ActivitySnapshot[]; commands: BotCommand[]; now?: number }): ConsoleState {
   const now = input.now ?? Date.now();
   const iso = (value: string | null) => (value ? new Date(value).toISOString() : null);
@@ -159,6 +174,7 @@ export function buildConsoleState(input: { rows: RuntimeRow[]; activity: Activit
       uptimeSeconds: state === "online" && Number.isFinite(started) && started <= now ? Math.floor((now - started) / 1000) : null,
       guilds: row ? readGuilds(row.guilds) : [],
       commands: { slash, prefix: [...new Set(prefix)] },
+      catalog: commandCatalog(id),
       restart: { phase: restartPhase(command, startedAt, now), requestedAt: command?.requestedAt ?? null, requestedBy: command?.requestedBy ?? null },
     };
   });

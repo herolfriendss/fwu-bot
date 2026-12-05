@@ -82,7 +82,7 @@ export async function freezeRefusal({ guildId, member, commandName = "", categor
   if (!commandFrozen({ commandName, category, prefixed })) return null;
   if (!(await isStaffForFreeze(member, settings))) return null;
   const t = Math.floor(until / 1000);
-  return `🧊 Le staff est **gelé** par l'owner jusqu'à <t:${t}:t> (<t:${t}:R>). Les commandes du staff sont suspendues sur les 5 bots.`;
+  return `🧊 Le staff est **gelé** par l'owner jusqu'à <t:${t}:t> (<t:${t}:R>). Les commandes du staff sont suspendues sur tous les bots.`;
 }
 
 export function resetFreezeCacheForTests() { cache.clear(); }
