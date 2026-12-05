@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { logout } from "@/lib/discord.functions";
+import { describeOAuthError, safeOAuthDetail } from "@/lib/oauth-errors";
 
 export const Route = createFileRoute("/connexion")({
   head: () => ({
@@ -15,23 +16,20 @@ export const Route = createFileRoute("/connexion")({
     ],
   }),
   // An optional key (not a key holding undefined) means links to /connexion need no search param.
-  validateSearch: (search: Record<string, unknown>): { error?: string; logout?: true } => ({
+  validateSearch: (search: Record<string, unknown>): { error?: string; detail?: string; logout?: true } => ({
     ...(typeof search["error"] === "string" ? { error: search["error"] } : {}),
+    ...(safeOAuthDetail(search["detail"]) ? { detail: safeOAuthDetail(search["detail"])! } : {}),
     ...(search["logout"] === "1" ? { logout: true as const } : {}),
   }),
   component: Connexion,
 });
 
 function Connexion() {
-  const { error, logout: logoutRequested } = Route.useSearch();
+  const { error, detail, logout: logoutRequested } = Route.useSearch();
   const logoutOwner = useServerFn(logout);
   const [logoutState, setLogoutState] = useState<"idle" | "pending" | "done" | "error">("idle");
   const [logoutError, setLogoutError] = useState<string | null>(null);
-  const message = error === "discord_denied"
-    ? "La connexion Discord a été annulée."
-    : error
-      ? "Connexion impossible. Vérifie la configuration OAuth et réessaie."
-      : null;
+  const message = describeOAuthError(error, detail);
 
   async function onLogout() {
     setLogoutState("pending");
@@ -93,6 +91,7 @@ function Connexion() {
             >
               Se connecter avec Discord
             </a>
+            {message && <a href="/api/auth/discord/diagnostic" className="mt-4 block text-center text-xs text-white/60 underline">Diagnostic de la connexion (sans secret)</a>}
           </>
         )}
       </section>

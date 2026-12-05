@@ -28,6 +28,7 @@ import { Route as ApiPublicBotSyncRouteImport } from './routes/api/public/bot-sy
 import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord-interactions'
 import { Route as ApiPublicEconomySnapshotRouteImport } from './routes/api/public/economy-snapshot'
 import { Route as ApiAuthDiscordCallbackRouteImport } from './routes/api/auth/discord/callback'
+import { Route as ApiAuthDiscordDiagnosticRouteImport } from './routes/api/auth/discord/diagnostic'
 import { Route as ApiAuthDiscordStartRouteImport } from './routes/api/auth/discord/start'
 import { Route as ApiPublicVitrineGuildIdRouteImport } from './routes/api/public/vitrine.$guildId'
 
@@ -129,6 +130,12 @@ const ApiAuthDiscordCallbackRoute = ApiAuthDiscordCallbackRouteImport.update({
   path: '/api/auth/discord/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthDiscordDiagnosticRoute =
+  ApiAuthDiscordDiagnosticRouteImport.update({
+    id: '/api/auth/discord/diagnostic',
+    path: '/api/auth/discord/diagnostic',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuthDiscordStartRoute = ApiAuthDiscordStartRouteImport.update({
   id: '/api/auth/discord/start',
   path: '/api/auth/discord/start',
@@ -160,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
   '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
+  '/api/auth/discord/diagnostic': typeof ApiAuthDiscordDiagnosticRoute
   '/api/auth/discord/start': typeof ApiAuthDiscordStartRoute
   '/api/public/vitrine/$guildId': typeof ApiPublicVitrineGuildIdRoute
 }
@@ -183,6 +191,7 @@ export interface FileRoutesByTo {
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
   '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
+  '/api/auth/discord/diagnostic': typeof ApiAuthDiscordDiagnosticRoute
   '/api/auth/discord/start': typeof ApiAuthDiscordStartRoute
   '/api/public/vitrine/$guildId': typeof ApiPublicVitrineGuildIdRoute
 }
@@ -207,6 +216,7 @@ export interface FileRoutesById {
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
   '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
+  '/api/auth/discord/diagnostic': typeof ApiAuthDiscordDiagnosticRoute
   '/api/auth/discord/start': typeof ApiAuthDiscordStartRoute
   '/api/public/vitrine/$guildId': typeof ApiPublicVitrineGuildIdRoute
 }
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
     | '/api/auth/discord/callback'
+    | '/api/auth/discord/diagnostic'
     | '/api/auth/discord/start'
     | '/api/public/vitrine/$guildId'
   fileRoutesByTo: FileRoutesByTo
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
     | '/api/auth/discord/callback'
+    | '/api/auth/discord/diagnostic'
     | '/api/auth/discord/start'
     | '/api/public/vitrine/$guildId'
   id:
@@ -278,6 +290,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
     | '/api/auth/discord/callback'
+    | '/api/auth/discord/diagnostic'
     | '/api/auth/discord/start'
     | '/api/public/vitrine/$guildId'
   fileRoutesById: FileRoutesById
@@ -302,6 +315,7 @@ export interface RootRouteChildren {
   ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
   ApiPublicEconomySnapshotRoute: typeof ApiPublicEconomySnapshotRoute
   ApiAuthDiscordCallbackRoute: typeof ApiAuthDiscordCallbackRoute
+  ApiAuthDiscordDiagnosticRoute: typeof ApiAuthDiscordDiagnosticRoute
   ApiAuthDiscordStartRoute: typeof ApiAuthDiscordStartRoute
   ApiPublicVitrineGuildIdRoute: typeof ApiPublicVitrineGuildIdRoute
 }
@@ -441,6 +455,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthDiscordCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/discord/diagnostic': {
+      id: '/api/auth/discord/diagnostic'
+      path: '/api/auth/discord/diagnostic'
+      fullPath: '/api/auth/discord/diagnostic'
+      preLoaderRoute: typeof ApiAuthDiscordDiagnosticRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/discord/start': {
       id: '/api/auth/discord/start'
       path: '/api/auth/discord/start'
@@ -478,6 +499,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
   ApiPublicEconomySnapshotRoute: ApiPublicEconomySnapshotRoute,
   ApiAuthDiscordCallbackRoute: ApiAuthDiscordCallbackRoute,
+  ApiAuthDiscordDiagnosticRoute: ApiAuthDiscordDiagnosticRoute,
   ApiAuthDiscordStartRoute: ApiAuthDiscordStartRoute,
   ApiPublicVitrineGuildIdRoute: ApiPublicVitrineGuildIdRoute,
 }
