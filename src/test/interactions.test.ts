@@ -59,10 +59,10 @@ describe("interaction signature", () => {
 
 describe("slash command definitions", () => {
   it("strips panel-only fields for the Discord API", () => {
-    const clean = toDiscordCommand(SLASH_COMMANDS.find((c) => c.name === "nettoyer")!);
+    const clean = toDiscordCommand(SLASH_COMMANDS.find((c) => c.name === "clear")!);
     expect(clean).toEqual({
-      name: "nettoyer",
-      description: "Supprime les derniers messages de ce salon",
+      name: "clear",
+      description: "Supprime les derniers messages de ce salon (1 à 100)",
       type: 1,
       default_member_permissions: "8192",
       dm_permission: false,
@@ -113,15 +113,15 @@ describe("interaction dispatch", () => {
     const r = await handleInteraction(command("sondage", [{ name: "question", value: "Pizza ?" }, { name: "option_1", value: "Oui" }]));
     expect(JSON.stringify(r)).toContain("au moins deux choix");
   });
-  it("rejects /nettoyer without the Manage Messages permission", async () => {
-    const r = await handleInteraction({ ...command("nettoyer", [{ name: "nombre", value: 5 }]), member: { user: { id: "1" }, permissions: "0" } });
+  it("rejects /clear without the Manage Messages permission", async () => {
+    const r = await handleInteraction({ ...command("clear", [{ name: "nombre", value: 5 }]), member: { user: { id: "1" }, permissions: "0" } });
     expect(JSON.stringify(r)).toContain("Gérer les messages");
     expect(mocks.discord).not.toHaveBeenCalledWith(expect.stringContaining("bulk-delete"));
   });
   it("bulk deletes recent messages and reports skipped ones", async () => {
     const recent = (n: number) => ({ id: String(n), timestamp: new Date().toISOString() });
     mocks.discord.mockResolvedValue([recent(1), recent(2), { id: "3", timestamp: new Date(Date.now() - 20 * 86400_000).toISOString() }]);
-    const r = await handleInteraction(command("nettoyer", [{ name: "nombre", value: 3 }]));
+    const r = await handleInteraction(command("clear", [{ name: "nombre", value: 3 }]));
     expect(mocks.discordWrite).toHaveBeenCalledWith("channels/223456789012345678/messages/bulk-delete", "POST", { messages: ["1", "2"] });
     expect(JSON.stringify(r)).toContain("2 message(s) supprimé(s)");
     expect(JSON.stringify(r)).toContain("1 ignoré(s)");

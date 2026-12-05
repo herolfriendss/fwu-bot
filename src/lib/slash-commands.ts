@@ -194,9 +194,9 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
-    name: "nettoyer",
-    description: "Supprime les derniers messages de ce salon",
-    usage: "/nettoyer nombre",
+    name: "clear",
+    description: "Supprime les derniers messages de ce salon (1 à 100)",
+    usage: "/clear nombre",
     category: "Général",
     defaultMemberPermissions: manageMessages,
     dmPermission: false,

@@ -370,6 +370,13 @@ Catégorie : Modération · Utilisation : `/casier voir membre · /casier suppri
 - `/casier voir` — Affiche le casier d'un membre · préfixe `gcasier voir`<br>`membre` (membre, obligatoire) — Membre
 - `/casier supprimer` — SYS+ : retire une affaire du casier (archivée, avec un motif) · préfixe `gcasier supprimer`<br>`affaire` (nombre entier, obligatoire) — Numéro de l'affaire<br>`motif` (texte, obligatoire, 300 caractères max) — Pourquoi l'affaire est retirée
 
+### /clear
+
+Supprime les derniers messages de ce salon (1 à 100)  
+Catégorie : Général · Utilisation : `/clear nombre`
+
+- `nombre` (nombre entier, obligatoire) — Nombre de messages à supprimer (1–100)
+
 ### /doublecompte
 
 GUARD : ce compte ressemble-t-il à un membre banni ? (indice pour le staff)  
@@ -414,13 +421,6 @@ Catégorie : Modération · Utilisation : `/medias ajouter salon [fils] · retir
 - `/medias ajouter` — Réserve un salon aux médias · préfixe `gmedias ajouter`<br>`salon` (salon, obligatoire) — Salon<br>`fils` (oui/non, facultatif) — Fil de commentaires sous chaque média (oui par défaut)
 - `/medias retirer` — Rend un salon normal · préfixe `gmedias retirer`<br>`salon` (salon, obligatoire) — Salon
 - `/medias liste` — Les salons médias du serveur · préfixe `gmedias liste`
-
-### /nettoyer
-
-Supprime les derniers messages de ce salon  
-Catégorie : Général · Utilisation : `/nettoyer nombre`
-
-- `nombre` (nombre entier, obligatoire) — Nombre de messages à supprimer (1–100)
 
 ### /nuit
 

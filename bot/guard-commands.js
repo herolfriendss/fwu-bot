@@ -1,6 +1,6 @@
 // GUARD — commandes d'administration en préfixe (par défaut « + »).
 //   +ban @membre|ID [raison]   +tempban @membre|ID durée [raison]   +unban ID [raison]   +kick @membre|ID [raison]
-//   +purge|+nettoyer nombre    +lock   +unlock      +slowmode secondes
+//   +purge|+clear|+nettoyer nombre    +lock   +unlock      +slowmode secondes
 // ban / unban / kick : paliers + quotas partagés (moderation-actions.js).
 // Les handlers lisent la forme canonique « =commande » (réécrite par index.js).
 import { PermissionFlagsBits } from "discord.js";
@@ -12,7 +12,7 @@ import { logCommandUsage } from "./shared/audit.js";
 import { memberTier } from "./shared/tiers.js";
 
 const P = PermissionFlagsBits;
-const COMMAND = /^=(ban|tempban|unban|kick|purge|nettoyer|lock|unlock|slowmode)(?=$|\s)([\s\S]*)$/i;
+const COMMAND = /^=(ban|tempban|unban|kick|purge|nettoyer|clear|lock|unlock|slowmode)(?=$|\s)([\s\S]*)$/i;
 const TARGET = /^\s*(?:<@!?(\d{17,20})>|(\d{17,20}))(?=$|\s)([\s\S]*)$/;
 
 /** "=ban <@1…> spam" → { command, targetId, rest }. null when it is not a GUARD command. */
@@ -25,7 +25,7 @@ export function parseGuardCommand(content) {
     const target = TARGET.exec(args);
     return { command, targetId: target ? (target[1] ?? target[2]) : null, rest: String(target ? target[3] : args).trim(), rawArgs: args.trim() };
   }
-  return { command: command === "nettoyer" ? "purge" : command, targetId: null, rest: args.trim(), rawArgs: args.trim() };
+  return { command: command === "nettoyer" || command === "clear" ? "purge" : command, targetId: null, rest: args.trim(), rawArgs: args.trim() };
 }
 
 const USAGE = {

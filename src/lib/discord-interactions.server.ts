@@ -115,7 +115,7 @@ async function runCommand(i: Interaction): Promise<InteractionResponse> {
       return serverInfo(i);
     case "status":
       return botStatus();
-    case "nettoyer":
+    case "clear":
       return clean(i);
     default: {
       // Economy, DOG, voice, music and radio live in SQLite on the Oracle host.

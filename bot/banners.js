@@ -27,7 +27,7 @@ const COMMAND_CATEGORY = Object.freeze({
   stats: "statistiques", status: "statistiques",
   warn: "moderation", warnings: "moderation", mute: "moderation", unmute: "moderation",
   kick: "moderation", purge: "moderation", ban: "moderation", blacklist: "moderation",
-  casier: "moderation", nettoyer: "moderation", slowmode: "moderation",
+  casier: "moderation", clear: "moderation", slowmode: "moderation",
   guildguard: "securite", antinuke: "securite", automod: "securite", quarantaine: "securite",
   verify: "verification",
   lock: "verrou", unlock: "verrou", lockname: "verrou", menotte: "verrou", unmenotte: "verrou",
