@@ -11,3 +11,9 @@ export const getDedicatedBotStatuses = createServerFn({ method: "GET" }).handler
   const { readDedicatedBotStatuses } = await import("./bot-status.server");
   return readDedicatedBotStatuses();
 });
+export const getFleetRegistry = createServerFn({ method: "GET" }).handler(async () => {
+  await requireOwner();
+  const { readAllRuntimeStatuses } = await import("./bot-status.server");
+  const { buildFleetRegistry } = await import("./fleet-registry");
+  return buildFleetRegistry({ statuses: await readAllRuntimeStatuses() });
+});
