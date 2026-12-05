@@ -69,4 +69,5 @@ Méthode : chaque point de la mission comparé au catalogue réel des commandes 
 | Base PostgreSQL | rôles dédiés prêts (décision 107), à appliquer sur le VPS |
 | Dépendances, CodeQL | verts en CI sur chaque PR |
 | Serveur (VPS) | à faire : `bash ~/her-v5-production/deploy/oracle/security-audit.sh` (lecture seule) puis durcissement selon ses avertissements |
-| Restant OWNER | rotation des secrets déjà exposés dans l'historique, protection de `main`, clé IA |
+| Historique Git | 1 152 commits de `main` analysés : aucun secret réel (valeurs « À REMPLACER », URL commentée, fausse clé de test) → aucune rotation nécessaire |
+| Restant OWNER | protection de `main` (2 cases dans GitHub), rôles PostgreSQL (1 commande), clé IA |

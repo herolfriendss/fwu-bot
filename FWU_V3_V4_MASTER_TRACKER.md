@@ -81,7 +81,7 @@ Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL 
 | T10 | 5 | GROWTH SCOUT (annuaires autorisés, validation avant publication, aucun MP non sollicité) | ✅ code + tests / 🧪 à essayer | `/agents fiche`, `/agents fiche-valider` (OWNER), `/agents annuaires` ; `bot/growth-scout.js`, décision 105 |
 | T11 | 6 | LOGS V2 : bot installateur dédié, ~20 salons / 6 catégories, file locale si Discord indisponible | ✅ code + tests (décision 113) · 🔒 exécution OWNER sur le VPS (`docs/LOGS_V2.md`) | `bot/logs-installer.js`, `bot/scripts/logs-installer.mjs`, `bot/logs-installer.test.js` |
 | T12 | 2 | DISASTER RECOVERY : test de restauration réel | ✅ automatisé | `scripts/test_backup_restore.py` (vraie sauvegarde → restauration documentée → données identiques) ; doc corrigée (`--if-exists`), décision 103 |
-| T13 | 2 | SECURITY : rotation des secrets exposés dans l'historique, RLS/grants | 🟡 grants PostgreSQL faits (décision 107) · ⏳ 🔒 rotation des secrets | `docs/SECURITY_AUDIT_2026-11-29.md`, `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md` |
+| T13 | 2 | SECURITY : rotation des secrets exposés dans l'historique, RLS/grants | ✅ historique vérifié le 05/12 : aucun secret réel dans les 1 152 commits de `main` (seulement des valeurs « À REMPLACER » et une fausse clé de test), donc **aucune rotation nécessaire** ; grants PostgreSQL faits (décision 107) | `docs/AUDIT_MISSION_2026-12-05.md` |
 
 ## Revue stabilité / sécurité / optimisation (05/12, exécutée)
 
