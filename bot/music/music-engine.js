@@ -70,9 +70,9 @@ export async function advancePlayback(state, dependencies) {
     try {
       await dependencies.playTrack(next);
       await dependencies.notify("track_started", next).catch(() => {});
-    } catch {
+    } catch (error) {
       dependencies.log("track_failed");
-      await dependencies.notify("track_failed", next).catch(() => {});
+      await dependencies.notify("track_failed", next, error).catch(() => {});
       state.current = null;
       dependencies.scheduleAdvance();
     }

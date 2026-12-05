@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { normalizeAudioHost, sanitizeAudioRequestHeaders, sanitizeMediaProcessEnv } from "./audio-source-policy.js";
 
-const TRUSTED_MEDIA_SUFFIXES = ["googlevideo.com", "youtube.com", "sndcdn.com", "soundcloud.com"];
+const TRUSTED_MEDIA_SUFFIXES = ["googlevideo.com", "youtube.com", "sndcdn.com", "soundcloud.com", "soundcloud.cloud"];
 const TRUSTED_PAGE_HOSTS = new Set(["youtube.com", "www.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be", "soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"]);
 
 function isTrustedMediaHost(hostname) {
@@ -36,6 +37,35 @@ export function ytDlpJsRuntimeArgs(env = process.env, nodePath = process.execPat
   return nodePath && /^[\w./-]+$/.test(nodePath) ? ["--js-runtimes", `node:${nodePath}`] : ["--js-runtimes", "node"];
 }
 
+/**
+ * Moteur à utiliser : PND_YTDLP_PATH, sinon l'exécutable autonome que /maj tient à jour
+ * (~/.local/bin/yt-dlp), sinon celui du PATH (souvent un ancien paquet système périmé).
+ */
+export function ytDlpBinary(env = process.env, fileExists = existsSync) {
+  const configured = String(env.PND_YTDLP_PATH ?? "").trim();
+  if (configured) return configured;
+  const home = String(env.HOME ?? "").trim();
+  const local = home ? `${home}/.local/bin/yt-dlp` : "";
+  return local && fileExists(local) ? local : "yt-dlp";
+}
+
+/**
+ * Cookies YouTube facultatifs (décision 115) : fichier Netscape d'un compte dédié, accès 600 sur le VPS,
+ * désigné par PND_YTDLP_COOKIES. Jamais dans le dépôt ni dans les journaux.
+ */
+export function ytDlpCookieArgs(env = process.env, fileExists = existsSync) {
+  const path = String(env.PND_YTDLP_COOKIES ?? "").trim();
+  if (!path || !/^\/[\w./-]+$/.test(path) || !fileExists(path)) return [];
+  return ["--cookies", path];
+}
+
+/** Pur : texte à chercher sur SoundCloud quand YouTube bloque (recherche texte ou titre connu). */
+export function soundCloudFallbackText(query, fallbackTitle = null) {
+  const search = /^ytsearch\d*:(.+)$/i.exec(String(query ?? ""));
+  const text = (search?.[1] ?? fallbackTitle ?? "").replace(/[\r\n]+/g, " ").trim();
+  return text ? text.slice(0, 200) : null;
+}
+
 /** Pur : cause d'un échec yt-dlp à partir de sa sortie d'erreur (jamais montrée telle quelle). */
 export function classifyYtDlpFailure(stderr = "") {
   const text = String(stderr);
@@ -60,16 +90,16 @@ export function ytDlpFailureMessage(stderr = "") {
 export async function resolveMusicInput(input, options = {}) {
   const query = options.rawSearch ? String(input) : normalizeMusicQuery(input);
   const spawnProcess = options.spawn ?? spawn;
-  const binary = options.ytDlpPath ?? options.env?.PND_YTDLP_PATH ?? process.env.PND_YTDLP_PATH ?? "yt-dlp";
+  const binary = options.ytDlpPath ?? ytDlpBinary(options.env ?? process.env);
   const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 25_000;
   const maxOutputBytes = options.maxOutputBytes ?? 2_000_000;
   const baseArgs = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--no-warnings", "--no-playlist", "--no-call-home", "--format", "bestaudio/best"];
-  const runtimeArgs = ytDlpJsRuntimeArgs(options.env ?? process.env, options.nodePath);
+  const runtimeArgs = [...ytDlpJsRuntimeArgs(options.env ?? process.env, options.nodePath), ...ytDlpCookieArgs(options.env ?? process.env, options.fileExists)];
 
-  const run = (extraArgs) => new Promise((resolve, reject) => {
+  const run = (extraArgs, target = query) => new Promise((resolve, reject) => {
     let child;
-    try { child = spawnProcess(binary, [...baseArgs, ...extraArgs, "--", query], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
+    try { child = spawnProcess(binary, [...baseArgs, ...extraArgs, "--", target], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
     catch { reject(new Error("Le moteur yt-dlp est indisponible. Installe yt-dlp sur le serveur du bot.")); return; }
     let stdout = "";
     let stderr = "";
@@ -100,12 +130,25 @@ export async function resolveMusicInput(input, options = {}) {
   });
 
   let result;
+  let fallbackUsed = false;
   try {
-    result = await run(runtimeArgs);
+    try {
+      result = await run(runtimeArgs);
+    } catch (error) {
+      // Ancien yt-dlp sans --js-runtimes : on réessaie une fois sans l'option.
+      if (!runtimeArgs.length || error.ytDlpFailure !== "unknown_option") throw error;
+      result = await run([]);
+    }
   } catch (error) {
-    // Ancien yt-dlp sans --js-runtimes : on réessaie une fois sans l'option.
-    if (!runtimeArgs.length || error.ytDlpFailure !== "unknown_option") throw error;
-    result = await run([]);
+    // YouTube bloque le serveur (« Sign in to confirm you're not a bot ») : même titre sur SoundCloud.
+    const text = soundCloudFallbackText(query, options.fallbackTitle);
+    if (!["bot_check", "blocked"].includes(error.ytDlpFailure) || !text || options.noFallback) throw error;
+    try {
+      result = await run(runtimeArgs, `scsearch1:${text}`);
+      fallbackUsed = true;
+    } catch {
+      throw error;
+    }
   }
 
   const excluded = options.exclude ?? new Set();
@@ -134,7 +177,7 @@ export async function resolveMusicInput(input, options = {}) {
     url: parsed.toString(),
     duration: Number.isFinite(Number(entry.duration)) ? Number(entry.duration) : 0,
     thumbnail: typeof entry.thumbnail === "string" && /^https:\/\//i.test(entry.thumbnail) ? entry.thumbnail : null,
-    source: entry.extractor_key ?? "YouTube",
+    source: fallbackUsed ? "SoundCloud (YouTube indisponible)" : (entry.extractor_key ?? "YouTube"),
     webpageUrl,
     ...(Object.keys(httpHeaders).length ? { httpHeaders } : {}),
     allowedMediaHost: normalizeAudioHost(parsed.hostname),
@@ -171,7 +214,7 @@ export async function searchMusic(input, options = {}) {
   const value = String(input ?? "").trim();
   if (!value || value.length > 200 || /^https?:\/\//i.test(value)) throw new Error("Indique un titre à rechercher (1 à 200 caractères, pas un lien).");
   const spawnProcess = options.spawn ?? spawn;
-  const binary = options.ytDlpPath ?? options.env?.PND_YTDLP_PATH ?? process.env.PND_YTDLP_PATH ?? "yt-dlp";
+  const binary = options.ytDlpPath ?? ytDlpBinary(options.env ?? process.env);
   const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
   const args = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--flat-playlist", "--no-warnings", "--no-call-home", "--", `ytsearch5:${value}`];
   const json = await new Promise((resolve, reject) => {
@@ -225,7 +268,7 @@ export function classifyMusicLink(input) {
 
 function runYtDlpJson(args, options, { timeoutMs = 30_000, maxBytes = 3_000_000 } = {}) {
   const spawnProcess = options.spawn ?? spawn;
-  const binary = options.ytDlpPath ?? options.env?.PND_YTDLP_PATH ?? process.env.PND_YTDLP_PATH ?? "yt-dlp";
+  const binary = options.ytDlpPath ?? ytDlpBinary(options.env ?? process.env);
   const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
   return new Promise((resolve, reject) => {
     let child;

@@ -42,3 +42,11 @@ test("/radio playlist devient =radio playlist avec le salon, le lien et le méla
   assert.equal(plan.content, "=radio playlist <#123456789012345678> https://www.youtube.com/playlist?list=PLabcdefghij melange");
   assert.equal(plan.ephemeral, true);
 });
+
+test("un titre illisible affiche sa cause, jamais l'URL signée du flux", async () => {
+  const { trackFailureCause } = await import("./music.js");
+  assert.equal(trackFailureCause(new Error("Le moteur musical doit être mis à jour sur le serveur (yt-dlp).")), "Le moteur musical doit être mis à jour sur le serveur (yt-dlp)");
+  assert.equal(trackFailureCause(new Error("ffmpeg a échoué sur https://rr1.googlevideo.com/x?sig=SECRET")), "ffmpeg a échoué sur");
+  assert.equal(trackFailureCause(null), "");
+  assert.ok(trackFailureCause(new Error("x".repeat(500))).length <= 160);
+});

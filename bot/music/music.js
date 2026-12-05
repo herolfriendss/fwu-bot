@@ -128,6 +128,12 @@ async function radioTracks(config) {
 
 // Radio playlist : après plusieurs titres illisibles d'affilée (moteur YouTube en panne…), on
 // ralentit au lieu d'enchaîner les tentatives en boucle.
+/** Pur : cause lisible d'un échec de lecture, sans lien (les URL de flux sont signées) ni détail technique long. */
+export function trackFailureCause(error) {
+  const text = String(error?.message ?? "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
+  return text ? text.slice(0, 160) : "";
+}
+
 export const RADIO_FAILURE_PAUSE = Object.freeze({ consecutive: 5, delayMs: 60_000 });
 
 function resolveInput(input, allowedHosts = []) {
@@ -234,7 +240,7 @@ async function connectMember(member, textChannel) {
 }
 
 async function playTrack(state, track) {
-  const resolved = track?.resolveOnPlay ? await resolveMusicInput(track.url) : track;
+  const resolved = track?.resolveOnPlay ? await resolveMusicInput(track.url, { fallbackTitle: track.title }) : track;
   const playable = { ...resolved, ...(track?.requesterId ? { requesterId: track.requesterId } : {}) };
   const hosts = playable.allowedMediaHost ? [playable.allowedMediaHost] : await allowedAudioHosts(state.guildId);
   const stream = await openAuthorizedAudioStream(playable.url, hosts, {
@@ -257,14 +263,15 @@ async function advance(state) {
   return advancePlayback(state, {
     playTrack: (track) => playTrack(state, track),
     reloadRadio: () => radioTracks(state.radio),
-    notify: async (event, track) => {
+    notify: async (event, track, error = null) => {
       if (event === "track_started") {
         state.radioFailures = 0;
         await state.textChannel?.send({ content: `▶️ Lecture : **${track.title}**`, allowedMentions: { parse: [] } }).catch(() => {});
       } else if (event === "track_failed") {
         state.radioFailures = (state.radioFailures ?? 0) + 1;
         if (state.radio && state.radioFailures > RADIO_FAILURE_PAUSE.consecutive) return;
-        await state.textChannel?.send({ content: `⚠️ Impossible de lire **${track.title}**. Je passe au suivant.`, allowedMentions: { parse: [] } }).catch(() => {});
+        const cause = trackFailureCause(error);
+        await state.textChannel?.send({ content: `⚠️ Impossible de lire **${track.title}**${cause ? ` : ${cause}` : ""}. Je passe au suivant.`, allowedMentions: { parse: [] } }).catch(() => {});
       } else {
         await state.textChannel?.send("⚠️ Radio en pause : impossible de rouvrir le flux audio. Nouvelle tentative dans 30 secondes.").catch(() => {});
       }
