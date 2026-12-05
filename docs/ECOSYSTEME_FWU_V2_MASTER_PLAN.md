@@ -375,7 +375,7 @@ récompenses ; le centre d'aide peut avancer en parallèle de CORE car il lit le
 | 4.1 Documentation des commandes | fusionné (#93) | `claude/fwu-v2-command-docs` |
 | Extension « Ultimate » : plan d'intégration (§ 16) | fusionné (#94) | `claude/fwu-v2-extension-plan` |
 | 4.2 Présentation des bots | déjà couvert par `/aide` | — |
-| Prompt de reprise pour ChatGPT (`docs/PROMPT_REPRISE_CHATGPT.md`) | terminé | `claude/fwu-v2-help-bots` |
+| Prompt de reprise pour ChatGPT (`docs/archives/PROMPT_REPRISE_CHATGPT.md`) | terminé | `claude/fwu-v2-help-bots` |
 
 ## 15. Reprise du travail (pour une nouvelle session)
 

@@ -50,8 +50,8 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 | P0-1 | P0 | DOG : « modifié ailleurs » à la 1re modification du nombre de laisses (site **et** `/setup`) | ✅ cause trouvée et corrigée (voir T1) |
 | P0-2 | P0 | GUARD et LE FISC sans identifiant SQL dédié : quotas, paliers et sanctions centrales refusés | 🔒 créer les rôles SQL dédiés (matrice de privilèges, `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md`) puis renseigner les variables sur le VPS |
 | P0-3 | P0 | EVENT installée sur aucun serveur | 🔒 action OWNER (invitation) |
-| P1-1 | P1 | `docs/V2_COMPLETUDE.md` ne couvre que 6 bots sur 11 | ⏳ régénérer avec les 11 profils |
-| P1-2 | P1 | Documents anciens et contradictoires (PND_V5_*, REPRISE, PROMPT_REPRISE_CHATGPT…) | ⏳ archiver dans `docs/archives` avec un index |
+| P1-1 | P1 | `docs/V2_COMPLETUDE.md` ne couvre que 6 bots sur 11 | ✅ régénérée (11 profils) |
+| P1-2 | P1 | Documents anciens et contradictoires (PND_V5_*, REPRISE, PROMPT_REPRISE_CHATGPT…) | ✅ 10 documents archivés, index `docs/archives/README.md` |
 | P1-3 | P1 | `scripts/verify-all.sh` sans tests Python et résumé bot illisible | ✅ complété (T2) |
 | P1-4 | P1 | Redémarrages répétés (`/maj`, `pm2 restart all`) déclenchent la pause de budget de connexions : bots « qui ne répondent pas » | ✅ pause affichée sur la page d'état (T4) |
 
@@ -64,7 +64,7 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 | T3 | 1 | Quotas : rôle 6+ = rôle SYS+ ; limites par action (WAKEUP, DOG, WAOUF, LOCKNAME) réglables par rôle / membre / serveur depuis Discord (`/quota action`) | ✅ code + tests / 🧪 staging · 🔒 valeurs à fixer par l'OWNER | `bot/shared/action-quotas.js` (+5 tests dont concurrence), migration `006_action_quotas.sql`, décision 99. Reste : étendre aux futurs outils 6+ (SUMMON, VOICE CONTROL…) au fur et à mesure |
 | T4 | 2 | Pause de connexion visible sur la page d'état de la console (événements `gateway_wait_restarts` / `gateway_wait_reserve`) ; `/status` inchangé (règle : aucun événement de surveillance montré aux membres) | ✅ | `bot/index.js`, `src/lib/bot-status.ts` |
 | T14 | 2 | Interactions bloquées sur « réfléchit… » dans le serveur de logs (watchdog non désarmé après un `return` silencieux) | ✅ code + tests / 🧪 à revérifier sur Discord après `/maj` | `bot/interaction-gate.js`, `bot/interaction-watchdog.js`, décision 101 |
-| T5 | 0/2 | Matrice de complétude sur 11 bots + archivage des documents obsolètes | ⏳ | |
+| T5 | 0/2 | Matrice de complétude sur 11 bots + archivage des documents obsolètes | ✅ | `docs/V2_COMPLETUDE.md`, `docs/archives/README.md` |
 | T6 | 3 | HELP CENTER (salon lecture seule, parcours interactif, IA bornée à FWU KNOWLEDGE) | ⏳ | réutiliser `bot/knowledge*`, `/aide`, guide |
 | T7 | 3 | STAFF CENTER (dossiers, statuts, affectations) | ⏳ | réutiliser tickets/DISPATCH/staff-moderation |
 | T8 | 3 | Rôle 6+ (WAKEUP V2, VOICE CONTROL, MOVE, SUMMON…) avec quotas bas | ⏳ | |
@@ -73,6 +73,18 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 | T11 | 6 | LOGS V2 : bot installateur dédié, ~20 salons / 6 catégories, file locale si Discord indisponible | ⏳ 🔒 (application dédiée à créer par l'OWNER) | existant : `/logs configurer` (décision 85) |
 | T12 | 2 | DISASTER RECOVERY : test de restauration réel | ⏳ 🧪 | `docs/SAUVEGARDES.md` |
 | T13 | 2 | SECURITY : rotation des secrets exposés dans l'historique, RLS/grants | ⏳ 🔒 | `docs/SECURITY_AUDIT_2026-11-29.md` |
+
+## Revue stabilité / sécurité / optimisation (05/12, exécutée)
+
+| Contrôle | Résultat |
+|---|---|
+| `npm audit --omit=dev` (racine, `bot/`) | 0 vulnérabilité |
+| Supabase `get_advisors` sécurité | 0 alerte |
+| Supabase `get_advisors` performance | 3 index jamais utilisés (INFO, gardés : tâches de rétention) |
+| Routes `src/routes/api/public/*` | authentification par profil ou signature Ed25519, corps bornés (413), 401/403 corrects |
+| `/maj` | déjà séquentiel ; bot dont le paquet est inchangé et en ligne non redémarré (`fwu-maj-un-bot.sh`) |
+| eslint | 0 problème (6 avertissements shadcn traités) |
+| `bot-oracle.zip` | 1,8 Mo, rien à réduire |
 
 ## Validations OWNER en attente
 
