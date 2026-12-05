@@ -1005,7 +1005,7 @@ Catégorie : Vocal & DOG · Utilisation : `/menotteinfo membre`
 ### /niveau
 
 Niveaux et XP : ton niveau, le classement, les récompenses  
-Catégorie : Social · Utilisation : `/niveau voir [membre] | succes [membre] | classement | recompenses | salon | recompense-ajouter | recompense-retirer | activer | desactiver`
+Catégorie : Social · Utilisation : `/niveau voir [membre] | succes [membre] | classement | recompenses | salon | recompense-ajouter | recompense-retirer | activer | desactiver | vitesse`
 
 - `/niveau voir` — Affiche un niveau · préfixe `sniveau voir`<br>`membre` (membre, facultatif) — Membre (toi par défaut)
 - `/niveau classement` — Top 10 des niveaux du serveur · préfixe `sniveau classement`
@@ -1016,6 +1016,7 @@ Catégorie : Social · Utilisation : `/niveau voir [membre] | succes [membre] | 
 - `/niveau recompense-retirer` — Staff : retire la récompense d'un niveau · préfixe `sniveau recompense-retirer`<br>`niveau` (nombre entier, obligatoire) — Niveau
 - `/niveau activer` — Staff : active les niveaux · préfixe `sniveau activer`
 - `/niveau desactiver` — Staff : désactive les niveaux (l'XP est gardée) · préfixe `sniveau desactiver`
+- `/niveau vitesse` — Staff : vitesse de gain d'XP (25 % par défaut, 100 % = ancien rythme) · préfixe `sniveau vitesse`<br>`pourcentage` (nombre entier, obligatoire) — De 5 à 100 %
 
 ### /panel
 

@@ -2400,7 +2400,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "niveau",
     description: "Niveaux et XP : ton niveau, le classement, les récompenses",
-    usage: "/niveau voir [membre] | succes [membre] | classement | recompenses | salon | recompense-ajouter | recompense-retirer | activer | desactiver",
+    usage: "/niveau voir [membre] | succes [membre] | classement | recompenses | salon | recompense-ajouter | recompense-retirer | activer | desactiver | vitesse",
     category: "Social",
     dmPermission: false,
     requiresBotProcess: true,
@@ -2414,6 +2414,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("recompense-retirer", "Staff : retire la récompense d'un niveau", [opt(4, "niveau", "Niveau", { required: true, min_value: 1, max_value: 500 })]),
       sub("activer", "Staff : active les niveaux"),
       sub("desactiver", "Staff : désactive les niveaux (l'XP est gardée)"),
+      sub("vitesse", "Staff : vitesse de gain d'XP (25 % par défaut, 100 % = ancien rythme)", [opt(4, "pourcentage", "De 5 à 100 %", { required: true, min_value: 5, max_value: 100 })]),
     ],
   },
   {
