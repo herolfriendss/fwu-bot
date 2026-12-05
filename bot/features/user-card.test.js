@@ -63,3 +63,19 @@ test("/ui answers publicly with the card, defaults to the author", async () => {
   assert.deepEqual(payload.components[0].toJSON().components.map((c) => c.label), ["Profil", "Avatar", "Bannière"]);
   assert.deepEqual(payload.allowedMentions, { parse: [] });
 });
+
+test("confidentialité : abonnement et salon privé cachés aux autres membres", async () => {
+  const { viewerOf } = await import("./user-card.js");
+  const privateVoice = { id: "999999999999999991", members: { size: 2 }, permissionsFor: () => ({ has: () => false }) };
+  const target = fakeMember({ voice: privateVoice });
+  const hidden = buildUserCard(target, { viewer: { seeSubscription: false, canSeeChannel: () => false } }).embeds[0].toJSON().fields;
+  assert.equal(hidden.find((f) => f.name === "Abonnement").value, "Privé");
+  assert.equal(hidden.find((f) => f.name === "Vocal").value, "En vocal (salon privé)");
+  const member = (flags = []) => ({ permissions: { has: (flag) => flags.includes(flag) } });
+  const ask = (userId, flags) => ({ user: { id: userId }, member: member(flags), guild: { ownerId: "owner" } });
+  assert.equal(viewerOf(ask("someone", []), "target").seeSubscription, false, "simple membre");
+  assert.equal(viewerOf(ask("target", []), "target").seeSubscription, true, "soi-même");
+  assert.equal(viewerOf(ask("mod", [1n << 40n]), "target").seeSubscription, true, "staff (Modérer)");
+  assert.equal(viewerOf(ask("someone", []), "target").canSeeChannel(privateVoice), false);
+  assert.equal(viewerOf(ask("target", []), "target").canSeeChannel(privateVoice), true);
+});
