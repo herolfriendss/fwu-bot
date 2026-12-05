@@ -32,7 +32,8 @@ export const Route = createFileRoute("/api/auth/discord/start")({
         state,
         code_challenge: challenge,
         code_challenge_method: "S256",
-        prompt: "none",
+        // Pas de prompt=none : il échoue tant que le compte n'a jamais autorisé cette application
+        // (cas d'un changement d'application pour le site). Discord affiche alors l'écran d'autorisation.
       }).toString();
       return new Response(null, { status: 302, headers: { ...noStore, Location: url.toString() } });
     },

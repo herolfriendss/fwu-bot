@@ -15,6 +15,7 @@ describe("messages de connexion", () => {
     expect(describeOAuthError("token_exchange_failed", "invalid_grant")).toContain("Redirects");
     expect(describeOAuthError("token_exchange_failed", "texte libre")).toBe("Discord a refusé l'échange du code de connexion.");
     expect(describeOAuthError("inconnu")).toBe("Connexion impossible. Réessaie.");
+    expect(describeOAuthError("token_exchange_failed", "consent_required")).toContain("écran d'autorisation");
   });
 });
 
@@ -49,5 +50,12 @@ describe("diagnostic", () => {
     expect(text).not.toContain("tres-secret-valeur");
     expect(text).not.toContain("987654321098765432");
     expect(text).not.toContain("x".repeat(32));
+  });
+});
+
+describe("démarrage de la connexion", () => {
+  it("ne demande plus de connexion silencieuse (prompt=none)", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/routes/api/auth/discord/start.ts", "utf8")).not.toMatch(/prompt:\s*"none"/);
   });
 });
