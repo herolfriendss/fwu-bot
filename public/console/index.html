@@ -336,7 +336,7 @@ pre.code{font-size:12px;line-height:1.55;border:1px solid var(--line);padding:12
       <li><a href="#reglages" data-go="reglages">Réglages</a></li>
     </ul>
     <div class="navr" id="navr">
-      <span class="pill" id="pill"><i class="dot on"></i><span id="pillt">6/6 en ligne</span></span>
+      <span class="pill" id="pill"><i class="dot on"></i><span id="pillt">11/11 en ligne</span></span>
       <a class="btn-pal" id="logout" href="/connexion?logout=1" aria-label="Se déconnecter" title="Se déconnecter" hidden>Déconnexion</a>
       <button class="btn-pal" id="openPal" type="button" aria-label="Ouvrir la palette de commandes">Rechercher ou agir <kbd>Ctrl K</kbd></button>
     </div>
@@ -415,12 +415,17 @@ const ACTIONS=[ /* 2 oui, 1 oui avec quota, 0 non */
  {k:'wl',l:'Gérer la whitelist des bots',v:[2,0,0,0,0,0,0,0]}
 ];
 const BOTS0=[
- {id:'fwu',name:'FWU',prefix:'/',st:'on',role:'Modération staff et embeds',pres:'Veille sur le serveur'},
- {id:'guard',name:'GUARD',prefix:'+',st:'on',role:'Commandes admin, anti-raid, scan',pres:'Protection active'},
- {id:'fdp',name:'FDPDLAVOC',prefix:';',st:'on',role:'Vocal : déplacements, accès, laisse',pres:'Salons vocaux'},
- {id:'suck',name:'SUCK ME',prefix:'=',st:'on',role:'Outils staff : rangs, absences, planning',pres:'Outils du staff'},
- {id:'fisc',name:'LE FISC',prefix:'-',st:'on',role:'Économie : quêtes, boutique, loterie',pres:'Cagnotte du serveur'},
- {id:'inv',name:'INVEST +',prefix:'$',st:'off',role:'Investissement (rôle à préciser)',pres:''}
+ {id:'fwu',name:'Bot principal',prefix:'/',st:'on',role:'Centre OWNER, SYS+, configuration et modération staff',pres:'Veille sur le serveur'},
+ {id:'guard',name:'GUARD',prefix:'+',st:'on',role:'Sécurité : sanctions lourdes, anti-raid, anti-nuke',pres:'Protection active'},
+ {id:'fdp',name:'FDPDLAVOC',prefix:';',st:'on',role:'Vocal, musique et radio 24/7',pres:'Salons vocaux'},
+ {id:'suck',name:'SUCK ME',prefix:'=',st:'on',role:'Outils SYS+ et opérations du staff',pres:'Outils du staff'},
+ {id:'fisc',name:'LE FISC',prefix:'-',st:'on',role:'Économie virtuelle : banque, boutique, casino',pres:'Cagnotte du serveur'},
+ {id:'inv',name:'Invest +',prefix:'$',st:'on',role:'Abonnements et investissements virtuels',pres:''},
+ {id:'social',name:'SOCIAL',prefix:'',st:'on',role:'Profils, réputation, familles, anniversaires',pres:''},
+ {id:'event',name:'EVENT',prefix:'!',st:'on',role:'Giveaways, événements, saisons, quêtes, sondages',pres:''},
+ {id:'dispatch',name:'DISPATCH',prefix:'',st:'on',role:'Tickets, candidatures, suggestions, outils staff',pres:''},
+ {id:'arcade',name:'ARCADE',prefix:'',st:'on',role:'Jeux et tournois',pres:''},
+ {id:'authority',name:'AUTHORITY',prefix:'',st:'on',role:'Permissions, délégations et autorisations temporaires',pres:''}
 ];
 const CMD0=[ /* [bot, nom, description, état] */
  ['fwu','tempmute','Mute temporaire avec sanction prédéfinie','actif'],['fwu','sanction','Historique des sanctions d’un membre','actif'],
@@ -507,7 +512,7 @@ function seed(){
 const addLog=(cat,act,sev,bot,txt,dos)=>{if(L.mode==='live')return;S.logs.unshift({id:Math.random(),ts:Date.now(),cat,act,sev,bot,txt,dos});if(S.logs.length>400)S.logs.pop()};
 
 /* ---------- mode réel : lecture du site (/api/console/state), jamais de données inventées ---------- */
-const API_ID={fwu:'fwu',guard:'guard',fdp:'fdpdlavoc',suck:'suckme',fisc:'fisc',inv:'investplus'};
+const API_ID={fwu:'fwu',guard:'guard',fdp:'fdpdlavoc',suck:'suckme',fisc:'fisc',inv:'investplus',social:'social',event:'event',dispatch:'dispatch',arcade:'arcade',authority:'authority'};
 const UI_ID=Object.fromEntries(Object.entries(API_ID).map(([k,v])=>[v,k]));
 const PM2=id=>id==='fwu'?'her-v5-bot':'fwu-'+API_ID[id];
 const L={mode:'demo',data:null,at:0,err:'',tries:0};
@@ -530,12 +535,14 @@ function deriveAlerts(d){
 
 function applyLive(d){
  L.data=d;const by=Object.fromEntries(d.bots.map(b=>[b.id,b]));
+ d.bots.forEach(a=>{if(UI_ID[a.id])return;API_ID[a.id]=a.id;UI_ID[a.id]=a.id;S.bots.push({id:a.id,name:a.label,prefix:a.prefix||'',st:'off',role:a.summary||'',pres:''})});
  S.bots.forEach(b=>{const a=by[API_ID[b.id]];b.real=a||null;if(!a){b.st='off';return}
-  b.st=a.state==='online'?'on':'off';b.noSignal=a.state==='unknown';b.prefix=a.prefix||'';b.role=a.summary||b.role;b.pres='';b.mt='';b.lat=null;b.hist=[];b.up=null});
+  b.st=a.state==='online'?'on':'off';b.noSignal=a.state==='unknown';b.prefix=a.prefix||'';b.role=a.summary||b.role;b.name=a.label||b.name;b.pres='';b.mt='';b.lat=null;b.hist=[];b.up=null});
  S.logs=d.events.map(e=>({id:e.at+e.bot+e.code,ts:Date.parse(e.at),cat:e.category,act:e.code,sev:e.severity,bot:UI_ID[e.bot]||e.bot,txt:e.label}));
  S.cmds=[];d.bots.forEach(a=>{const ui=UI_ID[a.id];if(!ui)return;
-  (a.commands.slash||[]).forEach(n=>S.cmds.push({b:ui,n,d:'',s:'actif',on:true,k:'/'}));
-  (a.commands.prefix||[]).forEach(n=>S.cmds.push({b:ui,n,d:'',s:'actif',on:true,k:a.prefix||''}))});
+  const cat=Object.fromEntries((a.catalog||[]).map(c=>[c.name,c]));
+  (a.commands.slash||[]).forEach(n=>S.cmds.push({b:ui,n,d:(cat[n]&&cat[n].description)||'',g:(cat[n]&&cat[n].category)||'Autres',s:'actif',on:true,k:'/'}));
+  (a.commands.prefix||[]).forEach(n=>S.cmds.push({b:ui,n,d:(cat[n]&&cat[n].description)||'',g:(cat[n]&&cat[n].category)||'Préfixe',s:'actif',on:true,k:a.prefix||''}))});
  const now=Date.now();S.hours=Array(24).fill(0);S.logs.forEach(e=>{const h=Math.floor((now-e.ts)/HOUR);if(h>=0&&h<24)S.hours[23-h]++});
  deriveAlerts(d)}
 
@@ -888,14 +895,15 @@ R.embeds=()=>`<div class="grid">
  </div>`;
 
 /* --- Commandes --- */
-let cmdQ={q:'',bot:'',st:''};
+let cmdQ={q:'',bot:'',st:'',cat:''};
 function cmdsHTML(){const q=cmdQ.q.toLowerCase().trim();
- const rows=S.cmds.filter(c=>(!cmdQ.bot||c.b===cmdQ.bot)&&(!cmdQ.st||(cmdQ.st==='off'?!c.on:c.s===cmdQ.st&&c.on))&&(!q||(c.n+' '+c.d).toLowerCase().includes(q)));
+ const rows=S.cmds.filter(c=>(!cmdQ.bot||c.b===cmdQ.bot)&&(!cmdQ.cat||(c.g||'Autres')===cmdQ.cat)&&(!cmdQ.st||(cmdQ.st==='off'?!c.on:c.s===cmdQ.st&&c.on))&&(!q||(c.n+' '+c.d).toLowerCase().includes(q)));
  const k=$('#ccount');if(k)k.textContent=rows.length+' commande'+(rows.length>1?'s':'');
- return rows.length?`<table class="tbl"><thead><tr><th>Commande</th><th>Bot</th><th>Description</th><th>État</th><th>Interrupteur</th></tr></thead><tbody>${rows.map(c=>{const b=botN(c.b);return `<tr><td><b>${esc((c.k!==undefined?c.k:c.b==='fwu'?'/':b.prefix)+c.n)}</b></td><td>${esc(b.name)}</td><td>${esc(c.d)}</td><td><span class="tag ${!c.on?'d':c.s==='actif'?'f':'d'}">${!c.on?'Coupée':c.s==='actif'?'En service':'Prévue'}</span></td><td>${isLive()?'<span class="muted">Lecture seule</span>':sw(c.on,'cmd-toggle',`data-k="${c.b}:${c.n}"`,'Activer '+c.n)}</td></tr>`}).join('')}</tbody></table>`:`<div class="empty">Aucune commande ne correspond.</div>`}
+ return rows.length?`<table class="tbl"><thead><tr><th>Commande</th><th>Bot</th><th>Catégorie</th><th>Description</th><th>État</th><th>Interrupteur</th></tr></thead><tbody>${rows.map(c=>{const b=botN(c.b);return `<tr><td><b>${esc((c.k!==undefined?c.k:c.b==='fwu'?'/':b.prefix)+c.n)}</b></td><td>${esc(b.name)}</td><td>${esc(c.g||'Autres')}</td><td>${esc(c.d)}</td><td><span class="tag ${!c.on?'d':c.s==='actif'?'f':'d'}">${!c.on?'Coupée':c.s==='actif'?'En service':'Prévue'}</span></td><td>${isLive()?'<span class="muted">Lecture seule</span>':sw(c.on,'cmd-toggle',`data-k="${c.b}:${c.n}"`,'Activer '+c.n)}</td></tr>`}).join('')}</tbody></table>`:`<div class="empty">Aucune commande ne correspond.</div>`}
 R.commandes=()=>`<div class="grid"><div class="blk c12"><h3>Registre <small id="ccount"></small></h3>
  <div class="row" style="margin-bottom:12px"><div class="fld" style="flex:2 1 200px"><label class="sr" for="cq">Rechercher</label><input type="search" id="cq" placeholder="Nom ou description" value="${esc(cmdQ.q)}" data-in="cq"></div>
  <div class="fld"><label class="sr" for="cb">Bot</label><select id="cb" data-in="cb"><option value="">Tous les bots</option>${S.bots.map(b=>`<option value="${b.id}" ${cmdQ.bot===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select></div>
+ <div class="fld"><label class="sr" for="cg">Catégorie</label><select id="cg" data-in="cg"><option value="">Toutes les catégories</option>${[...new Set(S.cmds.filter(c=>!cmdQ.bot||c.b===cmdQ.bot).map(c=>c.g||'Autres'))].sort().map(g=>`<option ${cmdQ.cat===g?'selected':''}>${esc(g)}</option>`).join('')}</select></div>
  <div class="fld"><label class="sr" for="cs">État</label><select id="cs" data-in="cs"><option value="">Tous les états</option><option value="actif" ${cmdQ.st==='actif'?'selected':''}>En service</option><option value="prévu" ${cmdQ.st==='prévu'?'selected':''}>Prévues</option><option value="off" ${cmdQ.st==='off'?'selected':''}>Coupées</option></select></div>
  ${isLive()?'':'<button class="btn sm" data-act="cmd-all-on">Tout remettre en service</button>'}</div>
  ${isLive()?'<p class="muted" style="margin-bottom:10px">Liste réelle, lue dans le code des bots. Les interrupteurs par commande ne sont pas encore reliés.</p>':''}
@@ -1108,7 +1116,7 @@ const IN={
  hq:()=>{$('#hlist').innerHTML=histHTML()},hf:()=>{$('#hlist').innerHTML=histHTML()},
  thr:el=>{S.thr[el.dataset.k]=+el.value;save()},nuke:el=>{S.nuke[el.dataset.k]=+el.value;save()},
  lq:el=>{logQ.q=el.value;$('#logList').innerHTML=logsHTML()},lc:el=>{logQ.cat=el.value;$('#logList').innerHTML=logsHTML()},ls:el=>{logQ.sev=el.value;$('#logList').innerHTML=logsHTML()},lb:el=>{logQ.bot=el.value;$('#logList').innerHTML=logsHTML()},
- cq:el=>{cmdQ.q=el.value;$('#cmdList').innerHTML=cmdsHTML()},cb:el=>{cmdQ.bot=el.value;$('#cmdList').innerHTML=cmdsHTML()},cs:el=>{cmdQ.st=el.value;$('#cmdList').innerHTML=cmdsHTML()},
+ cq:el=>{cmdQ.q=el.value;$('#cmdList').innerHTML=cmdsHTML()},cb:el=>{cmdQ.bot=el.value;cmdQ.cat='';renderPanel(false)},cg:el=>{cmdQ.cat=el.value;$('#cmdList').innerHTML=cmdsHTML()},cs:el=>{cmdQ.st=el.value;$('#cmdList').innerHTML=cmdsHTML()},
  emb:el=>{embDraft[el.dataset.k]=el.value;$('#embPrev').innerHTML=embPrev()},
  mvprev:()=>mvPrev(),
  dogmove:el=>{if(el.value==='')return;const d=S.dogs[+el.dataset.i],to=+el.value;S.voice.forEach(v=>v.m=v.m.filter(x=>x!==d.master&&x!==d.leash));
@@ -1150,7 +1158,7 @@ function palActions(){
  const l=PANELS.map(p=>({t:'Aller à '+p.label,h:'section',f:()=>go(p.id)}));
  const q=($('#palq').value||'').toLowerCase().trim();
  if(q.length>=2){
-  S.cmds.filter(c=>(c.n+' '+c.d).toLowerCase().includes(q)).slice(0,6).forEach(c=>l.push({x:1,t:'Commande '+c.n,h:(botN(c.b)?botN(c.b).name:c.b)+' · commandes',f:()=>{cmdQ={q:c.n,bot:'',st:''};go('commandes')}}));
+  S.cmds.filter(c=>(c.n+' '+c.d).toLowerCase().includes(q)).slice(0,6).forEach(c=>l.push({x:1,t:'Commande '+c.n,h:(botN(c.b)?botN(c.b).name:c.b)+' · commandes',f:()=>{cmdQ={q:c.n,bot:'',st:'',cat:''};go('commandes')}}));
   S.logs.filter(e=>String(e.txt).toLowerCase().includes(q)).slice(0,6).forEach(e=>l.push({x:1,t:String(e.txt).slice(0,70),h:'journal',f:()=>{logQ={q:e.txt.slice(0,40),cat:'',sev:'',bot:''};go('journal')}}))}
  if(isLive()){S.bots.forEach(b=>{l.push({t:'Ouvrir '+b.name,h:'bot',f:()=>{S.bot=b.id;go('bots')}})});l.push({t:'Retour à l’accueil',h:'scène',f:goHero});return l}
  l.push({t:S.raid?'Couper le mode raid':'Activer le mode raid',h:'sécurité',f:A['raid-toggle']},{t:S.locked?'Lever le verrouillage d’urgence':'Verrouillage d’urgence',h:'sécurité',f:()=>{S.locked=!S.locked;if(S.locked)S.raid=true;save();addLog('securite','panic',2,'guard',S.locked?'Verrouillage d’urgence activé':'Verrouillage d’urgence levé');toast(S.locked?'Serveur verrouillé.':'Verrouillage levé.');refreshGlobal();if(mode==='s2')renderPanel(false)}});

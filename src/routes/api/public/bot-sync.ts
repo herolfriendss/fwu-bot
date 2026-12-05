@@ -56,7 +56,13 @@ export const Route = createFileRoute("/api/public/bot-sync")({
             scopeBotSettingsForProfile(profile, settings),
           ]),
         );
-        return json({ guilds, profile });
+        // Synchro rapide (05/12) : les bots demandent toutes les 20 s ; si rien n'a changé, réponse 304
+        // sans corps. L'empreinte ne contient aucun secret (simple hachage du contenu déjà autorisé).
+        const body = JSON.stringify({ guilds, profile });
+        const { createHash } = await import("node:crypto");
+        const etag = `"${createHash("sha256").update(body).digest("base64url").slice(0, 32)}"`;
+        if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "no-store" } });
+        return new Response(body, { status: 200, headers: { "Content-Type": "application/json", ETag: etag, "Cache-Control": "no-store" } });
       },
       POST: async ({ request }) => {
         const profile = authenticateBotProfile(request);

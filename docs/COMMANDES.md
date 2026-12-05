@@ -104,7 +104,7 @@ Catégorie : Général · Utilisation : `/heure voir [membre] | regler fuseau`
 
 ### /quota
 
-Owner : quotas de modération partagés entre les 5 bots  
+Owner : quotas de modération partagés entre tous les bots  
 Catégorie : Modération · Utilisation : `/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal`
 
 - `/quota exemption ajouter` — Exempte un utilisateur de tous les quotas<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID<br>`raison` (texte, facultatif, 200 caractères max) — Raison
@@ -171,7 +171,7 @@ Catégorie : Modération · Utilisation : `/sanction-type liste · ajouter nom d
 
 ### /sante
 
-Staff : état des 6 bots  
+Staff : état de tous les bots  
 Catégorie : Administration & sécurité · Utilisation : `/sante`
 
 ### /screening
@@ -891,7 +891,7 @@ Catégorie : Modération · Utilisation : `/dossier numero`
 
 ### /fwu
 
-Vue d'ensemble des cinq bots et de leur état  
+Vue d'ensemble de tous les bots et de leur état  
 Catégorie : Communauté · Utilisation : `/fwu`
 
 ### /garde
@@ -967,7 +967,7 @@ Catégorie : Administration & sécurité · Utilisation : `/logs statut · confi
 
 ### /maj
 
-OWNER : met à jour les 5 bots depuis GitHub, sans ordinateur  
+OWNER : met à jour tous les bots depuis GitHub, sans ordinateur  
 Catégorie : SYS+ · Utilisation : `/maj lancer [version] · /maj etat`
 
 - `/maj lancer` — Installe la dernière version publiée, ou une version précise (10 à 30 min) · préfixe `=maj lancer`<br>`version` (texte, facultatif, 20 caractères max) — Version précise pour revenir en arrière, ex. v1.2.0
@@ -1135,7 +1135,7 @@ Catégorie : Communauté · Utilisation : `/smash inscrire majeur · jouer · sc
 OWNER/admins : couper une commande ou mettre un bot en maintenance ; OWNER : maintenance globale  
 Catégorie : Administration & sécurité · Utilisation : `/stabilite commande-off commande [raison] · commande-on commande · maintenance-on bot [raison] · maintenance-off bot · maintenance-global-on|off [salon] · etat`
 
-- `/stabilite commande-off` — Coupe une commande sur les 6 bots sans redémarrer · préfixe `=stabilite commande-off`<br>`commande` (texte, obligatoire, 32 caractères max) — Nom de la commande<br>`raison` (texte, facultatif, 200 caractères max) — Raison affichée
+- `/stabilite commande-off` — Coupe une commande sur tous les bots sans redémarrer · préfixe `=stabilite commande-off`<br>`commande` (texte, obligatoire, 32 caractères max) — Nom de la commande<br>`raison` (texte, facultatif, 200 caractères max) — Raison affichée
 - `/stabilite commande-on` — Rétablit une commande · préfixe `=stabilite commande-on`<br>`commande` (texte, obligatoire, 32 caractères max) — Nom de la commande
 - `/stabilite maintenance-on` — Met un bot en maintenance (message clair aux membres) · préfixe `=stabilite maintenance-on`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +, SOCIAL, EVENT, DISPATCH, ARCADE, AUTHORITY) — Bot<br>`raison` (texte, facultatif, 200 caractères max) — Message
 - `/stabilite maintenance-off` — Termine la maintenance d'un bot · préfixe `=stabilite maintenance-off`<br>`bot` (texte, obligatoire, choix : FWU PRIME, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +, SOCIAL, EVENT, DISPATCH, ARCADE, AUTHORITY) — Bot

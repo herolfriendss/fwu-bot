@@ -15,7 +15,7 @@ Suivi central : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.md` (ju
 - Ajouts OWNER du 05/12 : `/wl` (109), radio 24/7 `/radio playlist` (110), preuves WET en fichier (111), alerte d'abus des outils 6+ (112).
 - LOGS V2 (113) et sorties de sanction (114) fusionnés (#227, #228). TypeScript 7 (#159) testé : bloqué par typescript-eslint.
 - **Rapport final : `FWU_RAPPORT_FINAL.md`** (matrice des 11 applications, livré, bloqué et pourquoi, essais Discord).
-- Plus aucune tâche de code ouverte : il ne reste que les actions OWNER du rapport.
+- Audit point par point de la mission : `docs/AUDIT_MISSION_2026-12-05.md` (manques classés : SECURITY SCORE, factures/faillites, équipes/résultats EVENT, planificateur de sanctions, réservations/groupes vocaux, console modifiable, Invest +).
 
 ## État des dernières PR fusionnées
 

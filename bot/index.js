@@ -563,14 +563,19 @@ if (serves("fisc")) recoverBlackjackGames();
 
 let settings = {}; // { [guildId]: BotSettings }
 
+let syncEtag = null;
 async function sync() {
   try {
-    const res = await fetch(API, { headers: AUTH, signal: AbortSignal.timeout(15_000) });
+    // Réglages inchangés : 304, rien à relire (synchro toutes les 20 s, décision 117).
+    const res = await fetch(API, { headers: { ...AUTH, ...(syncEtag ? { "If-None-Match": syncEtag } : {}) }, signal: AbortSignal.timeout(15_000) });
+    lastSync = new Date().toISOString();
+    if (res.status === 304) return; // rien de neuf : pas d'événement ni de rapport en plus (rapport toutes les 20 s à part)
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     settings = (await res.json()).guilds ?? {};
-    lastSync = new Date().toISOString();
+    syncEtag = res.headers.get("etag");
     record("sync_ok");
   } catch {
+    syncEtag = null;
     record("sync_error");
   }
   await reportStatus();
@@ -2974,7 +2979,7 @@ if (IS_FWU) startNotesRetention({ record });
 if (IS_FWU) startLogMaintenance({ client, record, sources: () => activeSourceGuildIds().filter((guildId) => guildAllowed(guildId, ALLOWED_GUILDS)) });
 startStaffAbuseAlerts({ client, bot: RUNTIME.profile, getSettings: (guildId) => settings[guildId], record, audit: (guild, title, description) => auditLog(guild, settings[guild.id], title, description, 0xef4444) });
 await sync();
-setInterval(sync, 60_000);
+setInterval(sync, 20_000);
 setInterval(reportStatus, 20_000);
 startGamesScheduler(client, record, () => carriesDomain("event"));
 startAutomationScheduler(client, record, () => serves("suckme"));
