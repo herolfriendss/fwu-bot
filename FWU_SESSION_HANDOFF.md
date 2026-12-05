@@ -13,7 +13,7 @@ Suivi opérationnel : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.m
 | Branche / PR | Contenu | État |
 |---|---|---|
 | `claude/hotfix-mute-vocal` · PR #242 | Mute au clic droit annulé : cause identifiée (quota « tempmute » refusé → SUCK ME rétablit le micro ; palier illisible lu comme « aucun »), contrôle hiérarchique central, démute contrôlé, bypass OWNER, MP d'explication. Décision 127. | CI 3/3 verte, **non fusionnée** |
-| `claude/fwu-master-plan-2026-12-06` · PR (documentation) | 6 documents du programme consolidé, bannières « historique » sur les anciens plans, rapport final corrigé (rotation de secrets caduque), ce handoff | ouverte, non fusionnée |
+| `claude/fwu-master-plan-2026-12-06` · PR #243 (documentation) | 6 documents du programme consolidé, bannières « historique » sur les anciens plans, rapport final corrigé (rotation de secrets caduque), ce handoff | ouverte, non fusionnée |
 
 **Fichiers modifiés (documentation)** : `docs/FWU_MASTER_PLAN.md`, `docs/FWU_MASTER_BACKLOG.md`,
 `docs/FWU_AGENT_ARCHITECTURE.md`, `docs/FWU_SAAS_ARCHITECTURE.md`, `docs/FWU_SECURITY_TARGET.md`,
@@ -35,10 +35,12 @@ Vitest 372/372 ; tsc OK ; ESLint 0. Sur la PR #242 : bot 1773 / 0 échec / 36 ig
 3. Bouclier 0 % vs OWNER : un mute de l'OWNER sur un membre 0 % est rétabli (règle AGENTS.md) → 🔒 décision OWNER.
 4. Environnement local : `engines` exige Node ≥ 24 ; sans PostgreSQL 36 tests bot sont ignorés.
 
-**Prochaine tâche exacte** : Phase 0, dans l'ordre de `docs/FWU_EXECUTION_ROADMAP.md`. Côté agent, la première
-tâche faisable sans OWNER est **P0-07** (alerte automatique de boucle de redémarrage, réutilise `fleet-watch.js`
-et `gateway-watchdog.js`), puis **P1-01** (registre d'état à 6 niveaux). Côté OWNER : P0-01, fusion #242, `/maj`,
-`/quota palier`.
+**Prochaine tâche exacte** : la phase 0 n'est franchissable que par des actions OWNER (P0-01 protection de `main`,
+fusion #242 puis `/maj` et `/quota palier`, P0-02 rôles SQL, P0-03/04 PRIME et EVENT, P0-05 durcissement). P0-07
+s'est révélé déjà couvert par le code (backlog mis à jour). Dès la phase 0 franchie, l'agent lance **P1-01**
+(registre d'état à 6 niveaux par application : fonction pure dans `bot/`, endpoint owner-only dans
+`src/routes/api/`, réutilise `bot_runtime_status`, `fleet-watch.profileState` et `health-report`).
+Faisable avant, sans risque : **P0-13** (documenter le démarrage de PostgreSQL local dans `scripts/verify-all.sh`).
 
 **Reprendre sans refaire l'analyse** : lire ce bloc, puis le backlog (colonne État) ; vérifier seulement
 `git log -5 origin/main`, la liste des PR ouvertes et `rules/branches/main`. Ne pas relire les anciens plans.
