@@ -2351,7 +2351,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "antinuke",
     description: "GUARD : protection contre les destructions en masse (salons, rôles, bans, webhooks)",
-    usage: "/antinuke etat | activer | desactiver | seuil | confiance-ajouter | confiance-retirer",
+    usage: "/antinuke etat | activer | desactiver | seuil | verrou | confiance-ajouter | confiance-retirer",
     category: "Administration & sécurité",
     dmPermission: false,
     requiresBotProcess: true,
@@ -2362,6 +2362,9 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("seuil", "Nombre d'actions destructrices tolérées dans la fenêtre", [
         opt(4, "actions", "Actions avant réaction (2 à 20)", { required: true, min_value: 2, max_value: 20 }),
         opt(4, "secondes", "Fenêtre en secondes (10 à 600)", { min_value: 10, max_value: 600 }),
+      ]),
+      sub("verrou", "Annule aussitôt bots, webhooks et permissions dangereuses ajoutés par une personne non autorisée", [
+        opt(3, "etat", "Choix", { required: true, choices: [{ name: "Activer", value: "on" }, { name: "Couper", value: "off" }] }),
       ]),
       sub("confiance-ajouter", "Exempte une personne de confiance", [opt(6, "membre", "Membre de confiance", { required: true })]),
       sub("confiance-retirer", "Retire une personne de confiance", [opt(6, "membre", "Membre", { required: true })]),

@@ -25,7 +25,7 @@ test("anti-nuke: threshold inside the window, exemptions, defaults", () => {
   const ctx = { guildOwnerId: "go", ownerId: "100000000000000001", trusted: ["tr"], botIds: new Set(["fwubot"]), selfId: "me" };
   for (const id of ["go", "100000000000000001", "tr", "fwubot", "me"]) assert.equal(isExempt(id, ctx), true, id);
   assert.equal(isExempt("attacker", ctx), false);
-  assert.deepEqual(getAntiNukeConfig("new"), { enabled: true, threshold: 3, windowSeconds: 60, trusted: [] });
+  assert.deepEqual(getAntiNukeConfig("new"), { enabled: true, threshold: 3, windowSeconds: 60, lockdown: false, trusted: [] });
   assert.equal(saveAntiNukeConfig("new", { threshold: 99, windowSeconds: 1 }, "a").threshold, 20);
   registerBotIdentity("fdpdlavoc", "555555555555555555");
   assert.ok(fwuBotIds().has("555555555555555555"));
