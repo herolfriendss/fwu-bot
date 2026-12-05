@@ -21,6 +21,7 @@ import { listResponseTemplates, renderResponseTemplate } from "./response-templa
 import {
   canActOnTicket, sanitizeTicketSubject, ticketChannelName, ticketDuration, ticketOpenAllowed, ticketStatusLabel, ticketSetupIssue, parseTicketPrefixCommand,
 } from "./tickets-policy.js";
+import { formatTicketStats, ticketStats } from "./features/ticket-followup.js";
 
 const P = PermissionFlagsBits;
 // Prevent two near-simultaneous button clicks from creating duplicate ticket channels
@@ -29,7 +30,7 @@ const openingTickets = new Set();
 
 function mention(id) { return `<@${id}>`; }
 
-function isTicketStaff(member, settings) {
+export function isTicketStaff(member, settings) {
   if (!member?.guild) return false;
   if (member.id === member.guild.ownerId || member.id === parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID)) return true;
   if (member.permissions.has(P.Administrator) || member.permissions.has(P.ManageChannels)) return true;
@@ -250,6 +251,12 @@ export async function handleTicketsInteraction(interaction, guildSettings = {}, 
   const subcommand = interaction.options.getSubcommand();
 
   try {
+    if (subcommand === "stats") {
+      if (!isTicketStaff(member, settings)) throw new Error("Réservé au staff support.");
+      const days = interaction.options.getInteger("jours") ?? 30;
+      await interaction.reply({ content: formatTicketStats(ticketStats(guild.id, days)), ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
     if (subcommand === "notes") {
       if (!isTicketStaff(member, settings)) throw new Error("Réservé au staff support.");
       await interaction.reply({ content: formatRatingStats(ratingStats(guild.id)), ephemeral: true, allowedMentions: { parse: [] } });
@@ -391,7 +398,7 @@ export async function handleTicketsMessage(message, guildSettings = {}, options 
   }
   if (action === "help") {
     await message.reply({
-      content: "**Tickets**\n`=ticket panel` — publier le panneau (staff)\n`=ticket list` — lister les tickets (staff)\n`=ticket close [raison]` — fermer le ticket courant\n`=ticket add @membre` / `=ticket remove @membre` — gérer les accès (staff)\n`=ticket assign @membre` — assigner (staff)\n`=ticket historique [id]` — historique (staff)\n`=ticket notes` — notes du support par modérateur (staff)",
+      content: "**Tickets**\n`=ticket panel` — publier le panneau (staff)\n`=ticket list` — lister les tickets (staff)\n`=ticket close [raison]` — fermer le ticket courant\n`=ticket add @membre` / `=ticket remove @membre` — gérer les accès (staff)\n`=ticket assign @membre` — assigner (staff)\n`=ticket historique [id]` — historique (staff)\n`=ticket notes` — notes du support par modérateur (staff)\n`=ticket stats [jours]` — statistiques du support (staff)",
       allowedMentions: { parse: [] },
     });
     return true;
@@ -436,7 +443,7 @@ export async function handleTicketsMessage(message, guildSettings = {}, options 
       getSubcommand: () => action,
       getString: (name) => name === "raison" ? parsed.reason : null,
       getUser: (name) => name === "membre" && parsed.memberId ? message.mentions.users.first() : null,
-      getInteger: (name) => (name === "id" ? parsed.ticketId : null),
+      getInteger: (name) => (name === "id" ? parsed.ticketId : name === "jours" && parsed.ticketId ? Math.min(90, Math.max(1, parsed.ticketId)) : null),
     },
     deferReply: async (payload) => { adapter.deferred = true; await send({ content: "⏳ Traitement de la demande…", ...payload }); },
     reply: async (payload) => { adapter.replied = true; return send(payload); },

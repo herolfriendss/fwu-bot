@@ -662,7 +662,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "ticket",
     description: "Gère les tickets de support",
-    usage: "/ticket panel | close | add | remove | list | notes | assign | historique | transcript",
+    usage: "/ticket panel | close | add | remove | list | notes | stats | assign | historique | transcript",
     category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
@@ -679,6 +679,9 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       ]),
       sub("list", "Liste les tickets du serveur"),
       sub("notes", "Staff : note moyenne du support par modérateur (1 à 5)"),
+      sub("stats", "Staff : tickets ouverts et fermés, délai de première réponse, fermetures par staff", [
+        opt(4, "jours", "Période en jours (30 par défaut)", { min_value: 1, max_value: 90 }),
+      ]),
       sub("assign", "Assigne le ticket courant à un membre du staff", [
         opt(6, "membre", "Membre du staff support", { required: true }),
       ]),
