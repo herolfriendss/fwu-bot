@@ -101,7 +101,7 @@ NOREPLICATION NOBYPASSRLS`, script rejouable.
 
 | Groupe (NOLOGIN) | Tables et droits | Profils |
 |---|---|---|
-| `fwu_rt_gate` | SELECT `role_tiers`, `quotas`, `quota_exemptions`, `bot_whitelist`, `action_quotas`, `staff_freeze` ; SELECT + INSERT + UPDATE(`refunded`) `quota_usage` ; INSERT seul `command_usage`, `quota_violations` | les 10 bots spécialisés |
+| `fwu_rt_gate` | SELECT `role_tiers`, `quotas`, `quota_exemptions`, `bot_whitelist`, `action_quotas`, `staff_freeze` ; SELECT + INSERT + UPDATE(`refunded`) `quota_usage` ; INSERT seul `command_usage`, `quota_violations` ; SELECT `staff_abuse_thresholds` ; SELECT + INSERT `staff_abuse_alerts` (alertes outils 6+, décision 112) | les 10 bots spécialisés |
 | `fwu_rt_moderation` | SELECT + INSERT `sanctions`, `staff_abuse_alerts` ; SELECT `sanction_types`, `staff_abuse_thresholds` | GUARD |
 | `fwu_rt_autofreeze` | INSERT + UPDATE `staff_freeze` ; INSERT `config_changes` | GUARD (gel anti-nuke) |
 

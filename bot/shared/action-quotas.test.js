@@ -56,10 +56,15 @@ test("texte de refus lisible", () => {
 
 pgTest("aucune règle = aucune limite ; limite par rôle consommée puis refusée, rendue en cas d'échec", async () => {
   const base = { guildId: G, userId: U, roleIds: [SYS], action: "wakeup", bot: "suckme" };
-  assert.equal((await consumeActionQuota(base)).unlimited, true);
+  const free = await consumeActionQuota(base);
+  assert.equal(free.unlimited, true);
+  assert.ok(free.usageId, "même sans limite, l'usage est noté (décision 112)");
   await setActionQuota({ guildId: G, action: "wakeup", scope: "role", scopeId: SYS, maxUses: 2, windowSeconds: 3600, actorId: OWNER, owner: OWNER, bot: "fwu" });
+  // L'usage noté avant la règle compte dans la fenêtre : un seul reste.
   const first = await consumeActionQuota(base);
   assert.equal(first.allowed, true);
+  assert.equal((await consumeActionQuota(base)).reason, "quota");
+  assert.equal(await refundActionUsage(free.usageId), true);
   assert.equal((await consumeActionQuota(base)).allowed, true);
   const refused = await consumeActionQuota(base);
   assert.equal(refused.reason, "quota");
@@ -88,4 +93,32 @@ pgTest("0 = interdit ; réglage réservé à l'OWNER, journalisé, retirable ; �
   await assert.rejects(runWithActionQuota({ member, action: "lockname", ownerId: OWNER }, async () => { throw new Error("Discord a refusé"); }), /Discord a refusé/);
   assert.equal(await runWithActionQuota({ member, action: "lockname", ownerId: OWNER }, async () => "ok"), "ok");
   await assert.rejects(runWithActionQuota({ member, action: "lockname", ownerId: OWNER }, async () => "ok"), /Limite atteinte/);
+});
+
+pgTest("outils 6+ sans limite : chaque usage est noté et une rafale déclenche une alerte SYS+ (décision 112)", async () => {
+  const { checkStaffToolAbuse, formatAbuseAlert } = await import("./staff-abuse.js");
+  const { setActionAbuseObserver } = await import("./action-quotas.js");
+  const G2 = "200000000000000099";
+  const STAFF = "300000000000000099";
+  const seen = [];
+  setActionAbuseObserver((entry) => seen.push(entry));
+  const member = { id: STAFF, guild: { id: G2 }, roles: { cache: new Map() } };
+  for (let i = 0; i < 4; i += 1) await runWithActionQuota({ member, action: "dog", bot: "suckme", ownerId: OWNER }, async () => true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(seen.length, 4, "l'observateur voit chaque usage consommé");
+  assert.deepEqual(await checkStaffToolAbuse({ guildId: G2, moderatorId: STAFF, bot: "suckme" }), [], "4 < seuil par défaut (5)");
+  await runWithActionQuota({ member, action: "wakeup", bot: "suckme", ownerId: OWNER }, async () => true);
+  const alerts = await checkStaffToolAbuse({ guildId: G2, moderatorId: STAFF, bot: "suckme" });
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].kind, "tools");
+  assert.equal(alerts[0].count, 5);
+  assert.deepEqual(alerts[0].actions.sort(), ["dog", "wakeup"]);
+  assert.match(formatAbuseAlert(alerts[0], "fwu"), /5 outils 6\+ en 10 min/);
+  assert.deepEqual(await checkStaffToolAbuse({ guildId: G2, moderatorId: STAFF, bot: "suckme" }), [], "pas de nouvelle alerte avant 30 min");
+  assert.deepEqual(await checkStaffToolAbuse({ guildId: G2, moderatorId: OWNER, bot: "suckme", ownerId: OWNER }), [], "l'owner n'est jamais signalé");
+  // L'owner ne consomme rien et ne déclenche pas l'observateur.
+  seen.length = 0;
+  await runWithActionQuota({ member: { ...member, id: OWNER }, action: "dog", bot: "suckme", ownerId: OWNER }, async () => true);
+  assert.equal(seen.length, 0);
+  setActionAbuseObserver(null);
 });

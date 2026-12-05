@@ -32,7 +32,7 @@ export const SHARED_TABLES = Object.freeze([
  */
 export const PRIVILEGE_GROUPS = Object.freeze({
   gate: Object.freeze({
-    purpose: "Quotas, paliers, gel, exemptions et journal des commandes (tous les bots).",
+    purpose: "Quotas, paliers, gel, exemptions, journal des commandes et alertes d'abus des outils 6+ (tous les bots).",
     tables: Object.freeze({
       role_tiers: { select: true },
       quotas: { select: true },
@@ -43,6 +43,9 @@ export const PRIVILEGE_GROUPS = Object.freeze({
       quota_usage: { select: true, insert: true, update: Object.freeze(["refunded"]) },
       command_usage: { insert: true },
       quota_violations: { insert: true },
+      // Alerte d'abus étendue aux outils 6+ (décision 112) : seuils lus, alertes ajoutées.
+      staff_abuse_thresholds: { select: true },
+      staff_abuse_alerts: { select: true, insert: true },
     }),
   }),
   moderation: Object.freeze({

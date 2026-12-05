@@ -12,6 +12,7 @@ Suivi central : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.md` (ju
 - Phase 3 faite côté code (décision 107) : `bot/shared/privileges.js`, `bot/scripts/pg-privileges.mjs`,
   `deploy/oracle/install-profile-db-roles.sh`, tests `bot/shared/privileges.test.js` (9).
 - Musique (capture OWNER, décision 108) : `bot/music/music-resolver.js`, `scripts/installation/fwu-auto-update.sh`.
+- Ajouts OWNER du 05/12 : `/wl` (109), radio 24/7 `/radio playlist` (110), preuves WET en fichier (111), alerte d'abus des outils 6+ (112).
 - Prochaine étape : Phase 4/5 — LOGS V2 (bot installateur, T11).
 
 ## État des dernières PR fusionnées

@@ -56,6 +56,8 @@ Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL 
 | P0-4 | P0 | Musique FDPDLAVOC : recherche OK mais « Impossible de récupérer ce morceau » (capture OWNER 05/12 14:02) | ✅ code + tests (décision 108 : yt-dlp autonome vérifié SHA-256 via `/maj`, `--js-runtimes node`, causes d'échec lisibles) · 🧪 rejouer `/music player recherche` après `/maj` |
 | P0-3 | P0 | EVENT installée sur aucun serveur | 🔒 action OWNER (invitation) |
 | P0-5 | P0 | WHITELIST : une seule commande, temporaire, stream (demande OWNER 05/12) | ✅ code + tests (décision 109 : `/wl add|temp|remove|list`) · 🧪 essayer sur Discord après `/maj` |
+| P0-6 | P0 | WET : lien HTTPS imposé, pas d'envoi de fichier (OWNER 05/12) | ✅ code + tests (décision 111 : `fichier`, texte libre) |
+| P0-7 | P0 | Outils 6+ illimités et invisibles sans `/quota action` | ✅ code + tests (décision 112 : usages notés, alerte de rafale aux SYS+) · 🔒 valeurs de limite à choisir par l'OWNER |
 | P1-0 | P1 | Radio PND 24/7 sur playlist (demande OWNER 05/12) | ✅ code + tests (décision 110 : `/radio playlist`) · 🧪 essayer après `/maj` |
 | P1-1 | P1 | `docs/V2_COMPLETUDE.md` ne couvre que 6 bots sur 11 | ✅ régénérée (11 profils) |
 | P1-2 | P1 | Documents anciens et contradictoires (PND_V5_*, REPRISE, PROMPT_REPRISE_CHATGPT…) | ✅ 10 documents archivés, index `docs/archives/README.md` |
