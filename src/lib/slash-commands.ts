@@ -3150,7 +3150,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "agents",
     description: "Entreprise virtuelle : départements, missions des agents et rapports (lecture seule)",
-    usage: "/agents departements · mission projet objectif · missions · rapport numero · annuler numero",
+    usage: "/agents departements · mission projet objectif · missions · rapport numero · annuler numero · fiche · fiche-valider · annuaires",
     category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
@@ -3167,6 +3167,13 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("missions", "Dernières missions de ce serveur"),
       sub("rapport", "Rapport d'une mission", [opt(4, "numero", "Numéro", { required: true, min_value: 1 })]),
       sub("annuler", "Annule une mission en attente", [opt(4, "numero", "Numéro", { required: true, min_value: 1 })]),
+      sub("fiche", "GROWTH SCOUT : affiche ou prépare la fiche d'annuaire du serveur (brouillon)", [
+        opt(3, "presentation", "Présentation en une ou deux phrases", { max_length: 400 }),
+        opt(3, "points", "Points forts : economie, musique, jeux, vocal, tickets, securite, niveaux, aide", { max_length: 120 }),
+        opt(3, "etiquettes", "Jusqu'à 5 étiquettes séparées par des virgules", { max_length: 120 }),
+      ]),
+      sub("fiche-valider", "GROWTH SCOUT : l'OWNER valide la fiche avant toute soumission manuelle"),
+      sub("annuaires", "GROWTH SCOUT : annuaires autorisés (soumission manuelle, aucun envoi automatique)"),
     ],
   },
   {

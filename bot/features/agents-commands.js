@@ -4,6 +4,8 @@
 import { EmbedBuilder } from "discord.js";
 import { decide } from "../core-permissions.js";
 import { AGENT_CAPABILITIES, DEPARTMENTS, PROJECTS, cancelAgentMission, createAgentMission, getAgentMission, listAgentMissions, runAgentMission } from "../core-agents.js";
+import { parsePndOwnerId } from "../pnd-owner-policy.js";
+import { buildListingDraft, formatDirectories, formatListing, getListing, saveListingDraft, validateListing } from "../growth-scout.js";
 
 const STATUS = Object.freeze({ pending: "en attente", running: "en cours", done: "terminée", partial: "partielle", failed: "échouée", cancelled: "annulée" });
 
@@ -38,13 +40,53 @@ export async function handleAgentsInteraction(interaction, settings, { db, env =
   }
   const sub = interaction.options.getSubcommand();
   const actor = { id: interaction.user.id, roleIds: [...(interaction.member?.roles?.cache?.keys?.() ?? interaction.member?.roles ?? [])] };
-  const action = sub === "mission" || sub === "annuler" ? "agents.mission.create" : "agents.mission.view";
+  // GROWTH SCOUT : validation de la fiche réservée à l'OWNER configuré (jamais SYS+, ADMIN+ ni propriétaire du serveur).
+  if (sub === "fiche-valider") {
+    const owner = parsePndOwnerId(env.PND_OWNER_DISCORD_ID);
+    if (!owner || interaction.user.id !== owner) {
+      await interaction.reply({ content: "⛔ Seul l'OWNER peut valider la fiche d'annuaire.", ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
+    const ok = validateListing(interaction.guildId, interaction.user.id, { ...(db ? { db } : {}), now: now() });
+    const listing = getListing(interaction.guildId, db ? { db } : {});
+    await interaction.reply({ content: ok ? formatListing(listing) : (listing ? "ℹ️ Cette fiche est déjà validée." : formatListing(null)), ephemeral: true, allowedMentions: { parse: [] } });
+    return true;
+  }
+  const action = sub === "mission" || sub === "annuler" || sub === "fiche" ? "agents.mission.create" : "agents.mission.view";
   const decision = decide(action, actor, { settings, env });
   if (!decision.allowed) {
     await interaction.reply({ content: `⛔ ${decision.reason ?? "Réservé à l'OWNER et au rôle SYS+."}`, ephemeral: true, allowedMentions: { parse: [] } });
     return true;
   }
   const options = db ? { db, env } : { env };
+  if (sub === "fiche") {
+    const o = interaction.options;
+    const listingOptions = db ? { db } : {};
+    const wantsNew = o.getString("presentation", false) !== null || o.getString("points", false) !== null || o.getString("etiquettes", false) !== null;
+    if (!wantsNew) {
+      await interaction.reply({ content: formatListing(getListing(interaction.guildId, listingOptions)), ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
+    let content;
+    try {
+      const draft = buildListingDraft({
+        guildName: interaction.guild?.name ?? "",
+        memberCount: Number.isFinite(interaction.guild?.memberCount) ? interaction.guild.memberCount : null,
+        pitch: o.getString("presentation", false) ?? "",
+        highlights: String(o.getString("points", false) ?? "").split(/[,\s]+/).filter(Boolean),
+        tags: o.getString("etiquettes", false) ?? "",
+      });
+      content = formatListing(saveListingDraft(interaction.guildId, interaction.user.id, draft, { ...listingOptions, now: now() }));
+    } catch (error) {
+      content = `❌ ${String(error?.message ?? "Fiche impossible.").slice(0, 300)}`;
+    }
+    await interaction.reply({ content, ephemeral: true, allowedMentions: { parse: [] } });
+    return true;
+  }
+  if (sub === "annuaires") {
+    await interaction.reply({ content: formatDirectories(getListing(interaction.guildId, db ? { db } : {})), ephemeral: true, allowedMentions: { parse: [] } });
+    return true;
+  }
   if (sub === "departements") {
     await interaction.reply({ embeds: [departmentsEmbed()], ephemeral: true });
     return true;
