@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HELP_PAGE_SIZE, HELP_TUTORIALS, PUBLIC_HELP_PREFIX, botPageEmbed, commandsByBot, handleHelpComponent, helpPayload, helpViewFromInteraction, overviewEmbed, permissionsEmbed, publicHelpPayload, tutorialPayload } from "./help-panel.js";
+import { HELP_PAGE_SIZE, HELP_TUTORIALS, PUBLIC_HELP_PREFIX, botPageEmbed, commandsByBot, handleHelpComponent, helpAudienceAllows, helpPayload, memberHelpContext, helpViewFromInteraction, overviewEmbed, permissionsEmbed, publicHelpPayload, tutorialPayload } from "./help-panel.js";
 
 const profiles = {
   fwu: { id: "fwu", label: "FWU PRIME", summary: "Centre général" },
@@ -187,4 +187,29 @@ test("tutoriel : les boutons sont liés à l'utilisateur et pilotent la navigati
   };
   assert.equal(await handleHelpComponent(denied, ctx), true);
   assert.equal(refused, true);
+});
+
+test("=help : seulement les commandes du public du membre (description, jamais un nom de rôle)", () => {
+  const member = {};
+  const sys = { sysPlus: true };
+  const owner = { owner: true };
+  assert.equal(helpAudienceAllows("OWNER : met à jour les bots", member), false);
+  assert.equal(helpAudienceAllows("OWNER : met à jour les bots", sys), false);
+  assert.equal(helpAudienceAllows("OWNER : met à jour les bots", owner), true);
+  assert.equal(helpAudienceAllows("OWNER et SYS+ : blackliste", member), false);
+  assert.equal(helpAudienceAllows("OWNER et SYS+ : blackliste", sys), true);
+  assert.equal(helpAudienceAllows("SYS+ : panneau", { adminPlus: true }), false);
+  assert.equal(helpAudienceAllows("Admins : réglages", { admin: true }), true);
+  assert.equal(helpAudienceAllows("Admins : réglages", member), false);
+  assert.equal(helpAudienceAllows("Staff : main courante", { staff: true }), true);
+  assert.equal(helpAudienceAllows("Staff : main courante", member), false);
+  assert.equal(helpAudienceAllows("Propriétaire : DM à tous", { guildOwner: true }), true);
+  assert.equal(helpAudienceAllows("Affiche ton profil", member), true);
+
+  const ctx = { profiles, prefixes, commands: { guard: [{ name: "ban", description: "Bannit" }, { name: "wet", description: "OWNER : registre" }] } };
+  const filtered = memberHelpContext(ctx, (name, command) => helpAudienceAllows(command.description, member));
+  assert.deepEqual(filtered.commands.guard.map((c) => c.name), ["ban"]);
+  assert.equal(ctx.commands.guard.length, 2, "le contexte partagé n'est pas modifié");
+  const page = botPageEmbed({ ...filtered, botId: "guard" });
+  assert.match(page.embed.footer.text, /que tu peux utiliser/);
 });

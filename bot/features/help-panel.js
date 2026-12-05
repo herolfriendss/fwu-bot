@@ -75,6 +75,32 @@ export function commandsByBot(catalog, ownerOf, { slashPathOf = null } = {}) {
   return out;
 }
 
+/**
+ * Pur : la commande est-elle à afficher pour ce membre dans « =help » / « /aide » ?
+ * Filtre d'affichage seulement (les commandes gardent leurs propres contrôles). Se base
+ * sur le public annoncé en tête de la description (« OWNER : », « SYS+ : », « Staff : »…),
+ * jamais sur le nom d'un rôle. Public inconnu : affichée.
+ */
+export function helpAudienceAllows(description, access = {}) {
+  const text = String(description ?? "").trim();
+  const owner = Boolean(access.owner);
+  const sysPlus = owner || Boolean(access.sysPlus);
+  const adminPlus = sysPlus || Boolean(access.adminPlus);
+  if (/^(OWNER|Owner)( technique)? :/.test(text)) return owner;
+  if (/^OWNER et SYS\+/.test(text) || /^SYS\+ :/.test(text)) return sysPlus;
+  if (/^ADMIN\+/.test(text)) return adminPlus;
+  if (/^(Admins|OWNER\/admins) :/.test(text)) return owner || Boolean(access.admin);
+  if (/^Staff :/.test(text)) return owner || Boolean(access.staff) || Boolean(access.admin);
+  if (/^Propriétaire :/.test(text)) return owner || Boolean(access.guildOwner);
+  return true;
+}
+
+/** Contexte d'aide limité aux commandes visibles par un membre (`canSee(name, command)`). */
+export function memberHelpContext(ctx, canSee) {
+  const commands = Object.fromEntries(Object.entries(ctx.commands).map(([botId, list]) => [botId, list.filter((command) => canSee(command.name, command))]));
+  return { ...ctx, commands, memberMode: true };
+}
+
 /** Build one safe public view for both the published panel and every follow-up interaction. */
 function publicHelpContext(ctx) {
   const commands = Object.fromEntries(Object.entries(ctx.commands).map(([botId, list]) => [
@@ -115,7 +141,7 @@ export function overviewEmbed({ profiles, prefixes, commands, publicMode = false
 }
 
 /** Page des commandes d'un bot. */
-export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands, publicMode = false }) {
+export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands, publicMode = false, memberMode = false }) {
   const list = commands[botId] ?? [];
   const pages = Math.max(1, Math.ceil(list.length / HELP_PAGE_SIZE));
   const current = Math.min(Math.max(0, page), pages - 1);
@@ -125,7 +151,7 @@ export function botPageEmbed({ botId, page = 0, profiles, prefixes, commands, pu
     embed: {
       title: `${BOT_EMOJI[botId] ?? "🤖"} ${profile?.label ?? botId}${pages > 1 ? ` · page ${current + 1}/${pages}` : ""}`,
       description: (slice.length ? slice.map((c) => line(c, botId, prefixes)).join("\n") : "Aucune commande.").slice(0, 4096),
-      footer: { text: `${prefixes[botId] ? `Préfixe ${prefixes[botId]} ou /` : "Slash uniquement"} · ⏳ quota${publicMode ? "" : " · 🔒 permission Discord"}` },
+      footer: { text: `${memberMode ? "Seulement les commandes que tu peux utiliser · " : ""}${prefixes[botId] ? `Préfixe ${prefixes[botId]} ou /` : "Slash uniquement"} · ⏳ quota${publicMode ? "" : " · 🔒 permission Discord"}` },
     },
     page: current,
     pages,

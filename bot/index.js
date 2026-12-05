@@ -149,7 +149,7 @@ import { expireBounties, handleBountyInteraction } from "./features/bounty.js";
 import { handleMediaOnlyInteraction, handleMediaOnlyMessage, removeMediaChannel } from "./guard/media-only.js";
 import { handleNightInteraction, runNightMode } from "./guard/night-mode.js";
 import { handleFlagReaction } from "./features/flag-translate.js";
-import { commandsByBot, handleHelpComponent, helpPayload, publishHelpPanel } from "./features/help-panel.js";
+import { commandsByBot, handleHelpComponent, helpAudienceAllows, helpPayload, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
 import { REPORT_CONTEXT_COMMAND, handleReportInteraction, reportButtons } from "./guard/report-message.js";
 import { handleTicketRatingButton } from "./features/ticket-rating.js";
 import { handleVoiceMoveCommand } from "./voice-move.js";
@@ -2165,6 +2165,30 @@ function helpContext() {
   return { profiles: BOT_PROFILES, prefixes: BOT_PREFIXES, commands: helpCommands };
 }
 
+/** « =help » et « /aide » : seulement les commandes que ce membre peut utiliser (filtre d'affichage). */
+function helpContextFor(interaction) {
+  const base = helpContext();
+  const member = interaction?.member;
+  const userId = interaction?.user?.id;
+  if (!interaction?.guild || !member?.roles?.cache || !member?.permissions?.has) return base;
+  const guildSettings = settings[interaction.guildId] ?? {};
+  const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
+  const has = (flag) => { try { return Boolean(member.permissions.has(flag)); } catch { return false; } };
+  const access = {
+    owner: Boolean(ownerId && userId === ownerId),
+    guildOwner: userId === interaction.guild.ownerId,
+    sysPlus: isSysPlus(member, guildSettings.sysPlus?.roleId ?? null),
+    adminPlus: isAdminPlus(member, guildSettings.sysPlus?.roleId ?? null, guildSettings.adminPlus?.roleId ?? null),
+    admin: has(PermissionFlagsBits.Administrator) || has(PermissionFlagsBits.ManageGuild),
+    staff: isServerStaff(member, guildSettings),
+  };
+  const definitions = new Map([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((definition) => [definition.name, definition]));
+  return memberHelpContext(base, (name, command) => {
+    const definition = definitions.get(name);
+    return (!definition || panelCanSee(definition, member, userId)) && helpAudienceAllows(command.description, access);
+  });
+}
+
 async function handleCoreSlashInteraction(interaction) {
   if (!interaction.isChatInputCommand()) return false;
 
@@ -2284,7 +2308,7 @@ async function handleCoreSlashInteraction(interaction) {
 
   if (command === "aide") {
     // Ouvre sur les commandes de CE bot ; le menu mène aux autres bots et aux permissions.
-    await interaction.reply({ content: `${IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`}\n📋 \`/menu\` : toutes les commandes de ce bot, rangées par catégorie, avec un formulaire guidé.`, ...helpPayload({ section: RUNTIME.profile }, helpContext()), ephemeral: true });
+    await interaction.reply({ content: `${IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`}\n📋 \`/menu\` : toutes les commandes de ce bot, rangées par catégorie, avec un formulaire guidé.`, ...helpPayload({ section: RUNTIME.profile }, helpContextFor(interaction)), ephemeral: true });
     return true;
   }
 
@@ -2617,7 +2641,7 @@ client.on("interactionCreate", (rawInteraction) => {
       await interaction.reply({ content: hierarchyRefusal, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
       return;
     }
-    if ((interaction.isButton?.() || interaction.isStringSelectMenu?.()) && await handleHelpComponent(interaction, helpContext())) return;
+    if ((interaction.isButton?.() || interaction.isStringSelectMenu?.()) && await handleHelpComponent(interaction, helpContextFor(interaction))) return;
     if (await handleReportInteraction(interaction, { client, logReport: reportToStaff }).catch(() => { record("report_error"); return true; })) { record("report"); return; }
     if (await handleDossierButton(interaction, { settings: settings[interaction.guildId] })) return;
     if (await handleLogsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Journaux"); return; }

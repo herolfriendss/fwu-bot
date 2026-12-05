@@ -281,7 +281,7 @@ Catégorie : Modération · Utilisation : `/warnings [membre]`
 
 Protection du serveur, sécurité et prévention des abus
 
-26 commandes.
+27 commandes.
 
 ### /antinuke
 
@@ -488,6 +488,14 @@ Catégorie : Modération · Utilisation : `/tempban membre duree raison`
 - `membre` (membre, obligatoire) — Membre à bannir
 - `duree` (texte, obligatoire, 20 caractères max) — Durée : 30m, 12h, 7j, 1h30… (365 jours au plus)
 - `raison` (texte, obligatoire, 300 caractères max) — Raison
+
+### /unbl
+
+OWNER et SYS+ : retire un compte de la blacklist et le débannit  
+Catégorie : SYS+ · Utilisation : `/unbl membre|id`
+
+- `membre` (membre, facultatif) — Membre concerné
+- `id` (texte, facultatif, 25 caractères max) — Ou identifiant Discord du compte
 
 ### /unlock
 

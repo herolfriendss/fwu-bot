@@ -175,3 +175,29 @@ test("/bl membre : raccourci direct qui blackliste et bannit", async () => {
   await handleBlacklistInteraction(denied, { sysPlus: { roleId: SYS_ROLE } });
   assert.equal(replies[0], BLACKLIST_DENIED);
 });
+
+test("/unbl membre : raccourci direct qui retire de la blacklist et débannit", async () => {
+  reset();
+  const guild = makeGuild();
+  await runBlacklistAction({ guild, actor: makeMember(OWNER, 5), action: "add", userId: MEMBER, reason: "spam" });
+  assert.equal(guild.banned.length, 1);
+  const replies = [];
+  const interaction = {
+    commandName: "unbl",
+    isChatInputCommand: () => true,
+    guild,
+    member: makeMember(OWNER, 5),
+    options: {
+      getSubcommand: () => { throw new Error("/unbl n'a pas de sous-commande"); },
+      getUser: (name) => (name === "membre" ? { id: MEMBER } : null),
+      getString: () => null,
+    },
+    deferReply: async () => {},
+    editReply: async (payload) => { replies.push(payload.content); },
+    reply: async (payload) => { replies.push(payload.content); },
+  };
+  assert.equal(await handleBlacklistInteraction(interaction, { sysPlus: { roleId: SYS_ROLE } }), true);
+  assert.equal(isBlacklisted("g", MEMBER), false);
+  assert.equal(guild.banned.length, 0);
+  assert.match(replies.at(-1), /retiré de la blacklist et débanni/);
+});

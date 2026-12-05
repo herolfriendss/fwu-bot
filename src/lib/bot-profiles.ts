@@ -134,7 +134,7 @@ export type PanelLayout = { shortcuts: readonly string[]; categories: readonly P
  */
 export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.freeze({
   suckme: {
-    shortcuts: ["rank", "dog", "undog", "niveau", "ia", "maj"],
+    shortcuts: ["rank", "dog", "dogall", "undog", "niveau", "ia", "maj"],
     categories: [
       { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "removerole", "rankall", "roletemp", "rolepanel", "pseudo", "lockname"] },
       { id: "staff", label: "Staff", emoji: "👮", description: "Équipe, historique, charte, main courante, annonces", commands: ["staff", "staffhistory", "vocalpresence", "charte", "courante", "annonce", "dmall", "garde"] },
@@ -146,9 +146,9 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
     ],
   },
   guard: {
-    shortcuts: ["bl", "wet", "ban", "kick", "tempban", "purge", "lock", "unlock"],
+    shortcuts: ["bl", "unbl", "wet", "ban", "kick", "tempban", "purge", "lock", "unlock"],
     categories: [
-      { id: "sanctions", label: "Sanctions", emoji: "🔨", description: "Expulser, bannir, blacklist, WET, quarantaine", commands: ["kick", "ban", "tempban", "bl", "blacklist", "wet", "unwet", "quarantaine"] },
+      { id: "sanctions", label: "Sanctions", emoji: "🔨", description: "Expulser, bannir, blacklist, WET, quarantaine", commands: ["kick", "ban", "tempban", "bl", "unbl", "blacklist", "wet", "unwet", "quarantaine"] },
       { id: "dossiers", label: "Dossiers et vérification", emoji: "🗂️", description: "Casier, doubles comptes, vérification des membres", commands: ["casier", "doublecompte", "verify"] },
       { id: "salons", label: "Salons", emoji: "💬", description: "Purge, nettoyage, mode lent, verrouillage, médias", commands: ["purge", "nettoyer", "slowmode", "lock", "unlock", "medias"] },
       { id: "protection", label: "Protection du serveur", emoji: "🛡️", description: "GuildGuard, anti-nuke, automod, raid, panique, nuit, audit", commands: ["guildguard", "antinuke", "automod", "bouclier", "piege", "raid", "panic", "nuit", "scan"] },
@@ -237,7 +237,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "agents",
   ],
   guard: [
-    "guildguard", "kick", "ban", "tempban", "bl", "blacklist", "wet", "unwet", "purge", "nettoyer", "slowmode", "lock", "unlock", "verify",
+    "guildguard", "kick", "ban", "tempban", "bl", "unbl", "blacklist", "wet", "unwet", "purge", "nettoyer", "slowmode", "lock", "unlock", "verify",
     "antinuke", "automod", "casier", "quarantaine", "bouclier",
     // V2 (26/11) : anti-raid
     "piege", "raid", "scan", "panic",
