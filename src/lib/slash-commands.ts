@@ -2242,7 +2242,8 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     name: "bl",
     description: "OWNER et SYS+ : blackliste et bannit un compte, rebanni automatiquement s’il revient",
     usage: "/bl membre|id [raison]",
-    category: "Modération",
+    // « SYS+ » et non « Modération » : le groupe monobot moderation est plein (25 commandes).
+    category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
     options: [

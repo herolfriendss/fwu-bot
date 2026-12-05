@@ -321,7 +321,7 @@ Catégorie : Modération · Utilisation : `/ban membre raison preuve|capture`
 ### /bl
 
 OWNER et SYS+ : blackliste et bannit un compte, rebanni automatiquement s’il revient  
-Catégorie : Modération · Utilisation : `/bl membre|id [raison]`
+Catégorie : SYS+ · Utilisation : `/bl membre|id [raison]`
 
 - `membre` (membre, facultatif) — Membre à blacklister
 - `id` (texte, facultatif, 25 caractères max) — Ou identifiant Discord du compte (absent du serveur)
