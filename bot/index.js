@@ -73,6 +73,7 @@ import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavor
 import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage } from "./tickets.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
 import { handleWelcomeConfigInteraction, welcomeFor } from "./features/welcome-config.js";
+import { invocationOf, parsePersonalHelpButton, personalHelpPages, personalHelpPayload } from "./features/personal-help.js";
 import { purgeExpiredTranscripts } from "./ticket-records.js";
 import { getKnowledgePage, handleKnowledgeInteraction, handleKnowledgeMessage } from "./pnd-knowledge.js";
 import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
@@ -2164,15 +2165,16 @@ function helpContext() {
     const paths = MONOBOT ? monobotSlashPaths(monobotModule.MONOBOT_SLASH_ROUTES) : null;
     helpCommands = commandsByBot([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS], slashCommandOwner, { slashPathOf: paths ? (name) => paths.get(name) ?? null : null });
   }
-  return { profiles: BOT_PROFILES, prefixes: BOT_PREFIXES, commands: helpCommands };
+  // Jamais « FWU » dans Discord : le bot principal s'affiche « Bot principal ».
+  const profiles = Object.fromEntries(Object.entries(BOT_PROFILES).map(([id, profile]) => [id, id === "fwu" ? { ...profile, label: "Bot principal", summary: String(profile.summary ?? "").replace(/FWU\s*/g, "") } : profile]));
+  return { profiles, prefixes: BOT_PREFIXES, commands: helpCommands };
 }
 
-/** « =help » et « /aide » : seulement les commandes que ce membre peut utiliser (filtre d'affichage). */
-function helpContextFor(interaction) {
-  const base = helpContext();
+/** Accès d'un membre (OWNER, SYS+, ADMIN+…) et filtre « peut-il voir cette commande ? ». */
+function memberHelpAccess(interaction) {
   const member = interaction?.member;
   const userId = interaction?.user?.id;
-  if (!interaction?.guild || !member?.roles?.cache || !member?.permissions?.has) return base;
+  if (!interaction?.guild || !member?.roles?.cache || !member?.permissions?.has) return null;
   const guildSettings = settings[interaction.guildId] ?? {};
   const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
   const has = (flag) => { try { return Boolean(member.permissions.has(flag)); } catch { return false; } };
@@ -2181,14 +2183,82 @@ function helpContextFor(interaction) {
     guildOwner: userId === interaction.guild.ownerId,
     sysPlus: isSysPlus(member, guildSettings.sysPlus?.roleId ?? null),
     adminPlus: isAdminPlus(member, guildSettings.sysPlus?.roleId ?? null, guildSettings.adminPlus?.roleId ?? null),
+    whitelist: Boolean(guildSettings.sysPlus?.whitelistRoleId && member.roles.cache.has(guildSettings.sysPlus.whitelistRoleId)),
     admin: has(PermissionFlagsBits.Administrator) || has(PermissionFlagsBits.ManageGuild),
     staff: isServerStaff(member, guildSettings),
   };
   const definitions = new Map([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((definition) => [definition.name, definition]));
-  return memberHelpContext(base, (name, command) => {
+  const canSee = (name, description) => {
     const definition = definitions.get(name);
-    return (!definition || panelCanSee(definition, member, userId)) && helpAudienceAllows(command.description, access);
-  });
+    return (!definition || panelCanSee(definition, member, userId)) && helpAudienceAllows(description ?? definition?.description, access);
+  };
+  return { member, userId, access, canSee };
+}
+
+/** « =help » et « /aide » : seulement les commandes que ce membre peut utiliser (filtre d'affichage). */
+function helpContextFor(interaction) {
+  const base = helpContext();
+  const scope = memberHelpAccess(interaction);
+  if (!scope) return base;
+  return memberHelpContext(base, (name, command) => scope.canSee(name, command.description));
+}
+
+const BOT_HELP_EMOJI = Object.freeze({ fwu: "🛡️", guard: "🚨", fdpdlavoc: "🎧", suckme: "✨", fisc: "💰", investplus: "📈", social: "💬", event: "🎉", dispatch: "📨", arcade: "🎮", authority: "📜" });
+
+/** Fiche =help d'un membre : identité, rôle, quotas, puis ses commandes bot par bot. */
+async function personalHelpFor(interaction) {
+  const scope = memberHelpAccess(interaction);
+  if (!scope) return null;
+  const { member, access } = scope;
+  let tier = null;
+  let quotaText = "⏳ Quotas indisponibles pour le moment.";
+  try {
+    tier = await memberTier(member);
+    quotaText = formatQuotaStatus(await quotaStatusForUser({ guildId: interaction.guildId, userId: interaction.user.id, tier }), tier == null ? "" : (TIER_LABELS[tier] ?? `palier ${tier}`));
+  } catch {
+    // Jamais de quotas inventés si la base centrale est indisponible.
+  }
+  const identities = [
+    access.owner ? "👑 OWNER" : null,
+    access.guildOwner ? "🏠 Propriétaire du serveur" : null,
+    access.sysPlus ? "⭐ SYS+" : null,
+    access.adminPlus && !access.sysPlus ? "🛠️ ADMIN+" : null,
+    access.whitelist ? "📃 WHITELIST" : null,
+    access.staff && !access.sysPlus && !access.adminPlus ? "👮 Staff" : null,
+  ].filter(Boolean);
+  const highest = member.roles?.highest && member.roles.highest.id !== interaction.guildId ? `<@&${member.roles.highest.id}>` : "Aucun rôle";
+  const roleCount = Math.max(0, (member.roles?.cache?.size ?? 1) - 1);
+  // Le bot qui répond d'abord, puis les autres.
+  const profiles = [...ACTIVE_BOT_PROFILE_IDS].filter((id) => BOT_PROFILES[id]).sort((a, b) => (b === RUNTIME.profile) - (a === RUNTIME.profile));
+  const sections = profiles.map((profile) => {
+    const owned = slashCommandNamesForProfile(profile).filter((name) => !["aide", "status", "menu"].includes(name));
+    const visible = owned.filter((name) => scope.canSee(name));
+    const shortcuts = new Set(PANEL_LAYOUTS[profile]?.shortcuts ?? (PANEL_LAYOUTS[profile] ? [] : owned));
+    const prefix = BOT_PREFIXES[profile] ?? null;
+    const form = (name) => invocationOf(name, {
+      registered: !MONOBOT && shortcuts.has(name),
+      prefix: profile === "fwu" ? (name === "sysp" ? prefix : null) : (isBridgedPrefixCommand(profile, name) ? prefix : null),
+    });
+    const layout = PANEL_LAYOUTS[profile];
+    const placed = new Set();
+    const categories = (layout?.categories ?? []).map((category) => {
+      const commands = category.commands.filter((name) => visible.includes(name) && !placed.has(name));
+      commands.forEach((name) => placed.add(name));
+      return { label: category.label, emoji: category.emoji, commands: commands.map(form) };
+    });
+    const rest = visible.filter((name) => !placed.has(name));
+    if (rest.length) categories.push({ label: layout ? "Autres" : "Commandes", emoji: "📋", commands: rest.map(form) });
+    // Jamais « FWU » dans Discord : le bot principal s'appelle « Bot principal ».
+    return { label: profile === "fwu" ? "Bot principal" : BOT_PROFILES[profile].label, emoji: BOT_HELP_EMOJI[profile], categories };
+  }).filter((section) => section.categories.some((category) => category.commands.length));
+  return personalHelpPages({
+    name: member.displayName ?? interaction.user.username,
+    avatarUrl: member.displayAvatarURL?.({ size: 128 }) ?? interaction.user.displayAvatarURL?.({ size: 128 }) ?? null,
+    roleText: `${highest}${roleCount > 1 ? ` · ${roleCount} rôles au total` : ""}`,
+    accessText: identities.length ? identities.join(" · ") : "Membre",
+    tierText: tier == null ? "Aucun palier de modération" : `Palier : **${TIER_LABELS[tier] ?? tier}**`,
+    quotaText,
+  }, sections);
 }
 
 async function handleCoreSlashInteraction(interaction) {
@@ -2297,7 +2367,7 @@ async function handleCoreSlashInteraction(interaction) {
     const tierLabel = tier == null ? "Aucun palier de modération attribué" : (TIER_LABELS[tier] ?? `Palier ${tier}`);
     const embed = {
       title: "🔐 Tes rôles et permissions",
-      description: `Cette fiche ne concerne que ton compte et reflète les droits actuellement détectés sur ce serveur.\\n\\n**Accès applicatifs** : ${identities.length ? identities.join(" · ") : "Membre"}\\n**Palier de modération** : ${tierLabel}\\n**Permissions Discord natives** : ${nativePermissions.length ? nativePermissions.join(", ") : "Aucune permission spéciale détectée"}\\n**Rôles détenus** : ${heldRoles.length ? heldRoles.join(" ") : "Aucun rôle supplémentaire"}`,
+      description: `Cette fiche ne concerne que ton compte et reflète les droits actuellement détectés sur ce serveur.\n\n**Accès applicatifs** : ${identities.length ? identities.join(" · ") : "Membre"}\n**Palier de modération** : ${tierLabel}\n**Permissions Discord natives** : ${nativePermissions.length ? nativePermissions.join(", ") : "Aucune permission spéciale détectée"}\n**Rôles détenus** : ${heldRoles.length ? heldRoles.join(" ") : "Aucun rôle supplémentaire"}`,
       fields: [
         { name: "Tes quotas", value: quotaText.slice(0, 1024) },
         { name: "À savoir", value: "Les rôles de classement et les rangs temporaires ne donnent pas de droits de modération. SYS+ et ADMIN+ restent soumis à leurs périmètres propres. Pour demander un accès, contacte le staff." },
@@ -2309,7 +2379,13 @@ async function handleCoreSlashInteraction(interaction) {
   }
 
   if (command === "aide") {
-    // Ouvre sur les commandes de CE bot ; le menu mène aux autres bots et aux permissions.
+    // Décision OWNER du 05/12 : fiche personnelle (rôle, quotas, commandes accessibles par bot).
+    const pages = interaction.guild ? await personalHelpFor(interaction).catch(() => null) : null;
+    if (pages) {
+      await interaction.reply({ content: `${IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`} · ta fiche personnelle`, ...personalHelpPayload(pages, 0, interaction.user.id), ephemeral: true });
+      return true;
+    }
+    // Hors serveur ou rôles illisibles : ancien panneau, commandes de CE bot.
     await interaction.reply({ content: `${IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`}\n📋 \`/menu\` : toutes les commandes de ce bot, rangées par catégorie, avec un formulaire guidé.`, ...helpPayload({ section: RUNTIME.profile }, helpContextFor(interaction)), ephemeral: true });
     return true;
   }
@@ -2644,6 +2720,18 @@ client.on("interactionCreate", (rawInteraction) => {
       return;
     }
     if ((interaction.isButton?.() || interaction.isStringSelectMenu?.()) && await handleHelpComponent(interaction, helpContextFor(interaction))) return;
+    const helpPage = interaction.isButton?.() ? parsePersonalHelpButton(interaction.customId) : null;
+    if (helpPage) {
+      if (helpPage.userId !== interaction.user.id) {
+        await interaction.reply({ content: "Cette aide appartient à un autre membre : tape `=help` ou `/aide` pour la tienne.", ephemeral: true }).catch(() => {});
+        return;
+      }
+      // Droits relus à chaque page.
+      const pages = await personalHelpFor(interaction).catch(() => null);
+      if (pages) await interaction.update(personalHelpPayload(pages, helpPage.page, interaction.user.id)).catch(() => {});
+      else await interaction.reply({ content: "Aide indisponible pour le moment.", ephemeral: true }).catch(() => {});
+      return;
+    }
     if (await handleReportInteraction(interaction, { client, logReport: reportToStaff }).catch(() => { record("report_error"); return true; })) { record("report"); return; }
     if (await handleDossierButton(interaction, { settings: settings[interaction.guildId] })) return;
     if (await handleLogsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Journaux"); return; }
