@@ -28,3 +28,13 @@ test("only configured SYS+ role holders or the single configured PND owner can u
   assert.equal(canUsePndIntelligence({ ...base, member: member("444444444444444444") }), false);
   assert.equal(canUsePndIntelligence({ ...base, ownerIds: ["111111111111111111", "222222222222222222"], member: member("111111111111111111") }), false);
 });
+
+test("refus PND Intelligence : la raison précise est donnée", async () => {
+  const { pndIntelligenceRefusal } = await import("./pnd-intelligence-access.js");
+  const owner = { id: "111111111111111111", roles: { cache: new Map() } };
+  const base = { channelId: "500000000000000001", configuredChannelId: "500000000000000001", enabled: true, member: owner, sysPlusRoleId: "600000000000000001", ownerIds: ["111111111111111111"] };
+  assert.equal(pndIntelligenceRefusal(base), null);
+  assert.match(pndIntelligenceRefusal({ ...base, enabled: false }), /réessaie dans une minute/);
+  assert.match(pndIntelligenceRefusal({ ...base, channelId: "500000000000000002" }), /<#500000000000000001>/);
+  assert.match(pndIntelligenceRefusal({ ...base, member: { id: "9", roles: { cache: new Map() } } }), /SYS\+ et à l'OWNER/);
+});

@@ -184,7 +184,7 @@ describe("music voice controls", () => {
     expect(state.current).toBeNull();
     expect(state.queue).toEqual([next]);
     expect(dependencies.log).toHaveBeenCalledWith("track_failed");
-    expect(dependencies.notify).toHaveBeenCalledWith("track_failed", failed);
+    expect(dependencies.notify).toHaveBeenCalledWith("track_failed", failed, expect.any(Error));
     expect(retry).toHaveLength(1);
 
     const retryPlayback = retry[0];

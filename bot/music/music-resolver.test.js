@@ -149,3 +149,61 @@ test("les échecs yt-dlp donnent une cause compréhensible, sans sortie brute", 
     (error) => /anti-robot/.test(error.message) && !/secret/.test(error.message) && calls.length === 1,
   );
 });
+
+function botCheckThenSoundCloud(calls, { soundCloudOk = true } = {}) {
+  return (_binary, args) => {
+    calls.push(args);
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    const target = args.at(-1);
+    process.nextTick(() => {
+      if (target.startsWith("scsearch1:") && soundCloudOk) {
+        child.stdout.end(JSON.stringify({ entries: [{ title: "Heartbeat", url: "https://cf-media.sndcdn.com/a.mp3", extractor_key: "Soundcloud" }] }));
+        child.emit("close", 0);
+      } else {
+        child.stderr.end("ERROR: [youtube] x: Sign in to confirm you're not a bot.");
+        child.stdout.end();
+        child.emit("close", 1);
+      }
+    });
+    return child;
+  };
+}
+
+test("YouTube bloque le serveur : le même titre est cherché sur SoundCloud (décision 115)", async () => {
+  const calls = [];
+  const track = await resolveMusicInput("Childish Gambino Heartbeat", { spawn: botCheckThenSoundCloud(calls), env: {} });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].at(-1), "scsearch1:Childish Gambino Heartbeat");
+  assert.equal(track.source, "SoundCloud (YouTube indisponible)");
+  assert.equal(new URL(track.url).hostname, "cf-media.sndcdn.com");
+  // Lien YouTube d'une playlist : on cherche le titre connu.
+  const linkCalls = [];
+  await resolveMusicInput("https://www.youtube.com/watch?v=abcdefghijk", { spawn: botCheckThenSoundCloud(linkCalls), env: {}, fallbackTitle: "J. Cole – No Role Modelz" });
+  assert.equal(linkCalls[1].at(-1), "scsearch1:J. Cole – No Role Modelz");
+  // SoundCloud échoue aussi : l'erreur d'origine (anti-robot) est gardée.
+  await assert.rejects(resolveMusicInput("x y", { spawn: botCheckThenSoundCloud([], { soundCloudOk: false }), env: {} }), /anti-robot/);
+  // Lien sans titre connu : pas de repli possible.
+  const noTitle = [];
+  await assert.rejects(resolveMusicInput("https://www.youtube.com/watch?v=abcdefghijk", { spawn: botCheckThenSoundCloud(noTitle), env: {} }), /anti-robot/);
+  assert.equal(noTitle.length, 1);
+});
+
+test("cookies YouTube facultatifs : seulement un chemin absolu existant", async () => {
+  const { ytDlpCookieArgs, soundCloudFallbackText } = await import("./music-resolver.js");
+  assert.deepEqual(ytDlpCookieArgs({}, () => true), []);
+  assert.deepEqual(ytDlpCookieArgs({ PND_YTDLP_COOKIES: "/home/opc/fwu-data/youtube-cookies.txt" }, () => true), ["--cookies", "/home/opc/fwu-data/youtube-cookies.txt"]);
+  assert.deepEqual(ytDlpCookieArgs({ PND_YTDLP_COOKIES: "/home/opc/absent.txt" }, () => false), []);
+  assert.deepEqual(ytDlpCookieArgs({ PND_YTDLP_COOKIES: "cookies.txt; rm -rf /" }, () => true), []);
+  assert.equal(soundCloudFallbackText("ytsearch1:abc"), "abc");
+  assert.equal(soundCloudFallbackText("https://youtu.be/x", null), null);
+});
+
+test("yt-dlp : chemin réglé, sinon l'exécutable tenu à jour par /maj, sinon le PATH", async () => {
+  const { ytDlpBinary } = await import("./music-resolver.js");
+  assert.equal(ytDlpBinary({ PND_YTDLP_PATH: "/opt/yt" }, () => true), "/opt/yt");
+  assert.equal(ytDlpBinary({ HOME: "/home/opc" }, (p) => p === "/home/opc/.local/bin/yt-dlp"), "/home/opc/.local/bin/yt-dlp");
+  assert.equal(ytDlpBinary({ HOME: "/home/opc" }, () => false), "yt-dlp");
+});

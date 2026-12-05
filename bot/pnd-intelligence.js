@@ -6,7 +6,7 @@ import { sendToLogsHub } from "./logs-hub.js";
 import { systemLogEmbed } from "./logs.js";
 import { parsePndIntelligenceRequest, validatePndIntelligenceAction } from "./pnd-intelligence-policy.js";
 import { createPndIntelligenceAction, expirePendingPndIntelligenceActions } from "./pnd-intelligence-store.js";
-import { canUsePndIntelligence } from "./pnd-intelligence-access.js";
+import { canUsePndIntelligence, pndIntelligenceRefusal } from "./pnd-intelligence-access.js";
 import { createPndIntelligenceRateLimiter } from "./pnd-intelligence-rate-limit.js";
 import { describePndAiFailure } from "./ai-error-messages.js";
 export { createPndIntelligenceAction, expirePendingPndIntelligenceActions, recoverInterruptedPndIntelligenceActions } from "./pnd-intelligence-store.js";
@@ -125,7 +125,9 @@ export async function handlePndIntelligenceMessage(message, { apiUrl, secret, in
     sysPlusRoleId: sysPlus.roleId,
     ownerIds,
   })) {
-    await message.reply({ content: "⛔ PND Intelligence est réservée au salon dédié configuré et aux membres SYS+ ou propriétaires PND autorisés.", allowedMentions: noMentions });
+    const refusal = pndIntelligenceRefusal({ channelId: message.channel.id, enabled: sysPlus.intelligenceEnabled, configuredChannelId: sysPlus.intelligenceChannelId, member: message.member, sysPlusRoleId: sysPlus.roleId, ownerIds })
+      ?? "⛔ PND Intelligence est réservée au salon dédié configuré et aux membres SYS+ ou à l'OWNER.";
+    await message.reply({ content: refusal, allowedMentions: noMentions });
     return true;
   }
   try {
