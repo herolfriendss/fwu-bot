@@ -10,15 +10,15 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 
 | Bot | Commandes | Préfixe | Aide | /setup | Logs typés | Tests |
 |---|---|---|---|---|---|---|
-| FWU PRIME | 26 | slash seul (décision 21) | 26/26 | 1/26 | 7/26 | 17/26 |
-| GUARD | 27 | 27/27 | 27/27 | 1/27 | 13/27 | 20/27 |
-| FDPDLAVOC | 22 | 22/22 | 22/22 | 1/22 | 10/22 | 16/22 |
-| SUCK ME | 46 | 46/46 | 46/46 | 2/46 | 21/46 | 35/46 |
-| LE FISC | 31 | 31/31 | 31/31 | 0/31 | 1/31 | 18/31 |
+| FWU PRIME | 26 | slash seul (décision 21) | 26/26 | 1/26 | 7/26 | 25/26 |
+| GUARD | 27 | 27/27 | 27/27 | 1/27 | 13/27 | 27/27 |
+| FDPDLAVOC | 22 | 22/22 | 22/22 | 1/22 | 10/22 | 22/22 |
+| SUCK ME | 46 | 46/46 | 46/46 | 2/46 | 21/46 | 46/46 |
+| LE FISC | 31 | 31/31 | 31/31 | 0/31 | 1/31 | 31/31 |
 | Invest + | 2 | 2/2 | 2/2 | 0/2 | 0/2 | 2/2 |
-| SOCIAL | 14 | 14/14 | 14/14 | 0/14 | 2/14 | 10/14 |
-| EVENT | 14 | 14/14 | 14/14 | 1/14 | 0/14 | 10/14 |
-| DISPATCH | 5 | 5/5 | 5/5 | 0/5 | 1/5 | 4/5 |
+| SOCIAL | 14 | 14/14 | 14/14 | 0/14 | 2/14 | 14/14 |
+| EVENT | 14 | 14/14 | 14/14 | 1/14 | 0/14 | 14/14 |
+| DISPATCH | 5 | 5/5 | 5/5 | 0/5 | 1/5 | 5/5 |
 | ARCADE | 5 | 5/5 | 5/5 | 0/5 | 0/5 | 5/5 |
 | AUTHORITY | 1 | 1/1 | 1/1 | 0/1 | 0/1 | 1/1 |
 
@@ -36,15 +36,15 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | FWU PRIME | `/embed` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/reglement` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/screening` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
-| FWU PRIME | `/heure` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
-| FWU PRIME | `/citation` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
-| FWU PRIME | `/archive` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
-| FWU PRIME | `/resume-salon` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
-| FWU PRIME | `/salon-temp` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
-| FWU PRIME | `/sante` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
-| FWU PRIME | `/defi` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
+| FWU PRIME | `/heure` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
+| FWU PRIME | `/citation` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
+| FWU PRIME | `/archive` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
+| FWU PRIME | `/resume-salon` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
+| FWU PRIME | `/salon-temp` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
+| FWU PRIME | `/sante` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
+| FWU PRIME | `/defi` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/export-config` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
-| FWU PRIME | `/snipe` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
+| FWU PRIME | `/snipe` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/sysp` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/setup` | ✅ | — (slash seul) | ✅ | ✅ | ▫️ | ✅ |
 | FWU PRIME | `/aide-publier` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
@@ -55,7 +55,7 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | GUARD | `/guildguard` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | GUARD | `/kick` | ✅ | ✅ dédié | ✅ | ✅ | ✅ | ✅ |
 | GUARD | `/ban` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
-| GUARD | `/tempban` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ▫️ |
+| GUARD | `/tempban` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/bl` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/unbl` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/blacklist` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
@@ -63,54 +63,54 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | GUARD | `/unwet` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/purge` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/clear` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| GUARD | `/slowmode` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ▫️ |
+| GUARD | `/slowmode` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/lock` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/unlock` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/verify` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | GUARD | `/antinuke` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
-| GUARD | `/automod` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| GUARD | `/automod` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | GUARD | `/casier` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | GUARD | `/quarantaine` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
-| GUARD | `/bouclier` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| GUARD | `/bouclier` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | GUARD | `/piege` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | GUARD | `/raid` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | GUARD | `/scan` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| GUARD | `/panic` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
-| GUARD | `/doublecompte` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
-| GUARD | `/medias` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| GUARD | `/panic` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
+| GUARD | `/doublecompte` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
+| GUARD | `/medias` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | GUARD | `/nuit` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/voice` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/voc` | ✅ | ✅ pont | ✅ | ✅ | ▫️ | ✅ |
 | FDPDLAVOC | `/music` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/radio` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| FDPDLAVOC | `/effet` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| FDPDLAVOC | `/effet` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/playlist` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/dj` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/pv` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/unpv` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| FDPDLAVOC | `/blindtest` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| FDPDLAVOC | `/lecture` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| FDPDLAVOC | `/attente` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| FDPDLAVOC | `/blindtest` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| FDPDLAVOC | `/lecture` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| FDPDLAVOC | `/attente` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/accessall` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/mvall` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/mvrole` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/pull` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
-| FDPDLAVOC | `/swap` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ▫️ |
+| FDPDLAVOC | `/swap` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/muteall` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/unmuteall` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/vclear` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/undo` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
-| FDPDLAVOC | `/vocal-plus` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| FDPDLAVOC | `/vocal-plus` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/panel` | ✅ | ✅ pont | ✅ | ✅ | ✅ | ✅ |
 | SUCK ME | `/knowledge` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/rank` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/rankall` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
-| SUCK ME | `/removerole` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ▫️ |
+| SUCK ME | `/removerole` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/rolepanel` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
-| SUCK ME | `/staffhistory` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| SUCK ME | `/staffhistory` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/vocalpresence` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/lockname` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
-| SUCK ME | `/webhook` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ▫️ |
+| SUCK ME | `/webhook` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/automation` | ✅ | ✅ dédié | ✅ | ✅ | ▫️ | ✅ |
 | SUCK ME | `/anti-moove` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/wakeup` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
@@ -120,21 +120,21 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | SUCK ME | `/dogall` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/undog` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/doginfo` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| SUCK ME | `/wouaf` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ▫️ |
+| SUCK ME | `/wouaf` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/menotte` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/unmenotte` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/menotteinfo` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/dmall` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/undogall` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/roletemp` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
-| SUCK ME | `/annonce` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| SUCK ME | `/annonce` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/staff` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
-| SUCK ME | `/pseudo` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| SUCK ME | `/pseudo` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/maj` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/ia` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/niveau` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
-| SUCK ME | `/rappel` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| SUCK ME | `/stats` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ▫️ |
+| SUCK ME | `/rappel` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| SUCK ME | `/stats` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/fwu` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/logs` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/dossier` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
@@ -144,46 +144,46 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | SUCK ME | `/presence` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/stabilite` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/smash` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
-| SUCK ME | `/compteurs` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| SUCK ME | `/charte` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| SUCK ME | `/courante` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| SUCK ME | `/compteurs` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| SUCK ME | `/charte` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| SUCK ME | `/courante` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/balance` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/daily` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/work` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/job` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/bank` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| LE FISC | `/bank` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/history` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/rob` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/lottery` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| LE FISC | `/lottery` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/pay` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/leaderboard` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
-| LE FISC | `/inventory` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| LE FISC | `/leaderboard` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
+| LE FISC | `/inventory` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/shop` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/buy` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| LE FISC | `/buy` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/pnd` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | LE FISC | `/roulette` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/blackjack` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/business` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/invest` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/casino` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/impots` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| LE FISC | `/pret` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| LE FISC | `/impots` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| LE FISC | `/pret` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/duel` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/pari` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| LE FISC | `/avantage` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| LE FISC | `/pari` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| LE FISC | `/avantage` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/cards` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/card` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| LE FISC | `/card` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/pack` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/trade` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/braquage` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| LE FISC | `/prime` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| LE FISC | `/largage` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| LE FISC | `/braquage` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| LE FISC | `/prime` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| LE FISC | `/largage` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | Invest + | `/abonnement` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | Invest + | `/investadmin` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/profil` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| SOCIAL | `/bio` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| SOCIAL | `/bio` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/rep` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| SOCIAL | `/toprep` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| SOCIAL | `/toprep` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/color` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/afk` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SOCIAL | `/moi` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
@@ -191,8 +191,8 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | SOCIAL | `/famille` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/clan` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/anniversaire` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
-| SOCIAL | `/membredumois` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| SOCIAL | `/anciennete` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| SOCIAL | `/membredumois` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| SOCIAL | `/anciennete` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/invitations` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | EVENT | `/giveaway` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | EVENT | `/event` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
@@ -200,19 +200,19 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | EVENT | `/academy` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | EVENT | `/award` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | EVENT | `/story` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| EVENT | `/radar` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
-| EVENT | `/wrapped` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ▫️ |
+| EVENT | `/radar` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
+| EVENT | `/wrapped` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | EVENT | `/live` | ✅ | ✅ dédié | ✅ | ✅ | ▫️ | ✅ |
 | EVENT | `/saison` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
-| EVENT | `/quete` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
-| EVENT | `/decompte` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| EVENT | `/quete` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| EVENT | `/decompte` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | EVENT | `/sondage` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | EVENT | `/anim` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | DISPATCH | `/ticket` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | DISPATCH | `/candidature` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | DISPATCH | `/suggestion` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | DISPATCH | `/outils` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
-| DISPATCH | `/rapportstaff` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ▫️ |
+| DISPATCH | `/rapportstaff` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | ARCADE | `/dice` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | ARCADE | `/coinflip` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | ARCADE | `/trivia` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
