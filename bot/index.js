@@ -2228,7 +2228,8 @@ async function personalHelpFor(interaction) {
   ].filter(Boolean);
   const highest = member.roles?.highest && member.roles.highest.id !== interaction.guildId ? `<@&${member.roles.highest.id}>` : "Aucun rôle";
   const roleCount = Math.max(0, (member.roles?.cache?.size ?? 1) - 1);
-  const profiles = [...ACTIVE_BOT_PROFILE_IDS].filter((id) => BOT_PROFILES[id]);
+  // Le bot qui répond d'abord, puis les autres.
+  const profiles = [...ACTIVE_BOT_PROFILE_IDS].filter((id) => BOT_PROFILES[id]).sort((a, b) => (b === RUNTIME.profile) - (a === RUNTIME.profile));
   const sections = profiles.map((profile) => {
     const owned = slashCommandNamesForProfile(profile).filter((name) => !["aide", "status", "menu"].includes(name));
     const visible = owned.filter((name) => scope.canSee(name));
@@ -2381,7 +2382,7 @@ async function handleCoreSlashInteraction(interaction) {
     // Décision OWNER du 05/12 : fiche personnelle (rôle, quotas, commandes accessibles par bot).
     const pages = interaction.guild ? await personalHelpFor(interaction).catch(() => null) : null;
     if (pages) {
-      await interaction.reply({ ...personalHelpPayload(pages, 0, interaction.user.id), ephemeral: true });
+      await interaction.reply({ content: `${IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`} · ta fiche personnelle`, ...personalHelpPayload(pages, 0, interaction.user.id), ephemeral: true });
       return true;
     }
     // Hors serveur ou rôles illisibles : ancien panneau, commandes de CE bot.
