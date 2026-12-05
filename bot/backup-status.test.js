@@ -24,9 +24,11 @@ test("ligne de sauvegarde : absente, échouée, trop vieille, sans copie distant
     /🟧.*sans copie hors du VPS/,
   );
   assert.match(
-    formatBackupLine({ ok: true, at: now - 3600, offsite: true }, now),
-    /🟢.*<t:1799996400:R>/,
+    formatBackupLine({ ok: true, at: now - 3600, offsite: true, verified: true, encrypted: true }, now),
+    /🟢.*<t:1799996400:R>.*restauration d'essai réussie, chiffrée/,
   );
+  // Copie distante en clair : signalée en orange.
+  assert.match(formatBackupLine({ ok: true, at: now - 3600, offsite: true }, now), /🟧.*\*\*non chiffrée\*\*/);
 });
 
 test("lit le fichier d'état du VPS, null s'il manque", () => {

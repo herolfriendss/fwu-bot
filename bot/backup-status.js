@@ -23,5 +23,6 @@ export function formatBackupLine(status, nowS = Math.floor(Date.now() / 1000)) {
     return `🔴 Aucune sauvegarde réussie depuis plus de 36 h (dernière ${when}).`;
   if (!status.offsite)
     return `🟧 Dernière sauvegarde ${when}, mais **sans copie hors du VPS**.`;
-  return `🟢 Dernière sauvegarde ${when}, copiée hors du VPS.`;
+  const checks = [status.verified ? "restauration d'essai réussie" : null, status.encrypted ? "chiffrée" : "**non chiffrée**"].filter(Boolean).join(", ");
+  return `${status.encrypted ? "🟢" : "🟧"} Dernière sauvegarde ${when}, copiée hors du VPS (${checks}).`;
 }

@@ -13,6 +13,8 @@
 #   (lu par /sysp diagnostic bots et par la surveillance).
 #
 # Installation (une fois, sur le VPS) : voir docs/SAUVEGARDES.md.
+# Chaque sauvegarde est vérifiée par une restauration d'essai ; la copie distante est
+# chiffrée si ~/fwu-data/.sauvegarde-cle existe.
 # Lecture seule pour les données : rien n'est modifié, aucun bot n'est arrêté.
 set -uo pipefail
 umask 077
@@ -34,8 +36,8 @@ exec >>"$LOG" 2>&1
 echo
 echo "===== Sauvegarde du $(date '+%d/%m/%Y %H:%M:%S') ====="
 
-write_status() { # ok step size offsite
-  printf '{"ok":%s,"step":"%s","size":%s,"offsite":%s,"at":%s}\n' "$1" "$2" "${3:-0}" "${4:-false}" "$(date +%s)" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+write_status() { # ok step size offsite verified encrypted
+  printf '{"ok":%s,"step":"%s","size":%s,"offsite":%s,"verified":%s,"encrypted":%s,"at":%s}\n' "$1" "$2" "${3:-0}" "${4:-false}" "${5:-false}" "${6:-false}" "$(date +%s)" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
 }
 fail() { echo "❌ $1"; write_status false "$1"; rm -rf "${DEST:-/nonexistent-fwu}"; exit 1; }
 
@@ -104,6 +106,48 @@ else
   echo "Base centrale non configurée : seule economy.sqlite est sauvegardée."
 fi
 
+# Vérification : une sauvegarde ne compte que si elle se restaure. economy.sqlite est
+# décompressée dans un dossier temporaire et ouverte (PRAGMA integrity_check) ; le
+# fichier pg_dump est relu par pg_restore --list. Empreintes SHA-256 jointes à la copie.
+echo "==> Vérification (restauration d'essai)"
+CHECK_DIR="$(mktemp -d "$LOCAL_DIR/.verif.XXXXXX")" || fail "Dossier de vérification impossible."
+gzip -dc "$DEST/economy.sqlite.gz" > "$CHECK_DIR/economy.sqlite" || { rm -rf "$CHECK_DIR"; fail "Archive economy.sqlite.gz illisible."; }
+if [[ -n "$NODE" ]]; then
+  "$NODE" --no-warnings -e '
+    const { DatabaseSync } = require("node:sqlite");
+    const db = new DatabaseSync(process.argv[1], { readOnly: true });
+    const ok = db.prepare("PRAGMA integrity_check").get();
+    const tables = db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = ?").get("table").n;
+    if (Object.values(ok)[0] !== "ok" || tables < 1) process.exit(1);
+    console.log(`economy.sqlite restaurée : intègre, ${tables} tables.`);
+  ' "$CHECK_DIR/economy.sqlite" || { rm -rf "$CHECK_DIR"; fail "Restauration d'essai de economy.sqlite : base corrompue."; }
+elif command -v sqlite3 >/dev/null 2>&1; then
+  [[ "$(sqlite3 "$CHECK_DIR/economy.sqlite" 'PRAGMA integrity_check;')" == "ok" ]] || { rm -rf "$CHECK_DIR"; fail "Restauration d'essai de economy.sqlite : base corrompue."; }
+fi
+rm -rf "$CHECK_DIR"
+if [[ -f "$DEST/base-centrale.dump" ]]; then
+  entries=$(pg_restore --list "$DEST/base-centrale.dump" 2>/dev/null | grep -c "TABLE DATA" || true)
+  [[ "${entries:-0}" -ge 1 ]] || fail "Sauvegarde de la base centrale illisible (pg_restore --list)."
+  echo "Base centrale relue : $entries tables."
+fi
+(cd "$DEST" && sha256sum -- * > SHA256SUMS) || fail "Empreintes SHA-256 impossibles."
+
+# Chiffrement de la copie hors du VPS (AES-256, clé dans ~/fwu-data/.sauvegarde-cle, droits 600,
+# jamais copiée ailleurs que chez l'OWNER). Sans clé, la copie part en clair et c'est signalé.
+KEY_FILE="$DATA/.sauvegarde-cle"
+ENCRYPTED=false
+UPLOAD_DIR="$DEST"
+if [[ -s "$KEY_FILE" ]]; then
+  echo "==> Chiffrement de la copie distante"
+  UPLOAD_DIR="$DEST/.chiffre"
+  mkdir -p "$UPLOAD_DIR"
+  for f in "$DEST"/*; do
+    [[ -f "$f" ]] || continue
+    openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$KEY_FILE" -in "$f" -out "$UPLOAD_DIR/$(basename "$f").enc" || fail "Chiffrement impossible (openssl)."
+  done
+  ENCRYPTED=true
+fi
+
 SIZE_KB=$(du -sk "$DEST" | cut -f1)
 echo "Taille : $((SIZE_KB / 1024)) Mo"
 
@@ -113,7 +157,8 @@ STEP="Réussie ($STAMP)"
 if [[ -n "$REMOTE" ]]; then
   echo "==> Copie hors du VPS ($REMOTE)"
   command -v rclone >/dev/null 2>&1 || fail "rclone absent : copie hors du VPS impossible (voir docs/SAUVEGARDES.md)."
-  rclone copy "$DEST" "$REMOTE/$STAMP" --quiet || fail "Copie hors du VPS échouée (rclone)."
+  [[ "$ENCRYPTED" == true ]] || echo "⚠️ Copie distante NON chiffrée : crée $KEY_FILE (docs/SAUVEGARDES.md)."
+  rclone copy "$UPLOAD_DIR" "$REMOTE/$STAMP" --quiet || fail "Copie hors du VPS échouée (rclone)."
   rclone delete "$REMOTE" --min-age "${KEEP_REMOTE}d" --quiet || echo "⚠️ Nettoyage des vieilles copies distantes impossible."
   rclone rmdirs "$REMOTE" --leave-root --quiet || true
   OFFSITE=true
@@ -125,4 +170,5 @@ fi
 # Copies locales : on garde les KEEP_LOCAL plus récentes.
 ls -1d "$LOCAL_DIR"/20* 2>/dev/null | sort | head -n "-$KEEP_LOCAL" | xargs -r rm -rf
 echo "✅ $STEP"
-write_status true "$STEP" "$SIZE_KB" "$OFFSITE"
+rm -rf "$DEST/.chiffre"
+write_status true "$STEP" "$SIZE_KB" "$OFFSITE" true "$ENCRYPTED"

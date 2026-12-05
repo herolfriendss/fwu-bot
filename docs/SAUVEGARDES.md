@@ -23,15 +23,24 @@ Tout autre stockage géré par rclone marche aussi (Backblaze B2, Google Drive�
 (crontab -l 2>/dev/null; echo "17 4 * * * bash $HOME/fwu-sauvegarde.sh") | crontab -
 ```
 
+### 2 bis. Chiffrer la copie hors du VPS (recommandé)
+```
+umask 077; openssl rand -base64 48 > ~/fwu-data/.sauvegarde-cle
+```
+Garde une copie de ce fichier **ailleurs que sur le VPS** (gestionnaire de mots de passe) :
+sans elle, les copies distantes ne peuvent plus être lues. Ne la colle jamais dans une conversation.
+
 ### 3. Essai tout de suite
 ```
 bash ~/fwu-sauvegarde.sh; cat ~/fwu-data/sauvegarde-status.json; tail -n 15 ~/fwu-data/sauvegarde.log
 ```
-`"ok":true` et `"offsite":true` : tout va bien. `rclone ls fwu:` montre les copies distantes.
+`"ok":true`, `"verified":true` (restauration d'essai réussie), `"offsite":true` et `"encrypted":true` : tout va bien. `rclone ls fwu:` montre les copies distantes.
 
 ## Restaurer (seulement en cas de perte)
 1. `pm2 stop all`
 2. Récupérer une copie : `rclone copy fwu:AAAA-MM-JJTHHMMZ ~/restauration`
+   Copie chiffrée (fichiers `.enc`) : `cd ~/restauration && for f in *.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:$HOME/fwu-data/.sauvegarde-cle -in "$f" -out "${f%.enc}" && rm "$f"; done`
+   Puis vérifier : `sha256sum -c SHA256SUMS` (toutes les lignes doivent finir par OK).
 3. SQLite : `gunzip -c ~/restauration/economy.sqlite.gz > <dossier des données>/economy.sqlite`
 4. Base centrale : `pg_restore --clean --no-owner -d "<SHARED_DATABASE_URL>" ~/restauration/base-centrale.dump`
 5. `pm2 start all`
