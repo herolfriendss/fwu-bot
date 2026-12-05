@@ -69,7 +69,7 @@ Aucune application n'est encore sur le serveur de logs (Phase 6).
 | T7 | 3 | STAFF CENTER (dossiers, statuts, affectations) | ✅ déjà en place (vérifié le 05/12) | `/staff centre` (`bot/staff-command-center.js`), dossiers d'intervention avec statuts ouvert/en cours/à valider/clos et affectation (`bot/staff-interventions.js`), missions et réunions (`bot/staff-missions.js`), tickets « Prendre en charge » et `/ticket assign` ; tests existants |
 | T8 | 3 | Rôle 6+ (WAKEUP V2, VOICE CONTROL, MOVE, SUMMON…) avec quotas bas | ✅ décision 104 | SUMMON/MOVE = `mv`, VOICE CONTROL = `/voice`, `/pv`, `/unpv` ; outils 6+ (WAKEUP, DOG, WAOUF, LOCKNAME) limités par `/quota action` |
 | T9 | 4 | Refonte par application (une à la fois) | ⏳ | |
-| T10 | 5 | GROWTH SCOUT (annuaires autorisés, validation avant publication, aucun MP non sollicité) | ⏳ | |
+| T10 | 5 | GROWTH SCOUT (annuaires autorisés, validation avant publication, aucun MP non sollicité) | ✅ code + tests / 🧪 à essayer | `/agents fiche`, `/agents fiche-valider` (OWNER), `/agents annuaires` ; `bot/growth-scout.js`, décision 105 |
 | T11 | 6 | LOGS V2 : bot installateur dédié, ~20 salons / 6 catégories, file locale si Discord indisponible | ⏳ 🔒 (application dédiée à créer par l'OWNER) | existant : `/logs configurer` (décision 85) |
 | T12 | 2 | DISASTER RECOVERY : test de restauration réel | ✅ automatisé | `scripts/test_backup_restore.py` (vraie sauvegarde → restauration documentée → données identiques) ; doc corrigée (`--if-exists`), décision 103 |
 | T13 | 2 | SECURITY : rotation des secrets exposés dans l'historique, RLS/grants | ⏳ 🔒 | `docs/SECURITY_AUDIT_2026-11-29.md` |

@@ -26,13 +26,16 @@ Catégorie : Administration & sécurité · Utilisation : `/accueil arrivees|dep
 ### /agents
 
 Entreprise virtuelle : départements, missions des agents et rapports (lecture seule)  
-Catégorie : SYS+ · Utilisation : `/agents departements · mission projet objectif · missions · rapport numero · annuler numero`
+Catégorie : SYS+ · Utilisation : `/agents departements · mission projet objectif · missions · rapport numero · annuler numero · fiche · fiche-valider · annuaires`
 
 - `/agents departements` — Départements, agents, capacités et projets
 - `/agents mission` — Confie une mission aux agents et reçois leur rapport<br>`projet` (texte, obligatoire, choix : Bilan général, GROWTH OS, INSIGHT, STAFF CENTER, FLOW, AUTHORITY, SENTINEL, RECOVERY) — Projet<br>`objectif` (texte, obligatoire, 300 caractères max) — Ce que tu attends de la mission
 - `/agents missions` — Dernières missions de ce serveur
 - `/agents rapport` — Rapport d'une mission<br>`numero` (nombre entier, obligatoire) — Numéro
 - `/agents annuler` — Annule une mission en attente<br>`numero` (nombre entier, obligatoire) — Numéro
+- `/agents fiche` — GROWTH SCOUT : affiche ou prépare la fiche d'annuaire du serveur (brouillon)<br>`presentation` (texte, facultatif, 400 caractères max) — Présentation en une ou deux phrases<br>`points` (texte, facultatif, 120 caractères max) — Points forts : economie, musique, jeux, vocal, tickets, securite, niveaux, aide<br>`etiquettes` (texte, facultatif, 120 caractères max) — Jusqu'à 5 étiquettes séparées par des virgules
+- `/agents fiche-valider` — GROWTH SCOUT : l'OWNER valide la fiche avant toute soumission manuelle
+- `/agents annuaires` — GROWTH SCOUT : annuaires autorisés (soumission manuelle, aucun envoi automatique)
 
 ### /aide-perm
 

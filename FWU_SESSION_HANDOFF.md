@@ -1,7 +1,7 @@
 # FWU — passation de session
 
 Dernière mise à jour : 2026-12-05, fin de quota. Suivi complet : `FWU_V3_V4_MASTER_TRACKER.md`.
-Décisions : `DECISIONS.md` (jusqu'à la n° 104).
+Décisions : `DECISIONS.md` (jusqu'à la n° 105).
 
 ## Fait et fusionné dans `main` le 05/12
 
@@ -49,7 +49,8 @@ un, sans attendre de nouvelle consigne ; ne demander que les validations sensibl
    `bot-oracle.zip`, temps de démarrage des bots.
 6. Fait le 05/12 : revue stabilité/sécurité/optimisation, T5, T6 ; T7 déjà en place.
    T8 tranché (décision 104), T12 test de restauration automatisé (décision 103).
-   Suite : T10 GROWTH SCOUT, T9 refonte par bot, T11 LOGS V2 (application dédiée à créer par l'OWNER).
+   T10 GROWTH SCOUT fait (décision 105).
+   Suite : T9 refonte par bot, T11 LOGS V2 (application dédiée à créer par l'OWNER).
 
 ## Validations OWNER en attente
 
