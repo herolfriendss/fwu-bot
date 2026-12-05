@@ -41,12 +41,21 @@ export const BOT_STYLES = Object.freeze({
   authority: { icon: "📜", label: "AUTHORITY", colors: MONO_KINDS },
 });
 
+// Demande OWNER du 05/12 (décision 116) : plus d'emojis Unicode dans les titres, le bandeau ni en
+// tête de texte ; seuls les emojis animés du serveur (emoji-theme.js) restent.
 export const KIND_TITLES = Object.freeze({
-  success: "✅ C'est fait",
-  refusal: "⛔ Refusé",
-  warning: "⚠️ Attention",
-  info: "ℹ️ Information",
+  success: "C'est fait",
+  refusal: "Refusé",
+  warning: "Attention",
+  info: "Information",
 });
+
+const LEADING_PICTOGRAPHS = /^(?:[\p{Extended_Pictographic}\p{Regional_Indicator}\u2139\u2194-\u21aa\u2600-\u27bf\u2b00-\u2bff][\ufe0f\u200d\u20e3]*\s*)+/u;
+
+/** Pur : retire les emojis Unicode en tête d'un texte (les emojis du serveur <a:…> restent). */
+export function stripLeadingEmoji(text) {
+  return String(text ?? "").replace(LEADING_PICTOGRAPHS, "");
+}
 
 /** Commandes dont les écrans restent privés (configuration, données internes, anonymat). */
 export const PRIVATE_COMMANDS = Object.freeze(new Set([
@@ -182,9 +191,9 @@ function embedFor(style, kind, description, emojis = null) {
   const emoji = emojis?.[kind] ?? null;
   return {
     color: style.colors[kind] ?? style.colors.info,
-    author: { name: `${style.icon} ${style.label}` },
+    author: { name: style.label },
     title: KIND_TITLES[kind],
-    description: `${emoji ? `${emoji} ` : ""}${String(description)}`.slice(0, 4096),
+    description: `${emoji ? `${emoji} ` : ""}${stripLeadingEmoji(description)}`.slice(0, 4096),
   };
 }
 
@@ -252,7 +261,8 @@ export function shapeReply(input, ctx = {}) {
     dossier = saved.stored ?? { content: payload.content ?? null, embeds: payload.embeds ?? [] };
     // Une seule phrase, sans titre ni bandeau : « @membre a été bl » (décision 114).
     // Le détail reste dans le dossier enregistré et les logs du staff ; en public, rien d'autre.
-    const minimal = { embeds: [{ color: style.colors.success, description: publicSensitiveText(sensitivePath, ctx.targetId, ctx.actorId) }], components: [], allowedMentions: { parse: [] } };
+    const line = stripLeadingEmoji(publicSensitiveText(sensitivePath, ctx.targetId, ctx.actorId));
+    const minimal = { embeds: [{ color: style.colors.success, description: `${ctx.emojis?.success ? `${ctx.emojis.success} ` : ""}${line}` }], components: [], allowedMentions: { parse: [] } };
     return { payload: minimal, level, autoDeleteMs: 0, dossier, dossierId: saved.id };
   }
 
