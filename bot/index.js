@@ -205,6 +205,7 @@ import { announceTournaments, handleTournamentInteraction } from "./features/tou
 import { announceUpdateResult, handleSelfUpdateInteraction } from "./features/self-update.js";
 import { handleSuckmeInteraction, ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, runTempRoles, saveLadder } from "./features/suckme.js";
 import { armSlowCommandWatchdog } from "./interaction-watchdog.js";
+import { gateInteraction, refuseGatedInteraction } from "./interaction-gate.js";
 import { STAFF_ONLY_MESSAGE, isServerStaff } from "./server-staff.js";
 import { installOwnerShield, runAsActor } from "./owner-shield.js";
 import { assertOwnerConfig } from "./owner-config.js";
@@ -2602,7 +2603,8 @@ client.on("interactionCreate", (rawInteraction) => {
     ({ interaction, refusal: monobotRefusal } = routeMonobotInteraction(rawInteraction, MONOBOT_DEPS));
   }
   unwrapSyntheticGroup(interaction);
-  armSlowCommandWatchdog(interaction);
+  // Désarmé par settle() à la fin du traitement : jamais de deferReply après un refus ou une sortie anticipée.
+  const watchdog = armSlowCommandWatchdog(interaction);
   slashifyInteractionReplies(interaction);
   runAsActor(interaction.user?.id, async () => {
     if (monobotRefusal) {
@@ -2611,8 +2613,18 @@ client.on("interactionCreate", (rawInteraction) => {
       else await interaction.reply({ content: monobotRefusal, ephemeral: true }).catch(() => {});
       return;
     }
-    if (interaction.guildId && (!guildAllowed(interaction.guildId, ALLOWED_GUILDS)
-      || (isLogsHub(interaction.guildId) && !interaction.customId?.startsWith("moderation:appeal-review:") && !interaction.customId?.startsWith("trap:pardon:")))) return;
+    // Serveur non autorisé ou serveur de logs : refus privé explicite (plus de sortie silencieuse).
+    const logsOwner = slashCommandOwner("logs");
+    const gate = gateInteraction(interaction, {
+      allowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS),
+      isLogsHub,
+      carriesLogsCommand: MONOBOT || logsOwner === RUNTIME.profile || HOSTED.has(logsOwner),
+    });
+    if (!gate.pass) {
+      record(gate.reason);
+      await refuseGatedInteraction(interaction, gate.message);
+      return;
+    }
     // Boutons de maintenance globale : visibles uniquement dans la session éphémère de l'OWNER.
     if (interaction.isButton?.() && String(interaction.customId).startsWith("stability:global:")) {
       const action = parseGlobalMaintenanceButton(interaction.customId, interaction.user?.id, process.env);
@@ -2922,7 +2934,7 @@ client.on("interactionCreate", (rawInteraction) => {
     console.error("[bot] interaction_error:", error?.message ?? "Unknown error");
     record("interaction_error");
     await reportInteractionFailure(interaction);
-  });
+  }).finally(() => watchdog.settle());
 });
 
 // Base centrale (quotas, sanctions, journaux) : jamais bloquante au démarrage.

@@ -44,5 +44,10 @@ export default tseslint.config(
     files: ["src/lib/*.server.ts", "src/routes/api/**/*.ts"],
     rules: { "react-hooks/rules-of-hooks": "off" },
   },
+  {
+    // Generated shadcn/ui primitives export their variant helpers next to the component by design.
+    files: ["src/components/ui/**/*.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
   eslintConfigPrettier,
 );

@@ -1,7 +1,7 @@
 # FWU — passation de session
 
 Dernière mise à jour : 2026-12-05, fin de quota. Suivi complet : `FWU_V3_V4_MASTER_TRACKER.md`.
-Décisions : `DECISIONS.md` (jusqu'à la n° 100).
+Décisions : `DECISIONS.md` (jusqu'à la n° 101).
 
 ## Fait et fusionné dans `main` le 05/12
 
@@ -11,7 +11,8 @@ Décisions : `DECISIONS.md` (jusqu'à la n° 100).
 | 215 | Bug DOG « modifié ailleurs » (cause : section absente = `undefined` perdu) + `scripts/verify-all.sh` complété + suivi de mission |
 | 216 | Rôle 6+ = rôle SYS+ `1572780577696915556` ; `/quota action` (WAKEUP, DOG, WAOUF, LOCKNAME) par rôle/membre/serveur ; migration additive `006_action_quotas.sql` |
 | 217 | Pause de connexion (`gateway_wait_*`) visible sur la page d'état |
-| 218 | 264 emojis (`public/emojis`) + emojis animés en tête des réponses (`bot/emoji-theme.js`, `bot/reply-layer.js`) — vérifier qu'elle est bien fusionnée (CI en cours à l'arrêt) |
+| 218 | 264 emojis (`public/emojis`) + emojis animés en tête des réponses (`bot/emoji-theme.js`, `bot/reply-layer.js`) ✅ fusionnée |
+| 219 | « Réfléchit… » infini dans le serveur de logs : filtre central `bot/interaction-gate.js` (refus privés), `watchdog.settle()` en fin de dispatcher, `/logs configurer` permise à l'OWNER dans le hub (décision 101) ; 6 avertissements eslint shadcn traités |
 
 ## Consigne OWNER pour la reprise (05/12)
 
