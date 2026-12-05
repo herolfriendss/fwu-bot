@@ -16,7 +16,7 @@ export const LOG_EVENT_MATRIX = Object.freeze([
     source: "gateway",
     intent: "GuildMembers",
     title: "👋 Arrivée d’un membre",
-    key: "members",
+    key: "joins",
     status: "covered",
   },
   {
@@ -24,7 +24,7 @@ export const LOG_EVENT_MATRIX = Object.freeze([
     source: "gateway",
     intent: "GuildMembers",
     title: "🚪 Départ d’un membre",
-    key: "members",
+    key: "joins",
     status: "covered",
   },
   {

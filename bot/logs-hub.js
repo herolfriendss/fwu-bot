@@ -30,7 +30,16 @@ export const LOG_CHANNELS = Object.freeze([
   { category: "SYSTÈMES", name: "logs-erreurs", key: "errors" },
   // V2 : alertes graves (raid, BLR, anti-nuke, dérive de permissions). Facultatif : tant
   // qu'il n'existe pas, les alertes vont dans logs-securite.
-  { category: "SÉCURITÉ", name: "logs-alertes", key: "alerts", optional: true },
+  { category: "SÉCURITÉ", name: "logs-alertes", key: "alerts", optional: true, fallback: "security" },
+  // Refonte du 05/12 : nouveaux salons créés par /logs configurer. Facultatifs : tant qu'ils
+  // n'existent pas, leurs journaux vont dans le salon d'origine (`fallback`), rien n'est perdu.
+  { category: "MEMBRES", name: "logs-arrivees-departs", key: "joins", optional: true, fallback: "members" },
+  { category: "MODERATION", name: "logs-blacklist-wet", key: "blacklist", optional: true, fallback: "moderation" },
+  { category: "ADMINISTRATION", name: "logs-quotas", key: "quotas", optional: true, fallback: "permissions" },
+  { category: "ECONOMIE", name: "logs-abonnements", key: "invest", optional: true, fallback: "economy" },
+  { category: "COMMUNAUTÉ", name: "logs-evenements", key: "events", optional: true, fallback: "system" },
+  { category: "COMMUNAUTÉ", name: "logs-social", key: "social", optional: true, fallback: "members" },
+  { category: "VOCAL", name: "logs-musique", key: "music", optional: true, fallback: "system" },
 ]);
 
 /** Catégories de logs valides (routage typé). */
@@ -90,7 +99,7 @@ export function logRolesForCategory(categoryName, source = "pnd") {
   const plainName = primary ? String(categoryName) : String(categoryName).replace(new RegExp(`^${prefix} — `), "");
   const allRoles = logRolesForSource(source);
   const names = ["Logs Owner", "Logs Admin"];
-  if (["MODERATION", "VOCAL", "SÉCURITÉ", "SUPPORT"].includes(plainName)) names.push("Logs Modération");
+  if (["MODERATION", "VOCAL", "SÉCURITÉ", "SUPPORT", "MEMBRES"].includes(plainName)) names.push("Logs Modération");
   if (plainName === "ECONOMIE") names.push("Logs Économie");
   if (plainName === "RECRUTEMENT") names.push("Logs Recrutement");
   return allRoles.filter((role) => names.includes(primary ? role.name : role.name.replace(new RegExp(`^${prefix} `), "")));
@@ -100,6 +109,14 @@ export function logRolesForCategory(categoryName, source = "pnd") {
 // several real titles (ANTI-MOVE/WAKEUP → staff, Guardian → IA, rankall →
 // membres). Covered by logs-coverage.test.js.
 const EXPLICIT_ROUTES = [
+  // Refonte du 05/12 (salons facultatifs, repli sur l'ancien salon tant qu'ils manquent).
+  [/blacklist|\bwet\b/, "blacklist"],
+  [/quota|palier/, "quotas"],
+  [/arrivée d.un membre|départ d.un membre/, "joins"],
+  [/invest\s?\+|investplus|abonnement|parrainage/, "invest"],
+  [/giveaway|événement|sondage|quête|saison/, "events"],
+  [/réputation|famille|confession/, "social"],
+  [/musique|radio|lecteur|playlist/, "music"],
   [/anti-move|wakeup|salon privatisé|\bpv\b/, "voice"],
   [/guardian|acl risquée|permission dangereuse|raid/, "security"],
   [/attribution générale|rankall/, "permissions"],
@@ -286,9 +303,10 @@ export async function sendToLogsHub(client, sourceGuild, embed, title = "", comp
   const hub = client.guilds.cache.get(hubId);
   if (!hub) return hubFailed(`ce bot n'est pas dans le serveur Logs Hub (${hubId}) : invite-le ou vérifie son token`);
   let channel = findHubChannel(hub, spec);
-  // Salon d'alertes absent : repli sur logs-securite (aucune alerte perdue).
+  // Salon facultatif absent (alertes, nouveaux salons de la refonte) : repli sur son salon
+  // d'origine, aucun journal perdu.
   if (!channel && spec.optional) {
-    const fallback = logChannelForGuild(sourceGuild.id, "", "security");
+    const fallback = logChannelForGuild(sourceGuild.id, "", spec.fallback ?? "security");
     channel = fallback ? findHubChannel(hub, fallback) : null;
     if (channel) spec.source = fallback.source;
   }

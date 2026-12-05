@@ -3448,12 +3448,15 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "logs",
     description: "Staff : journaux typés (recherche, chronologie) ; OWNER : configuration du hub",
-    usage: "/logs statut · rechercher · chronologie · hub · source-ajouter · source-activer · source-retirer · alertes · conservation · resume",
+    usage: "/logs statut · configurer · rechercher · chronologie · hub · source-ajouter · source-activer · source-retirer · alertes · conservation · resume",
     category: "Administration & sécurité",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
       sub("statut", "Hub, serveurs sources, logs en attente et logs perdus"),
+      sub("configurer", "OWNER : crée ou répare les catégories, salons et rôles du serveur de logs", [
+        opt(5, "appliquer", "Oui : applique ; sinon simple aperçu"),
+      ]),
       sub("rechercher", "Cherche dans la copie en base des journaux", [
         opt(6, "membre", "Membre concerné (acteur ou cible)"),
         opt(3, "action", "Code d'action (ban, warn, blr_set…)", { max_length: 40 }),
