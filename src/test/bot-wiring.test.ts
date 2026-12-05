@@ -83,7 +83,8 @@ describe("bot wiring", () => {
     expect(indexSrc.match(/enforceGuildAllowlist\(client, ALLOWED_GUILDS/g)).toHaveLength(2);
     expect(indexSrc).toContain("guildAllowed(msg.guild.id, ALLOWED_GUILDS)");
     expect(indexSrc).toContain("guildAllowed(member.guild.id, ALLOWED_GUILDS)");
-    expect(indexSrc).toContain("guildAllowed(interaction.guildId, ALLOWED_GUILDS)");
+    expect(indexSrc).toContain("allowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS)");
+    expect(indexSrc).toContain("const gate = gateInteraction(interaction");
     expect(indexSrc).toContain("guildAllowed(newMember.guild.id, ALLOWED_GUILDS)");
     expect(indexSrc).toContain("guildAllowed(channel.guild.id, ALLOWED_GUILDS)");
     expect(indexSrc).toContain("handleGuildCreate(guild, ALLOWED_GUILDS, record)");

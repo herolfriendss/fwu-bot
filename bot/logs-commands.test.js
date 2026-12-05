@@ -48,3 +48,40 @@ test("/dossier shows the case and /logs rechercher finds it", async () => {
   const timeline = await runLogsCommand({ guild, member: staff, userId: staff.id, sub: "chronologie", membreId: member.id }, { env });
   assert.match(timeline.content, /Chronologie/);
 });
+
+// --- /logs configurer dans le serveur de logs (05/12) ---
+const { runHubSetup } = await import("./logs-commands.js");
+
+function hubClient() {
+  const calls = [];
+  const roles = new Map();
+  const chans = new Map();
+  const finder = (map) => ({ find: (fn) => [...map.values()].find(fn), values: () => map.values(), get: (id) => map.get(id) });
+  let next = 5000;
+  const everyone = { id: config.logsHubGuildId(env), name: "@everyone" };
+  const hub = {
+    id: everyone.id,
+    members: { me: { id: "990000000000000001", permissions: { has: () => true } } },
+    roles: { everyone, cache: finder(roles), create: async (data) => { const r = { id: String(next++), name: data.name, permissions: { has: () => false } }; roles.set(r.id, r); calls.push("role"); return r; } },
+    channels: { cache: finder(chans), create: async (data) => { const c = { id: String(next++), name: data.name, type: data.type, parentId: data.parent ?? null, permissionsLocked: true, data, edit: async () => {}, permissionOverwrites: { set: async () => {} }, lockPermissions: async () => {}, setParent: async () => {} }; chans.set(c.id, c); calls.push("channel"); return c; } },
+  };
+  return { calls, client: { guilds: { cache: { get: (id) => (id === hub.id ? hub : undefined) } } } };
+}
+const setupInteraction = (userId, apply, client) => ({ user: { id: userId }, client, options: { getBoolean: (name) => (name === "appliquer" ? apply : null) } });
+
+test("scénario A : l'OWNER obtient l'aperçu sans modification, puis l'application crée le serveur de logs", async () => {
+  const { calls, client } = hubClient();
+  const preview = await runHubSetup(setupInteraction(OWNER, false, client), { env });
+  assert.doesNotMatch(preview.content, /⛔|❌/);
+  assert.equal(calls.length, 0, "aperçu : rien n'est créé");
+  const applied = await runHubSetup(setupInteraction(OWNER, true, client), { env });
+  assert.doesNotMatch(applied.content, /⛔/);
+  assert.ok(calls.length > 0, "appliquer : rôles et salons créés");
+});
+
+test("scénario B : un membre non OWNER reçoit un refus immédiat, sans aucune modification", async () => {
+  const { calls, client } = hubClient();
+  const refusal = await runHubSetup(setupInteraction(staff.id, true, client), { env });
+  assert.match(refusal.content, /réservée à l'OWNER/);
+  assert.equal(calls.length, 0);
+});
