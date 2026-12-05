@@ -42,7 +42,12 @@ bash ~/fwu-sauvegarde.sh; cat ~/fwu-data/sauvegarde-status.json; tail -n 15 ~/fw
    Copie chiffrée (fichiers `.enc`) : `cd ~/restauration && for f in *.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:$HOME/fwu-data/.sauvegarde-cle -in "$f" -out "${f%.enc}" && rm "$f"; done`
    Puis vérifier : `sha256sum -c SHA256SUMS` (toutes les lignes doivent finir par OK).
 3. SQLite : `gunzip -c ~/restauration/economy.sqlite.gz > <dossier des données>/economy.sqlite`
-4. Base centrale : `pg_restore --clean --no-owner -d "<SHARED_DATABASE_URL>" ~/restauration/base-centrale.dump`
+4. Base centrale : `pg_restore --clean --if-exists --no-owner -d "<SHARED_DATABASE_URL>" ~/restauration/base-centrale.dump`
+   (`--if-exists` : la restauration marche aussi sur une base vide ou neuve.)
 5. `pm2 start all`
 
 Demande de l'aide avant une restauration : elle remplace les données actuelles.
+
+Cette procédure est testée automatiquement de bout en bout (sauvegarde réelle, chiffrement, copie
+distante simulée, déchiffrement, `sha256sum -c`, restauration SQLite et PostgreSQL, comparaison des
+données) : `scripts/test_backup_restore.py`.
