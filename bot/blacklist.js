@@ -178,7 +178,8 @@ export async function runBlacklistAction({ guild, actor, action, userId = null, 
 }
 
 export async function handleBlacklistInteraction(interaction, settings) {
-  if (!interaction.isChatInputCommand?.() || interaction.commandName !== "blacklist") return false;
+  // /bl membre|id [raison] : raccourci direct de /blacklist add.
+  if (!interaction.isChatInputCommand?.() || !["blacklist", "bl"].includes(interaction.commandName)) return false;
   if (!interaction.guild || !interaction.member) {
     await interaction.reply({ content: "Cette commande s'utilise sur un serveur.", ephemeral: true });
     return true;
@@ -187,7 +188,7 @@ export async function handleBlacklistInteraction(interaction, settings) {
     await interaction.reply({ content: BLACKLIST_DENIED, ephemeral: true });
     return true;
   }
-  const action = interaction.options.getSubcommand(false) ?? "list";
+  const action = interaction.commandName === "bl" ? "add" : (interaction.options.getSubcommand(false) ?? "list");
   const user = interaction.options.getUser?.("membre") ?? null;
   const rawId = interaction.options.getString?.("id") ?? null;
   await interaction.deferReply({ ephemeral: true });

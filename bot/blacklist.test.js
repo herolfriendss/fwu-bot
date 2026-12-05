@@ -6,6 +6,7 @@ import {
   addToBlacklist,
   canUseBlacklist,
   enforceBlacklistOnJoin,
+  handleBlacklistInteraction,
   handleBlacklistMessage,
   isBlacklisted,
   parseBlacklistPrefix,
@@ -145,4 +146,32 @@ test("remove: honest messages when not banned anymore or permission missing", as
   await runBlacklistAction({ guild: noPerm, actor: makeMember(OWNER, 5), action: "add", userId: MEMBER });
   assert.match(await runBlacklistAction({ guild: noPerm, actor: makeMember(OWNER, 5), action: "remove", userId: MEMBER }), /pas pu le débannir/);
   assert.equal(isBlacklisted("g", MEMBER), false);
+});
+
+test("/bl membre : raccourci direct qui blackliste et bannit", async () => {
+  reset();
+  const guild = makeGuild();
+  const replies = [];
+  const interaction = {
+    commandName: "bl",
+    isChatInputCommand: () => true,
+    guild,
+    member: makeMember(OWNER, 5),
+    options: {
+      getSubcommand: () => { throw new Error("/bl n'a pas de sous-commande"); },
+      getUser: (name) => (name === "membre" ? { id: MEMBER } : null),
+      getString: (name) => (name === "raison" ? "spam" : null),
+    },
+    deferReply: async () => {},
+    editReply: async (payload) => { replies.push(payload.content); },
+    reply: async (payload) => { replies.push(payload.content); },
+  };
+  assert.equal(await handleBlacklistInteraction(interaction, { sysPlus: { roleId: SYS_ROLE } }), true, "pris en charge");
+  assert.equal(isBlacklisted("g", MEMBER), true);
+  assert.equal(guild.banned[0].id, MEMBER);
+  assert.doesNotMatch(replies.join(""), /❌/);
+  const denied = { ...interaction, member: makeMember(MEMBER, 5) };
+  replies.length = 0;
+  await handleBlacklistInteraction(denied, { sysPlus: { roleId: SYS_ROLE } });
+  assert.equal(replies[0], BLACKLIST_DENIED);
 });

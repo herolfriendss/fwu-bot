@@ -281,7 +281,7 @@ Catégorie : Modération · Utilisation : `/warnings [membre]`
 
 Protection du serveur, sécurité et prévention des abus
 
-25 commandes.
+26 commandes.
 
 ### /antinuke
 
@@ -317,6 +317,15 @@ Catégorie : Modération · Utilisation : `/ban membre raison preuve|capture`
 - `raison` (texte, obligatoire, 300 caractères max) — Raison
 - `preuve` (texte, facultatif, 300 caractères max) — Lien du message ou description précise (preuve obligatoire)
 - `capture` (fichier, facultatif) — Capture d'écran de la preuve
+
+### /bl
+
+OWNER et SYS+ : blackliste et bannit un compte, rebanni automatiquement s’il revient  
+Catégorie : Modération · Utilisation : `/bl membre|id [raison]`
+
+- `membre` (membre, facultatif) — Membre à blacklister
+- `id` (texte, facultatif, 25 caractères max) — Ou identifiant Discord du compte (absent du serveur)
+- `raison` (texte, facultatif, 300 caractères max) — Raison (facultatif)
 
 ### /blacklist
 
