@@ -131,6 +131,7 @@ describe("bot wiring", () => {
       read("bot/features/overview.js"),
       read("bot/features/self-update.js"),
       read("bot/features/quests-commands.js"),
+      read("bot/features/welcome-config.js"),
       read("bot/music/music.js"),
       read("bot/casino/commands.js"),
       read("bot/embeds.js"),

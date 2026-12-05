@@ -10,7 +10,18 @@ Commandes communes à tous les bots : `/aide`, `/status`, `/menu`.
 
 Centre général, OWNER, SYS+, permissions, supervision et outils staff — slash en priorité
 
-25 commandes.
+26 commandes.
+
+### /accueil
+
+Admins : messages automatiques à l'arrivée et au départ des membres  
+Catégorie : Administration & sécurité · Utilisation : `/accueil arrivees|departs|desactiver|test|etat`
+
+- `/accueil arrivees` — Active le message d'arrivée (envoyé avant même l'acceptation du règlement)<br>`salon` (salon, obligatoire) — Salon où souhaiter la bienvenue<br>`message` (texte, facultatif, 1800 caractères max) — Texte : {user} {server} {memberCount} {accountCreatedAt}, \n pour un retour à la ligne
+- `/accueil departs` — Active le message de départ<br>`salon` (salon, obligatoire) — Salon où annoncer les départs<br>`message` (texte, facultatif, 1800 caractères max) — Texte : {user} {server} {memberCount}, \n pour un retour à la ligne
+- `/accueil desactiver` — Coupe les messages d'arrivée, de départ ou les deux<br>`quoi` (texte, obligatoire, choix : Arrivées, Départs, Les deux) — Lesquels
+- `/accueil test` — Envoie un aperçu avec toi comme exemple
+- `/accueil etat` — Affiche le réglage actuel
 
 ### /agents
 

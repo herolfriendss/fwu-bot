@@ -1,7 +1,7 @@
 # Audit du catalogue slash FWU
 
 - Profils de runtime pris en charge : **11**.
-- Définitions racine : **194** commandes uniques.
+- Définitions racine : **195** commandes uniques.
 - Commandes communes à chaque profil actif : **/aide, /status, /menu**.
 - Doublons de définition : **0**.
 - Commandes attribuées à plusieurs bots : **0**.
@@ -11,7 +11,7 @@
 
 | Profil | Commandes propres | Communes | Total | Limite |
 |---|---:|---:|---:|---:|
-| FWU PRIME | 25 | 3 | 28/100 | OK |
+| FWU PRIME | 26 | 3 | 29/100 | OK |
 | GUARD | 27 | 3 | 30/100 | OK |
 | FDPDLAVOC | 22 | 3 | 25/100 | OK |
 | SUCK ME | 46 | 3 | 49/100 | OK |
@@ -48,6 +48,7 @@
 - /setup
 - /aide-publier
 - /aide-perm
+- /accueil
 - /ui
 - /agents
 

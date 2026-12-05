@@ -2258,6 +2258,29 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "accueil",
+    description: "Admins : messages automatiques à l'arrivée et au départ des membres",
+    usage: "/accueil arrivees|departs|desactiver|test|etat",
+    category: "Administration & sécurité",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("arrivees", "Active le message d'arrivée (envoyé avant même l'acceptation du règlement)", [
+        opt(7, "salon", "Salon où souhaiter la bienvenue", { required: true, channel_types: [0, 5] }),
+        opt(3, "message", "Texte : {user} {server} {memberCount} {accountCreatedAt}, \\n pour un retour à la ligne", { max_length: 1800 }),
+      ]),
+      sub("departs", "Active le message de départ", [
+        opt(7, "salon", "Salon où annoncer les départs", { required: true, channel_types: [0, 5] }),
+        opt(3, "message", "Texte : {user} {server} {memberCount}, \\n pour un retour à la ligne", { max_length: 1800 }),
+      ]),
+      sub("desactiver", "Coupe les messages d'arrivée, de départ ou les deux", [
+        opt(3, "quoi", "Lesquels", { required: true, choices: [{ name: "Arrivées", value: "arrivees" }, { name: "Départs", value: "departs" }, { name: "Les deux", value: "les-deux" }] }),
+      ]),
+      sub("test", "Envoie un aperçu avec toi comme exemple"),
+      sub("etat", "Affiche le réglage actuel"),
+    ],
+  },
+  {
     name: "unbl",
     description: "OWNER et SYS+ : retire un compte de la blacklist et le débannit",
     usage: "/unbl membre|id",
@@ -3761,6 +3784,7 @@ export const STAFF_COMMAND_VISIBILITY: Readonly<Record<string, string>> = Object
   dossier: P_MODERATE, staffhistory: P_MODERATE, vocalpresence: P_MODERATE, courante: P_MODERATE,
   charte: P_MODERATE, logs: P_MODERATE, radar: P_MODERATE, staff: P_MODERATE, outils: P_MODERATE,
   kick: P_KICK, ban: P_BAN, tempban: P_BAN, blacklist: P_BAN, bl: P_BAN, unbl: P_BAN,
+  accueil: P_MANAGE_GUILD,
   // Rôles et pseudos : uniquement par le bot
   rank: P_ROLES, removerole: P_ROLES, rankall: P_ROLES, roletemp: P_ROLES, rolepanel: P_ROLES,
   pseudo: P_NICKNAMES, lockname: P_NICKNAMES,
