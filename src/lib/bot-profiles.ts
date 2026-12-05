@@ -64,7 +64,7 @@ export const BOT_PROFILES: Record<BotProfileId, BotProfile> = {
     label: "Invest +",
     tokenEnv: "PND_INVESTPLUS_TOKEN",
     guildAllowlistEnv: "PND_INVESTPLUS_GUILD_IDS",
-    summary: "Abonnements des membres, espace privé par membre, administration des formules",
+    summary: "Investissements virtuels en PND, abonnements des membres, espace privé, administration des formules",
     optional: true,
   },
   // Flotte de 11 bots (décision OWNER du 04/12) : applications créées par l'OWNER,
@@ -168,7 +168,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
     shortcuts: ["balance", "daily", "work", "pay", "casino", "shop"],
     categories: [
       { id: "argent", label: "Mon argent", emoji: "💰", description: "Solde, bonus du jour, travail, métier, historique, virements, classement", commands: ["balance", "daily", "work", "job", "history", "pay", "leaderboard"] },
-      { id: "banque", label: "Banque et placements", emoji: "🏦", description: "Banque, placements, entreprises, prêts, impôts", commands: ["bank", "invest", "business", "pret", "impots"] },
+      { id: "banque", label: "Banque et entreprises", emoji: "🏦", description: "Banque, entreprises, prêts, impôts", commands: ["bank", "business", "pret", "impots"] },
       { id: "boutique", label: "Boutique et avantages", emoji: "🛒", description: "Boutique de rôles, achats, inventaire, avantages", commands: ["shop", "buy", "inventory", "avantage"] },
       { id: "jeux", label: "Casino et paris", emoji: "🎰", description: "Casino, roulette, blackjack, loterie, paris, duels", commands: ["casino", "roulette", "blackjack", "lottery", "pari", "duel"] },
       { id: "crimes", label: "Vols et primes", emoji: "🦹", description: "Vol, braquage, primes, coffres largués", commands: ["rob", "braquage", "prime", "largage"] },
@@ -206,8 +206,9 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
   },
   // 05/12 (OWNER : « refaire les catégories ») : les 4 bots qui n'en avaient pas.
   investplus: {
-    shortcuts: ["abonnement", "investadmin"],
+    shortcuts: ["invest", "abonnement", "investadmin"],
     categories: [
+      { id: "investissements", label: "Investissements", emoji: "💹", description: "Placements virtuels en PND : créer, suivre, clôturer", commands: ["invest"] },
       { id: "abonnements", label: "Abonnements", emoji: "📈", description: "Abonnements, avantages et parrainage", commands: ["abonnement"] },
       { id: "gestion", label: "Gestion", emoji: "⚙️", description: "Réglages et suivi des abonnements (staff)", commands: ["investadmin"] },
     ],
@@ -303,14 +304,15 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
   ],
   fisc: [
     "balance", "daily", "work", "job", "bank", "history", "rob", "lottery", "pay", "leaderboard",
-    "inventory", "shop", "buy", "pnd", "roulette", "blackjack", "business", "invest", "casino",
+    "inventory", "shop", "buy", "pnd", "roulette", "blackjack", "business", "casino",
     "impots", "pret", "duel", "pari", "avantage",
     // venues de FWU
     "cards", "card", "pack", "trade",
     // 27/11 : braquage en équipe de la caisse du serveur, prime sur un membre
     "braquage", "prime", "largage",
   ],
-  investplus: ["abonnement", "investadmin"],
+  // 05/12 (décision 118) : /invest appartient à Invest +, plus au FISC.
+  investplus: ["abonnement", "investadmin", "invest"],
   // Flotte (04/12) : commandes reprises de SUCK ME et du FISC, mêmes handlers, même base partagée.
   social: [
     "profil", "bio", "rep", "toprep", "color", "afk", "moi", "confession",
@@ -371,11 +373,11 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
   fisc: [
     "balance", "solde", "daily", "work", "job", "mission", "bank", "history", "rob", "lottery", "pay",
     "leaderboard", "inventory", "shop", "buy", "market", "auction", "pnd", "pnd-history", "pnd-audit",
-    "pnd-add", "pnd-remove", "roulette", "blackjack", "casino", "business", "invest",
+    "pnd-add", "pnd-remove", "roulette", "blackjack", "casino", "business",
     // venues de FWU
     "card", "cards", "pack", "trade", "trades",
   ],
-  investplus: ["abonnement", "abo"],
+  investplus: ["abonnement", "abo", "invest"],
   social: ["profil", "profile", "bio", "color", "couleur", "rep", "rephistorique", "rephistory", "toprep", "afk"],
   event: ["giveaway", "event", "pndevent", "academy", "award", "story", "radar", "wrapped", "live"],
   dispatch: ["ticket", "candidature", "candidatures"],

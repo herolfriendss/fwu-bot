@@ -1,6 +1,6 @@
 # FWU — Décisions en vigueur
 
-Mis à jour le 05/12/2026 (décisions jusqu’à la n° 117). Ce fichier liste les choix **actuels**. Quand une décision en remplace une autre, l'ancienne est rayée dans la section « Remplacées » en bas, avec la date du changement.
+Mis à jour le 05/12/2026 (décisions jusqu’à la n° 118). Ce fichier liste les choix **actuels**. Quand une décision en remplace une autre, l'ancienne est rayée dans la section « Remplacées » en bas, avec la date du changement.
 
 Les 11 profils d’application sont définis dans `src/lib/bot-profiles.ts` ; la matrice des commandes est `docs/V2_COMPLETUDE.md` et le suivi opérationnel est `FWU_V3_V4_MASTER_TRACKER.md`. `MULTI_BOTS_FWU.md` est un document historique du 25/11/2026, pas la référence de la flotte actuelle. Le détail des quotas est dans `docs/FWU_BASE_PARTAGEE.md`.
 
@@ -136,6 +136,7 @@ Les 11 profils d’application sont définis dans `src/lib/bot-profiles.ts` ; la
 | 115 | Musique : YouTube bloque le VPS (05/12, constat OWNER) | Diagnostic sur le VPS : yt-dlp à jour (2026.11.23) mais YouTube répond « Sign in to confirm you're not a bot » à l'adresse du serveur Oracle. Le bot (1) utilise l'exécutable autonome tenu à jour par `/maj` même sans `PND_YTDLP_PATH`, (2) accepte des cookies YouTube facultatifs (`PND_YTDLP_COOKIES`, compte dédié, fichier 600 hors dépôt), (3) cherche automatiquement le même titre sur SoundCloud quand YouTube bloque (radio, playlists, recherches) et (4) affiche la cause de chaque titre illisible, sans lien. | `PND_YTDLP_COOKIES` vide. |
 | 116 | Moins d'emojis dans les réponses (05/12, OWNER) | Plus d'emoji Unicode dans le bandeau (nom du bot seul), les titres (« C'est fait », « Refusé », « Attention », « Information ») ni en tête des textes ; seul l'emoji animé du serveur (emoji-theme.js) reste en tête. Les sorties de sanction suivent la même règle. | Rien. |
 | 117 | Site : synchro rapide, 11 bots, catégories (05/12, OWNER) | Les bots relisent leurs réglages toutes les 20 s (au lieu de 60) ; le site répond 304 sans contenu quand rien n'a changé (empreinte ETag), donc pas de charge ni d'événement en plus. La console `/console/` connaît les 11 bots (et ajoute d'elle-même un bot inconnu renvoyé par le site), le registre des commandes affiche description et catégorie avec un filtre par catégorie. Invest +, DISPATCH, ARCADE et AUTHORITY ont leurs catégories de `/menu`. | Rien. |
+| 118 | /invest appartient à Invest + (05/12, OWNER) | La commande `/invest` (et `$invest` en préfixe) passe du FISC à Invest +, avec les mêmes données (base partagée) ; Invest + garde aussi les abonnements. `/business`, `/bank`, `/pret` et `/impots` restent au FISC. Dans `/menu`, Invest + a une catégorie « Investissements ». | Rien. |
 
 ## Site et mises à jour
 
