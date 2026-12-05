@@ -32,7 +32,7 @@ export const SLASH_FOR_PREFIX = Object.freeze({
   "pnd-remove": "pnd retirer", roulette: "roulette", blackjack: "blackjack", casino: "casino",
   business: "business", invest: "invest",
   abonnement: "abonnement voir", abo: "abonnement voir",
-  logs: "logs", dossier: "dossier", blr: "blr", piege: "piege", raid: "raid", scan: "scan", panic: "panic", guide: "guide voir", pourquoi: "pourquoi",
+  logs: "logs", dossier: "dossier", blr: "blr", tipeu: "tipeu", untipeu: "untipeu", piege: "piege", raid: "raid", scan: "scan", panic: "panic", guide: "guide voir", pourquoi: "pourquoi",
   accessall: "accessall", mvall: "mvall", moveall: "mvall", mvrole: "mvrole", pull: "pull", swap: "swap", muteall: "muteall", unmuteall: "unmuteall", vclear: "vclear", undo: "undo",
 });
 

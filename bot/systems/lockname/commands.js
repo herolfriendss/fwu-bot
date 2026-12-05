@@ -73,6 +73,8 @@ async function changeLock(guild, actorId, targetId, action, rawSettings) {
 
   const existing = db.prepare("SELECT 1 FROM protected_nicknames WHERE guild_id=? AND member_id=?").get(guild.id, target.id);
   if (!existing) throw new Error("Ce membre n’a pas de pseudonyme protégé.");
+  // Le pseudo « z » d'un tipeu ne se lève qu'avec /untipeu (OWNER, paliers 0 % et 1 %).
+  if (db.prepare("SELECT 1 FROM tipeu WHERE guild_id=? AND member_id=?").get(guild.id, target.id)) throw new Error("Ce membre est tipeu : seul `/untipeu` peut lever son pseudo.");
   db.prepare("DELETE FROM protected_nicknames WHERE guild_id=? AND member_id=?").run(guild.id, target.id);
   recordSysPlusAudit(guild.id, actor.id, "lockname.remove", target.id);
   await logLockname(guild, settingsFor(rawSettings, guild.id), "🔓 LOCKNAME — protection retirée", `Acteur : <@${actor.id}>\nMembre : <@${target.id}>`).catch(() => {});

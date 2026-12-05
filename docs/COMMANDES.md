@@ -113,8 +113,8 @@ Catégorie : Modération · Utilisation : `/quota moi · voir · definir · rein
 - `/quota bot ajouter` — Ajoute un bot à la whitelist<br>`bot` (texte, obligatoire, 40 caractères max) — Mention ou ID du bot
 - `/quota bot retirer` — Retire un bot de la whitelist<br>`bot` (texte, obligatoire, 40 caractères max) — Mention ou ID du bot
 - `/quota bot liste` — Liste les bots whitelistés
-- `/quota action definir` — Fixe une limite (rôle, membre, ou tout le serveur si aucun des deux)<br>`action` (texte, obligatoire, choix : WAKEUP (réveil vocal), DOG (laisse), WAOUF, LOCKNAME (pseudo verrouillé)) — Action à limiter<br>`usages` (nombre entier, obligatoire) — Nombre d'usages dans la fenêtre (0 = interdit)<br>`fenetre` (texte, obligatoire, 20 caractères max) — Fenêtre de temps : 30m, 1h, 1j…<br>`role` (rôle, facultatif) — Limiter ce rôle<br>`membre` (membre, facultatif) — Limiter ce membre (prioritaire sur les rôles)
-- `/quota action retirer` — Supprime une limite (rôle, membre, ou celle du serveur)<br>`action` (texte, obligatoire, choix : WAKEUP (réveil vocal), DOG (laisse), WAOUF, LOCKNAME (pseudo verrouillé)) — Action<br>`role` (rôle, facultatif) — Rôle concerné<br>`membre` (membre, facultatif) — Membre concerné
+- `/quota action definir` — Fixe une limite (rôle, membre, ou tout le serveur si aucun des deux)<br>`action` (texte, obligatoire, choix : WAKEUP (réveil vocal), DOG (laisse), WAOUF, LOCKNAME (pseudo verrouillé), TIPEU (pseudo « z » verrouillé)) — Action à limiter<br>`usages` (nombre entier, obligatoire) — Nombre d'usages dans la fenêtre (0 = interdit)<br>`fenetre` (texte, obligatoire, 20 caractères max) — Fenêtre de temps : 30m, 1h, 1j…<br>`role` (rôle, facultatif) — Limiter ce rôle<br>`membre` (membre, facultatif) — Limiter ce membre (prioritaire sur les rôles)
+- `/quota action retirer` — Supprime une limite (rôle, membre, ou celle du serveur)<br>`action` (texte, obligatoire, choix : WAKEUP (réveil vocal), DOG (laisse), WAOUF, LOCKNAME (pseudo verrouillé), TIPEU (pseudo « z » verrouillé)) — Action<br>`role` (rôle, facultatif) — Rôle concerné<br>`membre` (membre, facultatif) — Membre concerné
 - `/quota action voir` — Affiche les limites par action en vigueur
 - `/quota commandes moi` — Ce qu'il te reste pour chaque commande, et quand la suivante se libère
 - `/quota commandes voir` — Affiche les quotas en vigueur (et ton palier)<br>`commande` (texte, facultatif, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Limiter à une commande
@@ -775,7 +775,7 @@ Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice 
 
 Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
-46 commandes.
+49 commandes.
 
 ### /annonce
 
@@ -1195,6 +1195,23 @@ Catégorie : Utilitaires · Utilisation : `/stats serveur`
 
 - `/stats serveur` — Membres, salons, vocal, top niveaux · préfixe `=stats serveur`
 
+### /tagserveur
+
+Admins : rôle donné automatiquement aux membres qui affichent le tag du serveur  
+Catégorie : Administration & sécurité · Utilisation : `/tagserveur role|etat|synchroniser|desactiver`
+
+- `/tagserveur role` — Choisit le rôle donné aux membres qui affichent le tag du serveur · préfixe `=tagserveur role`<br>`role` (rôle, obligatoire) — Rôle à donner
+- `/tagserveur etat` — Montre le rôle lié au tag du serveur · préfixe `=tagserveur etat`
+- `/tagserveur synchroniser` — Revérifie tout le serveur maintenant · préfixe `=tagserveur synchroniser`
+- `/tagserveur desactiver` — Ne plus donner de rôle pour le tag · préfixe `=tagserveur desactiver`
+
+### /tipeu
+
+OWNER, paliers 0 % et 1 % : renomme le membre « z » et verrouille ce pseudo  
+Catégorie : SYS+ · Utilisation : `/tipeu membre`
+
+- `membre` (membre, obligatoire) — Membre visé
+
 ### /undog
 
 Retire la laisse d’un membre  
@@ -1215,6 +1232,13 @@ Libère un membre du système MENOTTE
 Catégorie : Vocal & DOG · Utilisation : `/unmenotte membre`
 
 - `membre` (membre, obligatoire) — Membre à libérer
+
+### /untipeu
+
+OWNER, paliers 0 % et 1 % : retire le tipeu et rend l'ancien pseudo  
+Catégorie : SYS+ · Utilisation : `/untipeu membre`
+
+- `membre` (membre, obligatoire) — Membre visé
 
 ### /vocalpresence
 

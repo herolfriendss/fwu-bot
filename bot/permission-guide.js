@@ -38,6 +38,7 @@ export const GUIDE_SANCTIONS = Object.freeze([
   { key: "blr", name: "BLR (blacklist rank)", text: "Punition ultime : tous tes rôles sont retirés sauf le rôle membre, et plus aucun rôle ne peut t'être donné, par aucun moyen. Posé et levé uniquement par l'OWNER et les paliers 0 % et 1 %." },
   { key: "dog", name: "DOG (laisse)", text: "Tu portes le rôle « En laisse » de ton maître et tu le suis en vocal." },
   { key: "menotte", name: "Menottes", text: "Tu es immobilisé dans ton salon vocal pendant la durée choisie." },
+  { key: "tipeu", name: "TIPEU", text: "Ton pseudo devient « z » et reste verrouillé jusqu'à ce qu'on le lève. Posé et levé uniquement par l'OWNER et les paliers 0 % et 1 %." },
   { key: "quarantaine", name: "Quarantaine", text: "Accès réduit au serveur le temps que le staff vérifie ; tes rôles te sont rendus à la fin (sauf si tu es BLR)." },
   { key: "malus", name: "Malus (SYS+)", text: "Punition amusante et temporaire (1 à 60 min) : perroquet, fantôme, mime, clown, robot, bébé, yoda, chuchote, sablier, malédiction, sourdine folle, exil, bouffon, taxe, rançon, cible. Jamais sur le staff au-dessus, levée possible à tout moment ; une rançon peut être payée par n'importe qui (`/malus payer-rancon`)." },
 ]);
@@ -169,6 +170,7 @@ export function buildStaffGuide({ matrix, quotas = [], roles = {}, now = Date.no
       "• Toujours agir sur un membre en dessous de soi (hiérarchie vérifiée par le bot, slash et préfixe).",
       "• Les actions sensibles n'affichent qu'une ligne publique ; détails dans les journaux et `/dossier <numéro>`.",
       "• BLR : `/blr poser|lever` (OWNER, paliers 0 % et 1 %).",
+      "• TIPEU : `/tipeu` et `/untipeu` (OWNER, paliers 0 % et 1 %, limitable avec `/quota action`).",
       "• Raid : `/raid on`, `/panic` en dernier recours ; `/scan` pour l'audit.",
       roles.whitelist ? `• WHITELIST (<@&${roles.whitelist}>) n'ouvre aucune action privilégiée.` : null,
     ].filter((line) => line !== null).join("\n").slice(0, 4096),

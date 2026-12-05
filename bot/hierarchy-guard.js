@@ -58,6 +58,8 @@ export const HIERARCHY_TARGETS = Object.freeze({
   "voc bloquer": "membre",
   "blr poser": "membre",
   "blr lever": "membre",
+  tipeu: "membre",
+  untipeu: "membre",
 });
 
 export const HIERARCHY_MESSAGES = Object.freeze({

@@ -13,12 +13,13 @@ import { ownerId as configuredOwnerId } from "./tiers.js";
 
 /** Actions limitables (commandes SYS+ existantes). Ajouter ici une action = la rendre réglable. */
 // « mv » n'en fait pas partie : il est déjà limité par les quotas de modération (shared/quotas.js).
-export const ACTION_QUOTA_ACTIONS = Object.freeze(["wakeup", "dog", "waouf", "lockname"]);
+export const ACTION_QUOTA_ACTIONS = Object.freeze(["wakeup", "dog", "waouf", "lockname", "tipeu"]);
 export const ACTION_QUOTA_LABELS = Object.freeze({
   wakeup: "WAKEUP (réveil vocal)",
   dog: "DOG (laisse)",
   waouf: "WAOUF",
   lockname: "LOCKNAME (pseudo verrouillé)",
+  tipeu: "TIPEU (pseudo « z » verrouillé)",
 });
 
 export function isActionQuotaAction(action) {

@@ -136,6 +136,8 @@ import { handlePrivateVoiceOwnerState, resetAbandonedPrivateVoices } from "./voi
 import { handleAccessAllInteraction } from "./voice-move.js";
 import { LEARN_MORE_PREFIX, handleGuideInteraction, handleGuideMessage, startGuideRefresh } from "./permission-guide.js";
 import { handleBlrInteraction, handleBlrMemberAdd, handleBlrMemberUpdate, handleBlrMessage, sweepBlr } from "./blr-commands.js";
+import { handleTipeuInteraction, handleTipeuMessage } from "./tipeu.js";
+import { handleServerTagInteraction, sweepServerTagRoles, syncServerTagRole } from "./server-tag-role.js";
 import { handleLogsInteraction, handleLogsMessage } from "./logs-commands.js";
 import { logEvent, startLogMaintenance } from "./log-events.js";
 import { activeSourceGuildIds } from "./logs-config.js";
@@ -849,6 +851,16 @@ client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void h
 // Rôles perso (espace membres) : jamais de permission, état restauré si la protection est active.
 client.on("roleUpdate", (oldRole, newRole) => { if (serves("suckme") && guildAllowed(newRole.guild?.id, ALLOWED_GUILDS)) void enforcePersonalRole(newRole, { record }).catch(() => record("personal_role_restore_error")); });
 client.on("guildMemberUpdate", (oldMember, newMember) => { if (serves("suckme") && guildAllowed(newMember.guild?.id, ALLOWED_GUILDS)) void restoreOwnerRole(oldMember, newMember, { record }).catch(() => record("personal_role_restore_error")); });
+// Tag du serveur : Discord signale le changement de tag par une mise à jour du compte.
+client.on("userUpdate", (_oldUser, newUser) => {
+  if (!serves("suckme")) return;
+  for (const guild of client.guilds.cache.values()) {
+    if (!guildAllowed(guild.id, ALLOWED_GUILDS)) continue;
+    const member = guild.members.cache.get(newUser.id);
+    if (member) void syncServerTagRole(member, { settings: settings[guild.id] }).then((r) => { if (r) record(`server_tag_${r}`); }).catch(() => record("server_tag_error"));
+  }
+});
+client.on("guildMemberAdd", (member) => { if (serves("suckme") && guildAllowed(member.guild?.id, ALLOWED_GUILDS)) void syncServerTagRole(member, { settings: settings[member.guild.id] }).catch(() => record("server_tag_error")); });
 client.on("roleUpdate", (oldRole, newRole) => { if (guardWatch(newRole.guild)) void handleRoleDrift(oldRole, newRole, { settings: settings[newRole.guild.id], untrusted: guardLockdown(newRole.guild) }).catch(() => record("antinuke_error")); });
 client.on("guildMemberAdd", (member) => {
   if (!guardWatch(member.guild)) return;
@@ -1071,6 +1083,7 @@ async function handleMessageCreate(msg) {
     if (runCmd("suckme") && await handleDmAllMessage(msg, s)) { auditPrefixUsage(msg, "DM ALL"); return; }
     if (runCmd("suckme") && await handleLogsMessage(msg, s)) { auditPrefixUsage(msg, "Journaux"); return; }
   if (runCmd("suckme") && await handleBlrMessage(msg, s)) { auditPrefixUsage(msg, "BLR"); return; }
+  if (runCmd("suckme") && await handleTipeuMessage(msg, s)) { auditPrefixUsage(msg, "TIPEU"); return; }
   if (runCmd("suckme") && await handleGuideMessage(msg, s)) { auditPrefixUsage(msg, "Guide"); return; }
   if (runCmd("suckme") && await handleDogCommand(msg, s)) { auditPrefixUsage(msg, "DOG"); return; }
     if (runCmd("suckme") && await handleLocknameMessage(msg, s)) { auditPrefixUsage(msg, "LOCKNAME"); return; }
@@ -2024,6 +2037,14 @@ client.once("clientReady", () => {
     return primeAntiMoveAuditSnapshots(client);
   }, (code) => record(code)), 30_000);
   antiMoveSnapshotTimer.unref?.();
+  const sweepServerTags = () => {
+    if (!serves("suckme")) return;
+    for (const guild of client.guilds.cache.values()) {
+      if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void sweepServerTagRoles(guild, { settings: settings[guild.id] }).catch(() => record("server_tag_error"));
+    }
+  };
+  sweepServerTags();
+  setInterval(sweepServerTags, 30 * 60_000).unref?.();
   if (serves("suckme")) {
     void reconcileProtectedNicknames(client, settings).then((count) => { if (count) record("lockname_restored"); }).catch(() => record("lockname_reconcile_error"));
     void expireWaoufActions(client, settings).then((count) => { if (count) record("waouf_expired"); }).catch(() => record("waouf_expiration_error"));
@@ -2789,6 +2810,8 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleDossierButton(interaction, { settings: settings[interaction.guildId] })) return;
     if (await handleLogsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Journaux"); return; }
     if (await handleBlrInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "BLR"); return; }
+    if (await handleTipeuInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "TIPEU"); return; }
+    if (await handleServerTagInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Tag du serveur"); return; }
     if (await handleGuideInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Guide"); return; }
     if (await handlePresenceInteraction(interaction)) { auditSlashUsage(interaction, "Statut"); return; }
     if (await handleSmashInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Smash or pass"); return; }
