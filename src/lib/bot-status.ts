@@ -25,6 +25,7 @@ export const runtimeEventCodes = [
   "fleet_bot_down", "fleet_bot_waiting", "fleet_bot_stopped", "fleet_bot_online", "fleet_watch_error",
   // File persistante FWU CORE (bot/core-queue.js).
   "core_job_dead", "core_job_error",
+  "lease_tick_error", "permission_check_error", "vps_health_error", "automation_schedule_error", "update_announce_error",
   // Rôles perso (bot/systems/sysplus/personal-role-panel.js).
   "personal_role_restored", "personal_role_restore_error",
 ] as const;
@@ -343,6 +344,11 @@ export const EVENT_LABELS: Record<typeof runtimeEventCodes[number], string> = {
   fleet_watch_error: "Échec de la surveillance des bots",
   core_job_dead: "Tâche entre bots en échec définitif",
   core_job_error: "Erreur de la file de tâches entre bots",
+  lease_tick_error: "Erreur du renouvellement des domaines entre bots",
+  permission_check_error: "Erreur de la vérification des permissions du bot",
+  vps_health_error: "Erreur de la lecture de la santé du VPS",
+  automation_schedule_error: "Erreur des automatisations planifiées",
+  update_announce_error: "Erreur de l’annonce du résultat de mise à jour",
   personal_role_restored: "Rôle perso : modification non autorisée annulée",
   personal_role_restore_error: "Rôle perso : restauration impossible",
   temp_voice_transferred: "Vocal temporaire : propriété transférée",
