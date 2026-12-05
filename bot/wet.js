@@ -87,17 +87,54 @@ db.exec(`
     PRIMARY KEY(case_id, guild_id, user_id)
   );
   CREATE INDEX IF NOT EXISTS wet_ban_jobs_due_idx ON wet_ban_jobs(status, next_attempt_at);
+  -- Décision OWNER du 05/12 : rôles choisis par l'OWNER, par serveur, autorisés à créer
+  -- et relier des dossiers WET. La levée (/unwet) reste réservée à l'OWNER.
+  CREATE TABLE IF NOT EXISTS wet_operator_roles (
+    guild_id TEXT NOT NULL,
+    role_id TEXT NOT NULL,
+    added_by TEXT NOT NULL,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY(guild_id, role_id)
+  );
 `);
 
-export const WET_DENIED = "⛔ La gestion WET est réservée à l'OWNER technique. La consultation est réservée à l'OWNER et aux SYS+.";
+export const WET_DENIED = "⛔ WET est réservé à l'OWNER technique et aux rôles qu'il a autorisés. La consultation est aussi ouverte aux SYS+.";
 
 export function isWetOwner(member) {
   return Boolean(member?.id && parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) === member.id);
 }
 
+export function listWetOperatorRoles(guildId) {
+  if (!validSnowflake(guildId)) return [];
+  return db.prepare("SELECT role_id FROM wet_operator_roles WHERE guild_id=? ORDER BY added_at").all(guildId).map((row) => row.role_id);
+}
+
+/** OWNER uniquement : autorise ou retire un rôle de ce serveur pour créer et relier des dossiers WET. */
+export function setWetOperatorRole({ guildId, roleId, actorId, allowed, now = Date.now() }) {
+  requireWetOwner(actorId);
+  if (!validSnowflake(guildId) || !validSnowflake(roleId)) throw new Error("Rôle ou serveur invalide.");
+  if (roleId === guildId) throw new Error("Le rôle @everyone ne peut pas gérer WET.");
+  if (allowed) {
+    return db.prepare("INSERT OR IGNORE INTO wet_operator_roles(guild_id,role_id,added_by,added_at) VALUES(?,?,?,?)").run(guildId, roleId, actorId, now).changes > 0;
+  }
+  return db.prepare("DELETE FROM wet_operator_roles WHERE guild_id=? AND role_id=?").run(guildId, roleId).changes > 0;
+}
+
+/** Membre d'un rôle autorisé par l'OWNER sur ce serveur (relu à chaque commande). */
+export function isWetOperator(member) {
+  const guildId = member?.guild?.id;
+  if (!member?.id || !guildId) return false;
+  const roles = listWetOperatorRoles(guildId);
+  return roles.some((roleId) => member.roles?.cache?.has?.(roleId));
+}
+
+export function canManageWet(member) {
+  return isWetOwner(member) || isWetOperator(member);
+}
+
 export function canReadWet(member, settings = null) {
   if (!member?.id) return false;
-  if (isWetOwner(member)) return true;
+  if (canManageWet(member)) return true;
   return isSysPlus(member, settings?.sysPlus?.roleId ?? null);
 }
 
@@ -111,14 +148,24 @@ function requireWetOwner(actorId) {
   }
 }
 
+/** Création et liaison : l'OWNER, ou un membre dont le rôle autorisé a été vérifié par l'appelant. */
+function requireWetManager(actorId, operator) {
+  if (operator === true) return;
+  if (parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) !== actorId) {
+    throw new Error("Seul l'OWNER technique ou un rôle qu'il a autorisé peut créer ou relier un dossier WET.");
+  }
+}
+
 function cleanReason(value) {
   const reason = String(value ?? "").trim().slice(0, MAX_REASON);
   if (reason.length < 10) throw new Error("Indique un motif précis d'au moins 10 caractères.");
   return reason;
 }
 
+/** Preuve facultative (décision OWNER du 05/12) : vide accepté, sinon un lien HTTPS. */
 function cleanEvidence(value) {
   const evidence = String(value ?? "").trim().slice(0, MAX_EVIDENCE);
+  if (!evidence) return "";
   let parsed;
   try { parsed = new URL(evidence); } catch { throw new Error("Une preuve doit être un lien HTTPS consultable."); }
   if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
@@ -201,9 +248,9 @@ function createCaseRecord({ guildId, actorId, user, reason, evidence, now }) {
   return caseId;
 }
 
-export function createWetCase({ guildId, actorId, user, reason, evidence, now = Date.now() }) {
+export function createWetCase({ guildId, actorId, user, reason, evidence, operator = false, now = Date.now() }) {
   if (!validSnowflake(guildId) || !validSnowflake(actorId)) throw new Error("Contexte serveur ou auteur invalide.");
-  requireWetOwner(actorId);
+  requireWetManager(actorId, operator);
   if (!validSnowflake(user?.id)) throw new Error("Identifiant Discord invalide.");
   if (user.bot) throw new Error("Un bot ne peut pas être placé dans le registre WET.");
   const protectedOwner = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
@@ -211,11 +258,11 @@ export function createWetCase({ guildId, actorId, user, reason, evidence, now = 
   return createCaseRecord({ guildId, actorId, user, reason: cleanReason(reason), evidence: cleanEvidence(evidence), now });
 }
 
-export function linkWetAccount({ guildId, actorId, sourceUserId, user, reason, evidence, now = Date.now() }) {
+export function linkWetAccount({ guildId, actorId, sourceUserId, user, reason, evidence, operator = false, now = Date.now() }) {
   if (!validSnowflake(guildId) || !validSnowflake(actorId) || !validSnowflake(sourceUserId) || !validSnowflake(user?.id)) {
     throw new Error("Identifiant Discord invalide.");
   }
-  requireWetOwner(actorId);
+  requireWetManager(actorId, operator);
   if (user.bot) throw new Error("Un bot ne peut pas être relié à un dossier WET.");
   const protectedOwner = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
   if (user.id === protectedOwner) throw new Error("Le compte OWNER technique est protégé et ne peut pas être relié à un dossier WET.");
@@ -566,10 +613,29 @@ function formatCase(entry) {
   return [
     `**Dossier WET ${entry.id.slice(0, 8)}**`,
     `Motif : ${entry.reason}`,
-    `Preuve : ${entry.evidence_url}`,
+    `Preuve : ${entry.evidence_url || "aucune"}`,
     `Par : <@${entry.added_by}> · <t:${Math.floor(entry.added_at / 1000)}:R>`,
     accounts,
   ].join("\n").slice(0, 1800);
+}
+
+/**
+ * Rôle autorisé (pas l'OWNER) : jamais contre le propriétaire du serveur ni un membre
+ * de rang égal ou supérieur. En cas de doute (Discord injoignable), refus.
+ */
+async function ensureOperatorOutranks(interaction, userId) {
+  const guild = interaction.guild;
+  if (userId === guild.ownerId) throw new Error("Le propriétaire du serveur ne peut pas être placé en WET par un rôle autorisé.");
+  let target = null;
+  try {
+    target = await guild.members.fetch({ user: userId });
+  } catch (error) {
+    if (error?.code !== 10007) throw new Error("Impossible de vérifier le rang de ce compte pour le moment. Réessaie dans un instant.");
+  }
+  if (!target) return;
+  const mine = interaction.member?.roles?.highest?.position ?? 0;
+  const theirs = target.roles?.highest?.position ?? 0;
+  if (theirs >= mine) throw new Error("Ce membre a un rôle égal ou supérieur au tien : seul l'OWNER peut le placer en WET.");
 }
 
 export async function handleWetInteraction(interaction, settings = null, networkGuildsInput = null) {
@@ -579,6 +645,7 @@ export async function handleWetInteraction(interaction, settings = null, network
     return true;
   }
   const owner = isWetOwner(interaction.member);
+  const manager = owner || isWetOperator(interaction.member);
   const readAllowed = canReadWet(interaction.member, settings);
   if (!readAllowed) {
     await interaction.reply({ content: WET_DENIED, ephemeral: true }).catch(() => {});
@@ -587,11 +654,15 @@ export async function handleWetInteraction(interaction, settings = null, network
   const command = interaction.commandName;
   const networkGuilds = [...(networkGuildsInput ?? interaction.client.guilds.cache.values())];
   const action = command === "unwet" ? "revoke" : interaction.options.getSubcommand(false);
-  if (command === "unwet" || ["ajouter", "lier"].includes(action)) {
+  if (command === "unwet" || action === "roles") {
     if (!owner) {
-      await interaction.reply({ content: "⛔ Seul l'OWNER technique peut créer, relier ou lever un dossier WET.", ephemeral: true }).catch(() => {});
+      await interaction.reply({ content: command === "unwet" ? "⛔ Seul l'OWNER technique peut lever un dossier WET." : "⛔ Seul l'OWNER technique choisit les rôles autorisés à utiliser WET.", ephemeral: true }).catch(() => {});
       return true;
     }
+  }
+  if (["ajouter", "lier"].includes(action) && !manager) {
+    await interaction.reply({ content: "⛔ Seuls l'OWNER technique et les rôles qu'il a autorisés peuvent créer ou relier un dossier WET.", ephemeral: true }).catch(() => {});
+    return true;
   }
   await interaction.deferReply({ ephemeral: true });
   try {
@@ -608,20 +679,44 @@ export async function handleWetInteraction(interaction, settings = null, network
       await interaction.editReply({ content: entry ? formatCase({ ...entry, accounts: getWetCaseAccounts(entry.id) }) : `✅ ${userId} n'est dans aucun dossier WET actif.`, allowedMentions: { parse: [] } });
       return true;
     }
+    if (command === "wet" && action === "roles") {
+      const mode = interaction.options.getString("action") ?? "liste";
+      const role = interaction.options.getRole?.("role") ?? null;
+      if (mode !== "liste") {
+        if (!role) throw new Error("Choisis le rôle concerné.");
+        const changed = setWetOperatorRole({ guildId: interaction.guild.id, roleId: role.id, actorId: interaction.user.id, allowed: mode === "ajouter" });
+        const text = mode === "ajouter"
+          ? (changed ? `✅ <@&${role.id}> peut maintenant créer et relier des dossiers WET.` : `ℹ️ <@&${role.id}> était déjà autorisé.`)
+          : (changed ? `✅ <@&${role.id}> ne peut plus utiliser WET.` : `ℹ️ <@&${role.id}> n'était pas autorisé.`);
+        await interaction.editReply({ content: text, allowedMentions: { parse: [] } });
+        return true;
+      }
+      const roles = listWetOperatorRoles(interaction.guild.id);
+      await interaction.editReply({
+        content: roles.length
+          ? `Rôles autorisés à créer et relier des dossiers WET sur ce serveur :\n${roles.map((id) => `• <@&${id}>`).join("\n")}\nLa levée (/unwet) reste réservée à l'OWNER.`
+          : "Aucun rôle autorisé : seul l'OWNER technique gère WET sur ce serveur.",
+        allowedMentions: { parse: [] },
+      });
+      return true;
+    }
     if (command === "wet" && action === "ajouter") {
-      const userId = interaction.options.getString("id", true).trim();
+      const picked = interaction.options.getUser?.("membre") ?? null;
+      const userId = String(picked?.id ?? interaction.options.getString("id") ?? "").trim();
+      if (!userId) throw new Error("Indique le membre ou son identifiant Discord.");
       if (!validSnowflake(userId)) throw new Error("Identifiant Discord invalide.");
       const user = await interaction.client.users.fetch(userId).catch(() => null);
       ensureTargetAllowed(user, interaction.client, networkGuilds);
+      if (!owner) await ensureOperatorOutranks(interaction, userId);
       const reason = interaction.options.getString("raison", true);
-      const evidence = interaction.options.getString("preuve", true);
-      const caseId = createWetCase({ guildId: interaction.guild.id, actorId: interaction.user.id, user, reason, evidence });
+      const evidence = interaction.options.getString("preuve") ?? "";
+      const caseId = createWetCase({ guildId: interaction.guild.id, actorId: interaction.user.id, user, reason, evidence, operator: !owner && manager });
       const accounts = getWetCaseAccounts(caseId);
       const result = await banWetAccountsAcrossNetwork(interaction.client, accounts, { id: caseId, reason }, networkGuilds);
       await sendCentralLog(interaction.guild, settings, systemLogEmbed({
         category: "moderation",
         title: "⛔ WET — dossier créé",
-        description: `Compte : <@${userId}> (${userId})\nMotif : ${reason}\nPreuve : ${cleanEvidence(evidence)}\nBannissements envoyés : ${result.banned}\nÉchecs : ${result.failed.length}`,
+        description: `Compte : <@${userId}> (${userId})\nMotif : ${reason}\nPreuve : ${cleanEvidence(evidence) || "aucune"}\nPar : <@${interaction.user.id}>\nBannissements envoyés : ${result.banned}\nÉchecs : ${result.failed.length}`,
         color: 0x991b1b,
       })).catch(() => {});
       await interaction.editReply({
@@ -636,16 +731,17 @@ export async function handleWetInteraction(interaction, settings = null, network
       if (!validSnowflake(userId) || !validSnowflake(sourceUserId)) throw new Error("Identifiant Discord invalide.");
       const user = await interaction.client.users.fetch(userId).catch(() => null);
       ensureTargetAllowed(user, interaction.client, networkGuilds);
+      if (!owner) await ensureOperatorOutranks(interaction, userId);
       const reason = interaction.options.getString("raison", true);
-      const evidence = interaction.options.getString("preuve", true);
-      const caseId = linkWetAccount({ guildId: interaction.guild.id, actorId: interaction.user.id, sourceUserId, user, reason, evidence });
+      const evidence = interaction.options.getString("preuve") ?? "";
+      const caseId = linkWetAccount({ guildId: interaction.guild.id, actorId: interaction.user.id, sourceUserId, user, reason, evidence, operator: !owner && manager });
       const entry = getActiveWetCase(sourceUserId);
       const accounts = getWetCaseAccounts(caseId);
       const result = await banWetAccountsAcrossNetwork(interaction.client, accounts.filter((a) => a.user_id === userId), entry, networkGuilds);
       await sendCentralLog(interaction.guild, settings, systemLogEmbed({
         category: "moderation",
         title: "⛔ WET — compte lié",
-        description: `Compte : <@${userId}> (${userId})\nCompte source : ${sourceUserId}\nMotif : ${reason}\nPreuve : ${cleanEvidence(evidence)}\nBannissements envoyés : ${result.banned} · échecs : ${result.failed.length}`,
+        description: `Compte : <@${userId}> (${userId})\nCompte source : ${sourceUserId}\nMotif : ${reason}\nPreuve : ${cleanEvidence(evidence) || "aucune"}\nPar : <@${interaction.user.id}>\nBannissements envoyés : ${result.banned} · échecs : ${result.failed.length}`,
         color: 0x991b1b,
       })).catch(() => {});
       await interaction.editReply({ content: `Compte <@${userId}> relié au dossier WET ${caseId.slice(0, 8)} sur preuve documentée. Bannissements envoyés : **${result.banned}** · échecs : **${result.failed.length}**.`, allowedMentions: { parse: [] } });

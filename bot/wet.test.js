@@ -4,6 +4,7 @@ import { db } from "./database.js";
 import {
   WET_DENIED,
   banWetAccountsAcrossNetwork,
+  canManageWet,
   canReadWet,
   createWetCase,
   enforceWetOnJoin,
@@ -11,9 +12,12 @@ import {
   getWetCaseAccounts,
   handleWetInteraction,
   isWet,
+  isWetOperator,
   isWetOwner,
   linkWetAccount,
   listWetCases,
+  listWetOperatorRoles,
+  setWetOperatorRole,
   revokeWetCase,
   unbanWetAccountsAcrossNetwork,
   processPendingWetUnbans,
@@ -31,7 +35,7 @@ const EVIDENCE = "https://discord.com/channels/300000000000000001/40000000000000
 process.env.PND_OWNER_DISCORD_ID = OWNER;
 
 beforeEach(() => {
-  db.exec("DELETE FROM wet_unban_jobs; DELETE FROM wet_ban_jobs; DELETE FROM wet_audit_events; DELETE FROM wet_case_accounts; DELETE FROM wet_cases;");
+  db.exec("DELETE FROM wet_operator_roles; DELETE FROM wet_unban_jobs; DELETE FROM wet_ban_jobs; DELETE FROM wet_audit_events; DELETE FROM wet_case_accounts; DELETE FROM wet_cases;");
 });
 
 function user(id, extra = {}) {
@@ -548,4 +552,65 @@ test("failed WET bans are durably retried and stop retrying after revocation", a
   assert.equal(retry.banned,1);
   assert.equal(bansCreated,1);
   assert.equal(db.prepare("SELECT status FROM wet_ban_jobs WHERE case_id=?").get(caseId).status,"completed");
+});
+
+test("rôles autorisés par l'OWNER : créer sans preuve, mais ni lever ni choisir les rôles", async () => {
+  const OP_ROLE = "200000000000000077";
+  assert.throws(() => setWetOperatorRole({ guildId: GUILD, roleId: OP_ROLE, actorId: SYS, allowed: true }), /Seul l'OWNER technique/);
+  assert.throws(() => setWetOperatorRole({ guildId: GUILD, roleId: GUILD, actorId: OWNER, allowed: true }), /@everyone/);
+  assert.equal(setWetOperatorRole({ guildId: GUILD, roleId: OP_ROLE, actorId: OWNER, allowed: true }), true);
+  assert.deepEqual(listWetOperatorRoles(GUILD), [OP_ROLE]);
+  const operator = { ...member(SYS, [OP_ROLE]), roles: { cache: new Map([[OP_ROLE, {}]]), highest: { position: 5 } } };
+  assert.equal(isWetOperator(operator), true);
+  assert.equal(canManageWet(operator), true);
+  assert.equal(isWetOperator(member(MEMBER)), false);
+
+  const replies = [];
+  const banned = [];
+  const lowTarget = { id: MEMBER, roles: { highest: { position: 1 } }, ban: async () => banned.push(MEMBER) };
+  const guild = {
+    id: GUILD,
+    ownerId: "300000000000000009",
+    members: { fetch: async ({ user: id } = {}) => { if (id === MEMBER) return lowTarget; throw Object.assign(new Error("unknown"), { code: 10007 }); } },
+    bans: { fetch: async () => { throw Object.assign(new Error("unknown"), { code: 10026 }); }, create: async (id) => banned.push(id) },
+  };
+  const base = (subcommand, strings, extra = {}) => ({
+    isChatInputCommand: () => true,
+    commandName: "wet",
+    guild,
+    member: operator,
+    user: { id: SYS },
+    client: { user: { id: "999999999999999999" }, guilds: { cache: new Map([[GUILD, guild]]) }, users: { fetch: async (id) => user(id) } },
+    options: {
+      getSubcommand: () => subcommand,
+      getString: (name) => strings[name] ?? null,
+      getUser: (name) => (name === "membre" && extra.membre ? user(extra.membre) : null),
+      getRole: () => (extra.role ? { id: extra.role } : null),
+    },
+    reply: async (payload) => replies.push(payload.content),
+    deferReply: async () => {},
+    editReply: async (payload) => replies.push(payload.content),
+  });
+
+  await handleWetInteraction(base("ajouter", { raison: "Contournement confirmé par le staff" }, { membre: MEMBER }), null, [guild]);
+  assert.match(replies.at(-1), /créé pour/, replies.at(-1));
+  const entry = getActiveWetCase(MEMBER);
+  assert.ok(entry, "dossier créé sans preuve");
+  assert.equal(entry.evidence_url, "");
+
+  replies.length = 0;
+  await handleWetInteraction(base("roles", { action: "ajouter" }, { role: "200000000000000088" }), null, [guild]);
+  assert.match(replies.at(-1), /Seul l'OWNER technique choisit/);
+  await handleWetInteraction({ ...base("x", { id: MEMBER, raison: "Réexamen complet et décision" }), commandName: "unwet" }, null, [guild]);
+  assert.match(replies.at(-1), /Seul l'OWNER technique peut lever/);
+
+  // Rang égal ou supérieur : refusé à un rôle autorisé.
+  lowTarget.roles.highest.position = 5;
+  db.exec("DELETE FROM wet_case_accounts; DELETE FROM wet_cases;");
+  await handleWetInteraction(base("ajouter", { raison: "Contournement confirmé par le staff" }, { membre: MEMBER }), null, [guild]);
+  assert.match(replies.at(-1), /égal ou supérieur/);
+  assert.equal(getActiveWetCase(MEMBER), null);
+
+  assert.equal(setWetOperatorRole({ guildId: GUILD, roleId: OP_ROLE, actorId: OWNER, allowed: false }), true);
+  assert.equal(isWetOperator(operator), false);
 });

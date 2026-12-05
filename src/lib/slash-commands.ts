@@ -2202,28 +2202,33 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "wet",
-    description: "OWNER : registre de sanctions durables et de comptes liés sur preuve",
+    description: "OWNER et rôles autorisés : registre de sanctions durables et de comptes liés",
     prefixEnabled: false,
-    usage: "/wet ajouter|lier|verifier|liste",
+    usage: "/wet ajouter|lier|verifier|liste|roles",
     category: "Modération",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
       sub("ajouter", "Place un compte dans le registre WET et le bannit des serveurs autorisés", [
-        opt(3, "id", "Identifiant Discord du compte", { required: true, max_length: 25 }),
         opt(3, "raison", "Motif détaillé de la décision", { required: true, max_length: 300 }),
-        opt(3, "preuve", "Lien HTTPS vers les éléments de preuve", { required: true, max_length: 1000 }),
+        opt(6, "membre", "Membre concerné"),
+        opt(3, "id", "Ou identifiant Discord du compte (absent du serveur)", { max_length: 25 }),
+        opt(3, "preuve", "Lien HTTPS vers une preuve (facultatif)", { max_length: 1000 }),
       ]),
       sub("lier", "Relie un compte alternatif après vérification humaine et preuve", [
         opt(3, "source", "Identifiant du compte déjà en WET", { required: true, max_length: 25 }),
         opt(3, "compte", "Identifiant du compte alternatif confirmé", { required: true, max_length: 25 }),
         opt(3, "raison", "Éléments établissant le lien", { required: true, max_length: 300 }),
-        opt(3, "preuve", "Lien HTTPS vers les éléments de preuve", { required: true, max_length: 1000 }),
+        opt(3, "preuve", "Lien HTTPS vers une preuve (facultatif)", { max_length: 1000 }),
       ]),
       sub("verifier", "Vérifie le statut WET d'un compte", [
         opt(3, "id", "Identifiant Discord du compte", { required: true, max_length: 25 }),
       ]),
       sub("liste", "Affiche les dossiers WET actifs des serveurs autorisés"),
+      sub("roles", "OWNER : rôles de ce serveur autorisés à créer et relier des dossiers WET", [
+        opt(3, "action", "Que faire", { required: true, choices: [{ name: "Ajouter un rôle", value: "ajouter" }, { name: "Retirer un rôle", value: "retirer" }, { name: "Voir la liste", value: "liste" }] }),
+        opt(8, "role", "Rôle concerné"),
+      ]),
     ],
   },
   {

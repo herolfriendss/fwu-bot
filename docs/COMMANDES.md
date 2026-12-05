@@ -514,13 +514,14 @@ Catégorie : Modération · Utilisation : `/verify moi | panel [salon] [role]`
 
 ### /wet
 
-OWNER : registre de sanctions durables et de comptes liés sur preuve  
-Catégorie : Modération · Utilisation : `/wet ajouter|lier|verifier|liste`
+OWNER et rôles autorisés : registre de sanctions durables et de comptes liés  
+Catégorie : Modération · Utilisation : `/wet ajouter|lier|verifier|liste|roles`
 
-- `/wet ajouter` — Place un compte dans le registre WET et le bannit des serveurs autorisés<br>`id` (texte, obligatoire, 25 caractères max) — Identifiant Discord du compte<br>`raison` (texte, obligatoire, 300 caractères max) — Motif détaillé de la décision<br>`preuve` (texte, obligatoire, 1000 caractères max) — Lien HTTPS vers les éléments de preuve
-- `/wet lier` — Relie un compte alternatif après vérification humaine et preuve<br>`source` (texte, obligatoire, 25 caractères max) — Identifiant du compte déjà en WET<br>`compte` (texte, obligatoire, 25 caractères max) — Identifiant du compte alternatif confirmé<br>`raison` (texte, obligatoire, 300 caractères max) — Éléments établissant le lien<br>`preuve` (texte, obligatoire, 1000 caractères max) — Lien HTTPS vers les éléments de preuve
+- `/wet ajouter` — Place un compte dans le registre WET et le bannit des serveurs autorisés<br>`raison` (texte, obligatoire, 300 caractères max) — Motif détaillé de la décision<br>`membre` (membre, facultatif) — Membre concerné<br>`id` (texte, facultatif, 25 caractères max) — Ou identifiant Discord du compte (absent du serveur)<br>`preuve` (texte, facultatif, 1000 caractères max) — Lien HTTPS vers une preuve (facultatif)
+- `/wet lier` — Relie un compte alternatif après vérification humaine et preuve<br>`source` (texte, obligatoire, 25 caractères max) — Identifiant du compte déjà en WET<br>`compte` (texte, obligatoire, 25 caractères max) — Identifiant du compte alternatif confirmé<br>`raison` (texte, obligatoire, 300 caractères max) — Éléments établissant le lien<br>`preuve` (texte, facultatif, 1000 caractères max) — Lien HTTPS vers une preuve (facultatif)
 - `/wet verifier` — Vérifie le statut WET d'un compte<br>`id` (texte, obligatoire, 25 caractères max) — Identifiant Discord du compte
 - `/wet liste` — Affiche les dossiers WET actifs des serveurs autorisés
+- `/wet roles` — OWNER : rôles de ce serveur autorisés à créer et relier des dossiers WET<br>`action` (texte, obligatoire, choix : Ajouter un rôle, Retirer un rôle, Voir la liste) — Que faire<br>`role` (rôle, facultatif) — Rôle concerné
 
 ## FDPDLAVOC (préfixe `v`)
 
