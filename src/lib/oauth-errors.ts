@@ -2,7 +2,7 @@
 // Pur et partagé (client + tests) : aucun secret, seulement des codes d'erreur fixes.
 
 /** Codes d'erreur OAuth renvoyés par Discord que la page sait expliquer (liste fermée). */
-export const DISCORD_OAUTH_ERRORS = ["invalid_client", "invalid_grant", "invalid_request", "unauthorized_client", "unsupported_grant_type", "invalid_scope", "access_denied", "rate_limited"] as const;
+export const DISCORD_OAUTH_ERRORS = ["invalid_client", "invalid_grant", "invalid_request", "unauthorized_client", "unsupported_grant_type", "invalid_scope", "access_denied", "rate_limited", "consent_required", "interaction_required", "login_required"] as const;
 export type DiscordOAuthError = (typeof DISCORD_OAUTH_ERRORS)[number];
 
 /** Pur : ne garde qu'un code connu (jamais un texte libre venu de l'URL ou de Discord). */
@@ -19,6 +19,9 @@ const DETAIL: Record<DiscordOAuthError, string> = {
   invalid_scope: "Discord refuse les autorisations demandées. L'application est peut-être restreinte.",
   access_denied: "Discord a refusé l'autorisation (connexion annulée, ou application bloquée).",
   rate_limited: "Discord limite temporairement les connexions : réessaie dans une minute.",
+  consent_required: "Discord demande d'autoriser l'application du site : relance la connexion et accepte l'écran d'autorisation.",
+  interaction_required: "Discord demande une action de ta part : relance la connexion et accepte l'écran d'autorisation.",
+  login_required: "Discord demande de te reconnecter : connecte-toi à Discord dans ce navigateur puis relance la connexion.",
 };
 
 const MESSAGES: Record<string, string> = {
