@@ -15,8 +15,8 @@
 | GUARD | 27 | 3 | 30/100 | OK |
 | FDPDLAVOC | 22 | 3 | 25/100 | OK |
 | SUCK ME | 46 | 3 | 49/100 | OK |
-| LE FISC | 31 | 3 | 34/100 | OK |
-| Invest + | 2 | 3 | 5/100 | OK |
+| LE FISC | 30 | 3 | 33/100 | OK |
+| Invest + | 3 | 3 | 6/100 | OK |
 | SOCIAL | 14 | 3 | 17/100 | OK |
 | EVENT | 14 | 3 | 17/100 | OK |
 | DISPATCH | 5 | 3 | 8/100 | OK |
@@ -176,7 +176,6 @@
 - /roulette
 - /blackjack
 - /business
-- /invest
 - /casino
 - /impots
 - /pret
@@ -195,6 +194,7 @@
 
 - /abonnement
 - /investadmin
+- /invest
 
 ## SOCIAL
 

@@ -63,7 +63,9 @@ test("owner decisions of 2026-11-24 are encoded (FWU = staff + embeds, GUARD = b
   assert.equal(slashCommandOwner("voc"), "fdpdlavoc");
   assert.equal(slashCommandOwner("sysp"), "fwu", "SYS+ est centralisé sur FWU PRIME");
   for (const name of ["dog", "menotte", "wakeup", "anti-moove", "rankall", "lockname"]) assert.equal(slashCommandOwner(name), "suckme", name);
-  for (const name of ["balance", "pay", "shop", "casino", "invest", "business"]) assert.equal(slashCommandOwner(name), "fisc", name);
+  for (const name of ["balance", "pay", "shop", "casino", "business"]) assert.equal(slashCommandOwner(name), "fisc", name);
+  // Décision 118 (05/12) : /invest appartient à Invest +.
+  assert.equal(slashCommandOwner("invest"), "investplus");
   assert.equal(slashCommandOwner("mute"), null, "/mute est remplacée par /tempmute");
   assert.equal(slashCommandOwner("aide"), null);
 });

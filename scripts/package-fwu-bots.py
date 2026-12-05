@@ -29,7 +29,7 @@ BOTS = {
     "fdpdlavoc": ("FDPDLAVOC", "PND_FDPDLAVOC_TOKEN", "Musique, radio, vocaux temporaires, ;pv, ;access, ;voc, ;mv, ;accessall (préfixe ;)."),
     "suckme": ("SUCK ME", "PND_SUCKME_TOKEN", "SYS+, rôles, DOG, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, automatisations, tickets, social, giveaways, AFK, IA (préfixe =)."),
     "fisc": ("LE FISC", "PND_FISC_TOKEN", "Économie, casino, jeux et cartes (préfixe -)."),
-    "investplus": ("Invest +", "PND_INVESTPLUS_TOKEN", "Abonnements des membres, espace privé par membre, administration des formules : /abonnement, /investadmin (préfixe $)."),
+    "investplus": ("Invest +", "PND_INVESTPLUS_TOKEN", "Investissements virtuels, abonnements des membres, espace privé, administration des formules : /invest, /abonnement, /investadmin (préfixe $)."),
     # Flotte (04/12) : tant qu'un de ces bots n'est pas installé, SUCK ME (ou LE FISC pour ARCADE) garde ses commandes.
     "social": ("SOCIAL", "PND_SOCIAL_TOKEN", "Profils, réputation, familles, clans, AFK, anniversaires (préfixe ?)."),
     "event": ("EVENT", "PND_EVENT_TOKEN", "Giveaways, événements, saisons, quêtes, sondages, animations, lives (préfixe !)."),

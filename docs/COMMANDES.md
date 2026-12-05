@@ -1265,7 +1265,7 @@ Catégorie : Vocal & DOG · Utilisation : `/wouaf canal-ajouter|activer|stop|sta
 
 Économie, casino, jeux et cartes
 
-31 commandes.
+30 commandes.
 
 ### /avantage
 
@@ -1399,17 +1399,6 @@ Catégorie : Économie · Utilisation : `/impots etat · config · verser · eco
 
 Affiche les rôles achetés dans la boutique  
 Catégorie : Économie PND · Utilisation : `/inventory`
-
-### /invest
-
-Gère tes placements virtuels PND  
-Catégorie : Économie PND · Utilisation : `/invest list | create | close | policy | status`
-
-- `/invest list` — Liste tes placements · préfixe `-invest list`
-- `/invest create` — Ouvre un placement · préfixe `-invest create`<br>`montant` (nombre entier, obligatoire) — Capital investi en PND<br>`risque` (nombre entier, facultatif) — Risque en points de base (facultatif)
-- `/invest close` — Clôture un placement · préfixe `-invest close`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du placement
-- `/invest policy` — Configure le risque maximal du serveur · préfixe `-invest policy`<br>`defaut` (nombre entier, obligatoire) — Risque par défaut en points de base<br>`maximum` (nombre entier, obligatoire) — Risque maximal en points de base
-- `/invest status` — Affiche la politique de risque du serveur · préfixe `-invest status`
 
 ### /job
 
@@ -1551,9 +1540,9 @@ Catégorie : Économie PND · Utilisation : `/work`
 
 ## Invest + (préfixe `$`)
 
-Abonnements des membres, espace privé par membre, administration des formules
+Investissements virtuels en PND, abonnements des membres, espace privé, administration des formules
 
-2 commandes.
+3 commandes.
 
 ### /abonnement
 
@@ -1568,6 +1557,17 @@ Catégorie : Invest + · Utilisation : `/abonnement voir · formules · historiq
 - `/abonnement parrainage` — Ton code de parrainage, ou saisis celui de ton parrain · préfixe `$abonnement parrainage`<br>`code` (texte, facultatif, 12 caractères max) — Code de ton parrain (vide = voir ton code)
 - `/abonnement auto` — Renouvellement automatique en PND à l'échéance · préfixe `$abonnement auto`<br>`etat` (texte, facultatif, choix : Activer, Couper) — Choix
 - `/abonnement demande` — Écris à l'administration (renouvellement, changement, question) · préfixe `$abonnement demande`<br>`type` (texte, obligatoire, choix : Renouveler, Changer de formule, Question) — Objet de la demande<br>`formule` (texte, facultatif, 40 caractères max) — Formule concernée (nom ou numéro)<br>`message` (texte, facultatif, 500 caractères max) — Ton message
+
+### /invest
+
+Gère tes placements virtuels PND  
+Catégorie : Économie PND · Utilisation : `/invest list | create | close | policy | status`
+
+- `/invest list` — Liste tes placements · préfixe `$invest list`
+- `/invest create` — Ouvre un placement · préfixe `$invest create`<br>`montant` (nombre entier, obligatoire) — Capital investi en PND<br>`risque` (nombre entier, facultatif) — Risque en points de base (facultatif)
+- `/invest close` — Clôture un placement · préfixe `$invest close`<br>`id` (texte, obligatoire, 36 caractères max) — Identifiant du placement
+- `/invest policy` — Configure le risque maximal du serveur · préfixe `$invest policy`<br>`defaut` (nombre entier, obligatoire) — Risque par défaut en points de base<br>`maximum` (nombre entier, obligatoire) — Risque maximal en points de base
+- `/invest status` — Affiche la politique de risque du serveur · préfixe `$invest status`
 
 ### /investadmin
 

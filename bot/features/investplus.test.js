@@ -31,7 +31,8 @@ test("Invest + est un bot à part entière : profil, commandes slash et préfixe
     assert.ok(def.options.length <= 25, `/${name} reste sous la limite Discord de 25 sous-commandes`);
   }
   assert.equal(SLASH_COMMANDS.find((c) => c.name === "investadmin").defaultMemberPermissions, "32", "caché aux membres par défaut (Gérer le serveur)");
-  assert.equal(slashCommandOwner("invest"), "fisc", "l'/invest de l'économie reste au FISC");
+  assert.equal(slashCommandOwner("invest"), "investplus", "décision 118 : /invest appartient à Invest +");
+  assert.equal(parsePrefixedMessage("$invest status", DEFAULT_PREFIXES).owner, "investplus");
   const prefixed = parsePrefixedMessage("$abonnement", DEFAULT_PREFIXES);
   assert.equal(prefixed.owner, "investplus");
   assert.equal(prefixed.prefix, "$");
