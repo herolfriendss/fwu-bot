@@ -22,6 +22,30 @@ export const wakeupStepDelayMs = () =>
 export const wakeupCooldownMs = () =>
   clampMs(process.env.PND_WAKEUP_COOLDOWN_MS, DEFAULT_COOLDOWN_MS, 3_600_000);
 
+/**
+ * Intensité : nombre de salons du parcours et rythme. « normale » est le choix par défaut ;
+ * le délai de base (PND_WAKEUP_STEP_DELAY_MS) est multiplié par le facteur.
+ */
+export const WAKEUP_INTENSITIES = Object.freeze({
+  douce: Object.freeze({ label: "douce", maxChannels: 3, delayFactor: 2 }),
+  normale: Object.freeze({ label: "normale", maxChannels: 8, delayFactor: 1 }),
+  forte: Object.freeze({ label: "forte", maxChannels: WAKEUP_MAX_CHANNELS, delayFactor: 0.6 }),
+});
+export const DEFAULT_WAKEUP_INTENSITY = "normale";
+
+/** Nom d'intensité reconnu (sans accent ni casse) ou null. */
+export function parseWakeupIntensity(value) {
+  const key = String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  return Object.hasOwn(WAKEUP_INTENSITIES, key) ? key : null;
+}
+
+/** Réglage complet d'une intensité (valeur inconnue = normale). */
+export function wakeupIntensity(value) {
+  const key = parseWakeupIntensity(value) ?? DEFAULT_WAKEUP_INTENSITY;
+  const preset = WAKEUP_INTENSITIES[key];
+  return { ...preset, stepDelayMs: Math.round(wakeupStepDelayMs() * preset.delayFactor) };
+}
+
 const SNOWFLAKE = /^\d{5,25}$/;
 
 /** Configured channel ids (preferred) from the guild settings; invalid values are ignored. */
@@ -77,7 +101,7 @@ function hasAll(permissions, flags) {
  * Eligible = voice channel that @everyone OR the members' role (verification / auto-role) can see and join, that is not the AFK,
  * Owner or waiting channel, that the target can access and that the bot can use to move them.
  */
-export function eligibleWakeupChannels({ guild, target, bot, config }) {
+export function eligibleWakeupChannels({ guild, target, bot, config, maxChannels = WAKEUP_MAX_CHANNELS }) {
   const reserved = new Set(
     [
       config.ownerChannelId,
@@ -116,7 +140,10 @@ export function eligibleWakeupChannels({ guild, target, bot, config }) {
       (a.rawPosition ?? a.position ?? 0) - (b.rawPosition ?? b.position ?? 0) ||
       String(a.id).localeCompare(String(b.id)),
   );
-  return channels.slice(0, WAKEUP_MAX_CHANNELS);
+  const limit = Math.max(1, Math.min(WAKEUP_MAX_CHANNELS, Math.floor(Number(maxChannels) || WAKEUP_MAX_CHANNELS)));
+  // Origin excluded so a short route never "moves" the member into the channel they are already in.
+  const originId = target?.voice?.channelId ?? null;
+  return channels.filter((channel) => channel.id !== originId).slice(0, limit);
 }
 
 /** The optional custom message can never ping anyone: mass mentions and user/role mentions are neutralised. */
@@ -209,8 +236,10 @@ export async function runWakeupSequence({
   sleep = defaultSleep,
   stepDelayMs = wakeupStepDelayMs(),
   dryRun = false,
+  intensity = null,
 }) {
   const summary = {
+    intensity,
     total: channels.length,
     visited: 0,
     failures: [],
@@ -272,10 +301,10 @@ export async function runWakeupSequence({
 /** Final text used to edit the original reply: counts only, no status message under the panel. */
 export function formatWakeupSummary(targetId, summary) {
   if (summary.dryRun) {
-    return `🧪 **WAKEUP — Simulation** pour <@${targetId}> (personne n'est déplacé) : ${summary.total} salon(s)\n${summary.route.slice(0, 25).map((name, i) => `${i + 1}. ${name}`).join("\n")}\nPuis retour au salon d'origine.`;
+    return `🧪 **WAKEUP — Simulation** pour <@${targetId}> (personne n'est déplacé)${summary.intensity ? `, intensité ${summary.intensity}` : ""} : ${summary.total} salon(s)\n${summary.route.slice(0, 25).map((name, i) => `${i + 1}. ${name}`).join("\n")}\nPuis retour au salon d'origine.`;
   }
   const lines = [
-    `⏰ **WAKEUP** terminé pour <@${targetId}> : **${summary.visited}/${summary.total}** salon(s) visité(s).`,
+    `⏰ **WAKEUP** terminé pour <@${targetId}> : **${summary.visited}/${summary.total}** salon(s) visité(s)${summary.intensity ? ` (intensité ${summary.intensity})` : ""}.`,
   ];
   if (summary.failures.length) {
     const shown = summary.failures

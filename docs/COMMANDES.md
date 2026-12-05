@@ -1226,9 +1226,10 @@ Catégorie : SYS+ · Utilisation : `/vocalpresence date`
 ### /wakeup
 
 Réveille un membre en le faisant passer par chaque salon vocal public  
-Catégorie : Vocal & DOG · Utilisation : `/wakeup membre [message]`
+Catégorie : Vocal & DOG · Utilisation : `/wakeup membre [intensite] [message]`
 
 - `membre` (membre, obligatoire) — Membre à réveiller (connecté en vocal)
+- `intensite` (texte, facultatif, choix : Douce (3 salons, lent), Normale (8 salons), Forte (jusqu'à 25 salons, rapide)) — Douce : 3 salons, normale : 8 (par défaut), forte : jusqu'à 25 et plus rapide
 - `message` (texte, facultatif, 300 caractères max) — Message d'accompagnement (facultatif)
 - `test` (oui/non, facultatif) — Simulation : montre le parcours sans déplacer personne
 

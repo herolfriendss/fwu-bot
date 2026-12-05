@@ -20,7 +20,7 @@ import { systemLogEmbed, sendCentralLog } from "./logs.js";
 import { herBotAvatar, themePanelEmbed } from "./theme.js";
 import { isMenotteExpired, parseMenotteDuration } from "./menotte-policy.js";
 import { evaluateTargetHierarchy } from "./target-hierarchy-policy.js";
-import { claimWakeup, eligibleWakeupChannels, formatWakeupSummary, normalizeWakeupConfig, runWakeupSequence, sanitizeWakeupMessage } from "./wakeup.js";
+import { claimWakeup, eligibleWakeupChannels, formatWakeupSummary, normalizeWakeupConfig, parseWakeupIntensity, runWakeupSequence, sanitizeWakeupMessage, wakeupIntensity } from "./wakeup.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { deactivatePrivateVoiceChannel, handleVoiceAccessRequestInteraction, handleVoiceAccessRequestMessage, publishVoiceAccessEntryPoint, registerPrivateVoiceChannel } from "./voice-access-requests.js";
 import { handleVoicePresenceMessage } from "./voice-audit.js";
@@ -414,7 +414,7 @@ export function listPrivateVoiceLocks(guildId) {
  * every refusal (permissions, absent target, self-target...) happens before the
  * first move. The returned claim must be released by runWakeup().
  */
-async function prepareWakeup(guild, actorId, targetId, announcement, rawSettings) {
+async function prepareWakeup(guild, actorId, targetId, announcement, rawSettings, intensityName = null) {
   const settings = normalizeSettings(rawSettings);
   const actor = await guild.members.fetch({ user: actorId, force: true }).catch(() => null);
   if (!actor) throw new Error("Impossible de retrouver ton membre Discord.");
@@ -436,23 +436,24 @@ async function prepareWakeup(guild, actorId, targetId, announcement, rawSettings
   if (!isSysPlus(actor, sysPlusRoleId) && target.roles.highest.position >= actor.roles.highest.position) {
     throw new Error("ADMIN+ ne peut déplacer que les membres dont le rôle le plus élevé est inférieur au sien.");
   }
-  const channels = eligibleWakeupChannels({ guild, target, bot, config: normalizeWakeupConfig(settings) });
+  const intensity = wakeupIntensity(intensityName);
+  const channels = eligibleWakeupChannels({ guild, target, bot, config: normalizeWakeupConfig(settings), maxChannels: intensity.maxChannels });
   if (!channels.length) throw new Error("Aucun salon vocal public éligible : rien n’a été déplacé. Un salon compte s’il est ouvert à @everyone ou au rôle des membres (rôle de vérification ou rôle automatique), et si le bot peut y déplacer des membres.");
   const claim = claimWakeup(guild.id, actorId, target.id);
   if (!claim.ok) throw new Error(claim.reason);
-  return { guild, actor, target, settings, channels, announcement: sanitizeWakeupMessage(announcement), claim };
+  return { guild, actor, target, settings, channels, intensity, announcement: sanitizeWakeupMessage(announcement), claim };
 }
 
 /** Runs the sequence, always releases the claim, then audits and logs one summary entry. */
 async function runWakeup(prepared, { dryRun = false } = {}) {
-  const { guild, actor, target, settings, channels, announcement, claim } = prepared;
+  const { guild, actor, target, settings, channels, intensity, announcement, claim } = prepared;
   let summary;
   if (!dryRun) {
     // Limite par action (/quota action) : refus = aucune recharge consommée.
     try { await runWithActionQuota({ member: actor, action: "wakeup" }, async () => {}); } catch (error) { claim.release(0); throw error; }
   }
   try {
-    summary = await runWakeupSequence({ target, actorId: actor.id, channels, announcement, reason: `WAKEUP demandé par ${actor.id}`, dryRun });
+    summary = await runWakeupSequence({ target, actorId: actor.id, channels, announcement, reason: `WAKEUP demandé par ${actor.id}`, dryRun, intensity: intensity?.label ?? null, ...(intensity ? { stepDelayMs: intensity.stepDelayMs } : {}) });
     // Simulation (=wakeup test) : rien n'est déplacé, le délai de recharge n'est pas consommé.
     if (dryRun) { claim.release(0); return summary; }
   } catch (error) {
@@ -461,14 +462,14 @@ async function runWakeup(prepared, { dryRun = false } = {}) {
     claim.release();
   }
   try {
-    recordSysPlusAudit(guild.id, actor.id, "voice.wakeup", target.id, { visited: summary.visited, total: summary.total, failed: summary.failures.length });
+    recordSysPlusAudit(guild.id, actor.id, "voice.wakeup", target.id, { visited: summary.visited, total: summary.total, failed: summary.failures.length, intensity: intensity?.label ?? null });
   } catch (error) {
     console.error("WAKEUP audit failed:", error.message);
   }
   await sendCentralLog(guild, settings, systemLogEmbed({
     category: "voice",
     title: "⏰ WAKEUP — séquence terminée",
-    description: `Acteur : <@${actor.id}>\nMembre : <@${target.id}>\nSalons visités : ${summary.visited}/${summary.total}\nÉchecs : ${summary.failures.length}${announcement ? `\nMessage : ${announcement}` : ""}`,
+    description: `Acteur : <@${actor.id}>\nMembre : <@${target.id}>\nIntensité : ${intensity?.label ?? "normale"}\nSalons visités : ${summary.visited}/${summary.total}\nRetour au salon d'origine : ${summary.returned ? "oui" : "non"}\nÉchecs : ${summary.failures.length}${announcement ? `\nMessage : ${announcement}` : ""}`,
   })).catch(() => {});
   return summary;
 }
@@ -500,9 +501,12 @@ export async function handleVoiceMessage(message, rawSettings) {
       const dryRun = /^test$/i.test(parts[1] ?? "");
       if (dryRun) parts.splice(1, 1);
       const targetId = target?.id ?? parts[1]?.match(/^<@!?(\d{5,25})>$/)?.[1];
-      if (!targetId) throw new Error("Utilisation : `=wakeup @membre [message]`.");
-      const announcement = message.content.replace(/^=wakeup\s+(test\s+)?/i, "").replace(/<@!?\d+>/g, "").trim();
-      const prepared = await prepareWakeup(message.guild, message.author.id, targetId, announcement, settings);
+      if (!targetId) throw new Error("Utilisation : `=wakeup [test] @membre [douce|normale|forte] [message]`.");
+      // Intensité facultative juste après la mention : =wakeup @membre forte [message]
+      const intensityName = parseWakeupIntensity(parts[2]);
+      let announcement = message.content.replace(/^=wakeup\s+(test\s+)?/i, "").replace(/<@!?\d+>/g, "").trim();
+      if (intensityName) announcement = announcement.replace(/^\S+\s*/, "");
+      const prepared = await prepareWakeup(message.guild, message.author.id, targetId, announcement, settings, intensityName);
       if (dryRun) {
         const simulated = await runWakeup(prepared, { dryRun: true });
         await message.reply({ content: formatWakeupSummary(targetId, simulated), allowedMentions: { parse: [] } }).catch(() => {});
@@ -583,7 +587,7 @@ export async function handleVoiceInteraction(interaction, rawSettings) {
     await interaction.deferReply({ ephemeral: true }).catch(() => {});
     try {
       const user = interaction.options.getUser("membre", true);
-      const prepared = await prepareWakeup(interaction.guild, interaction.user.id, user.id, interaction.options.getString("message"), rawSettings);
+      const prepared = await prepareWakeup(interaction.guild, interaction.user.id, user.id, interaction.options.getString("message"), rawSettings, interaction.options.getString?.("intensite") ?? null);
       const summary = await runWakeup(prepared, { dryRun: interaction.options.getBoolean?.("test", false) === true });
       await interaction.editReply({ content: formatWakeupSummary(user.id, summary), allowedMentions: { parse: [] } });
     } catch (error) {

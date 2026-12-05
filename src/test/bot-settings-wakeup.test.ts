@@ -39,11 +39,12 @@ describe("WAKEUP exclusion settings", () => {
 });
 
 describe("/wakeup command definition", () => {
-  it("only asks for the member and an optional message, never a destination channel", () => {
+  it("asks for the member, an optional intensity and message, never a destination channel", () => {
     const command = SLASH_COMMANDS.find((item) => item.name === "wakeup")!;
     // V2 : option « test » (simulation du parcours), toujours aucun salon de destination.
     expect(command.options?.map((option) => option.name)).toEqual([
       "membre",
+      "intensite",
       "message",
       "test",
     ]);

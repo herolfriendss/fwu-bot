@@ -138,7 +138,7 @@ function prefixMessage(w, content = `=wakeup <@${w.target.id}> debout`) {
     },
   };
 }
-function slashInteraction(w, { message = "debout" } = {}) {
+function slashInteraction(w, { message = "debout", intensite = null } = {}) {
   const calls = { defer: 0, reply: 0, edits: [] };
   return {
     calls,
@@ -153,7 +153,7 @@ function slashInteraction(w, { message = "debout" } = {}) {
         assert.equal(name, "membre");
         return w.target.user;
       },
-      getString: () => message,
+      getString: (name) => (name === "intensite" ? intensite : message),
       getChannel: () => {
         throw new Error("WAKEUP must not ask for a destination channel");
       },
@@ -217,7 +217,7 @@ test("the catalogue exposes /wakeup without any channel option", async () => {
   const command = SLASH_COMMANDS.find((item) => item.name === "wakeup");
   assert.deepEqual(
     command.options.map((option) => option.name),
-    ["membre", "message", "test"],
+    ["membre", "intensite", "message", "test"],
   );
   assert.equal(
     command.options.find((option) => option.name === "membre").required,
@@ -326,6 +326,7 @@ test("the movement is audited once per sequence", async () => {
     visited: 3,
     total: 3,
     failed: 0,
+    intensity: "normale",
   });
 });
 
@@ -342,4 +343,22 @@ test("no eligible channel: refusal, nothing moved, cooldown not consumed", async
   const w2 = world();
   await handleVoiceMessage(prefixMessage(w2), SETTINGS);
   assert.equal(w2.moves.length, 4);
+});
+
+test("intensité douce : 3 salons au plus, choisie en slash ou après la mention en préfixe", async () => {
+  const w = world();
+  w.guild.channels.cache.set("7", { ...w.guild.channels.cache.get("5"), id: "7", name: "Musique", rawPosition: 6 });
+  const message = prefixMessage(w, `=wakeup <@${w.target.id}> douce debout`);
+  await handleVoiceMessage(message, SETTINGS);
+  assert.deepEqual(w.moves, ["Général", "Détente", "Jeux", "origin"], "3 salons puis retour au salon de départ");
+  assert.match(w.dms[0].content, /> debout$/, "le mot « douce » ne fait pas partie du message");
+  assert.match(message.edits.at(-1).content, /intensité douce/);
+
+  resetWakeupState();
+  const v = world();
+  v.guild.channels.cache.set("7", { ...v.guild.channels.cache.get("5"), id: "7", name: "Musique", rawPosition: 6 });
+  const interaction = slashInteraction(v, { intensite: "forte" });
+  await handleVoiceInteraction(interaction, SETTINGS);
+  assert.deepEqual(v.moves, ["Général", "Détente", "Jeux", "Musique", "origin"]);
+  assert.match(interaction.calls.edits.at(-1).content, /intensité forte/);
 });
