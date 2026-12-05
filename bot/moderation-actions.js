@@ -24,10 +24,19 @@ const CASE_ACTION = Object.freeze({ tempmute: "mute", unmute: "unmute", warn: "w
 const NOTIFY = new Set(["tempmute", "warn", "kick", "ban"]);
 
 export class ModerationRefusal extends Error {
-  constructor(message) {
+  /** `embed` : refus de quota présenté en embed (facultatif). */
+  constructor(message, embed = null) {
     super(message);
     this.name = "ModerationRefusal";
+    this.embed = embed;
   }
+}
+
+/** Pur : contenu de réponse d'un refus (embed s'il existe, sinon texte). */
+export function refusalPayload(error, fallback) {
+  return error instanceof ModerationRefusal && error.embed
+    ? { content: "", embeds: [error.embed] }
+    : { content: fallback, embeds: [] };
 }
 
 /** Translate a Discord API error into a clear sentence. */
@@ -116,7 +125,7 @@ export async function runModerationAction({
   const gate = await openModerationGate({ member: actor, command, bot, targetId });
   if (!gate.ok) {
     if (gate.decision?.reason === "quota") await logQuotaRefusal(guild, settings, actor, command, gate.message);
-    throw new ModerationRefusal(gate.message);
+    throw new ModerationRefusal(gate.message, gate.embed ?? null);
   }
   const cleanReason = String(reason ?? "").trim().slice(0, 500);
   const fullReason = sanctionLabel ? `${sanctionLabel}${cleanReason ? ` — ${cleanReason}` : ""}` : cleanReason;

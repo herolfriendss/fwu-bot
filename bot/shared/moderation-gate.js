@@ -7,7 +7,7 @@
 // Palier du membre → quota partagé (atomique) → action → journal. Un échec de
 // l'action rend l'usage consommé. Base injoignable = refus (fail closed).
 import { logCommandUsage } from "./audit.js";
-import { consumeQuota, formatQuotaRefusal, refundQuota } from "./quotas.js";
+import { consumeQuota, formatQuotaRefusal, quotaRefusalEmbed, refundQuota } from "./quotas.js";
 import { memberTier } from "./tiers.js";
 
 const OUTCOME_BY_REASON = { quota: "quota", unavailable: "unavailable" };
@@ -26,7 +26,7 @@ export async function openModerationGate({ member, command, bot, targetId = null
   }
   if (!decision.allowed) {
     await logCommandUsage({ guildId, userId, bot, command, targetId, outcome: OUTCOME_BY_REASON[decision.reason] ?? "denied", detail: decision.reason });
-    return { ok: false, tier, decision, message: formatQuotaRefusal(decision, command) };
+    return { ok: false, tier, decision, message: formatQuotaRefusal(decision, command), embed: quotaRefusalEmbed(decision, command) };
   }
   let settled = false;
   return {

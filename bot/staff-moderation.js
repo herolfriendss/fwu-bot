@@ -4,7 +4,7 @@
 import { EmbedBuilder } from "discord.js";
 import { formatHistoryEntry, loadMemberHistory } from "./member-history.js";
 import { sendCentralLog, systemLogEmbed } from "./logs.js";
-import { ModerationRefusal, runModerationAction } from "./moderation-actions.js";
+import { ModerationRefusal, refusalPayload, runModerationAction } from "./moderation-actions.js";
 import { appealButton, recordModerationCase } from "./moderation.js";
 import { SharedDbUnavailableError, isConnectionError } from "./shared/db.js";
 import {
@@ -355,7 +355,8 @@ export async function handleStaffModerationInteraction(interaction, settings = n
       : error instanceof SharedDbUnavailableError || isConnectionError(error)
         ? UNAVAILABLE
         : `❌ ${error instanceof Error ? error.message : "Action impossible."}`;
-    await reply(interaction, message).catch(() => {});
+    const { content, embeds } = refusalPayload(error, message);
+    await reply(interaction, content, { embeds }).catch(() => {});
   }
   return true;
 }

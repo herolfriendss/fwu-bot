@@ -101,7 +101,7 @@ async function handleMove(message, parsed, { bot, audit }) {
   }
 
   const gate = await openModerationGate({ member: author, command: "mv", bot, targetId: target.id });
-  if (!gate.ok) return say(gate.message);
+  if (!gate.ok) return message.reply({ embeds: [gate.embed], allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
   try {
     await target.voice.setChannel(destination, `;mv par ${author.user?.tag ?? author.id}`);
   } catch (error) {

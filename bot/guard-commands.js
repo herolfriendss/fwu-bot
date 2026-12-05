@@ -4,7 +4,7 @@
 // ban / unban / kick : paliers + quotas partagés (moderation-actions.js).
 // Les handlers lisent la forme canonique « =commande » (réécrite par index.js).
 import { PermissionFlagsBits } from "discord.js";
-import { ModerationRefusal, describeDiscordError, runModerationAction } from "./moderation-actions.js";
+import { ModerationRefusal, describeDiscordError, refusalPayload, runModerationAction } from "./moderation-actions.js";
 import { appealButton, discardModerationCase, recordModerationCase } from "./moderation.js";
 import { clearTempban, parseTempbanDuration, scheduleTempban } from "./guard/tempban.js";
 import { formatDurationFr } from "./shared/quotas.js";
@@ -149,7 +149,8 @@ export async function handleGuardPrefixCommand(message, settings = null, { bot =
       return true;
     }
   } catch (error) {
-    await say(`❌ ${error instanceof ModerationRefusal ? error.message : describeDiscordError(error)}`);
+    const { content, embeds } = refusalPayload(error, `❌ ${error instanceof ModerationRefusal ? error.message : describeDiscordError(error)}`);
+    await message.reply({ content, embeds, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
     return true;
   }
   return false;

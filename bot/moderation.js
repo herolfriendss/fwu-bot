@@ -15,7 +15,7 @@ import {
   activeWarnings, sanitizeReason, verificationEligible, warningExpiry, warningExpiryDays,
 } from "./moderation-policy.js";
 import { respondInPlaceSafe } from "./interaction-reply.js";
-import { runModerationAction } from "./moderation-actions.js";
+import { refusalPayload, runModerationAction } from "./moderation-actions.js";
 import { publishEventSafe } from "./event-bus.js";
 import { clearTempban, parseTempbanDuration, scheduleTempban } from "./guard/tempban.js";
 import { formatDurationFr } from "./shared/quotas.js";
@@ -490,9 +490,9 @@ export async function handleModerationInteraction(interaction, guildSettings = {
       return true;
     }
   } catch (error) {
-    const message = `❌ ${error instanceof Error ? error.message : "Action impossible."}`;
-    if (interaction.deferred || interaction.replied) await interaction.editReply({ content: message }).catch(() => {});
-    else await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
+    const { content, embeds } = refusalPayload(error, `❌ ${error instanceof Error ? error.message : "Action impossible."}`);
+    if (interaction.deferred || interaction.replied) await interaction.editReply({ content, embeds }).catch(() => {});
+    else await interaction.reply({ content, embeds, ephemeral: true }).catch(() => {});
     return true;
   }
 

@@ -59,6 +59,34 @@ export function formatQuotaRefusal(decision, command) {
   }
 }
 
+/** Noms lisibles des actions soumises aux quotas (embed de refus). */
+export const QUOTA_ACTION_LABELS = Object.freeze({
+  tempmute: "Mute", unmute: "Unmute", warn: "Avertissement", kick: "Expulsion", ban: "Bannissement", unban: "Débannissement", blacklist: "Blacklist", mv: "Déplacement vocal",
+});
+
+/**
+ * Pur : embed de refus. Quota atteint → action, utilisation, permission et délai de récupération ;
+ * autres refus → le même texte que formatQuotaRefusal. Rien d'interne (identifiants, base) n'y figure.
+ */
+export function quotaRefusalEmbed(decision = {}, command = "") {
+  if (decision.reason !== "quota") {
+    return { color: 0xdc2626, title: "⛔ Action refusée", description: formatQuotaRefusal(decision, command).replace(/^\S+\s/, "") };
+  }
+  const max = decision.maxUses ?? "?";
+  const used = Math.min(Number(decision.used ?? max), Number(max)) || max;
+  return {
+    color: 0xf59e0b,
+    title: "⏳ Limite d’utilisation atteinte",
+    fields: [
+      { name: "Action", value: QUOTA_ACTION_LABELS[command] ?? String(command), inline: true },
+      { name: "Quota", value: `${used} / ${max} par ${formatDurationFr(decision.windowSeconds)}`, inline: true },
+      { name: "Permission", value: TIER_LABELS[decision.tier] ?? "ton rôle", inline: true },
+      { name: "Récupération", value: formatDurationFr(decision.retryAfterSeconds), inline: true },
+    ],
+    description: "Tu ne peux plus effectuer cette action pour le moment.",
+  };
+}
+
 async function isExempt(guildId, userId) {
   const { rows } = await sharedQuery("SELECT 1 FROM quota_exemptions WHERE guild_id = $1 AND user_id = $2", [guildId, userId]);
   return rows.length > 0;
