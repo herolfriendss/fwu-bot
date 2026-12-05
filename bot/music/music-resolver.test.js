@@ -178,7 +178,7 @@ test("YouTube bloque le serveur : le même titre est cherché sur SoundCloud (d�
   assert.equal(calls.length, 2);
   assert.equal(calls[1].at(-1), "scsearch1:Childish Gambino Heartbeat");
   assert.equal(track.source, "SoundCloud (YouTube indisponible)");
-  assert.match(track.url, /sndcdn\.com/);
+  assert.equal(new URL(track.url).hostname, "cf-media.sndcdn.com");
   // Lien YouTube d'une playlist : on cherche le titre connu.
   const linkCalls = [];
   await resolveMusicInput("https://www.youtube.com/watch?v=abcdefghijk", { spawn: botCheckThenSoundCloud(linkCalls), env: {}, fallbackTitle: "J. Cole – No Role Modelz" });
