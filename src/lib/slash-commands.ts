@@ -2345,16 +2345,12 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "blacklist",
     description: "OWNER et SYS+ : bannit un compte et le rebannit automatiquement s’il revient",
-    usage: "/blacklist add membre|id [raison] · remove · list · check",
+    usage: "/blacklist remove · list · check (ajouter : /bl)",
     category: "Modération",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
-      sub("add", "Blackliste et bannit un compte (même absent du serveur)", [
-        opt(6, "membre", "Membre à blacklister"),
-        opt(3, "id", "Ou identifiant Discord du compte", { max_length: 25 }),
-        opt(3, "raison", "Raison (facultatif)", { max_length: 300 }),
-      ]),
+      // « add » retiré (décision 114) : /bl le remplace.
       sub("remove", "Retire un compte de la blacklist et le débannit", [
         opt(6, "membre", "Membre concerné"),
         opt(3, "id", "Ou identifiant Discord du compte", { max_length: 25 }),

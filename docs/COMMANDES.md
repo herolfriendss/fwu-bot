@@ -357,9 +357,8 @@ Catégorie : SYS+ · Utilisation : `/bl membre|id [raison]`
 ### /blacklist
 
 OWNER et SYS+ : bannit un compte et le rebannit automatiquement s’il revient  
-Catégorie : Modération · Utilisation : `/blacklist add membre|id [raison] · remove · list · check`
+Catégorie : Modération · Utilisation : `/blacklist remove · list · check (ajouter : /bl)`
 
-- `/blacklist add` — Blackliste et bannit un compte (même absent du serveur) · préfixe `+blacklist add`<br>`membre` (membre, facultatif) — Membre à blacklister<br>`id` (texte, facultatif, 25 caractères max) — Ou identifiant Discord du compte<br>`raison` (texte, facultatif, 300 caractères max) — Raison (facultatif)
 - `/blacklist remove` — Retire un compte de la blacklist et le débannit · préfixe `+blacklist remove`<br>`membre` (membre, facultatif) — Membre concerné<br>`id` (texte, facultatif, 25 caractères max) — Ou identifiant Discord du compte
 - `/blacklist list` — Affiche la blacklist du serveur · préfixe `+blacklist list`
 - `/blacklist check` — Vérifie si un compte est blacklisté · préfixe `+blacklist check`<br>`membre` (membre, facultatif) — Membre concerné<br>`id` (texte, facultatif, 25 caractères max) — Ou identifiant Discord du compte

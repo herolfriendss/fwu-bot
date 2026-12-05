@@ -57,21 +57,39 @@ export const PRIVATE_COMMANDS = Object.freeze(new Set([
   "abonnement", "stabilite",
 ]));
 
+/** Sous-commandes privées d'une commande publique (registres, listes, preuves). */
+export const PRIVATE_PATHS = Object.freeze(new Set([
+  "wet verifier", "wet liste", "wet roles", "wl list", "blacklist list", "blacklist check",
+]));
+
 /**
  * Actions sensibles : chemin de commande → texte public minimal. Raison, durée, auteur et
  * preuves vont dans les logs du staff et dans le dossier, jamais en public.
  */
+// Demandes OWNER du 05/12 (décision 114) : le membre, la sanction et qui l'a posée, rien d'autre ;
+// le message reste (pas de suppression automatique, pas de bouton).
 export const SENSITIVE_ACTIONS = Object.freeze({
-  ban: "🚫 {target} a été banni.",
-  tempban: "⏳ {target} est banni temporairement.",
-  kick: "👢 {target} a été expulsé.",
-  tempmute: "🔇 {target} est réduit au silence.",
-  warn: "⚠️ {target} a reçu un avertissement.",
-  "blacklist add": "🚫 {target} est blacklisté.",
-  "quarantaine ajouter": "🔒 {target} est en quarantaine.",
-  "blr poser": "⛓️ {target} est BLR.",
-  "blr lever": "🔓 {target} n'est plus BLR.",
-  sanction: "⚖️ {target} a été sanctionné.",
+  ban: "🚫 {target} a été ban par {actor}.",
+  tempban: "⏳ {target} a été ban temporairement par {actor}.",
+  kick: "👢 {target} a été kick par {actor}.",
+  tempmute: "🔇 {target} a été mute par {actor}.",
+  unmute: "🔊 {target} a été unmute par {actor}.",
+  warn: "⚠️ {target} a été warn par {actor}.",
+  bl: "🚫 {target} a été bl par {actor}.",
+  unbl: "✅ {target} a été unbl par {actor}.",
+  "blacklist add": "🚫 {target} a été bl par {actor}.",
+  "blacklist remove": "✅ {target} a été unbl par {actor}.",
+  "wet ajouter": "⛔ {target} a été wet par {actor}.",
+  "wet lier": "⛔ {target} a été wet par {actor}.",
+  unwet: "✅ {target} a été unwet par {actor}.",
+  "wl add": "⭐ {target} a été whitelist par {actor}.",
+  "wl temp": "⭐ {target} a été whitelist (temporaire) par {actor}.",
+  "wl remove": "✅ {target} n'est plus whitelist (retirée par {actor}).",
+  "quarantaine retirer": "🔓 {target} est sorti de quarantaine par {actor}.",
+  "quarantaine ajouter": "🔒 {target} a été mis en quarantaine par {actor}.",
+  "blr poser": "⛓️ {target} a été BLR par {actor}.",
+  "blr lever": "🔓 {target} n'est plus BLR (levé par {actor}).",
+  sanction: "⚖️ {target} a été sanctionné par {actor}.",
 });
 
 const SECRET_PATTERNS = [
@@ -124,7 +142,9 @@ export function isUsageOrNotice(payload) {
     const data = typeof first?.toJSON === "function" ? first.toJSON() : first;
     text = String(data?.description ?? data?.title ?? "").trim();
   }
-  return text.startsWith("ℹ") || /^(Utilisation|Usage|Syntaxe|Sous-commandes)\b/i.test(text);
+  if (text.startsWith("ℹ") || /^(Utilisation|Usage|Syntaxe|Sous-commandes)\b/i.test(text)) return true;
+  // « Ce membre a déjà… », « … n'est pas blacklisté » : rien n'a été fait, ce n'est pas une action.
+  return /^[^.!?\n]{0,40}?\b(a déjà|est déjà|était déjà|possède déjà|n'a pas|n'est pas|n'était pas|n'est dans aucun)(?=[\s.,!]|$)/iu.test(stripLeadingMarker(text));
 }
 
 export function isPlainText(payload) {
@@ -132,10 +152,11 @@ export function isPlainText(payload) {
   return Boolean(payload?.content?.trim?.()) && !(payload.embeds?.length) && !(payload.files?.length) && !payload.poll;
 }
 
-export function publicSensitiveText(path, targetId) {
+export function publicSensitiveText(path, targetId, actorId = null) {
   const template = SENSITIVE_ACTIONS[path];
   const target = targetId ? `<@${targetId}>` : "le membre";
-  return template ? template.replace("{target}", target) : null;
+  const actor = actorId ? `<@${actorId}>` : "le staff";
+  return template ? template.replace("{target}", target).replace("{actor}", actor) : null;
 }
 
 function stripLeadingMarker(text) {
@@ -208,7 +229,7 @@ export function shapeReply(input, ctx = {}) {
   const edit = ctx.initial === false;
 
   let level;
-  if (explicit === "private" || containsSecret(payload) || PRIVATE_COMMANDS.has(ctx.commandName)) level = "private";
+  if (explicit === "private" || containsSecret(payload) || PRIVATE_COMMANDS.has(ctx.commandName) || PRIVATE_PATHS.has(path)) level = "private";
   else if (ctx.surface === "component") level = requestedPrivate ? "private" : "normal";
   else if (explicit === "error" || kind === "refusal") level = "error";
   else if (explicit === "sensitive" || ((SENSITIVE_ACTIONS[path] || SENSITIVE_ACTIONS[ctx.commandName]) && kind !== "warning" && !isUsageOrNotice(payload))) level = "sensitive";
@@ -229,11 +250,10 @@ export function shapeReply(input, ctx = {}) {
     const sensitivePath = SENSITIVE_ACTIONS[path] ? path : ctx.commandName;
     const saved = saveDossier({ guildId: ctx.guildId, targetId: ctx.targetId, path: sensitivePath, payload });
     dossier = saved.stored ?? { content: payload.content ?? null, embeds: payload.embeds ?? [] };
-    const minimal = { embeds: [embedFor(style, "success", publicSensitiveText(sensitivePath, ctx.targetId), ctx.emojis)], allowedMentions: { parse: [] } };
-    if (saved.id) {
-      minimal.components = [{ type: 1, components: [{ type: 2, style: 2, label: "Voir le dossier", emoji: { name: "📁" }, custom_id: `reply:dossier:${saved.id}` }] }];
-    }
-    return { payload: minimal, level, autoDeleteMs: 0, dossier };
+    // Une seule phrase, sans titre ni bandeau : « @membre a été bl » (décision 114).
+    // Le détail reste dans le dossier enregistré et les logs du staff ; en public, rien d'autre.
+    const minimal = { embeds: [{ color: style.colors.success, description: publicSensitiveText(sensitivePath, ctx.targetId, ctx.actorId) }], components: [], allowedMentions: { parse: [] } };
+    return { payload: minimal, level, autoDeleteMs: 0, dossier, dossierId: saved.id };
   }
 
   // Embed pour tout : un texte seul devient un embed, sauf une édition qui
@@ -283,8 +303,16 @@ function interactionContext(interaction, bot) {
   const subcommand = [visibleGroup(options?.getSubcommandGroup?.(false)), options?.getSubcommand?.(false)].filter(Boolean).join(" ") || null;
   let targetId = null;
   try { targetId = options?.getUser?.("membre", false)?.id ?? options?.getUser?.("cible", false)?.id ?? null; } catch { targetId = null; }
+  // Compte absent du serveur (/bl id, /wet ajouter id, /wet lier compte, /unwet id).
+  if (!targetId) {
+    for (const name of ["id", "compte"]) {
+      let raw = null;
+      try { raw = options?.getString?.(name, false); } catch { raw = null; }
+      if (/^\d{17,20}$/.test(String(raw ?? "").trim())) { targetId = String(raw).trim(); break; }
+    }
+  }
   const component = interaction.isMessageComponent?.() || interaction.isModalSubmit?.();
-  return { bot, commandName, subcommand, targetId, guildId: interaction.guildId, surface: component ? "component" : "slash", emojis: themeEmojisFor(interaction.guild, bot) };
+  return { bot, commandName, subcommand, targetId, actorId: interaction.user?.id ?? null, guildId: interaction.guildId, surface: component ? "component" : "slash", emojis: themeEmojisFor(interaction.guild, bot) };
 }
 
 /**
@@ -321,7 +349,7 @@ export function installReplyLayer(interaction, { bot, transform = (p) => p, sche
   if (typeof originalDefer === "function") {
     interaction.deferReply = (options = {}, ...rest) => {
       const opts = { ...(options ?? {}) };
-      const privateScreen = PRIVATE_COMMANDS.has(base.commandName) || base.surface === "component";
+      const privateScreen = PRIVATE_COMMANDS.has(base.commandName) || PRIVATE_PATHS.has([base.commandName, base.subcommand].filter(Boolean).join(" ")) || base.surface === "component";
       if (!privateScreen) { delete opts.ephemeral; if (opts.flags !== undefined) { const f = Number(opts.flags) & ~64; if (f) opts.flags = f; else delete opts.flags; } }
       state.deferredPrivate = Boolean(opts.ephemeral) || (Number(opts.flags ?? 0) & 64) === 64;
       return originalDefer.call(interaction, opts, ...rest);
@@ -340,7 +368,7 @@ export function installMessageReplyLayer(message, { bot, commandName = null, sub
   message.__replyLayer = true;
   const original = message.reply;
   message.reply = async (payload, ...rest) => {
-    const shaped = shapeReply(transform(payload), { bot, commandName, subcommand, targetId, guildId: message.guild?.id ?? message.guildId, surface: "prefix", initial: true, emojis: themeEmojisFor(message.guild, bot) });
+    const shaped = shapeReply(transform(payload), { bot, commandName, subcommand, targetId, actorId: message.author?.id ?? null, guildId: message.guild?.id ?? message.guildId, surface: "prefix", initial: true, emojis: themeEmojisFor(message.guild, bot) });
     delete shaped.payload.ephemeral;
     const sent = await original.call(message, shaped.payload, ...rest);
     if (shaped.autoDeleteMs && sent?.delete) schedule(() => sent.delete().catch?.(() => {}), shaped.autoDeleteMs);

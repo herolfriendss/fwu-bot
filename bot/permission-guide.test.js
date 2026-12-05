@@ -25,8 +25,9 @@ test("the public guide cites every rank, every tier and every sanction present i
   // Toute sanction sensible ou à dossier du code a son entrée dans le guide.
   const keys = new Set(guide.GUIDE_SANCTIONS.map((s) => s.key));
   for (const path of Object.keys(SENSITIVE_ACTIONS)) {
-    const root = path.split(" ")[0].replace("quarantaine", "quarantaine");
-    if (root === "sanction") continue;
+    // Levées et WHITELIST ne sont pas des sanctions ; /bl est le raccourci de la blacklist.
+    if (["unmute", "unbl", "unwet", "wl", "sanction"].includes(path.split(" ")[0]) || path === "blacklist remove" || path === "quarantaine retirer") continue;
+    const root = path.split(" ")[0] === "bl" ? "blacklist" : path.split(" ")[0];
     assert.ok(keys.has(root), `sanction ${root} absente du guide`);
   }
   for (const action of ["ban", "kick", "tempmute", "warn", "dog", "menotte"]) assert.ok(CASE_ACTIONS.has(action) && keys.has(action), action);

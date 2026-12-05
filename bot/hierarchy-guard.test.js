@@ -85,7 +85,7 @@ test("central guard fails closed when the target cannot be read, but allows a ta
 test("only ban and blacklist-add may target a confirmed non-member", async () => {
   const positions = { 2: 10 };
   const dogMissing = interaction({ path: "dog", actorId: "2", targetId: "404", positions });
-  const blacklistMissing = interaction({ path: "blacklist add", actorId: "2", targetId: "404", positions });
+  const blacklistMissing = interaction({ path: "bl", actorId: "2", targetId: "404", positions });
   const rankMissing = interaction({ path: "rank", actorId: "2", targetId: "404", positions });
   assert.equal(await checkInteractionHierarchy(dogMissing, { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.targetMissing);
   assert.equal(await checkInteractionHierarchy(rankMissing, { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.targetMissing);

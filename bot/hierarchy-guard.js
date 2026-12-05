@@ -43,7 +43,8 @@ export const HIERARCHY_TARGETS = Object.freeze({
     "sourdine-folle", "exil", "bouffon", "patate", "tribunal", "interrogatoire", "taxe", "rancon", "cible"].map((kind) => [`malus ${kind}`, "membre"])),
   menotte: "membre",
   unmenotte: "membre",
-  "blacklist add": "membre",
+  // /bl remplace /blacklist add (décision 114) : même contrôle de hiérarchie.
+  bl: "membre",
   "rolepanel membre": "membre",
   "quarantaine ajouter": "membre",
   "quarantaine retirer": "membre",
@@ -67,7 +68,7 @@ export const HIERARCHY_MESSAGES = Object.freeze({
   unreadable: "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.",
 });
 
-const ABSENT_TARGET_ALLOWED_PATHS = new Set(["ban", "blacklist add"]);
+const ABSENT_TARGET_ALLOWED_PATHS = new Set(["ban", "bl"]);
 
 export function commandPath(interaction) {
   const o = interaction?.options;

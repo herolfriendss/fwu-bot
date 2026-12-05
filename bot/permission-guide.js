@@ -34,6 +34,7 @@ export const GUIDE_SANCTIONS = Object.freeze([
   { key: "ban", name: "Bannissement (ban)", text: "Tu ne peux plus revenir. Tu reçois en MP le motif et un bouton « Faire appel » (7 jours) ; un appel accepté te débannit tout de suite." },
   { key: "tempban", name: "Ban temporaire (tempban)", text: "Tu ne peux plus revenir pendant la durée choisie, puis tu es débanni automatiquement. Même bouton d'appel en MP que pour un ban." },
   { key: "blacklist", name: "Blacklist", text: "Bannissement maintenu : un compte blacklisté est re-banni s'il revient." },
+  { key: "wet", name: "WET", text: "Sanction durable sur tous les serveurs : le compte et ses comptes liés confirmés sont bannis partout et re-bannis s'ils reviennent. Posée par l'OWNER ou les rôles qu'il autorise, levée uniquement par l'OWNER." },
   { key: "blr", name: "BLR (blacklist rank)", text: "Punition ultime : tous tes rôles sont retirés sauf le rôle membre, et plus aucun rôle ne peut t'être donné, par aucun moyen. Posé et levé uniquement par l'OWNER et les paliers 0 % et 1 %." },
   { key: "dog", name: "DOG (laisse)", text: "Tu portes le rôle « En laisse » de ton maître et tu le suis en vocal." },
   { key: "menotte", name: "Menottes", text: "Tu es immobilisé dans ton salon vocal pendant la durée choisie." },
