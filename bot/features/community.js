@@ -54,6 +54,19 @@ export const communityAutoconfig = {
 };
 
 // ---------------------------------------------------------------- Levels
+/**
+ * Vitesse de gain d'XP par serveur, en % (décision OWNER du 05/12 : 4 passages de niveau par
+ * heure, c'était trop). 25 % par défaut ; réglable de 5 à 100 % avec /niveau vitesse.
+ * La courbe des niveaux ne change pas : personne ne perd un niveau déjà gagné.
+ */
+export const DEFAULT_XP_RATE = 25;
+export function xpRate(guildId) {
+  const value = Number(getSetting(guildId, "xp_rate"));
+  return Number.isInteger(value) && value >= 5 && value <= 100 ? value : DEFAULT_XP_RATE;
+}
+/** Pur : XP réellement donnée pour un gain de base à cette vitesse (au moins 1). */
+export const scaledXp = (base, rate) => Math.max(1, Math.round((base * rate) / 100));
+
 /** XP needed to go from level n to n+1 (classic curve). */
 export const xpForNextLevel = (level) => 5 * level * level + 50 * level + 100;
 export function levelFromXp(xp) {
@@ -124,7 +137,7 @@ export async function handleLevelMessage(message, { random = Math.random, now = 
   if (!getLevelConfig(message.guild.id).enabled) return null;
   const last = db.prepare("SELECT last_message_xp_at FROM community_levels WHERE guild_id=? AND user_id=?").get(message.guild.id, message.author.id)?.last_message_xp_at ?? 0;
   if (now - last < 60_000) return null;
-  const result = addXp(message.guild.id, message.author.id, 15 + Math.floor(random() * 11), { message: true, now });
+  const result = addXp(message.guild.id, message.author.id, scaledXp(15 + Math.floor(random() * 11), xpRate(message.guild.id)), { message: true, now });
   await applyLevelUp(message.guild, message.member, result.before, result.after, message.channel);
   await announceAchievements(message.guild, message.author.id, checkAchievements(message.guild.id, message.author.id, now), getLevelConfig(message.guild.id).channelId);
   return result;
@@ -135,6 +148,7 @@ export async function tickVoiceXp(guilds, { now = Date.now() } = {}) {
   let given = 0;
   for (const guild of guilds) {
     const levelsEnabled = getLevelConfig(guild.id).enabled;
+    const voiceXp = scaledXp(10, xpRate(guild.id));
     for (const channel of guild.channels.cache.values()) {
       if (!channel?.isVoiceBased?.()) continue;
       const humans = [...channel.members.values()].filter((m) => !m.user.bot);
@@ -164,7 +178,7 @@ export async function tickVoiceXp(guilds, { now = Date.now() } = {}) {
         }
         // Keep the historical XP rule unchanged; weekly activity applies stricter AFK gates.
         if (!levelsEnabled || member.voice?.selfDeaf || member.voice?.serverDeaf) continue;
-        const result = addXp(guild.id, member.id, 10, { voiceMinutes: 1 });
+        const result = addXp(guild.id, member.id, voiceXp, { voiceMinutes: 1 });
         given += 1;
         await applyLevelUp(guild, member, result.before, result.after, null);
         await announceAchievements(guild, member.id, checkAchievements(guild.id, member.id), getLevelConfig(guild.id).channelId);
@@ -276,6 +290,12 @@ async function niveau(interaction, settings) {
   if (sub === "classement") return { public: true, ...weeklyLeaderboardView(guild.id, "levels") };
     if (!isStaff(interaction.member, settings)) return "⛔ Réglage réservé au staff (Gérer le serveur), aux SYS+ et à l'OWNER.";
   const config = getLevelConfig(guild.id);
+  if (sub === "vitesse") {
+    const rate = interaction.options.getInteger("pourcentage", true);
+    if (!Number.isInteger(rate) || rate < 5 || rate > 100) return "❌ Choisis une vitesse entre 5 et 100 %.";
+    setSetting(guild.id, "xp_rate", String(rate));
+    return `✅ Vitesse de l'XP : **${rate} %**. Un message rapporte ${scaledXp(15, rate)} à ${scaledXp(25, rate)} XP (une fois par minute), une minute de vocal ${scaledXp(10, rate)} XP. Les niveaux déjà gagnés sont conservés.`;
+  }
   if (sub === "activer" || sub === "desactiver") { saveLevelConfig(guild.id, { ...config, enabled: sub === "activer" }); return sub === "activer" ? "✅ Niveaux activés." : "🛑 Niveaux désactivés (l'XP est conservée)."; }
   if (sub === "salon") {
     const channel = interaction.options.getChannel("salon");

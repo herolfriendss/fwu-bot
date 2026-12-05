@@ -25,7 +25,7 @@ test("message XP: once per minute, level-up announced with role rewards", async 
   db.prepare("INSERT INTO community_level_config(guild_id,enabled,channel_id,rewards_json) VALUES('g2',1,NULL,'{\"1\":\"r1\"}')").run();
   const member = { id: "m", roles: { cache: new Map(), add: async (roles) => added.push(...roles) } };
   const message = { guild: { id: "g2", roles: { cache: new Map([["r1", { id: "r1", permissions: 0n }]]) } }, author: { id: "m", bot: false }, member, channel: { isTextBased: () => true, send: async (p) => sent.push(p.content) } };
-  c.addXp("g2", "m", 90);
+  c.addXp("g2", "m", 99);
   const first = await c.handleLevelMessage(message, { random: () => 0.99, now: 1_000_000 });
   assert.equal(first.after, 1);
   assert.deepEqual(added, ["r1"]);
@@ -94,7 +94,7 @@ test("sécurité : un rôle à permissions sensibles n'est jamais donné en réc
     ["r-ok", { id: "r-ok", permissions: 0n }],
   ]);
   const message = { guild: { id: "g-sec", roles: { cache: roles } }, author: { id: "m-sec", bot: false }, member, channel: { isTextBased: () => true, send: async () => {} } };
-  c.addXp("g-sec", "m-sec", 90);
+  c.addXp("g-sec", "m-sec", 99);
   const result = await c.handleLevelMessage(message, { random: () => 0.99, now: 5_000_000 });
   assert.equal(result.after, 1, "le niveau est bien atteint");
   assert.deepEqual(added, [], "rôle Administrateur refusé");
@@ -181,4 +181,17 @@ test("classement hebdomadaire : une catégorie invalide ne modifie pas le pannea
   assert.equal(await c.handleCommunityInteraction(interaction), true);
   assert.equal(replies[0].ephemeral, true);
   assert.match(replies[0].content, /invalide/);
+});
+
+test("niveaux plus longs : vitesse d'XP par défaut à 25 %, réglable de 5 à 100 %", () => {
+  assert.equal(c.DEFAULT_XP_RATE, 25);
+  assert.equal(c.xpRate("g-rate"), 25, "défaut");
+  assert.equal(c.scaledXp(25, 25), 6);
+  assert.equal(c.scaledXp(15, 25), 4);
+  assert.equal(c.scaledXp(10, 25), 3, "vocal : 3 XP par minute");
+  assert.equal(c.scaledXp(1, 5), 1, "jamais 0");
+  db.prepare("INSERT INTO community_settings(guild_id,key,value) VALUES('g-rate','xp_rate','100')").run();
+  assert.equal(c.xpRate("g-rate"), 100);
+  db.prepare("UPDATE community_settings SET value='300' WHERE guild_id='g-rate' AND key='xp_rate'").run();
+  assert.equal(c.xpRate("g-rate"), 25, "valeur hors bornes ignorée");
 });
