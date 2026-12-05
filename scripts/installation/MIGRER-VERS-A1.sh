@@ -144,7 +144,14 @@ if ! command -v ffmpeg >/dev/null; then
     || echo "⚠️ FFmpeg non installé : la musique (FDPDLAVOC) ne fonctionnera pas tant qu'il manque."
   rm -rf /tmp/ffmpeg.tar.xz /tmp/ffmpeg-*-arm64-static
 fi
-python3 -m pip install --user --upgrade --quiet yt-dlp || echo "⚠️ yt-dlp non installé."
+# Exécutable officiel autonome (Python + déchiffreur EJS inclus), empreinte SHA-256 vérifiée.
+mkdir -p "$HOME/.local/bin" && YT_TMP="$(mktemp -d)" \
+  && curl -fsSL -o "$YT_TMP/yt-dlp_linux_aarch64" https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64 \
+  && curl -fsSL -o "$YT_TMP/SHA2-256SUMS" https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS \
+  && (cd "$YT_TMP" && grep -E "  yt-dlp_linux_aarch64\$" SHA2-256SUMS | sha256sum -c --status -) \
+  && install -m 755 "$YT_TMP/yt-dlp_linux_aarch64" "$HOME/.local/bin/yt-dlp" \
+  || echo "⚠️ yt-dlp non installé."
+rm -rf "${YT_TMP:-/nonexistent}"
 echo "▶ PostgreSQL 16"
 if ! command -v psql >/dev/null; then
   sudo dnf -y module enable postgresql:16 >/dev/null

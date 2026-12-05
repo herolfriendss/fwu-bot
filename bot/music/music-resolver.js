@@ -23,6 +23,40 @@ export function normalizeMusicQuery(input) {
   return `ytsearch1:${value}`;
 }
 
+/**
+ * Depuis fin 2025, yt-dlp a besoin d'un moteur JavaScript pour déchiffrer les flux YouTube
+ * (sinon « Requested format is not available » ou aucun flux audio). Deno est le seul activé
+ * par défaut ; le VPS a déjà Node : on désigne le Node qui exécute le bot. Désactivable avec
+ * PND_YTDLP_JS_RUNTIME=off, ou remplaçable (ex. « deno »).
+ */
+export function ytDlpJsRuntimeArgs(env = process.env, nodePath = process.execPath) {
+  const configured = String(env.PND_YTDLP_JS_RUNTIME ?? "").trim();
+  if (/^(off|none|0|false)$/i.test(configured)) return [];
+  if (configured) return /^[a-z]+(:[\w./-]+)?$/i.test(configured) ? ["--js-runtimes", configured] : [];
+  return nodePath && /^[\w./-]+$/.test(nodePath) ? ["--js-runtimes", `node:${nodePath}`] : ["--js-runtimes", "node"];
+}
+
+/** Pur : cause d'un échec yt-dlp à partir de sa sortie d'erreur (jamais montrée telle quelle). */
+export function classifyYtDlpFailure(stderr = "") {
+  const text = String(stderr);
+  if (/no such option|unrecognized arguments/i.test(text)) return "unknown_option";
+  if (/sign in to confirm|not a bot|confirm you.?re not/i.test(text)) return "bot_check";
+  if (/private video|video unavailable|this video is unavailable|has been removed|age.?restricted|confirm your age|members-only/i.test(text)) return "unavailable";
+  if (/requested format is not available|no supported javascript runtime|js challenge|n challenge|signature extraction failed|nsig|only images are available|unable to extract/i.test(text)) return "outdated";
+  if (/HTTP Error 4(03|29)|too many requests/i.test(text)) return "blocked";
+  return "unknown";
+}
+
+export function ytDlpFailureMessage(stderr = "") {
+  switch (classifyYtDlpFailure(stderr)) {
+    case "unavailable": return "Cette vidéo est privée, indisponible ou soumise à une restriction.";
+    case "bot_check": return "YouTube bloque temporairement le serveur du bot (vérification anti-robot). Réessaie plus tard ou utilise un lien SoundCloud.";
+    case "outdated": return "Le moteur musical doit être mis à jour sur le serveur (yt-dlp). Préviens le staff : `/maj` le met à jour.";
+    case "blocked": return "YouTube limite les requêtes du serveur du bot. Réessaie dans quelques minutes.";
+    default: return "Impossible de récupérer ce morceau. Vérifie le lien ou réessaie plus tard.";
+  }
+}
+
 export async function resolveMusicInput(input, options = {}) {
   const query = options.rawSearch ? String(input) : normalizeMusicQuery(input);
   const spawnProcess = options.spawn ?? spawn;
@@ -30,11 +64,12 @@ export async function resolveMusicInput(input, options = {}) {
   const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 25_000;
   const maxOutputBytes = options.maxOutputBytes ?? 2_000_000;
-  const args = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--no-warnings", "--no-playlist", "--no-call-home", "--format", "bestaudio/best", "--", query];
+  const baseArgs = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--no-warnings", "--no-playlist", "--no-call-home", "--format", "bestaudio/best"];
+  const runtimeArgs = ytDlpJsRuntimeArgs(options.env ?? process.env, options.nodePath);
 
-  const result = await new Promise((resolve, reject) => {
+  const run = (extraArgs) => new Promise((resolve, reject) => {
     let child;
-    try { child = spawnProcess(binary, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
+    try { child = spawnProcess(binary, [...baseArgs, ...extraArgs, "--", query], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
     catch { reject(new Error("Le moteur yt-dlp est indisponible. Installe yt-dlp sur le serveur du bot.")); return; }
     let stdout = "";
     let stderr = "";
@@ -55,10 +90,23 @@ export async function resolveMusicInput(input, options = {}) {
     child.once("error", (error) => finish(new Error(error.code === "ENOENT" ? "yt-dlp n'est pas installé sur le serveur du bot." : "Impossible de démarrer le moteur musical.")));
     child.once("close", (code) => {
       if (settled) return;
-      if (code !== 0) return finish(new Error(/private|unavailable|age-restricted/i.test(stderr) ? "Cette vidéo est privée, indisponible ou soumise à une restriction." : "Impossible de récupérer ce morceau. Vérifie le lien ou réessaie plus tard."));
+      if (code !== 0) {
+        const error = new Error(ytDlpFailureMessage(stderr));
+        error.ytDlpFailure = classifyYtDlpFailure(stderr);
+        return finish(error);
+      }
       try { finish(null, JSON.parse(stdout)); } catch { finish(new Error("Le moteur musical a renvoyé une réponse invalide.")); }
     });
   });
+
+  let result;
+  try {
+    result = await run(runtimeArgs);
+  } catch (error) {
+    // Ancien yt-dlp sans --js-runtimes : on réessaie une fois sans l'option.
+    if (!runtimeArgs.length || error.ytDlpFailure !== "unknown_option") throw error;
+    result = await run([]);
+  }
 
   const excluded = options.exclude ?? new Set();
   const entry = Array.isArray(result.entries)

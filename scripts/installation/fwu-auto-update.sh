@@ -282,12 +282,33 @@ if [[ -n "$SHARED_DIR" && -d "$SHARED_DIR" && ! -f "$SHARED_DIR/bots.json" && -f
 fi
 
 # Moteur musical : YouTube change souvent et casse les anciennes versions de yt-dlp
-# (la recherche ne joue plus rien). Mise à jour sans risque : un échec n'arrête rien.
-if command -v python3 >/dev/null 2>&1 && { [[ -x "$H/.local/bin/yt-dlp" ]] || command -v yt-dlp >/dev/null 2>&1; }; then
-  echo "==> Moteur musical (yt-dlp)"
-  timeout 180 python3 -m pip install --user --upgrade --quiet yt-dlp </dev/null 9>&- \
-    && echo "yt-dlp à jour." || echo "⚠️ yt-dlp non mis à jour (la musique garde l'ancienne version)."
-fi
+# (la recherche marche mais la lecture échoue : « Impossible de récupérer ce morceau »).
+# pip ne suffit plus : sur Oracle Linux 9, python3 est en 3.9, que yt-dlp ne prend plus en
+# charge (pip reste bloqué sur une version périmée) et le paquet pip seul n'embarque pas le
+# déchiffreur EJS. On installe donc l'exécutable officiel autonome (Python et EJS inclus),
+# vérifié par l'empreinte SHA-256 publiée avec la version. Un échec n'arrête rien.
+update_ytdlp() {
+  local asset bin="$H/.local/bin/yt-dlp" tmp
+  case "$(uname -m)" in
+    aarch64|arm64) asset="yt-dlp_linux_aarch64" ;;
+    x86_64|amd64) asset="yt-dlp_linux" ;;
+    *) echo "⚠️ Architecture $(uname -m) : yt-dlp non mis à jour."; return 0 ;;
+  esac
+  tmp="$(mktemp -d)" || return 0
+  local base="https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+  if timeout 120 curl -fsSL --retry 2 -o "$tmp/$asset" "$base/$asset" </dev/null \
+    && timeout 30 curl -fsSL --retry 2 -o "$tmp/SHA2-256SUMS" "$base/SHA2-256SUMS" </dev/null \
+    && (cd "$tmp" && grep -E "  $asset\$" SHA2-256SUMS | sha256sum -c --status -) \
+    && chmod 755 "$tmp/$asset" && "$tmp/$asset" --version >/dev/null 2>&1; then
+    mkdir -p "$H/.local/bin" && install -m 755 "$tmp/$asset" "$bin" \
+      && echo "yt-dlp à jour : $("$bin" --version 2>/dev/null)."
+  else
+    echo "⚠️ yt-dlp non mis à jour (téléchargement ou empreinte invalide) : la musique garde l'ancienne version."
+  fi
+  rm -rf "$tmp"
+}
+echo "==> Moteur musical (yt-dlp)"
+update_ytdlp 9>&-
 
 # Journaux PM2 : sans rotation, ils grossissent sans limite et finissent par remplir le disque.
 # Module officiel pm2-logrotate, installé une seule fois puis réglé à chaque mise à jour
