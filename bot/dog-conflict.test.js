@@ -86,7 +86,7 @@ test("une ancienne version qui remet sans cesse « 🐶 de … » et « En laiss
   const ownerRole = w.makeRole("En laisse (Ryan)");
   const legacy = w.makeRole("En laisse");
   const pet = w.makeMember("pet", "Pet", [ownerRole.id]);
-  pet.nickname = "🦮 de Ryan";
+  pet.nickname = "Pet (🦮 de Ryan)";
   leash(w, pet, ownerRole);
 
   const conflicts = [];
@@ -97,7 +97,7 @@ test("une ancienne version qui remet sans cesse « 🐶 de … » et « En laiss
   };
   for (let i = 0; i < 4; i++) {
     assert.equal(await oldBotStrikes(), true, `rétablissement ${i + 1} autorisé`);
-    assert.equal(pet.nickname, "🦮 de Ryan");
+    assert.equal(pet.nickname, "Pet (🦮 de Ryan)");
     assert.ok(!pet.roleIds.has(legacy.id), "ancien rôle commun retiré");
   }
   assert.equal(await oldBotStrikes(), false, "5e rétablissement en une minute : suspendu");
@@ -109,7 +109,7 @@ test("une ancienne version qui remet sans cesse « 🐶 de … » et « En laiss
   const reply = await run(w, "ryan", "=dogfix <@pet>", "pet");
   assert.match(reply, /remise d'aplomb/);
   assert.match(reply, /Conflit détecté/);
-  assert.equal(pet.nickname, "🦮 de Ryan");
+  assert.equal(pet.nickname, "Pet (🦮 de Ryan)");
   assert.ok(pet.roleIds.has(ownerRole.id));
   assert.ok(!pet.roleIds.has(legacy.id));
 });
@@ -121,7 +121,7 @@ test("le rôle de laisse d'un autre maître resté sur le membre est retiré", a
   const other = w.makeRole("En laisse (Alex)");
   const unrelated = w.makeRole("Membre");
   const pet = w.makeMember("pet", "Pet", [ownerRole.id, other.id, unrelated.id]);
-  pet.nickname = "🦮 de Ryan";
+  pet.nickname = "Pet (🦮 de Ryan)";
   leash(w, pet, ownerRole);
   assert.equal(await enforceLeashNickname(pet), true);
   assert.ok(!pet.roleIds.has(other.id), "laisse de l'ancien maître retirée");
@@ -141,7 +141,7 @@ test("=dogfix sur un membre sans laisse enregistrée retire les restes ; sur une
 
   const ownerRole = w.makeRole("En laisse (Ryan)");
   const pet = w.makeMember("pet", "Pet", [ownerRole.id]);
-  pet.nickname = "🦮 de Ryan";
+  pet.nickname = "Pet (🦮 de Ryan)";
   leash(w, pet, ownerRole);
   assert.match(await run(w, "ryan", "=dogfix <@pet>", "pet"), /est correcte.*Rien à réparer/);
 });
@@ -154,6 +154,6 @@ test("=dogfix sans membre vérifie toutes les laisses du serveur", async () => {
   leash(w, pet, ownerRole);
   const reply = await run(w, "ryan", "=dogfix", null);
   assert.match(reply, /1 laisse\(s\) vérifiée\(s\), 1 remise\(s\) d'aplomb/);
-  assert.equal(pet.nickname, "🦮 de Ryan");
+  assert.equal(pet.nickname, "Pet (🦮 de Ryan)");
   assert.ok(pet.roleIds.has(ownerRole.id));
 });

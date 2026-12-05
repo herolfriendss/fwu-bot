@@ -33,6 +33,13 @@ let pendingWrite = Promise.resolve();
 const enforcingMembers = new Map();
 const enforcingVoiceMembers = new Map();
 const leashRolePromises = new Map();
+/** Couleur du rôle « En laisse » : noir (#000001, car #000000 = sans couleur pour Discord). */
+export const LEASH_ROLE_COLOR = 0x000001;
+/** Remet le rôle de laisse en noir s'il a encore l'ancienne couleur (une seule requête, sans bloquer). */
+async function ensureLeashColor(role) {
+  if (!role || role.color === LEASH_ROLE_COLOR || typeof role.setColor !== "function") return role;
+  return role.setColor(LEASH_ROLE_COLOR, "DOG : rôle de laisse en noir").catch(() => role);
+}
 const commandLocks = new Map();
 
 /**
@@ -62,7 +69,8 @@ async function getLeashRole(guild, ownerId, ownerName, records = null) {
       const pending = guild.roles
         .create({
           name: expectedName,
-          color: 0x8b5cf6,
+          // Noir (#000001 : #000000 voudrait dire « sans couleur » pour Discord), décision 121.
+          color: LEASH_ROLE_COLOR,
           permissions: [],
           mentionable: false,
           hoist: false,
@@ -81,7 +89,7 @@ async function getLeashRole(guild, ownerId, ownerName, records = null) {
   if (role.name !== expectedName && typeof role.setName === "function") {
     role = await role.setName(expectedName, "DOG : pseudo du maître mis à jour").catch(() => role);
   }
-  return role;
+  return ensureLeashColor(role);
 }
 
 function leashRoleIsHarmless(role) {
@@ -148,9 +156,31 @@ function key(guildId, memberId) {
   return `${guildId}:${memberId}`;
 }
 
-function dogNickname(ownerName) {
-  // Discord limits nicknames to 32 characters.
-  return `🦮 de ${ownerName}`.slice(0, 32);
+// 05/12 (OWNER, décision 121) : le membre garde son nom, la laisse s'affiche à côté :
+// « Pseudo (🦮 de Maître) ». Discord limite le pseudo à 32 caractères : le nom du maître est
+// raccourci à 14 au plus, puis le pseudo du membre à la place restante.
+const LEASH_SUFFIX_RE = /\s*\((?:🦮|🐶)\s*de\s[^)]*\)\s*$/u;
+const NICK_MAX = 32;
+const cut = (text, max) => {
+  const chars = Array.from(String(text ?? ""));
+  return chars.length <= max ? chars.join("") : `${chars.slice(0, Math.max(1, max - 1)).join("")}…`;
+};
+/** Pur : nom du membre sans laisse (ni l'ancien format « 🦮 de … », ni le nouveau suffixe). */
+export function leashBaseName(name) {
+  const text = String(name ?? "").replace(LEASH_SUFFIX_RE, "").trim();
+  return LEASH_NICKNAME.test(text) ? "" : text;
+}
+/** Pur : pseudo affiché pendant la laisse. */
+export function dogNickname(ownerName, baseName = "") {
+  const suffix = `(🦮 de ${cut(ownerName || "son propriétaire", 14)})`;
+  const base = leashBaseName(baseName);
+  const room = NICK_MAX - suffix.length - 1;
+  if (!base || room < 2) return suffix.slice(0, NICK_MAX);
+  return `${cut(base, room)} ${suffix}`;
+}
+/** Nom de base enregistré avec la laisse, ou pour une ancienne laisse : pseudo d'avant, sinon nom d'affichage. */
+function recordBaseName(record, member) {
+  return record?.baseName ?? leashBaseName(record?.previousNickname ?? member?.user?.globalName ?? member?.user?.username ?? "");
 }
 
 async function withCommandLock(lockKey, action) {
@@ -266,7 +296,8 @@ export async function enforceLeashNickname(member, options = {}) {
           await currentMember.roles.remove(previousRole, "DOG : passage au rôle du maître").catch(() => {});
         }
       }
-      const expectedNickname = dogNickname(record.ownerName || "son propriétaire");
+      leashRole = await ensureLeashColor(leashRole);
+      const expectedNickname = dogNickname(record.ownerName || "son propriétaire", recordBaseName(record, currentMember));
       const stray = strayLeashRoles(currentMember, leashRole.id);
       const needsWork = stray.length > 0
         || !currentMember.roles.cache.has(leashRole.id)
@@ -513,10 +544,12 @@ async function leashMember({ guild, actor, author, target, guildSettings }) {
     await refundActionUsage(actionUsage);
     return { ok: false, text: `❌ ${error.message} Vérifie les permissions et la position des rôles du bot.` };
   }
+  const baseName = leashBaseName(target.nickname ?? target.user?.globalName ?? target.user?.username ?? "");
   freshRecords[id] = {
     guildId: guild.id,
     memberId: target.id,
     previousNickname,
+    baseName,
     ownerId: author.id,
     ownerName,
     leashRoleId: leashRole.id,
@@ -525,7 +558,7 @@ async function leashMember({ guild, actor, author, target, guildSettings }) {
   try {
     await saveState();
     await target.roles.add(leashRole, `Mis en laisse par ${author.tag}`);
-    await target.setNickname(dogNickname(ownerName), `Mis en laisse par ${author.tag}`);
+    await target.setNickname(dogNickname(ownerName, baseName), `Mis en laisse par ${author.tag}`);
   } catch (error) {
     delete freshRecords[id];
     await saveState().catch(() => {});
@@ -648,7 +681,7 @@ export async function repairMemberLeash(target, actorTag = "bot") {
     const changed = await enforceLeashNickname(target);
     const fresh = await target.guild.members.fetch(target.id).catch(() => target);
     const role = await fetchRole(target.guild, records[id]?.leashRoleId ?? record.leashRoleId);
-    const expected = dogNickname(record.ownerName || "son propriétaire");
+    const expected = dogNickname(record.ownerName || "son propriétaire", recordBaseName(record, fresh));
     const nicknameOk = fresh.nickname === expected;
     const details = `rôle « ${role?.name ?? "En laisse"} »${nicknameOk ? ` et pseudo « ${expected} »` : " (pseudo non modifiable : hiérarchie ou permission Gérer les surnoms)"}`;
     return {
@@ -999,12 +1032,13 @@ export async function handleUndogAllInteraction(interaction, guildSettings = nul
 }
 
 // 🦮 depuis le 24/11/2026 ; 🐶 = ancien pseudo, encore reconnu pour le nettoyage.
+// Depuis le 05/12 : suffixe « (🦮 de …) » après le nom du membre (décision 121).
 const LEASH_NICKNAME = /^(?:🦮|🐶)\s*de\s/u;
 
 /** A member who still shows a leash (DOG role or "🦮 de …" / old "🐶 de …" nickname) without any saved leash. */
 export function orphanLeashParts(member) {
   const roles = [...(member?.roles?.cache?.values?.() ?? [])].filter((role) => isLeashRoleName(role?.name) && !role.managed);
-  const nickname = LEASH_NICKNAME.test(String(member?.nickname ?? ""));
+  const nickname = LEASH_NICKNAME.test(String(member?.nickname ?? "")) || LEASH_SUFFIX_RE.test(String(member?.nickname ?? ""));
   return { roles, nickname, any: roles.length > 0 || nickname };
 }
 
@@ -1013,6 +1047,6 @@ export async function clearOrphanLeash(member, actorTag = "bot") {
   const { roles, nickname, any } = orphanLeashParts(member);
   if (!any) return false;
   for (const role of roles) await member.roles.remove(role, `Ancienne laisse DOG retirée par ${actorTag}`);
-  if (nickname) await member.setNickname(null, `Ancienne laisse DOG retirée par ${actorTag}`);
+  if (nickname) await member.setNickname(leashBaseName(member.nickname) || null, `Ancienne laisse DOG retirée par ${actorTag}`);
   return true;
 }
