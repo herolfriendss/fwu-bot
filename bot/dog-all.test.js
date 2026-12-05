@@ -50,7 +50,7 @@ test("/dogall leashes everyone in the SYS+'s voice channel when they fit in the 
   const small = world(["a", "b"]);
   await small.run();
   assert.match(small.replies[0].content, /\*\*2\*\* membre\(s\)/);
-  assert.deepEqual(small.members.map((m) => m.nickname), ["🦮 de sys", "🦮 de sys"]);
+  assert.deepEqual(small.members.map((m) => m.nickname), ["a (🦮 de sys)", "b (🦮 de sys)"]);
 
   const big = world(["c", "d", "e", "f"]);
   await big.run();
