@@ -142,12 +142,15 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "aide-publier",
     description: "Publie ou actualise le panneau d'aide public dans un salon",
-    usage: "/aide-publier salon:#aide",
+    usage: "/aide-publier salon:#aide [lecture_seule:oui]",
     category: "Général",
     dmPermission: false,
     prefixEnabled: false,
     requiresBotProcess: true,
-    options: [opt(7, "salon", "Salon textuel où publier le panneau d'aide", { required: true, channel_types: [0, 5] })],
+    options: [
+      opt(7, "salon", "Salon textuel où publier le panneau d'aide", { required: true, channel_types: [0, 5] }),
+      opt(5, "lecture_seule", "Empêche les membres d'écrire dans ce salon (boutons toujours utilisables)"),
+    ],
   },
   {
     name: "aide-perm",

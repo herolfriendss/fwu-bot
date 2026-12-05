@@ -79,7 +79,7 @@ import { invocationOf, parsePersonalHelpButton, personalHelpPages, personalHelpP
 import { purgeExpiredTranscripts } from "./ticket-records.js";
 import { getKnowledgePage, handleKnowledgeInteraction, handleKnowledgeMessage } from "./pnd-knowledge.js";
 import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
-import { handleHelpAssistantInteraction } from "./help-assistant.js";
+import { HELP_ASK_PREFIX, handleHelpAskInteraction, handleHelpAssistantInteraction } from "./help-assistant.js";
 import { handleAutomationInteraction, handleAutomationJoin, handleAutomationMessage, startAutomationScheduler } from "./automation.js";
 import { handleRoleInteraction, handleRoleMessage } from "./role-commands.js";
 import { handleCustomRolesInteraction, handleCustomRolesMessage } from "./systems/sysplus/custom-roles.js";
@@ -153,7 +153,7 @@ import { expireBounties, handleBountyInteraction } from "./features/bounty.js";
 import { handleMediaOnlyInteraction, handleMediaOnlyMessage, removeMediaChannel } from "./guard/media-only.js";
 import { handleNightInteraction, runNightMode } from "./guard/night-mode.js";
 import { handleFlagReaction } from "./features/flag-translate.js";
-import { commandsByBot, handleHelpComponent, helpAudienceAllows, helpPayload, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
+import { commandsByBot, handleHelpComponent, helpAudienceAllows, helpPayload, lockHelpChannel, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
 import { REPORT_CONTEXT_COMMAND, handleReportInteraction, reportButtons } from "./guard/report-message.js";
 import { handleTicketRatingButton } from "./features/ticket-rating.js";
 import { handleVoiceMoveCommand } from "./voice-move.js";
@@ -2336,7 +2336,13 @@ async function handleCoreSlashInteraction(interaction) {
     try {
       const result = await publishHelpPanel(guild, channel, helpContext());
       const url = `https://discord.com/channels/${guild.id}/${channel.id}/${result.messageId}`;
-      await interaction.editReply({ content: `✅ Panneau d'aide ${result.updated ? "actualisé" : "publié"} dans <#${channel.id}>. [Ouvrir le panneau](${url})` });
+      // Centre d'aide en lecture seule (option) : les membres lisent et cliquent, sans écrire.
+      let lockLine = "";
+      if (interaction.options.getBoolean("lecture_seule", false) === true) {
+        const locked = await lockHelpChannel(channel, guild, client.user.id).then(() => true).catch(() => false);
+        lockLine = locked ? "\n🔒 Salon en lecture seule : les membres lisent et utilisent les boutons, sans écrire." : "\n⚠️ Lecture seule non appliquée : il me faut « Gérer les salons » et « Gérer les permissions » sur ce salon.";
+      }
+      await interaction.editReply({ content: `✅ Panneau d'aide ${result.updated ? "actualisé" : "publié"} dans <#${channel.id}>. [Ouvrir le panneau](${url})${lockLine}` });
     } catch (error) {
       console.error("[help-panel] publication failed:", error instanceof Error ? error.message : "unknown error");
       await interaction.editReply({ content: "❌ Publication impossible. Vérifie les permissions du salon et réessaie." });
@@ -2755,6 +2761,9 @@ client.on("interactionCreate", (rawInteraction) => {
       await interaction.reply({ content: hierarchyRefusal, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
       return;
     }
+    // Centre d'aide : « Poser une question » (bouton du panneau public puis modale).
+    if (String(interaction.customId ?? "").startsWith(HELP_ASK_PREFIX)
+      && await handleHelpAskInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, ...buildAiHelpContext(interaction.guildId) })) return;
     if ((interaction.isButton?.() || interaction.isStringSelectMenu?.()) && await handleHelpComponent(interaction, helpContextFor(interaction))) return;
     const helpPage = interaction.isButton?.() ? parsePersonalHelpButton(interaction.customId) : null;
     if (helpPage) {

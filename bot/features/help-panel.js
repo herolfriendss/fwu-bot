@@ -6,6 +6,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder }
 import { db } from "../database.js";
 import { TIER_LABELS, MODERATION_TIERS } from "../shared/tiers.js";
 import { QUOTA_COMMANDS, formatDurationFr } from "../shared/quotas.js";
+import { HELP_ASK_BUTTON_ID } from "../help-assistant.js";
 
 export const HELP_PREFIX = "aide:";
 export const PUBLIC_HELP_PREFIX = "aidepub:";
@@ -347,7 +348,12 @@ export function helpViewFromInteraction(interaction) {
 
 /** Génère une aide publique limitée aux commandes de découverte, sans catalogue staff. */
 export function publicHelpPayload(ctx) {
-  return helpPayload({ section: "accueil" }, publicHelpContext(ctx), PUBLIC_HELP_PREFIX);
+  const payload = helpPayload({ section: "accueil" }, publicHelpContext(ctx), PUBLIC_HELP_PREFIX);
+  // Centre d'aide : question libre à l'assistant (réponse privée, bornée au catalogue et aux pages /knowledge).
+  const ask = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(HELP_ASK_BUTTON_ID).setLabel("Poser une question").setEmoji("🤖").setStyle(ButtonStyle.Primary),
+  );
+  return { ...payload, components: [...payload.components, ask] };
 }
 
 /** Publie ou actualise un panneau public par serveur, sans dupliquer le message. */
@@ -386,4 +392,16 @@ export async function handleHelpComponent(interaction, ctx) {
   if (view.public) await interaction.reply({ ...payload, ephemeral: true }).catch(() => {});
   else await interaction.update(payload).catch(() => {});
   return true;
+}
+
+/**
+ * Centre d'aide en lecture seule : @everyone ne peut plus écrire ni ouvrir de fil dans ce salon,
+ * le bot garde l'envoi. Rien d'autre n'est modifié (lecture et boutons restent possibles).
+ */
+export async function lockHelpChannel(channel, guild, botUserId) {
+  const reason = "Centre d'aide en lecture seule (demandé avec /aide-publier)";
+  await channel.permissionOverwrites.edit(guild.roles.everyone, {
+    SendMessages: false, SendMessagesInThreads: false, CreatePublicThreads: false, CreatePrivateThreads: false, AddReactions: false,
+  }, { reason });
+  await channel.permissionOverwrites.edit(botUserId, { ViewChannel: true, SendMessages: true, EmbedLinks: true }, { reason });
 }
