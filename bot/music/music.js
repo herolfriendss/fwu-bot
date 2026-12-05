@@ -19,7 +19,7 @@ import {
   scheduleConfiguredRadioRetry,
 } from "./music-engine.js";
 import { openAuthorizedAudioStream } from "./audio-source.js";
-import { autoplaySearch, resolveMusicInput, searchMusic } from "./music-resolver.js";
+import { autoplaySearch, resolveMusicCollection, resolveMusicInput, searchMusic } from "./music-resolver.js";
 import { randomUUID } from "node:crypto";
 import { normalizeAudioHost, validateAudioUrl } from "./audio-source-policy.js";
 import { brandEmbed } from "../theme.js";
@@ -452,22 +452,29 @@ export async function handleMusicMessage(message) {
     if (DJ_COMMANDS.has(command) && !isDj(message.member)) throw new Error("Cette commande est réservée au rôle DJ (ou au staff).");
 
     if (command === "=play" || command === "=p") {
-      if (!input) throw new Error("Utilisation : `=play <lien YouTube/SoundCloud ou titre>`.");
+      if (!input) throw new Error("Utilisation : `=play <titre, lien YouTube/SoundCloud/Spotify ou playlist>`.");
       if (input.length > 500) throw new Error("La recherche ne peut pas dépasser 500 caractères.");
-      await message.channel.sendTyping();
-      const resolved = await resolveMusicInput(input);
-      const tracks = [resolved];
+      await message.channel.sendTyping?.();
+      // Playlist YouTube ou lien Spotify : tous les titres d'un coup ; sinon un titre (lien ou recherche).
+      const collection = await resolveMusicCollection(input);
+      const tracks = collection ? collection.tracks : [await resolveMusicInput(input)];
       state = await connectMember(message.member, message.channel);
-      const added = tracks.map((track) => ({ ...track, requesterId: message.author.id }));
-      const total = state.queue.length + (state.current ? 1 : 0) + added.length;
-      if (total > MAX_TRACKS_PER_GUILD) throw new Error(`La file est limitée à ${MAX_TRACKS_PER_GUILD} titres. Il reste ${Math.max(0, MAX_TRACKS_PER_GUILD - state.queue.length - (state.current ? 1 : 0))} place(s).`);
+      const room = MAX_TRACKS_PER_GUILD - state.queue.length - (state.current ? 1 : 0);
+      if (room <= 0) throw new Error(`La file est pleine (${MAX_TRACKS_PER_GUILD} titres). Retire des titres ou vide la file.`);
+      if (!collection && tracks.length > room) throw new Error(`La file est limitée à ${MAX_TRACKS_PER_GUILD} titres.`);
+      const added = tracks.slice(0, room).map((track) => ({ ...track, requesterId: message.author.id }));
       state.queue.push(...added);
       if (state.player.state.status !== AudioPlayerStatus.Playing && state.player.state.status !== AudioPlayerStatus.Paused && !state.current) {
         await advance(state);
       }
       const panel = await message.channel.send(buildPanel(state));
       state.panelMessage = panel;
-      await message.reply(`✅ **${added.length}** titre(s) ajouté(s) à la file d'attente.`);
+      await message.reply({
+        content: collection
+          ? `✅ Playlist **${collection.name.replace(/[*_`~|]/g, "")}** : **${added.length}** titre(s) ajouté(s)${added.length < tracks.length ? ` (file pleine : ${tracks.length - added.length} non ajouté(s))` : ""}.`
+          : `✅ **${added.length}** titre(s) ajouté(s) à la file d'attente.`,
+        allowedMentions: { parse: [] },
+      });
       return true;
     }
 

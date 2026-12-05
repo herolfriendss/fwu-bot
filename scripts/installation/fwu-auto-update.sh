@@ -278,7 +278,15 @@ fi
 SHARED_DIR="$(grep -E '^PND_DATA_DIR=' "$FWU_ENV_FILE" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '"'"'"'[:space:]' || true)"
 if [[ -n "$SHARED_DIR" && -d "$SHARED_DIR" && ! -f "$SHARED_DIR/bots.json" && -f "$H/her-v5-production/bot/config/bots.example.json" ]]; then
   install -m 600 "$H/her-v5-production/bot/config/bots.example.json" "$SHARED_DIR/bots.json"
-  echo "Préfixes : GUARD +, FDPDLAVOC ;, SUCK ME =, LE FISC -, Invest + $ ($SHARED_DIR/bots.json)"
+  echo "Préfixes : principal *, GUARD +, FDPDLAVOC ;, SUCK ME =, LE FISC -, Invest + \$ ($SHARED_DIR/bots.json)"
+fi
+
+# Moteur musical : YouTube change souvent et casse les anciennes versions de yt-dlp
+# (la recherche ne joue plus rien). Mise à jour sans risque : un échec n'arrête rien.
+if command -v python3 >/dev/null 2>&1 && { [[ -x "$H/.local/bin/yt-dlp" ]] || command -v yt-dlp >/dev/null 2>&1; }; then
+  echo "==> Moteur musical (yt-dlp)"
+  timeout 180 python3 -m pip install --user --upgrade --quiet yt-dlp </dev/null 9>&- \
+    && echo "yt-dlp à jour." || echo "⚠️ yt-dlp non mis à jour (la musique garde l'ancienne version)."
 fi
 
 status running "Mise à jour des bots"

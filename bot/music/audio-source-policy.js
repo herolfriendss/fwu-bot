@@ -79,6 +79,9 @@ export function validateAudioUrl(input, allowedHosts = []) {
   }
 
   const host = normalizeAudioHost(url.hostname);
+  if (/(^|\.)(youtube\.com|youtu\.be|spotify\.com|soundcloud\.com|deezer\.com)$/.test(host)) {
+    throw new Error("Ce lien est une page de musique, pas un flux radio. Pour YouTube, Spotify ou SoundCloud, utilise `/music play` avec le lien (les playlists sont acceptées) : rien à autoriser.");
+  }
   const allowed = new Set(allowedHosts.map(normalizeAudioHost));
   if (!allowed.has(host)) {
     throw new Error(
