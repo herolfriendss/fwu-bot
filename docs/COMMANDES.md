@@ -1938,7 +1938,7 @@ Catégorie : SYS+ · Utilisation : `/ticket panel | close | add | remove | list 
 
 Mini-jeux, duels, tournois et activités
 
-4 commandes.
+5 commandes.
 
 ### /coinflip
 
@@ -1966,6 +1966,15 @@ Catégorie : Jeux & événements · Utilisation : `/jeu morpion @adversaire [mis
 - `/jeu pendu` — Lance un pendu dans ce salon : tout le monde peut jouer · préfixe `~jeu pendu`
 - `/jeu stats` — Victoires, défaites et nuls d'un membre · préfixe `~jeu stats`<br>`membre` (membre, facultatif) — Membre (toi par défaut)
 - `/jeu classement` — Les meilleurs joueurs du serveur · préfixe `~jeu classement`<br>`jeu` (texte, obligatoire, choix : Morpion, Puissance 4, Pendu) — Jeu
+
+### /tournoi
+
+Tournois de morpion ou de puissance 4 à élimination directe : inscriptions, tableau, champion  
+Catégorie : Jeux & événements · Utilisation : `/tournoi creer jeu [taille] · /tournoi etat · /tournoi annuler`
+
+- `/tournoi creer` — Ouvre un tournoi dans ce salon (gestion du serveur ou des événements) · préfixe `~tournoi creer`<br>`jeu` (texte, obligatoire, choix : Morpion, Puissance 4) — Jeu du tournoi<br>`taille` (nombre entier, facultatif, choix : 4 joueurs, 8 joueurs, 16 joueurs) — Nombre de places (8 par défaut)
+- `/tournoi etat` — Affiche le tableau du tournoi de ce salon · préfixe `~tournoi etat`
+- `/tournoi annuler` — Annule le tournoi de ce salon (organisateur ou gestion du serveur) · préfixe `~tournoi annuler`
 
 ### /trivia
 

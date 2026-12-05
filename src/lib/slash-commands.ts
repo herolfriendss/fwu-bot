@@ -2141,6 +2141,22 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "tournoi",
+    description: "Tournois de morpion ou de puissance 4 à élimination directe : inscriptions, tableau, champion",
+    usage: "/tournoi creer jeu [taille] · /tournoi etat · /tournoi annuler",
+    category: "Jeux & événements",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("creer", "Ouvre un tournoi dans ce salon (gestion du serveur ou des événements)", [
+        opt(3, "jeu", "Jeu du tournoi", { required: true, choices: [{ name: "Morpion", value: "morpion" }, { name: "Puissance 4", value: "puissance4" }] }),
+        opt(4, "taille", "Nombre de places (8 par défaut)", { choices: [{ name: "4 joueurs", value: 4 }, { name: "8 joueurs", value: 8 }, { name: "16 joueurs", value: 16 }] }),
+      ]),
+      sub("etat", "Affiche le tableau du tournoi de ce salon"),
+      sub("annuler", "Annule le tournoi de ce salon (organisateur ou gestion du serveur)"),
+    ],
+  },
+  {
     name: "jeu",
     description: "Jeux entre membres : morpion et puissance 4 (mise en PND possible), pendu en groupe",
     usage: "/jeu morpion @adversaire [mise] · /jeu puissance4 @adversaire [mise] · /jeu pendu · /jeu stats [membre] · /jeu classement jeu",

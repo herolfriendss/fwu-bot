@@ -125,6 +125,28 @@ export function refuseChallenge(id, userId) {
   return versusGame(id);
 }
 
+// Abonnés à la fin d'une partie (tournois) : appelés dans la même transaction, travail en base seulement.
+const finishHooks = new Set();
+export function onVersusFinished(hook) {
+  finishHooks.add(hook);
+  return () => finishHooks.delete(hook);
+}
+
+/** Partie de tournoi : commence directement (pas d'invitation), sans mise. */
+export function createTournamentGame({ guildId, kind, p1, p2, channelId = null, now = Date.now() }) {
+  if (!KINDS[kind]) throw new Error("Jeu inconnu.");
+  if (!p1 || !p2 || p1 === p2) throw new Error("Il faut deux joueurs différents.");
+  const info = db.prepare(`INSERT INTO versus_games(guild_id,kind,p1,p2,bet,board,status,channel_id,created_at,last_move_at)
+    VALUES(?,?,?,?,0,?,'active',?,?,?)`).run(guildId, kind, p1, p2, KINDS[kind].empty, channelId, now, now);
+  return versusGame(Number(info.lastInsertRowid));
+}
+
+/** Arrête une partie sans gagnant ni statistique (tournoi annulé). */
+export function cancelVersusGame(id) {
+  db.prepare("UPDATE versus_games SET status='cancelled' WHERE id=? AND status IN ('pending','active')").run(id);
+  return versusGame(id);
+}
+
 /** Termine une partie et paie, une seule fois. `winnerId` null = match nul. */
 function finish(game, winnerId, now) {
   const claimed = db.prepare("UPDATE versus_games SET status='done', winner_id=?, last_move_at=? WHERE id=? AND status='active'")
@@ -139,6 +161,10 @@ function finish(game, winnerId, now) {
     move(game.guild_id, game.p2, game.bet, "jeu_rembourse", now);
     stat(game.guild_id, game.p1, game.kind, "draws");
     stat(game.guild_id, game.p2, game.kind, "draws");
+  }
+  const finished = versusGame(game.id);
+  for (const hook of finishHooks) {
+    try { hook(finished, now); } catch { /* un tournoi ne doit jamais bloquer la fin d'une partie */ }
   }
   return true;
 }
@@ -193,6 +219,7 @@ export function versusPayload(game, note = "") {
   }
   if (game.status === "expired") lines.push("⌛ Invitation expirée.");
   if (game.status === "refused") lines.push("🏳️ Invitation refusée.");
+  if (game.status === "cancelled") lines.push("🛑 Partie arrêtée : le tournoi a été annulé.");
   if (note) lines.push(note);
   if (game.kind === "puissance4" && game.status !== "pending") lines.push("", c4Render(game.board));
 

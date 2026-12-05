@@ -198,6 +198,7 @@ import { handleSeniorityInteraction, runSeniority } from "./features/seniority.j
 import { handleDropButton, handleDropInteraction, noteActivity, runPndDrops } from "./features/pnd-drop.js";
 import { handleModmailDm, handleToolsInteraction, onStickyChannelMessage } from "./features/tools-commands.js";
 import { handleVersusInteraction, runVersusExpiry } from "./features/versus.js";
+import { announceTournaments, handleTournamentInteraction } from "./features/tournament.js";
 import { announceUpdateResult, handleSelfUpdateInteraction } from "./features/self-update.js";
 import { handleSuckmeInteraction, ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, runTempRoles, saveLadder } from "./features/suckme.js";
 import { armSlowCommandWatchdog } from "./interaction-watchdog.js";
@@ -1747,7 +1748,7 @@ client.once("clientReady", () => {
     void runMeetingReminders(client).catch(() => record("suckme_job_error"));
   }, 60_000).unref?.();
   // LE FISC: /jeu invitations (2 min), idle players (3 min) and idle hangman games (10 min).
-  setInterval(() => { if (serves("fisc")) void runVersusExpiry(client).catch(() => record("versus_error")); }, 60_000).unref?.();
+  setInterval(guardedJob("versus_error", () => (serves("fisc") ? runVersusExpiry(client).then(() => announceTournaments(client)) : undefined), (code) => record(code)), 60_000).unref?.();
   // LE FISC jobs: weekly wealth tax and overdue loans (hourly checks).
   setInterval(() => {
     if (!serves("fisc")) return;
@@ -2782,7 +2783,8 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleBountyInteraction(interaction)) { auditSlashUsage(interaction, "LE FISC"); return; }
     if (await handleMediaOnlyInteraction(interaction)) { auditSlashUsage(interaction, "Salons médias"); return; }
     if (await handleNightInteraction(interaction)) { auditSlashUsage(interaction, "Mode nuit"); return; }
-    if (await handleVersusInteraction(interaction)) { auditSlashUsage(interaction, "Jeux entre membres"); return; }
+    if (await handleVersusInteraction(interaction)) { auditSlashUsage(interaction, "Jeux entre membres"); void announceTournaments(client).catch(() => record("versus_error")); return; }
+    if (await handleTournamentInteraction(interaction)) { auditSlashUsage(interaction, "Tournois"); return; }
     if (await handleSelfUpdateInteraction(interaction)) { auditSlashUsage(interaction, "SUCK ME"); return; }
     if (await handleAuthorityInteraction(interaction)) { auditSlashUsage(interaction, "AUTHORITY"); return; }
     if (await handleAgentsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Agents"); return; }
