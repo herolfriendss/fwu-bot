@@ -1,8 +1,8 @@
-# FWU — Architecture multi-bots : 5 bots principaux + Invest + facultatif
+# FWU — Notes historiques de l’architecture multi-bots (25/11/2026)
 
-**Tant que tu ne fais rien, rien ne change** : FWU (le bot actuel, `her-v5-bot`) continue de tout faire, exactement comme aujourd'hui.
+> **Document historique, conservé pour ses informations de migration et d’exploitation.** Il décrit une ancienne répartition à cinq bots principaux plus Invest + et ne représente plus l’inventaire courant. Le registre des 11 profils est `src/lib/bot-profiles.ts`, la matrice des commandes est `docs/V2_COMPLETUDE.md`, et l’état des chantiers/validations est `FWU_V3_V4_MASTER_TRACKER.md`. En cas de contradiction, suivre `DECISIONS.md` et le suivi V3/V4.
 
-## Les cinq bots principaux et le sixième bot facultatif (répartition du 25/11/2026 — détail : `docs/FWU_BASE_PARTAGEE.md`)
+## Ancienne répartition au 25/11/2026 (référence historique uniquement)
 
 | Bot | Processus PM2 | Préfixe | Ce qu'il fait | Token (dans le `.env` de son dossier) |
 |---|---|---|---|---|
