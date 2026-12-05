@@ -127,10 +127,9 @@ export type PanelCategory = { id: string; label: string; emoji: string; descript
 export type PanelLayout = { shortcuts: readonly string[]; categories: readonly PanelCategory[] };
 
 /**
- * Réorganisation des commandes (décision OWNER du 04/12) : un bot avec une disposition
- * n'enregistre plus que /menu, /aide, /status et ses raccourcis ; toutes ses autres commandes
- * passent dans le menu (catégories → commande → sous-commande → options), exécutées par le
- * même chemin que les commandes slash. Les préfixes restent acceptés.
+ * Disposition de /menu (décision OWNER du 04/12) : catégories → commande → sous-commande →
+ * options, exécutées par le même chemin que les commandes slash. Depuis le 05/12, toutes les
+ * commandes sont aussi enregistrées en direct ; `shortcuts` = boutons rapides du menu.
  */
 export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.freeze({
   suckme: {
@@ -207,7 +206,9 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
 
 /** Commandes slash que `profile` enregistre lui-même (hors /aide, /status, /menu). */
 export function registeredOwnCommands(profile: BotProfileId): readonly string[] {
-  return PANEL_LAYOUTS[profile]?.shortcuts ?? SLASH_COMMAND_OWNERS[profile];
+  // Décision OWNER du 05/12 : toutes les commandes redeviennent directes (Discord les
+  // affiche à nouveau) ; /menu reste en plus, ses raccourcis ne sont que des boutons rapides.
+  return SLASH_COMMAND_OWNERS[profile];
 }
 
 /** Player actions are retained under /music player, not as duplicate roots. */
