@@ -96,8 +96,10 @@ export const SENSITIVE_ACTIONS = Object.freeze({
   "wl remove": "✅ {target} n'est plus whitelist (retirée par {actor}).",
   "quarantaine retirer": "🔓 {target} est sorti de quarantaine par {actor}.",
   "quarantaine ajouter": "🔒 {target} a été mis en quarantaine par {actor}.",
-  "blr poser": "⛓️ {target} a été BLR par {actor}.",
-  "blr lever": "🔓 {target} n'est plus BLR (levé par {actor}).",
+  "blr poser": "⛓️ {target} a été blr par {actor}.",
+  "blr lever": "🔓 {target} n'est plus blr (levé par {actor}).",
+  tipeu: "{target} est maintenant tipeu (par {actor}).",
+  untipeu: "{target} n'est plus tipeu (levé par {actor}).",
   sanction: "⚖️ {target} a été sanctionné par {actor}.",
 });
 

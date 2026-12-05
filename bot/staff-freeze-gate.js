@@ -17,7 +17,7 @@ export const FROZEN_CATEGORIES = Object.freeze(new Set(["SYS+", "Modération", "
 export const FROZEN_COMMANDS = Object.freeze(new Set([
   "dog", "dogall", "undog", "undogall", "malus", "garde", "menotte", "demenotte", "rankall", "dmall", "roletemp", "role", "roles", "webhook", "webhooks",
   "annonce", "pseudo", "staff", "staffhistory", "wakeup", "lockname", "waouf", "accessall", "mv", "blacklist", "bl", "unbl", "quota", "sanction",
-  "casier", "quarantaine", "antinuke", "automod", "bouclier", "maj", "pnd-add", "pnd-remove",
+  "casier", "quarantaine", "tipeu", "untipeu", "antinuke", "automod", "bouclier", "maj", "pnd-add", "pnd-remove",
 ]));
 // Toujours permis pendant un gel (pour pouvoir le constater ou le lever).
 const ALWAYS_ALLOWED = new Set(["status", "aide", "help"]);

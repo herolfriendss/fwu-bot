@@ -137,11 +137,11 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
   suckme: {
     shortcuts: ["rank", "dog", "dogall", "undog", "lockname", "niveau", "ia", "maj"],
     categories: [
-      { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "removerole", "rankall", "roletemp", "rolepanel", "pseudo", "lockname"] },
+      { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "removerole", "rankall", "roletemp", "rolepanel", "pseudo", "lockname", "tagserveur"] },
       { id: "staff", label: "Staff", emoji: "👮", description: "Équipe, historique, charte, main courante, annonces", commands: ["staff", "staffhistory", "vocalpresence", "charte", "courante", "annonce", "dmall", "garde"] },
       { id: "laisse", label: "DOG et MENOTTE", emoji: "🐕", description: "Laisses, menottes, réveil, anti-déplacement", commands: ["dog", "dogall", "undog", "undogall", "doginfo", "menotte", "unmenotte", "menotteinfo", "wakeup", "anti-moove"] },
       { id: "malus", label: "Malus et jeux", emoji: "😈", description: "Malus temporaires, WOUAF, smash or pass", commands: ["malus", "wouaf", "smash"] },
-      { id: "journaux", label: "Journaux et dossiers", emoji: "📜", description: "Journaux typés, dossiers, BLR, guide des permissions", commands: ["logs", "dossier", "blr", "guide", "pourquoi"] },
+      { id: "journaux", label: "Journaux et dossiers", emoji: "📜", description: "Journaux typés, dossiers, BLR, guide des permissions", commands: ["logs", "dossier", "blr", "tipeu", "untipeu", "guide", "pourquoi"] },
       { id: "outils", label: "Outils du serveur", emoji: "🛠️", description: "Centre de contrôle, webhooks, automatisations, compteurs, mises à jour", commands: ["panel", "webhook", "automation", "compteurs", "knowledge", "presence", "stabilite", "maj", "fwu"] },
       { id: "membres", label: "Pour les membres", emoji: "✨", description: "Niveaux, assistant, rappels, statistiques", commands: ["niveau", "ia", "rappel", "stats"] },
     ],
@@ -298,7 +298,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     // venues de FWU
     "ia", "niveau", "rappel", "stats", "fwu",
     // V2 (26/11) : journaux typés et dossiers
-    "logs", "dossier", "blr", "guide", "pourquoi", "presence", "stabilite", "smash",
+    "logs", "dossier", "blr", "tipeu", "untipeu", "tagserveur", "guide", "pourquoi", "presence", "stabilite", "smash",
     // 27/11 : salons compteurs
     "compteurs", "charte", "courante",
   ],
@@ -366,7 +366,7 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "rank", "addrole", "removerole", "rankall", "rolepanel", "staffhistory", "vocalpresence",
     "lockname", "unlockname", "locknamelist", "automation", "autorule", "knowledge",
     "dog", "dogall", "undog", "doginfo", "doglist", "dogfix", "menotte", "unmenotte", "menotteinfo", "wakeup",
-    "anti-moove", "anti-move", "wouaf", "waouf", "dmall", "logs", "dossier", "blr", "guide", "pourquoi",
+    "anti-moove", "anti-move", "wouaf", "waouf", "dmall", "logs", "dossier", "blr", "tipeu", "untipeu", "guide", "pourquoi",
     // venues de FWU
     "ia", "pndia",
   ],

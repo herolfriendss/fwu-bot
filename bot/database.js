@@ -318,6 +318,22 @@ db.exec(`
     PRIMARY KEY (guild_id, member_id)
   );
   CREATE INDEX IF NOT EXISTS protected_nicknames_guild_idx ON protected_nicknames(guild_id,created_at DESC);
+  CREATE TABLE IF NOT EXISTS server_tag_roles (
+    guild_id TEXT PRIMARY KEY,
+    role_id TEXT NOT NULL,
+    configured_by TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS tipeu (
+    guild_id TEXT NOT NULL,
+    member_id TEXT NOT NULL,
+    previous_nickname TEXT,
+    had_lock INTEGER NOT NULL DEFAULT 0,
+    previous_lock_nickname TEXT,
+    actor_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, member_id)
+  );
 
   CREATE TABLE IF NOT EXISTS waouf_config (
     guild_id TEXT PRIMARY KEY, channel_ids TEXT NOT NULL DEFAULT '[]', phrases TEXT NOT NULL DEFAULT '[]',

@@ -143,7 +143,7 @@ export async function setBlr({ guild, actor, target, reason = null, durationText
   recordBlr({ guildId: guild.id, userId: target.id, reason, actorId: actor.id, expiresAt: durationMs ? now + durationMs : null, savedRoles: saved, caseNumber }, now);
   const result = await enforceBlrMember(target, { reason: `BLR posé par ${actor.id}` });
   const failed = result.failed.length ? ` (${result.failed.length} rôle(s) au-dessus du bot non retiré(s))` : "";
-  return { ok: true, message: `✅ <@${target.id}> est BLR${failed}.`, caseNumber };
+  return { ok: true, message: `✅ <@${target.id}> est blr${failed}.`, caseNumber };
 }
 
 /** Lève un BLR ; restaure seulement si demandé, et seulement les rôles qui passent la garde. */

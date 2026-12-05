@@ -2055,6 +2055,7 @@ const ACTION_QUOTA_CHOICES: SlashOptionChoice[] = [
   { name: "DOG (laisse)", value: "dog" },
   { name: "WAOUF", value: "waouf" },
   { name: "LOCKNAME (pseudo verrouillé)", value: "lockname" },
+  { name: "TIPEU (pseudo « z » verrouillé)", value: "tipeu" },
 ];
 const MODERATION_TIER_CHOICES: SlashOptionChoice[] = [
   { name: "1 % · All Access", value: 1 },
@@ -3795,6 +3796,38 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     dmPermission: false,
     requiresBotProcess: true,
     options: [opt(3, "raison", "Raison", { max_length: 200 })],
+  },
+  {
+    name: "tipeu",
+    description: "OWNER, paliers 0 % et 1 % : renomme le membre « z » et verrouille ce pseudo",
+    usage: "/tipeu membre",
+    category: "SYS+",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(6, "membre", "Membre visé", { required: true })],
+  },
+  {
+    name: "untipeu",
+    description: "OWNER, paliers 0 % et 1 % : retire le tipeu et rend l'ancien pseudo",
+    usage: "/untipeu membre",
+    category: "SYS+",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(6, "membre", "Membre visé", { required: true })],
+  },
+  {
+    name: "tagserveur",
+    description: "Admins : rôle donné automatiquement aux membres qui affichent le tag du serveur",
+    usage: "/tagserveur role|etat|synchroniser|desactiver",
+    category: "Administration & sécurité",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("role", "Choisit le rôle donné aux membres qui affichent le tag du serveur", [opt(8, "role", "Rôle à donner", { required: true })]),
+      sub("etat", "Montre le rôle lié au tag du serveur"),
+      sub("synchroniser", "Revérifie tout le serveur maintenant"),
+      sub("desactiver", "Ne plus donner de rôle pour le tag"),
+    ],
   },
   {
     name: "blr",

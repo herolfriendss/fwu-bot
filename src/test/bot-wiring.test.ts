@@ -159,6 +159,8 @@ describe("bot wiring", () => {
       read("bot/systems/creator/commands.js"),
       read("bot/logs-commands.js"),
       read("bot/blr-commands.js"),
+      read("bot/tipeu.js"),
+      read("bot/server-tag-role.js"),
       read("bot/guard/raid-commands.js"),
       read("bot/permission-guide.js"),
       read("bot/voice-mass.js"),
