@@ -33,7 +33,9 @@ export function useSectionSettings(guildId: string, keys: readonly DashboardSect
     const toSend = transform ? transform(patch) : patch;
     const sectionKeys = Object.keys(toSend) as DashboardSectionKey[];
     if (!sectionKeys.length) { toast.info("Aucune modification à enregistrer."); return; }
-    const base = Object.fromEntries(sectionKeys.map((key) => [key, q.data![key]]));
+    // null, not undefined: a section never saved yet (dog, wakeup) must still reach the server as
+    // "started from nothing", otherwise the save is refused as modified elsewhere.
+    const base = Object.fromEntries(sectionKeys.map((key) => [key, q.data![key] ?? null]));
     setSaving(true);
     try {
       const saved = await saveSections({ data: { guildId, patch: toSend, base } });

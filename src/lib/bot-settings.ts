@@ -429,6 +429,9 @@ export function sectionConflicts(latest: BotSettings, patch: unknown, base: unkn
   return DASHBOARD_SECTION_KEYS.filter((key) => {
     if (!Object.hasOwn(changes, key)) return false;
     if (!Object.hasOwn(origin, key)) return true;
+    // null = the section did not exist when the editor loaded it (an absent dog/wakeup section
+    // is undefined on the page, and undefined does not survive serialization: the page sends null).
+    if (origin[key] === null) return latest[key] !== undefined && latest[key] !== null;
     const startedFrom = sanitizeSettings({ ...latest, [key]: origin[key] })[key];
     return !sameValue(startedFrom, latest[key]);
   });
@@ -467,7 +470,8 @@ export function applyModuleChanges(current: BotSettings, module: BotModuleKey, c
   );
   const stored = own(current[module]);
   const wanted = own(expected);
-  const conflicts = Object.keys(wanted).filter((key) => !sameValue(stored[key], wanted[key]));
+  // An absent field equals null: /setup sends `current[key] ?? null` for a field never stored yet.
+  const conflicts = Object.keys(wanted).filter((key) => !sameValue(stored[key] ?? null, wanted[key] ?? null));
   const next = sanitizeSettings({ ...current, [module]: { ...stored, ...own(changes) } });
   return { conflicts, next };
 }

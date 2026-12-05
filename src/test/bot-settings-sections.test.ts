@@ -68,4 +68,23 @@ describe("/setup field-level module writes", () => {
     expect(conflicts).toEqual([]);
     expect(next.dog).toEqual({ maxActiveLeashes: 5 });
   });
+
+  it("accepts the first save of a section that was never stored (DOG count)", () => {
+    const latest = sanitizeSettings({});
+    expect(latest.dog).toBeUndefined();
+    const base = JSON.parse(JSON.stringify({ dog: latest.dog ?? null }));
+    expect(sectionConflicts(latest, { dog: { maxActiveLeashes: 5 } }, base)).toEqual([]);
+    expect(applySectionPatch(latest, { dog: { maxActiveLeashes: 5 } }).dog).toEqual({ maxActiveLeashes: 5 });
+    const saved = sanitizeSettings({ dog: { maxActiveLeashes: 4 } });
+    expect(sectionConflicts(saved, { dog: { maxActiveLeashes: 5 } }, { dog: null })).toEqual(["dog"]);
+  });
+
+  it("accepts the first /setup save of a DOG field never stored", () => {
+    const latest = sanitizeSettings({});
+    const { conflicts, next } = applyModuleChanges(latest, "dog", { maxActiveLeashes: 5 }, { maxActiveLeashes: null });
+    expect(conflicts).toEqual([]);
+    expect(next.dog).toEqual({ maxActiveLeashes: 5 });
+    const stored = sanitizeSettings({ dog: { maxActiveLeashes: 4 } });
+    expect(applyModuleChanges(stored, "dog", { maxActiveLeashes: 5 }, { maxActiveLeashes: null }).conflicts).toEqual(["maxActiveLeashes"]);
+  });
 });
