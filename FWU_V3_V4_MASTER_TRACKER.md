@@ -52,8 +52,13 @@ Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL 
 | # | Prio | Problème | État |
 |---|---|---|---|
 | P0-1 | P0 | DOG : « modifié ailleurs » à la 1re modification du nombre de laisses (site **et** `/setup`) | ✅ cause trouvée et corrigée (voir T1) |
-| P0-2 | P0 | GUARD et LE FISC sans identifiant SQL dédié : quotas, paliers et sanctions centrales refusés | 🔒 créer les rôles SQL dédiés (matrice de privilèges, `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md`) puis renseigner les variables sur le VPS |
+| P0-2 | P0 | GUARD et LE FISC sans identifiant SQL dédié : quotas, paliers et sanctions centrales refusés | ✅ code + tests (décision 107 : matrice `bot/shared/privileges.js`, refus 42501 prouvés sur PostgreSQL 16, script VPS testé de bout en bout en local) · 🔒 exécution OWNER : `sudo bash deploy/oracle/install-profile-db-roles.sh` puis `/maj` |
+| P0-4 | P0 | Musique FDPDLAVOC : recherche OK mais « Impossible de récupérer ce morceau » (capture OWNER 05/12 14:02) | ✅ code + tests (décision 108 : yt-dlp autonome vérifié SHA-256 via `/maj`, `--js-runtimes node`, causes d'échec lisibles) · 🧪 rejouer `/music player recherche` après `/maj` |
 | P0-3 | P0 | EVENT installée sur aucun serveur | 🔒 action OWNER (invitation) |
+| P0-5 | P0 | WHITELIST : une seule commande, temporaire, stream (demande OWNER 05/12) | ✅ code + tests (décision 109 : `/wl add|temp|remove|list`) · 🧪 essayer sur Discord après `/maj` |
+| P0-6 | P0 | WET : lien HTTPS imposé, pas d'envoi de fichier (OWNER 05/12) | ✅ code + tests (décision 111 : `fichier`, texte libre) |
+| P0-7 | P0 | Outils 6+ illimités et invisibles sans `/quota action` | ✅ code + tests (décision 112 : usages notés, alerte de rafale aux SYS+) · 🔒 valeurs de limite à choisir par l'OWNER |
+| P1-0 | P1 | Radio PND 24/7 sur playlist (demande OWNER 05/12) | ✅ code + tests (décision 110 : `/radio playlist`) · 🧪 essayer après `/maj` |
 | P1-1 | P1 | `docs/V2_COMPLETUDE.md` ne couvre que 6 bots sur 11 | ✅ régénérée (11 profils) |
 | P1-2 | P1 | Documents anciens et contradictoires (PND_V5_*, REPRISE, PROMPT_REPRISE_CHATGPT…) | ✅ 10 documents archivés, index `docs/archives/README.md` |
 | P1-3 | P1 | `scripts/verify-all.sh` sans tests Python et résumé bot illisible | ✅ complété (T2) |
@@ -76,7 +81,7 @@ Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL 
 | T10 | 5 | GROWTH SCOUT (annuaires autorisés, validation avant publication, aucun MP non sollicité) | ✅ code + tests / 🧪 à essayer | `/agents fiche`, `/agents fiche-valider` (OWNER), `/agents annuaires` ; `bot/growth-scout.js`, décision 105 |
 | T11 | 6 | LOGS V2 : bot installateur dédié, ~20 salons / 6 catégories, file locale si Discord indisponible | ⏳ 🔒 (application dédiée à créer par l'OWNER) | existant : `/logs configurer` (décision 85) |
 | T12 | 2 | DISASTER RECOVERY : test de restauration réel | ✅ automatisé | `scripts/test_backup_restore.py` (vraie sauvegarde → restauration documentée → données identiques) ; doc corrigée (`--if-exists`), décision 103 |
-| T13 | 2 | SECURITY : rotation des secrets exposés dans l'historique, RLS/grants | ⏳ 🔒 | `docs/SECURITY_AUDIT_2026-11-29.md` |
+| T13 | 2 | SECURITY : rotation des secrets exposés dans l'historique, RLS/grants | 🟡 grants PostgreSQL faits (décision 107) · ⏳ 🔒 rotation des secrets | `docs/SECURITY_AUDIT_2026-11-29.md`, `docs/POSTGRESQL_CREDENTIAL_MIGRATION.md` |
 
 ## Revue stabilité / sécurité / optimisation (05/12, exécutée)
 
@@ -92,7 +97,7 @@ Note : le premier `verify-all.sh` de la PR #224 a échoué parce que PostgreSQL 
 
 ## Validations OWNER en attente
 
-1. Rôles SQL dédiés GUARD / LE FISC (et autres profils) puis variables sur le VPS (P0-2).
+1. Rôles SQL dédiés GUARD / LE FISC : `sudo bash deploy/oracle/install-profile-db-roles.sh` sur le VPS puis `/maj` (P0-2, tout est prêt).
 2. Inviter EVENT sur le serveur principal (P0-3).
 3. Créer l'application Discord du bot installateur LOGS V2 (T11).
 4. TypeScript 7 (#159) : à tester avant fusion.

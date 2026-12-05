@@ -54,7 +54,7 @@ function interaction({ path, actorId, targetId, positions, guildOwnerId = GUILD_
 
 test("central guard refuses a SYS+ action on a higher member and lets the OWNER through", async () => {
   const positions = { 2: 10, 3: 20, [OWNER]: 1 };
-  assert.equal(await checkInteractionHierarchy(interaction({ path: "sysp whitelist whitelist-add", actorId: "2", targetId: "3", positions }), { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.notLower);
+  assert.equal(await checkInteractionHierarchy(interaction({ path: "wl add", actorId: "2", targetId: "3", positions }), { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.notLower);
   assert.equal(await checkInteractionHierarchy(interaction({ path: "ban", actorId: "2", targetId: "3", positions }), { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.notLower);
   assert.equal(await checkInteractionHierarchy(interaction({ path: "ban", actorId: OWNER, targetId: "3", positions }), { pndOwnerId: OWNER }), null);
   assert.equal(await checkInteractionHierarchy(interaction({ path: "ban", actorId: "3", targetId: "2", positions }), { pndOwnerId: OWNER }), null);
@@ -67,7 +67,7 @@ test("the valid /sysp group layout keeps legacy hierarchy keys for sensitive tar
   assert.equal(commandPath(interaction({ path: "sysp staff remove", actorId: "2", targetId: "3", positions: {} })), "sysp remove");
   assert.equal(commandPath(interaction({ path: "sysp staff incident", actorId: "2", targetId: "3", positions: {} })), "sysp incident");
   assert.equal(commandPath(interaction({ path: "sysp staff supervisor-set", actorId: "2", targetId: "3", positions: {} })), "sysp staff supervisor-set");
-  assert.equal(commandPath(interaction({ path: "sysp whitelist whitelist-add", actorId: "2", targetId: "3", positions: {} })), "sysp whitelist whitelist-add");
+  assert.equal(commandPath(interaction({ path: "wl add", actorId: "2", targetId: "3", positions: {} })), "wl add");
   assert.equal(commandPath(interaction({ path: "staff commandes promouvoir", actorId: "2", targetId: "3", positions: {} })), "staff promouvoir");
 });
 

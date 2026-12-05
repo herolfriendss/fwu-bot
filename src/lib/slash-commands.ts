@@ -89,7 +89,6 @@ export type SubcommandLayoutEntry = string | { group: string; description: strin
 export const SYSP_LAYOUT: SubcommandLayoutEntry[] = [
   { group: "config", description: "Rôles, permissions ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle", "permissions", "permissions-edit"] },
   { group: "staff", description: "Centre SYS+, gestion du staff et incidents", members: ["panel", "audit", "add", "annuler", "remove", "incident", "supervisor-set", "supervisor-remove", "supervisor-list"] },
-  { group: "whitelist", description: "Exemption WHITELIST (propriétaire)", members: ["whitelist-add", "whitelist-remove", "whitelist-list"] },
   { group: "outils", description: "Ghost, composer, recherche, blueprints, clone, studio, packs", members: ["ghost", "composer", "search", "blueprint", "clone", "studio", "pack"] },
   { group: "diagnostic", description: "Audit ACL, santé du bot et couverture des logs (lecture seule)", members: ["acl", "sante", "logs-couverture", "matrice", "economie", "bots", "installation"] },
   { group: "suivi", description: "Fiche d'un membre, notes du staff et activité du staff", members: ["fiche", "stats", "notes", "note-ajouter", "note-retirer", "vote"] },
@@ -624,9 +623,6 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
         ] }),
         opt(5, "autorise", "Autoriser ADMIN+ sur ce module", { required: true }),
       ]),
-      sub("whitelist-add", "Attribue WHITELIST (propriétaire)", [opt(6, "membre", "Membre concerné", { required: true })]),
-      sub("whitelist-remove", "Retire WHITELIST (propriétaire)", [opt(6, "membre", "Membre concerné", { required: true })]),
-      sub("whitelist-list", "Liste les membres WHITELIST (propriétaire)"),
       sub("catalog", "Catalogue du Marketplace (lecture)"),
       sub("installed", "Extensions installées sur ce serveur"),
       sub("publish", "Propriétaires : ajouter une extension au catalogue", [
@@ -1972,13 +1968,18 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   // ── Radio PND ──────────────────────────────────────────────────────────────
   {
     name: "radio",
-    description: "Gère la radio PND 24/7 et ses hôtes autorisés",
-    usage: "/radio status | station | set | host-add | host-remove | host-list | start | stop | clear",
+    description: "Gère la radio PND 24/7 : playlist en boucle, station ou flux direct",
+    usage: "/radio status | playlist | station | set | host-add | host-remove | host-list | start | stop | clear",
     category: "Musique & radio",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
       sub("status", "Affiche l’état de la radio"),
+      sub("playlist", "Radio 24/7 : une playlist YouTube ou Spotify qui tourne en boucle (administration)", [
+        opt(7, "salon", "Salon vocal de diffusion", { required: true, channel_types: [2] }),
+        opt(3, "lien", "Lien de la playlist YouTube (avec list=) ou playlist/album Spotify", { required: true, max_length: 500 }),
+        opt(5, "melange", "Mélanger l'ordre à chaque tour"),
+      ]),
       sub("set", "Configure et lance la radio (administration)", [
         opt(7, "salon", "Salon vocal de diffusion", { required: true, channel_types: [2] }),
         opt(3, "source", "URL de flux audio HTTPS direct", { required: true, max_length: 2000 }),
@@ -2241,13 +2242,15 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "raison", "Motif détaillé de la décision", { required: true, max_length: 300 }),
         opt(6, "membre", "Membre concerné"),
         opt(3, "id", "Ou identifiant Discord du compte (absent du serveur)", { max_length: 25 }),
-        opt(3, "preuve", "Lien HTTPS vers une preuve (facultatif)", { max_length: 1000 }),
+        opt(3, "preuve", "Preuve : lien ou description (facultatif)", { max_length: 1000 }),
+        opt(11, "fichier", "Preuve en fichier : capture, vidéo, PDF… (facultatif, 10 Mo)"),
       ]),
       sub("lier", "Relie un compte alternatif après vérification humaine et preuve", [
         opt(3, "source", "Identifiant du compte déjà en WET", { required: true, max_length: 25 }),
         opt(3, "compte", "Identifiant du compte alternatif confirmé", { required: true, max_length: 25 }),
         opt(3, "raison", "Éléments établissant le lien", { required: true, max_length: 300 }),
-        opt(3, "preuve", "Lien HTTPS vers une preuve (facultatif)", { max_length: 1000 }),
+        opt(3, "preuve", "Preuve : lien ou description (facultatif)", { max_length: 1000 }),
+        opt(11, "fichier", "Preuve en fichier : capture, vidéo, PDF… (facultatif, 10 Mo)"),
       ]),
       sub("verifier", "Vérifie le statut WET d'un compte", [
         opt(3, "id", "Identifiant Discord du compte", { required: true, max_length: 25 }),
@@ -2283,6 +2286,24 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
       opt(6, "membre", "Membre à blacklister"),
       opt(3, "id", "Ou identifiant Discord du compte (absent du serveur)", { max_length: 25 }),
       opt(3, "raison", "Raison (facultatif)", { max_length: 300 }),
+    ],
+  },
+  {
+    name: "wl",
+    description: "Propriétaire : WHITELIST (exemption des limites + stream en vocal), permanente ou temporaire",
+    usage: "/wl add|temp|remove|list",
+    category: "Administration & sécurité",
+    dmPermission: false,
+    requiresBotProcess: true,
+    prefixEnabled: false,
+    options: [
+      sub("add", "Donne la WHITELIST jusqu'à ce que tu la retires", [opt(6, "membre", "Membre concerné", { required: true })]),
+      sub("temp", "Donne la WHITELIST pour une durée (retirée toute seule)", [
+        opt(6, "membre", "Membre concerné", { required: true }),
+        opt(3, "duree", "Durée : 30m, 2h, 3j… (10 min à 90 jours)", { required: true, max_length: 12 }),
+      ]),
+      sub("remove", "Retire la WHITELIST", [opt(6, "membre", "Membre concerné", { required: true })]),
+      sub("list", "Membres WHITELIST et fins prévues"),
     ],
   },
   {

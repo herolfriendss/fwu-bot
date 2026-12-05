@@ -1,8 +1,8 @@
 # Migration des credentials PostgreSQL FWU
 
-Statut : préparation additive sur la branche de la PR #138. Aucune migration distante,
-aucun rôle SQL, aucun mot de passe et aucun fichier de production ne sont créés ou modifiés
-par ce document.
+Statut (05/12/2026) : matrice de privilèges écrite, testée sur PostgreSQL 16 et prête à
+appliquer. L'application en production reste une action OWNER (section « Procédure OWNER »).
+Aucun mot de passe n'est dans le dépôt.
 
 ## Diagnostic sans exposition de secrets
 
@@ -90,3 +90,45 @@ obsolète et n'a plus aucun effet sur la politique d'accès.
 - Les migrations versionnées restent exécutées uniquement par PRIME.
 - Les changements de ce lot sont du code et de la documentation uniquement. La migration
   distante, la création des credentials et la recette staging restent des actions OWNER.
+
+## Matrice de privilèges (décision 107)
+
+Source unique : `bot/shared/privileges.js`. SQL : `node bot/scripts/pg-privileges.mjs`.
+Tests : `bot/shared/privileges.test.js` (lancés par `npm --prefix bot test` avec
+`SHARED_DATABASE_URL_TEST`) : privilèges réels comparés à la matrice, fonctions réelles exécutées
+sous chaque rôle, refus `42501` vérifiés, attributs `NOSUPERUSER NOCREATEDB NOCREATEROLE
+NOREPLICATION NOBYPASSRLS`, script rejouable.
+
+| Groupe (NOLOGIN) | Tables et droits | Profils |
+|---|---|---|
+| `fwu_rt_gate` | SELECT `role_tiers`, `quotas`, `quota_exemptions`, `bot_whitelist`, `action_quotas`, `staff_freeze` ; SELECT + INSERT + UPDATE(`refunded`) `quota_usage` ; INSERT seul `command_usage`, `quota_violations` ; SELECT `staff_abuse_thresholds` ; SELECT + INSERT `staff_abuse_alerts` (alertes outils 6+, décision 112) | les 10 bots spécialisés |
+| `fwu_rt_moderation` | SELECT + INSERT `sanctions`, `staff_abuse_alerts` ; SELECT `sanction_types`, `staff_abuse_thresholds` | GUARD |
+| `fwu_rt_autofreeze` | INSERT + UPDATE `staff_freeze` ; INSERT `config_changes` | GUARD (gel anti-nuke) |
+
+Rôles de connexion : `fwu_bot_<profil>` (LOGIN, `CONNECTION LIMIT 10`, `statement_timeout` 10 s).
+PRIME (`fwu`) garde le compte propriétaire : migrations, configuration SYS+, levée des gels,
+rétention. Refus vérifiés : modification des quotas, paliers, exemptions, seuils ; levée d'un gel ;
+DELETE/UPDATE/TRUNCATE de preuves ; lecture de `config_changes` ; CREATE/DROP TABLE ; LE FISC et
+FDPDLAVOC ne lisent pas les sanctions. Le `mv` de FDPDLAVOC consomme un quota mais n'écrit pas
+de sanction (contrainte `sanctions_action_check`).
+
+## Procédure OWNER (production, 🔒)
+
+Sur le VPS, après `/maj` qui a livré cette version :
+
+```bash
+cd ~/her-v5-production
+sudo bash deploy/oracle/install-profile-db-roles.sh            # GUARD et LE FISC
+# plus tard, les autres : sudo bash deploy/oracle/install-profile-db-roles.sh suckme fdpdlavoc ...
+```
+
+Le script applique la matrice, ajoute `host fwu +fwu_rt_gate 127.0.0.1/32 scram-sha-256` à
+`pg_hba.conf` (copie de sauvegarde datée), génère un mot de passe par profil (jamais affiché),
+écrit `SHARED_DATABASE_URL_<PROFIL>` dans `~/her-v5-production/.env` (chmod 600), vérifie la
+connexion, refuse de continuer si le rôle peut créer une table et compare les privilèges réels
+à la matrice. Ensuite : `/maj` (recopie l'URL dans le `.env` du bot), puis `/sysp diagnostic bots`.
+
+Retour arrière : supprimer les lignes `SHARED_DATABASE_URL_<PROFIL>` ajoutées puis `/maj` (mode
+compatible, décision 65). Les rôles restent sans effet tant qu'aucun bot ne s'en sert.
+Après une migration qui ajoute une table : mettre la matrice à jour (le test l'impose) et
+relancer le script (rejouable, mots de passe inchangés).

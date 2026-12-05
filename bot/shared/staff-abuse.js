@@ -107,8 +107,35 @@ export async function checkStaffAbuse({ guildId, moderatorId, targetId, action, 
   });
 }
 
+/**
+ * Outils 6+ (DOG, WAKEUP, WAOUF, LOCKNAME) : rafale du même membre du staff, mêmes seuils que les
+ * sanctions (N usages en W minutes, remboursés exclus), même délai entre deux alertes.
+ */
+export async function checkStaffToolAbuse({ guildId, moderatorId, bot, ownerId = null }) {
+  if (!guildId || !moderatorId) return [];
+  if (ownerId && moderatorId === ownerId) return [];
+  return sharedTransaction(async (client) => {
+    const thresholds = await getAbuseThresholds(guildId, client);
+    if (!thresholds.enabled) return [];
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`staff-tools:${guildId}:${moderatorId}`]);
+    const { rows } = await client.query(`SELECT count(*)::int AS n, array_agg(DISTINCT substr(command, 5)) AS actions FROM quota_usage
+      WHERE guild_id = $1 AND user_id = $2 AND command LIKE 'act:%' AND refunded = false AND used_at > now() - make_interval(mins => $3)`,
+    [guildId, moderatorId, thresholds.burstMinutes]);
+    const count = Number(rows[0]?.n ?? 0);
+    if (count < thresholds.burstCount) return [];
+    if (await recentlyAlerted(client, { guildId, moderatorId, kind: "tools", targetId: "" })) return [];
+    await client.query("INSERT INTO staff_abuse_alerts(guild_id, moderator_id, kind, target_id, count, bot) VALUES ($1, $2, 'tools', '', $3, $4)",
+      [guildId, moderatorId, count, bot]);
+    return [{ kind: "tools", moderatorId, count, minutes: thresholds.burstMinutes, actions: (rows[0]?.actions ?? []).filter(Boolean) }];
+  });
+}
+
 /** Texte du MP envoyé aux SYS+. */
 export function formatAbuseAlert(alert, guildName = "le serveur") {
+  if (alert.kind === "tools") {
+    const actions = alert.actions?.length ? ` (${alert.actions.map((a) => a.toUpperCase()).join(", ")})` : "";
+    return `🚨 **Alerte staff · ${guildName}**\n<@${alert.moderatorId}> a utilisé **${alert.count} outils 6+ en ${alert.minutes} min**${actions}.\nÀ vérifier : \`/sysp staff audit membre:\`. Limiter : \`/quota action\`. En cas de compte piraté : \`/sysp urgence gel\`.`;
+  }
   if (alert.kind === "burst") {
     const targets = alert.targets?.length ? `\nCibles : ${alert.targets.slice(0, 10).map((id) => `<@${id}>`).join(", ")}${alert.targets.length > 10 ? "…" : ""}` : "";
     return `🚨 **Alerte staff · ${guildName}**\n<@${alert.moderatorId}> a posé **${alert.count} sanctions en ${alert.minutes} min**.${targets}\nÀ vérifier : \`/sysp staff audit membre:\` ou \`/casier voir\`. En cas de compte piraté : \`/sysp urgence gel\`.`;

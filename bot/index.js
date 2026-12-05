@@ -194,6 +194,7 @@ import { handleCharterInteraction } from "./systems/sysplus/charter.js";
 import { maybeAutoFreeze } from "./systems/sysplus/auto-freeze.js";
 import { handleDoubleValidationButton } from "./systems/sysplus/double-validation.js";
 import { handleTrialConfirm, runTemporarySysPlus } from "./systems/sysplus/temporary.js";
+import { runTemporaryWhitelist } from "./systems/sysplus/whitelist-temporary.js";
 import { handleStaffRoutineInteraction, runStaffRoutine } from "./systems/sysplus/staff-routine.js";
 import { handleWaitingButton, handleWaitingInteraction, handleWaitingVoiceState } from "./features/support-waiting.js";
 import { handleCountdownInteraction, runCountdowns } from "./features/event-countdown.js";
@@ -1749,6 +1750,8 @@ client.once("clientReady", () => {
   setInterval(() => { if (serves("fisc")) void runPndDrops(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("drop_error")); }, 60_000).unref?.();
   setInterval(() => { if (serves("suckme")) void runSeniority(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), announce: motmAnnounce }).catch(() => record("seniority_error")); }, 60 * 60_000).unref?.();
   setInterval(() => { if (carriesDomain("event")) void runCountdowns(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("countdown_error")); }, 60_000).unref?.();
+  // /wl temp (décision 109) : la WHITELIST échue est retirée par le bot qui porte /wl.
+  setInterval(() => { if (serves("fwu")) void runTemporaryWhitelist(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: (guild, title, description) => sendCentralLog(guild, settings[guild.id], systemLogEmbed({ category: "staff", title, description, color: 0xf59e0b })) }).catch(() => record("whitelist_temporary_error")); }, 60_000).unref?.();
   setInterval(() => { if (serves("suckme")) void runTemporarySysPlus(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: (guild, title, description, components = []) => sendCentralLog(guild, settings[guild.id], systemLogEmbed({ category: "staff", title, description, color: 0xf59e0b }), [], components) }).catch(() => record("sysplus_temporary_error")); }, 5 * 60_000).unref?.();
   setInterval(() => { if (serves("suckme")) void runStaffRoutine(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), getSettings: (id) => settings[id] }).catch(() => record("staff_routine_error")); }, 60 * 60_000).unref?.();
   // Membre du mois : clôture le 1er (heure de Paris), rôles expirés retirés ; contrôle toutes les heures.

@@ -17,7 +17,7 @@ export function canManageWhitelist(actorId, guildOwnerId, guildId = guildOwnerId
   }).allow;
 }
 
-/** WHITELIST is a quota exemption only; it never grants member permissions. */
+/** WHITELIST lifts internal limits; its role carries only Discord's Stream (Vidéo) permission (decision 109). */
 export function isWhitelistMember(member, whitelistRoleId) {
   if (!member?.guild || !whitelistRoleId) return false;
   return Boolean(member.roles?.cache?.has(whitelistRoleId));

@@ -3,7 +3,17 @@
 Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`
 Dernier HEAD vérifié : `d0a7628efe27236abb86a684dc02496e6aecd0cc`
-Suivi central : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.md` (jusqu’à la n° 106).
+Suivi central : `FWU_V3_V4_MASTER_TRACKER.md` · décisions : `DECISIONS.md` (jusqu’à la n° 108).
+
+## Session du 05/12 après-midi (branche `claude/fwu-pg-roles-logs-v2`, empilée sur la PR #225)
+
+- PR #225 : CI 8/8 verte, mergeable « clean », diff documentaire conforme ; non fusionnée (consigne OWNER).
+- Base `main` revérifiée : bot 1734/1734, smoke, audits, Vitest 370, tsc, eslint, Python 23.
+- Phase 3 faite côté code (décision 107) : `bot/shared/privileges.js`, `bot/scripts/pg-privileges.mjs`,
+  `deploy/oracle/install-profile-db-roles.sh`, tests `bot/shared/privileges.test.js` (9).
+- Musique (capture OWNER, décision 108) : `bot/music/music-resolver.js`, `scripts/installation/fwu-auto-update.sh`.
+- Ajouts OWNER du 05/12 : `/wl` (109), radio 24/7 `/radio playlist` (110), preuves WET en fichier (111), alerte d'abus des outils 6+ (112).
+- Prochaine étape : Phase 4/5 — LOGS V2 (bot installateur, T11).
 
 ## État des dernières PR fusionnées
 

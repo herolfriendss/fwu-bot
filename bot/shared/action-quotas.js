@@ -68,7 +68,14 @@ export async function consumeActionQuota({ guildId, userId, roleIds = [], action
     return await sharedTransaction(async (client) => {
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`quota:${guildId}:${userId}:${usageKey(action)}`]);
       const rule = pickActionRule(await loadRules(client, guildId, action), { userId, roleIds });
-      if (!rule) return { allowed: true, unlimited: true };
+      if (!rule) {
+        // Sans limite, l'usage est quand même noté : l'alerte d'abus du staff peut voir une rafale.
+        const inserted = await client.query(
+          "INSERT INTO quota_usage(guild_id, user_id, command, bot) VALUES ($1, $2, $3, $4) RETURNING id",
+          [guildId, userId, usageKey(action), bot],
+        );
+        return { allowed: true, unlimited: true, usageId: String(inserted.rows[0].id) };
+      }
       if (rule.maxUses === 0) return { allowed: false, reason: "forbidden", rule };
       const { rows } = await client.query(
         `SELECT EXTRACT(EPOCH FROM (used_at + make_interval(secs => $4) - now())) AS remaining
@@ -202,6 +209,10 @@ export async function runWithActionQuota({ member, action, bot = process.env.PND
     isOwner: Boolean(ownerId) && member.id === ownerId,
   });
   if (!decision.allowed) throw new Error(formatActionQuotaRefusal(decision, action));
+  if (decision.usageId && actionAbuseObserver) {
+    const entry = { guildId: member.guild.id, moderatorId: member.id, action, bot };
+    Promise.resolve().then(() => actionAbuseObserver(entry)).catch(() => {});
+  }
   try {
     return await fn(decision);
   } catch (error) {
@@ -209,6 +220,10 @@ export async function runWithActionQuota({ member, action, bot = process.env.PND
     throw error;
   }
 }
+
+let actionAbuseObserver = null;
+/** Appelé après chaque usage d'un outil 6+ consommé (jamais pour l'owner ni les exemptés). */
+export function setActionAbuseObserver(fn) { actionAbuseObserver = typeof fn === "function" ? fn : null; }
 
 /** Rend un usage consommé (action finalement non réalisée). Sans effet si absent. */
 export async function refundActionUsage(usageId) {

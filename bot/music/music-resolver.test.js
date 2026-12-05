@@ -95,3 +95,57 @@ test("search results: only valid YouTube ids, at most 5, clean titles", async ()
   assert.deepEqual(results[0], { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "Never Gonna", channel: "Rick", duration: 213 });
   assert.equal(parseSearchResults(null).length, 0);
 });
+
+test("yt-dlp reçoit le moteur JavaScript Node du bot (déchiffrement YouTube)", async () => {
+  const { ytDlpJsRuntimeArgs } = await import("./music-resolver.js");
+  assert.deepEqual(ytDlpJsRuntimeArgs({}, "/usr/bin/node"), ["--js-runtimes", "node:/usr/bin/node"]);
+  assert.deepEqual(ytDlpJsRuntimeArgs({ PND_YTDLP_JS_RUNTIME: "off" }, "/usr/bin/node"), []);
+  assert.deepEqual(ytDlpJsRuntimeArgs({ PND_YTDLP_JS_RUNTIME: "deno" }, "/usr/bin/node"), ["--js-runtimes", "deno"]);
+  assert.deepEqual(ytDlpJsRuntimeArgs({ PND_YTDLP_JS_RUNTIME: "node;rm -rf" }, "/usr/bin/node"), []);
+  const calls = [];
+  const spawnFn = (binary, args) => { calls.push(args); return fakeSpawn({ title: "T", url: "https://rr.googlevideo.com/a" })(binary, args); };
+  await resolveMusicInput("https://youtube.com/watch?v=abc", { spawn: spawnFn, env: {}, nodePath: "/opt/node24/bin/node" });
+  assert.ok(calls[0].includes("--js-runtimes"));
+  assert.equal(calls[0][calls[0].indexOf("--js-runtimes") + 1], "node:/opt/node24/bin/node");
+  assert.equal(calls[0].at(-2), "--");
+});
+
+function failingSpawn(stderrText, calls) {
+  return (_binary, args) => {
+    calls.push(args);
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    const old = args.includes("--js-runtimes");
+    process.nextTick(() => {
+      if (old) { child.stderr.end(stderrText); child.stdout.end(); child.emit("close", 2); }
+      else { child.stdout.end(JSON.stringify({ title: "T", url: "https://rr.googlevideo.com/a" })); child.emit("close", 0); }
+    });
+    return child;
+  };
+}
+
+test("un ancien yt-dlp sans --js-runtimes est relancé une fois sans l'option", async () => {
+  const calls = [];
+  const track = await resolveMusicInput("https://youtube.com/watch?v=abc", { spawn: failingSpawn("yt-dlp: error: no such option: --js-runtimes", calls), env: {} });
+  assert.equal(track.title, "T");
+  assert.equal(calls.length, 2);
+  assert.ok(!calls[1].includes("--js-runtimes"));
+});
+
+test("les échecs yt-dlp donnent une cause compréhensible, sans sortie brute", async () => {
+  const { classifyYtDlpFailure, ytDlpFailureMessage } = await import("./music-resolver.js");
+  assert.equal(classifyYtDlpFailure("ERROR: [youtube] x: Sign in to confirm you’re not a bot"), "bot_check");
+  assert.equal(classifyYtDlpFailure("ERROR: [youtube] x: Requested format is not available"), "outdated");
+  assert.equal(classifyYtDlpFailure("WARNING: No supported JavaScript runtime could be found"), "outdated");
+  assert.equal(classifyYtDlpFailure("ERROR: Private video"), "unavailable");
+  assert.equal(classifyYtDlpFailure("HTTP Error 429: Too Many Requests"), "blocked");
+  assert.equal(classifyYtDlpFailure("boom"), "unknown");
+  assert.match(ytDlpFailureMessage("Requested format is not available"), /mis à jour/);
+  const calls = [];
+  await assert.rejects(
+    resolveMusicInput("https://youtube.com/watch?v=abc", { spawn: failingSpawn("ERROR: Sign in to confirm you're not a bot. cookies secret=abc", calls), env: {} }),
+    (error) => /anti-robot/.test(error.message) && !/secret/.test(error.message) && calls.length === 1,
+  );
+});

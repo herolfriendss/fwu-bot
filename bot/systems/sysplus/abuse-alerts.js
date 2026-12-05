@@ -1,7 +1,8 @@
 // SYS+ n°2 : envoi des alertes d'abus du staff (rafale, cible répétée) en MP aux SYS+ et à l'owner.
 // Le membre du staff signalé ne reçoit jamais l'alerte, même s'il est SYS+ (compte peut-être piraté).
 import { setSanctionObserver } from "../../shared/audit.js";
-import { checkStaffAbuse, formatAbuseAlert, formatAbuseThresholds, getAbuseThresholds, setAbuseThresholds } from "../../shared/staff-abuse.js";
+import { setActionAbuseObserver } from "../../shared/action-quotas.js";
+import { checkStaffAbuse, checkStaffToolAbuse, formatAbuseAlert, formatAbuseThresholds, getAbuseThresholds, setAbuseThresholds } from "../../shared/staff-abuse.js";
 import { ownerId } from "../../shared/tiers.js";
 import { fetchAllMembers } from "../../member-cache.js";
 
@@ -33,8 +34,20 @@ export async function deliverAbuseAlerts({ client, guild, alerts, sysPlusRoleId,
   return sent;
 }
 
-/** Branché sur chaque bot : toute sanction écrite en base est vérifiée. */
+/** Branché sur chaque bot : toute sanction écrite en base et tout outil 6+ utilisé sont vérifiés. */
 export function startStaffAbuseAlerts({ client, bot, getSettings, record = () => {}, audit = () => {} }) {
+  setActionAbuseObserver(async (entry) => {
+    try {
+      const alerts = await checkStaffToolAbuse({ ...entry, bot, ownerId: ownerId() });
+      if (!alerts.length) return;
+      const guild = client.guilds.cache.get(entry.guildId);
+      if (!guild) return;
+      await deliverAbuseAlerts({ client, guild, alerts, sysPlusRoleId: getSettings(entry.guildId)?.sysPlus?.roleId ?? null, audit });
+      record("staff_abuse_alert");
+    } catch {
+      record("staff_abuse_check_error");
+    }
+  });
   setSanctionObserver(async (entry) => {
     try {
       const alerts = await checkStaffAbuse({ ...entry, bot, ownerId: ownerId() });

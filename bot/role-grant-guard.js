@@ -98,7 +98,7 @@ export function protectedRoleReason({ role, guildId, tiers = new Map(), access =
   if (role.id === guildId || role.managed) return "Ce rôle est protégé ou géré par une intégration.";
   if (role.id === access.sysPlus) return "Le rôle SYS+ ne se donne qu'avec /sysp staff add (OWNER).";
   if (role.id === access.adminPlus) return "Le rôle ADMIN+ ne se donne que par l'OWNER.";
-  if (role.id === access.whitelist) return "Le rôle WHITELIST ne se donne qu'avec /sysp whitelist (OWNER).";
+  if (role.id === access.whitelist) return "Le rôle WHITELIST ne se donne qu'avec /wl (OWNER).";
   if (tiers instanceof Map && tiers.has(role.id)) {
     const tier = tiers.get(role.id);
     if (tier === 0 || canUseModeration(tier)) return `Ce rôle donne le palier ${tier} % : seul l'OWNER peut le donner.`;
