@@ -277,7 +277,7 @@ test("le message de refus indique le temps restant", () => {
 pgTest("les migrations s'appliquent une seule fois", async () => {
   assert.deepEqual(await runSharedMigrations(), []);
   const { rows } = await sharedQuery("SELECT count(*)::int AS n FROM schema_migrations");
-  assert.equal(rows[0].n, 5);
+  assert.equal(rows[0].n, 6);
 });
 
 pgTest("quotas par défaut : Modérateur test = 2 tempmute / 30 min, puis refus avec délai", async () => {
