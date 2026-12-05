@@ -27,6 +27,8 @@ export const {
   PANEL_LAYOUTS,
   registeredOwnCommands,
   DEFAULT_PREFIXES,
+  isValidPrefix,
+  upgradeLegacyPrefixes,
   PREFIX_COMMAND_OWNERS,
   BRIDGED_PREFIX_COMMANDS,
   isBridgedPrefixCommand,
@@ -82,11 +84,11 @@ export function loadBotPrefixes(env = process.env) {
   }
   // Validate all reserved prefixes for future collisions, but expose only profiles
   // that have an implemented runtime and can be started today.
-  return activePrefixMap(tolerantPrefixes(parsed?.prefixes ?? {}));
+  return activePrefixMap(tolerantPrefixes(upgradeLegacyPrefixes(parsed?.prefixes ?? {})));
 }
 
 /**
- * Un ancien bots.json (symboles « = », « + », « ; », ou null pour un bot sans préfixe)
+ * Un bots.json invalide (préfixe vide, null ou en conflit)
  * ne doit jamais empêcher un bot de démarrer : c'est ce qui faisait échouer /maj (le bot
  * principal s'arrêtait, puis la mise à jour revenait en arrière). Chaque valeur invalide
  * reprend la lettre par défaut ; si le mélange reste en conflit, toutes les lettres par
@@ -99,7 +101,7 @@ export function tolerantPrefixes(prefixes, warn = (text) => console.warn(text)) 
     const repaired = {};
     for (const id of BOT_PROFILE_IDS) {
       const value = Object.prototype.hasOwnProperty.call(prefixes ?? {}, id) ? prefixes[id] : DEFAULT_PREFIXES[id];
-      repaired[id] = typeof value === "string" && /^[a-z]$/.test(value) ? value : DEFAULT_PREFIXES[id];
+      repaired[id] = isValidPrefix(value) ? value : DEFAULT_PREFIXES[id];
     }
     try {
       const result = validatePrefixes(repaired);

@@ -405,27 +405,30 @@ test("every dedicated application resolves its own unique token, including optio
   }), /PND_INVESTPLUS_TOKEN/);
 });
 
-test("préfixes : une lettre minuscule unique pour chaque application", async () => {
+test("préfixes : symboles d'avant, uniques pour chaque application (décision 05/12)", async () => {
   const { DEFAULT_PREFIXES, validatePrefixes, BOT_PROFILE_IDS } = await import("./bot-runtime.js");
-  assert.deepEqual(DEFAULT_PREFIXES, { fwu: "p", guard: "g", fdpdlavoc: "v", suckme: "s", fisc: "f", investplus: "i", social: "c", event: "e", dispatch: "d", arcade: "a", authority: "h" });
+  assert.deepEqual(DEFAULT_PREFIXES, { fwu: "*", guard: "+", fdpdlavoc: ";", suckme: "=", fisc: "-", investplus: "$", social: "?", event: "!", dispatch: "&", arcade: "~", authority: "^" });
   assert.equal(new Set(Object.values(DEFAULT_PREFIXES)).size, BOT_PROFILE_IDS.length);
   assert.deepEqual(validatePrefixes(DEFAULT_PREFIXES), DEFAULT_PREFIXES);
-  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "+" }), /une seule lettre/);
-  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "vv" }), /une seule lettre/);
-  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "p" }), /Préfixes en conflit/);
+  assert.equal(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "g" }).guard, "g", "une lettre reste acceptée");
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "!!" }), /Préfixes en conflit/, "« !! » commence comme « ! » (EVENT)");
+  assert.equal(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "++" }).guard, "++");
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "/" }), /Préfixe invalide/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "vv" }), /Préfixe invalide/);
+  assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "=" }), /Préfixes en conflit/);
 });
 
 test("mauvais préfixe : le bot propriétaire est trouvé, la commande n'est pas exécutée", async () => {
   const { misprefixedCommand, parsePrefixedMessage, DEFAULT_PREFIXES } = await import("./bot-runtime.js");
-  assert.deepEqual(misprefixedCommand("spv", DEFAULT_PREFIXES), { owner: "fdpdlavoc", typedPrefix: "s", word: "pv", correct: "vpv" });
-  assert.equal(misprefixedCommand("gdog @x", DEFAULT_PREFIXES).correct, "sdog");
-  assert.equal(misprefixedCommand("vpv", DEFAULT_PREFIXES), null, "bonne forme : pas d'indication");
-  assert.equal(misprefixedCommand("sbonjour", DEFAULT_PREFIXES), null, "mot inconnu : silence");
-  assert.equal(misprefixedCommand("f liste de courses", DEFAULT_PREFIXES), null);
-  for (const [text, owner] of [["gaide", "guard"], ["vaide", "fdpdlavoc"], ["saide", "suckme"], ["faide", "fisc"], ["iaide", "investplus"], ["paide", "fwu"]]) {
+  assert.deepEqual(misprefixedCommand("=pv", DEFAULT_PREFIXES), { owner: "fdpdlavoc", typedPrefix: "=", word: "pv", correct: ";pv" });
+  assert.equal(misprefixedCommand("+dog @x", DEFAULT_PREFIXES).correct, "=dog");
+  assert.equal(misprefixedCommand(";pv", DEFAULT_PREFIXES), null, "bonne forme : pas d'indication");
+  assert.equal(misprefixedCommand("=bonjour", DEFAULT_PREFIXES), null, "mot inconnu : silence");
+  assert.equal(misprefixedCommand("- liste de courses", DEFAULT_PREFIXES), null);
+  for (const [text, owner] of [["+aide", "guard"], [";aide", "fdpdlavoc"], ["=aide", "suckme"], ["=help", "suckme"], ["-aide", "fisc"], ["$aide", "investplus"], ["*aide", "fwu"]]) {
     assert.equal(parsePrefixedMessage(text, DEFAULT_PREFIXES)?.owner, owner, text);
   }
-  assert.equal(parsePrefixedMessage("vmoveall #a", DEFAULT_PREFIXES)?.owner, "fdpdlavoc");
+  assert.equal(parsePrefixedMessage(";moveall #a", DEFAULT_PREFIXES)?.owner, "fdpdlavoc");
 });
 
 test("chain relay: SUCK ME covers GUARD only when GUARD and FWU are both gone, and the reverse", () => {
@@ -456,16 +459,19 @@ test("chain relay: SUCK ME covers GUARD only when GUARD and FWU are both gone, a
   db.exec("DELETE FROM bot_domain_leases");
 });
 
-test("un ancien bots.json (symboles, null) n'empêche jamais un bot de démarrer", async () => {
-  const { tolerantPrefixes, DEFAULT_PREFIXES } = await import("./bot-runtime.js");
+test("un bots.json ancien ou invalide n'empêche jamais un bot de démarrer", async () => {
+  const { tolerantPrefixes, upgradeLegacyPrefixes, DEFAULT_PREFIXES } = await import("./bot-runtime.js");
   const warnings = [];
   const warn = (text) => warnings.push(text);
+  // Ancien fichier à symboles (FWU sans préfixe) : les symboles sont gardés, FWU reprend « * ».
   assert.deepEqual(tolerantPrefixes({ fwu: null, guard: "+", fdpdlavoc: ";", suckme: "=", fisc: "-", investplus: "$" }, warn), DEFAULT_PREFIXES);
   assert.match(warnings[0], /FWU PRIME/);
-  // Une lettre valide est gardée, seules les valeurs invalides reprennent la lettre par défaut.
-  assert.equal(tolerantPrefixes({ ...DEFAULT_PREFIXES, fwu: null, guard: "x" }, warn).guard, "x");
-  // Conflit après réparation : toutes les lettres par défaut.
-  assert.deepEqual(tolerantPrefixes({ ...DEFAULT_PREFIXES, fwu: null, guard: "p" }, warn), DEFAULT_PREFIXES);
+  // Les anciennes lettres par défaut reprennent les symboles ; une lettre choisie à la main est gardée.
+  const letters = { fwu: "p", guard: "g", fdpdlavoc: "v", suckme: "s", fisc: "f", investplus: "i", social: "c", event: "e", dispatch: "d", arcade: "a", authority: "h" };
+  assert.deepEqual(tolerantPrefixes(upgradeLegacyPrefixes(letters), () => assert.fail("pas d'alerte")), DEFAULT_PREFIXES);
+  assert.equal(tolerantPrefixes(upgradeLegacyPrefixes({ ...letters, guard: "x" }), warn).guard, "x");
+  // Conflit après réparation : tous les préfixes par défaut.
+  assert.deepEqual(tolerantPrefixes({ ...DEFAULT_PREFIXES, fwu: null, guard: "*" }, warn), DEFAULT_PREFIXES);
   assert.deepEqual(tolerantPrefixes(DEFAULT_PREFIXES, () => assert.fail("pas d'alerte")), DEFAULT_PREFIXES);
 });
 

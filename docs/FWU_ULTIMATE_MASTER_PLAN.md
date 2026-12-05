@@ -42,9 +42,9 @@ Le tableau ci-dessous décrit les profils réservés par l'ancienne architecture
 
 ### Préfixes
 
-Préfixes d'une seule lettre minuscule, sans ponctuation, tous distincts :
+Préfixes à symboles, tous distincts (décision OWNER du 05/12, retour aux symboles d'avant) :
 
-`p` PRIME · `g` GUARD · `v` FDPDLAVOC · `s` SUCK ME · `f` LE FISC · `i` INVEST PLUS · `c` SOCIAL · `e` EVENT · `d` DISPATCH · `a` ARCADE · `h` AUTHORITY.
+`*` Bot principal · `+` GUARD · `;` FDPDLAVOC · `=` SUCK ME · `-` LE FISC · `$` INVEST PLUS · `?` SOCIAL · `!` EVENT · `&` DISPATCH · `~` ARCADE · `^` AUTHORITY.
 
 Les commandes slash restent la méthode principale. Le préfixe sert de raccourci simple et permet au bot propriétaire d'indiquer la bonne syntaxe lorsqu'un membre saisit le préfixe d'un autre bot. Les commandes sensibles restent slash-only et soumises aux mêmes vérifications serveur.
 

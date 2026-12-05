@@ -312,7 +312,7 @@ export function hostedProfilesFor(host: BotProfileId, isLive: (profile: BotProfi
  * Prefix commands: the first word decides which bot answers. Each bot reads
  * them with its own prefix (bot/config/bots.json); the handlers themselves
  * still parse the historical "=" form, the runtime rewrites the prefix.
- * Préfixes d’une seule lettre, mémorisables, distincts et non ambigus.
+ * Préfixes à symboles (= + ; - $ …), distincts et non ambigus.
  */
 export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
   fwu: ["sysp"],
@@ -350,25 +350,49 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
 };
 
 /**
- * Answered by every prefix bot with its own one-letter prefix (p aide, g aide, v aide, etc.):
+ * Answered by every prefix bot with its own prefix (=aide, +aide, ;aide, etc.):
  * each bot lists its own commands. Not owned by any single bot.
  */
 export const SHARED_PREFIX_COMMANDS: readonly string[] = ["aide", "help", "commandes"];
 
-/** Default one-letter prefixes (overridable in bot/config/bots.json); domain slash-only commands stay slash-only. */
+/**
+ * Préfixes par défaut (décision OWNER du 05/12 : retour aux symboles d'avant).
+ * Modifiables dans bot/config/bots.json ; les commandes réservées au slash restent en slash.
+ */
 export const DEFAULT_PREFIXES: Record<BotProfileId, string | null> = {
-  fwu: "p",
-  guard: "g",
-  fdpdlavoc: "v",
-  suckme: "s",
-  fisc: "f",
-  investplus: "i",
-  social: "c",
-  event: "e",
-  dispatch: "d",
-  arcade: "a",
-  authority: "h",
+  fwu: "*",
+  guard: "+",
+  fdpdlavoc: ";",
+  suckme: "=",
+  fisc: "-",
+  investplus: "$",
+  social: "?",
+  event: "!",
+  dispatch: "&",
+  arcade: "~",
+  authority: "^",
 };
+
+/**
+ * Lettres utilisées du 30/11 au 05/12. Un bots.json qui contient encore la lettre par défaut
+ * d'un bot reprend le symbole par défaut : seul un choix personnalisé est conservé.
+ */
+export const LEGACY_LETTER_PREFIXES: Readonly<Record<BotProfileId, string>> = Object.freeze({
+  fwu: "p", guard: "g", fdpdlavoc: "v", suckme: "s", fisc: "f", investplus: "i",
+  social: "c", event: "e", dispatch: "d", arcade: "a", authority: "h",
+});
+
+/** Un préfixe valide : 1 à 3 symboles (pas de lettre, chiffre, espace, / @ # < > `) ou une seule lettre minuscule. */
+export function isValidPrefix(value: unknown): value is string {
+  return typeof value === "string" && (/^[^\p{L}\p{N}\s/@#<>`]{1,3}$/u.test(value) || /^[a-z]$/.test(value));
+}
+
+/** Remplace les anciennes lettres par défaut par les symboles par défaut ; le reste est inchangé. */
+export function upgradeLegacyPrefixes(prefixes: Record<string, unknown> | null | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...(prefixes ?? {}) };
+  for (const id of BOT_PROFILE_IDS) if (out[id] === LEGACY_LETTER_PREFIXES[id]) out[id] = DEFAULT_PREFIXES[id];
+  return out;
+}
 
 function invert(map: Record<BotProfileId, readonly string[]>): Map<string, BotProfileId> {
   const owners = new Map<string, BotProfileId>();
@@ -385,9 +409,9 @@ const slashOwners = invert(SLASH_COMMAND_OWNERS);
 const prefixOwners = invert(PREFIX_COMMAND_OWNERS);
 
 /**
- * V2 (26/11) : slash commands on specialized profiles bridge to the same one-letter prefix
+ * V2 (26/11) : slash commands on specialized profiles bridge to the same prefix
  * unless the name is already owned by a native prefix command. FWU PRIME keeps domain
- * administration commands slash-only; its "p" prefix is for shared help shortcuts.
+ * administration commands slash-only; its "*" prefix is for shared help shortcuts.
  */
 const SLASH_ONLY_COMMANDS = new Set(["wet", "unwet"]);
 
@@ -445,16 +469,16 @@ export function slashCommandNamesDelegatedAway(_delegated: readonly BotProfileId
 }
 
 /**
- * Validate a prefix map: exactly one lowercase letter, unique for every bot.
- * FWU PRIME also has a one-letter help prefix; slash commands remain preferred.
+ * Valide les préfixes : 1 à 3 symboles ou une lettre minuscule, tous différents,
+ * aucun n'étant le début d'un autre. Lève une erreur claire sinon.
  */
 export function validatePrefixes(prefixes: Record<string, unknown>): Record<BotProfileId, string | null> {
   const out = { ...DEFAULT_PREFIXES };
   const seen = new Map<string, BotProfileId>();
   for (const id of BOT_PROFILE_IDS) {
     const value = Object.prototype.hasOwnProperty.call(prefixes ?? {}, id) ? prefixes[id] : DEFAULT_PREFIXES[id];
-    if (typeof value !== "string" || !/^[a-z]$/.test(value)) {
-      throw new Error(`Préfixe invalide pour ${BOT_PROFILES[id].label} : une seule lettre minuscule est requise.`);
+    if (!isValidPrefix(value)) {
+      throw new Error(`Préfixe invalide pour ${BOT_PROFILES[id].label} : 1 à 3 symboles (pas de lettre, chiffre, espace, / @ # < > \`) ou une seule lettre minuscule.`);
     }
     for (const [other, owner] of seen) {
       if (other === value || other.startsWith(value) || value.startsWith(other)) {
