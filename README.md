@@ -2,7 +2,9 @@
 
 # FWU
 
-FWU (anciennement PND Assist, 1942, Her? V3/V4/V5) : un bot Discord en 5 applications (FWU, GUARD, FDPDLAVOC, SUCK ME, LE FISC) et son site de configuration. Voir `MULTI_BOTS_FWU.md`.
+FWU V2 est l’écosystème Discord et sa console de configuration. Le registre du projet contient 11 profils d’application : **Bot principal (profil central PRIME)**, GUARD, FDPDLAVOC, SUCK ME, LE FISC, Invest +, SOCIAL, EVENT, DISPATCH, ARCADE et AUTHORITY. Le catalogue des profils est défini dans `src/lib/bot-profiles.ts` et la couverture des commandes dans `docs/V2_COMPLETUDE.md`.
+
+Un profil enregistré ne signifie pas automatiquement que l’application est installée sur le serveur Discord, connectée à la Gateway ou opérationnelle. Pour les derniers états connus, les tâches ouvertes et les validations OWNER, consulter `FWU_V3_V4_MASTER_TRACKER.md`. Les décisions en vigueur sont dans `DECISIONS.md`. `MULTI_BOTS_FWU.md` conserve des notes historiques de la répartition du 25/11/2026 et ne doit pas servir de référence pour l’inventaire actuel.
 
 ## Historique
 
