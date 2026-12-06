@@ -144,3 +144,42 @@ test("between members: a harmful change needs a strictly higher role (any path)"
     (error) => error instanceof OwnerShieldError && error.message === HIERARCHY_UNREADABLE_MESSAGE,
   ));
 });
+
+test("paliers (décision 123) : palier égal ou plus fort intouchable, même placé plus bas ; déplacer un supérieur refusé", async () => {
+  const { tierAllows, TIER_SHIELD_MESSAGE, RANK_SHIELD_MESSAGE } = await import("./owner-shield.js");
+  const { setRoleTiersForTests, forgetTierCache } = await import("./shared/tiers.js");
+  assert.equal(tierAllows(5, 10), true);
+  assert.equal(tierAllows(10, 10), false, "même palier : intouchable");
+  assert.equal(tierAllows(10, 5), false);
+  assert.equal(tierAllows(null, 50), false, "sans palier : aucun membre à palier");
+  assert.equal(tierAllows(50, null), true);
+  assert.equal(tierAllows(null, null), true);
+
+  const G = "910000000000000001";
+  setRoleTiersForTests(G, [["t1", 1], ["t10", 10], ["t50", 50]]);
+  // Positions Discord favorables à l'acteur « 50 % » (20) face au « 10 % » (5) : le palier l'emporte.
+  const data = {
+    "50": { position: 20, roles: ["t50"] },
+    "10": { position: 5, roles: ["t10"] },
+    "10b": { position: 4, roles: ["t10"] },
+    "free": { position: 3, roles: [] },
+    "high": { position: 30, roles: [] },
+  };
+  const cache = new Map(Object.entries(data).map(([id, d]) => [id, { id, roles: { highest: { position: d.position }, cache: new Map(d.roles.map((r) => [r, {}])) } }]));
+  const guild = { id: G, ownerId: "999", members: { cache, fetch: async ({ user }) => cache.get(user) } };
+  const mgr = (Proto, extra = {}) => fake(Proto, { guild, cache, ...extra });
+  const tierRefused = (fn) => assert.rejects(fn, (e) => e instanceof OwnerShieldError && e.message === TIER_SHIELD_MESSAGE);
+  await runAsActor("50", async () => {
+    await tierRefused(() => mgr(GuildMemberManager).kick("10"));
+    await tierRefused(() => mgr(GuildMemberManager).edit("10", { mute: true }));
+    await tierRefused(() => mgr(GuildMemberManager).edit("10", { channel: "123" }));
+    await passes(() => mgr(GuildMemberManager).edit("free", { channel: "123" }));
+    await assert.rejects(() => mgr(GuildMemberManager).edit("high", { channel: "123" }), (e) => e.message === RANK_SHIELD_MESSAGE, "déplacer un rôle plus haut : refusé");
+  });
+  await runAsActor("10", async () => {
+    await tierRefused(() => mgr(GuildMemberManager).kick("10b"));
+    await passes(() => mgr(GuildMemberManager).kick("free"));
+    await passes(() => mgr(GuildMemberManager).edit("10", { channel: "123" }), "se déplacer soi-même reste libre");
+  });
+  forgetTierCache(G);
+});

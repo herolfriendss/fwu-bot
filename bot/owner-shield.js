@@ -11,14 +11,18 @@
 //
 // Same layer, for everyone: during an action started by a member (an interaction), a
 // harmful change to ANOTHER member is refused unless the actor's highest role is
-// strictly above the target's. Full access: the OWNER and the server owner. Automatic
+// strictly above the target's AND (décision 123, OWNER 06/12) the actor's tier is strictly
+// stronger than the target's when the target has one (0 % > 1 % > 5 % > 10 % > 50 %…).
+// Moving another member between voice channels counts as harmful (pull, WAKEUP, DOG…). Full access: the OWNER and the server owner. Automatic
 // protections (no member behind them) are configured by the staff and are not ranked.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { GuildBanManager, GuildChannelManager, GuildMemberManager, GuildMemberRoleManager, PermissionOverwriteManager, PermissionsBitField } from "discord.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
+import { loadRoleTiersStrict, resolveTier } from "./shared/tiers.js";
 
 export const OWNER_SHIELD_MESSAGE = "⛔ L'OWNER est protégé : aucune action ne peut le viser.";
 export const RANK_SHIELD_MESSAGE = "⛔ Tu ne peux agir que sur un membre dont le rôle le plus élevé est en dessous du tien.";
+export const TIER_SHIELD_MESSAGE = "⛔ Ce membre a un palier égal ou supérieur au tien : il est intouchable pour toi.";
 export const HIERARCHY_UNREADABLE_MESSAGE = "⛔ Impossible de vérifier la hiérarchie des rôles. Action refusée par sécurité.";
 const context = new AsyncLocalStorage();
 let installed = false;
@@ -52,6 +56,16 @@ function block(action, message) {
   throw new OwnerShieldError(action, message);
 }
 
+/**
+ * Pure tier rule (lower number = stronger). A target without a tier is below every tier;
+ * a target with a tier can only be touched by a strictly stronger tier.
+ */
+export function tierAllows(actorTier, targetTier) {
+  if (targetTier === null || targetTier === undefined) return true;
+  if (actorTier === null || actorTier === undefined) return false;
+  return actorTier < targetTier;
+}
+
 /** Pure rank rule between two members (positions = highest role positions). */
 export function rankAllows({ actorId, targetId, actorPosition, targetPosition, guildOwnerId = null, owner = ownerId(), allowMissingTarget = false }) {
   if (!actorId || !targetId || actorId === targetId) return true;
@@ -71,8 +85,8 @@ function isUnknownGuildMember(error) {
  * Fetch a fresh role position. A confirmed 404/Unknown Member is represented by null;
  * network/API errors and malformed role data remain unverifiable (NaN / thrown error).
  */
-async function position(guild, id) {
-  if (!guild?.members?.fetch) return Number.NaN;
+async function snapshot(guild, id) {
+  if (!guild?.members?.fetch) return { position: Number.NaN, roles: [] };
   let member;
   try {
     member = await guild.members.fetch({ user: id, force: true });
@@ -82,7 +96,9 @@ async function position(guild, id) {
   }
   if (!member) return null;
   const value = member.roles?.highest?.position;
-  return Number.isFinite(value) ? value : Number.NaN;
+  const cache = member.roles?.cache;
+  const roles = typeof cache?.keys === "function" ? [...cache.keys()].map((roleId) => ({ id: roleId })) : [];
+  return { position: Number.isFinite(value) ? value : Number.NaN, roles };
 }
 
 /** Refuse a harmful change to `targetId` when the member behind the current action is not ranked above. */
@@ -94,16 +110,15 @@ async function enforceRank(guild, targetId, action, { allowMissingTarget = false
   }
   if (actorId === ownerId() || actorId === guild.ownerId) return;
 
-  let actorPosition;
-  let targetPosition;
+  let actor;
+  let target;
   try {
-    [actorPosition, targetPosition] = await Promise.all([
-      position(guild, actorId),
-      position(guild, targetId),
-    ]);
+    [actor, target] = await Promise.all([snapshot(guild, actorId), snapshot(guild, targetId)]);
   } catch {
     block(action, HIERARCHY_UNREADABLE_MESSAGE);
   }
+  const actorPosition = actor === null ? null : actor.position;
+  const targetPosition = target === null ? null : target.position;
 
   // Missing targets are acceptable only for ban-by-ID. A failed lookup is never
   // confused with a member who is confirmed not to be in the guild.
@@ -123,6 +138,18 @@ async function enforceRank(guild, targetId, action, { allowMissingTarget = false
       ? HIERARCHY_UNREADABLE_MESSAGE
       : RANK_SHIELD_MESSAGE);
   }
+  // Palier (/quota palier) : tout membre de palier égal ou plus fort est intouchable.
+  let tiers;
+  try {
+    tiers = await loadRoleTiersStrict(guild.id);
+  } catch {
+    block(action, HIERARCHY_UNREADABLE_MESSAGE);
+  }
+  if (!tiers?.size || !target) return;
+  const owner = ownerId();
+  const actorTier = resolveTier({ userId: actorId, roles: actor?.roles ?? [], explicit: tiers, owner });
+  const targetTier = resolveTier({ userId: targetId, roles: target.roles, explicit: tiers, owner });
+  if (!tierAllows(actorTier, targetTier)) block(action, TIER_SHIELD_MESSAGE);
 }
 
 const deniesSomething = (deny) => {
@@ -190,6 +217,8 @@ export function installOwnerShield({ report = () => {} } = {}) {
         current = member ? new Set(member.roles.cache.keys()) : null;
       }
       const harms = harmfulMemberEdit(options, current);
+      // Déplacer un autre membre (pull, WAKEUP, mvall…) : réservé à qui est au-dessus de lui.
+      if ("channel" in options && options.channel !== null) harms.push("déplacement vocal");
       if (harms.length) await enforceRank(this.guild, id, harms.join(", "));
     }
     return edit.call(this, user, options);
