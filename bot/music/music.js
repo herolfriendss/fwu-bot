@@ -129,7 +129,23 @@ async function radioTracks(config) {
 // Radio playlist : après plusieurs titres illisibles d'affilée (moteur YouTube en panne…), on
 // ralentit au lieu d'enchaîner les tentatives en boucle.
 /** Pur : cause lisible d'un échec de lecture, sans lien (les URL de flux sont signées) ni détail technique long. */
+/** Codes internes du lecteur → phrase lisible (jamais le code brut dans Discord). */
+const AUDIO_FAILURE_TEXT = Object.freeze({
+  audio_source_content_type: "la source n'envoie pas un format audio lisible",
+  audio_source_http_status: "la source a refusé l'accès au flux",
+  audio_source_timeout: "la source ne répond pas",
+  audio_stream_failed: "le flux s'est interrompu",
+  audio_hls_encrypted: "ce morceau est protégé (flux chiffré)",
+  audio_hls_host: "le flux renvoie vers une adresse non autorisée",
+  audio_hls_invalid: "la liste du flux est illisible",
+  audio_hls_too_long: "le flux est trop long",
+  audio_hls_too_large: "le flux est trop volumineux",
+  audio_hls_failed: "le flux découpé n'a pas pu être lu",
+});
+
 export function trackFailureCause(error) {
+  const code = String(error?.message ?? "").trim();
+  if (AUDIO_FAILURE_TEXT[code]) return AUDIO_FAILURE_TEXT[code];
   const text = String(error?.message ?? "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
   return text ? text.slice(0, 160) : "";
 }

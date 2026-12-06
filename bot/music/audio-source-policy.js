@@ -125,6 +125,59 @@ export function sanitizeAudioRequestHeaders(input) {
   return headers;
 }
 
+/** Hôtes autorisés pour une liste HLS et ses segments : SoundCloud uniquement (décision 125). */
+export const HLS_MEDIA_SUFFIXES = Object.freeze(["sndcdn.com", "soundcloud.cloud"]);
+
+export function isHlsContentType(value) {
+  const type = String(value ?? "").split(";", 1)[0].trim().toLowerCase();
+  return type.includes("mpegurl") || type.includes("m3u");
+}
+
+export function isHlsMediaHost(hostname) {
+  let host;
+  try { host = normalizeAudioHost(hostname); } catch { return false; }
+  return Boolean(host) && !isIP(host) && HLS_MEDIA_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+}
+
+/**
+ * Pur : lecture d'une liste HLS. Retourne `{ variant }` pour une liste maîtresse (premier flux),
+ * sinon `{ init, segments }`. Refuse le chiffré, les adresses hors SoundCloud et les listes géantes.
+ */
+export function parseHlsPlaylist(text, baseUrl, { maxSegments = 3_000 } = {}) {
+  const lines = String(text ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines[0] !== "#EXTM3U") throw new Error("audio_hls_invalid");
+  const resolveUrl = (value) => {
+    let url;
+    try { url = new URL(value, baseUrl); } catch { throw new Error("audio_hls_invalid"); }
+    if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443") || !isHlsMediaHost(url.hostname)) {
+      throw new Error("audio_hls_host");
+    }
+    return url;
+  };
+  let init = null;
+  const segments = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (line.startsWith("#EXT-X-STREAM-INF")) {
+      const next = lines.slice(index + 1).find((candidate) => !candidate.startsWith("#"));
+      if (!next) throw new Error("audio_hls_invalid");
+      return { variant: resolveUrl(next) };
+    }
+    if (line.startsWith("#EXT-X-KEY") && !/METHOD=NONE/i.test(line)) throw new Error("audio_hls_encrypted");
+    if (line.startsWith("#EXT-X-MAP")) {
+      const uri = /URI="([^"]+)"/.exec(line)?.[1];
+      if (!uri) throw new Error("audio_hls_invalid");
+      init = resolveUrl(uri);
+      continue;
+    }
+    if (line.startsWith("#")) continue;
+    segments.push(resolveUrl(line));
+    if (segments.length > maxSegments) throw new Error("audio_hls_too_long");
+  }
+  if (!segments.length) throw new Error("audio_hls_invalid");
+  return { init, segments };
+}
+
 export function isPlayableAudioContentType(value) {
   const type = String(value ?? "")
     .split(";", 1)[0]
