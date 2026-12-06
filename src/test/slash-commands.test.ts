@@ -25,8 +25,9 @@ describe("V4 slash commands", () => {
     expect(names).not.toContain("info-serveur");
     expect(names).toContain("music");
     expect(names).toContain("voice");
-    expect(names).not.toContain("access");
-    expect(names).not.toContain("unaccess");
+    // /access et /unaccess rétablies le 06/12 (demande de l'OWNER), sur FDPDLAVOC.
+    expect(names).toContain("access");
+    expect(names).toContain("unaccess");
     expect(names).not.toContain("play");
     expect(names).not.toContain("musicpanel");
     // /pv et /unpv rétablies le 27/11 (demande de l'owner), sur FDPDLAVOC.

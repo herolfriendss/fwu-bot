@@ -16,7 +16,8 @@ import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { db } from "./database.js";
 
-// V2 : =accessall ouvre le vocal à tout le monde après une photo des permissions ;
+// V2 : =accessall donne l'accès individuel à chaque membre présent (jamais à @everyone, décision du 06/12)
+// après une photo des permissions ;
 // =accessall annuler rend exactement les permissions d'avant.
 db.exec(`CREATE TABLE IF NOT EXISTS voice_accessall_snapshots (
   channel_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, actor_id TEXT, overwrites_json TEXT NOT NULL, created_at INTEGER NOT NULL
@@ -145,7 +146,7 @@ async function handleAccessAll(message, settings, { bot, audit }) {
   }
   // Photo AVANT toute modification (la première photo est conservée).
   saveAccessAllSnapshot(channel, author.id);
-  await channel.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: true, Connect: true }, `;accessall par ${author.user?.tag ?? author.id} : vocal ouvert à tous`).catch(() => {});
+  // Décision OWNER du 06/12 : accès individuel aux membres présents uniquement ; @everyone n'est jamais ouvert.
   const members = [...channel.members.values()].filter((member) => !member.user.bot).slice(0, ACCESSALL_MAX_MEMBERS);
   let granted = 0;
   let already = 0;
@@ -162,9 +163,9 @@ async function handleAccessAll(message, settings, { bot, audit }) {
     await wait(250); // reste sous les limites de requêtes de Discord sur un même salon
   }
   await logCommandUsage({ guildId: guild.id, userId: author.id, bot, command: "accessall", outcome: failed.length && !granted ? "error" : "ok", detail: `${granted} accordé(s), ${already} déjà, ${failed.length} échec(s)` });
-  audit("🔓 Accès vocal pour tous (;accessall)", `Par : <@${author.id}>\nSalon : <#${channel.id}>\nAccès accordés : **${granted}** · déjà présents : **${already}** · échecs : **${failed.length}**`);
+  audit("🔓 Accès vocal aux membres présents (;accessall)", `Par : <@${author.id}>\nSalon : <#${channel.id}>\nAccès accordés : **${granted}** · déjà présents : **${already}** · échecs : **${failed.length}**`);
   const extra = channel.members.size > ACCESSALL_MAX_MEMBERS ? ` (limité aux ${ACCESSALL_MAX_MEMBERS} premiers)` : "";
-  return say(`🔓 **${channel.name}** est ouvert à tout le monde : ${granted} accès accordé(s), ${already} déjà présent(s)${failed.length ? `, ${failed.length} échec(s)` : ""}${extra}. Retour aux permissions d'avant : \`=accessall annuler\`.`);
+  return say(`🔑 Accès à **${channel.name}** donné aux membres présents : ${granted} accordé(s), ${already} déjà présent(s)${failed.length ? `, ${failed.length} échec(s)` : ""}${extra}. Le salon reste fermé aux autres. Retour aux permissions d'avant : \`=accessall annuler\`.`);
 }
 
 export async function handleVoiceMoveCommand(message, settings = null, { bot = "fdpdlavoc", audit = () => {} } = {}) {

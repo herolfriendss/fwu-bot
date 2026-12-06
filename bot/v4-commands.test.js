@@ -59,3 +59,25 @@ test("direct music roots are routed without the legacy /music player group", () 
     assert.equal(resolveLegacyCommandName({ commandName: name, options: {} }), name);
   }
 });
+
+test("/access et /unaccess directes (06/12) : même chemin que =access et =unaccess, pour le seul membre choisi", async () => {
+  const { buildPlan } = await import("./v4-commands.js");
+  const target = { id: "300000000000000001" };
+  const make = (commandName) => ({ commandName, options: { getUser: () => target, getSubcommandGroup: () => null, getSubcommand: () => null } });
+  const grant = buildPlan(make("access"));
+  assert.equal(grant.content, "=access <@300000000000000001>");
+  assert.equal(grant.handler, "voice");
+  assert.equal(grant.ephemeral, true);
+  assert.equal(buildPlan(make("unaccess")).content, "=unaccess <@300000000000000001>");
+});
+
+test("=access donne voir + rejoindre au seul membre visé ; =unaccess retire les deux", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("./voice-commands.js", import.meta.url), "utf8");
+  assert.match(source, /permissionOverwrites\.edit\(target, \{ ViewChannel: true, Connect: true \}, `Accès vocal accordé/);
+  assert.match(source, /permissionOverwrites\.edit\(target, \{ ViewChannel: null, Connect: null \}, `Accès vocal retiré/);
+  const accessBlock = source.slice(source.indexOf('if (command === "=access" || command === "=unaccess") {\n      const parts'), source.indexOf('} else if (command === "=unpv")'));
+  assert.doesNotMatch(accessBlock, /roles\.everyone/, "=access ne touche jamais @everyone");
+  const move = readFileSync(new URL("./voice-move.js", import.meta.url), "utf8");
+  assert.doesNotMatch(move.slice(move.indexOf("async function handleAccessAll")), /edit\(guild\.roles\.everyone/, "=accessall n'ouvre plus le vocal à @everyone");
+});

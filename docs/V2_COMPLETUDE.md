@@ -10,12 +10,12 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 
 | Bot | Commandes | Préfixe | Aide | /setup | Logs typés | Tests |
 |---|---|---|---|---|---|---|
-| FWU PRIME | 26 | slash seul (décision 21) | 26/26 | 1/26 | 7/26 | 25/26 |
+| FWU PRIME | 27 | slash seul (décision 21) | 27/27 | 1/27 | 7/27 | 26/27 |
 | GUARD | 27 | 27/27 | 27/27 | 1/27 | 13/27 | 27/27 |
-| FDPDLAVOC | 22 | 22/22 | 22/22 | 1/22 | 10/22 | 22/22 |
-| SUCK ME | 46 | 46/46 | 46/46 | 2/46 | 21/46 | 46/46 |
-| LE FISC | 31 | 31/31 | 31/31 | 0/31 | 1/31 | 31/31 |
-| Invest + | 2 | 2/2 | 2/2 | 0/2 | 0/2 | 2/2 |
+| FDPDLAVOC | 24 | 24/24 | 24/24 | 1/24 | 10/24 | 24/24 |
+| SUCK ME | 49 | 49/49 | 49/49 | 2/49 | 24/49 | 48/49 |
+| LE FISC | 30 | 30/30 | 30/30 | 0/30 | 1/30 | 30/30 |
+| Invest + | 3 | 3/3 | 3/3 | 0/3 | 0/3 | 3/3 |
 | SOCIAL | 14 | 14/14 | 14/14 | 0/14 | 2/14 | 14/14 |
 | EVENT | 14 | 14/14 | 14/14 | 1/14 | 0/14 | 14/14 |
 | DISPATCH | 5 | 5/5 | 5/5 | 0/5 | 1/5 | 5/5 |
@@ -47,6 +47,7 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | FWU PRIME | `/snipe` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/sysp` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/setup` | ✅ | — (slash seul) | ✅ | ✅ | ▫️ | ✅ |
+| FWU PRIME | `/wl` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/aide-publier` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
 | FWU PRIME | `/aide-perm` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/accueil` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
@@ -88,6 +89,8 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | FDPDLAVOC | `/dj` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/pv` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | FDPDLAVOC | `/unpv` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
+| FDPDLAVOC | `/access` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
+| FDPDLAVOC | `/unaccess` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/blindtest` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/lecture` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | FDPDLAVOC | `/attente` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
@@ -139,6 +142,9 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | SUCK ME | `/logs` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/dossier` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/blr` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
+| SUCK ME | `/tipeu` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
+| SUCK ME | `/untipeu` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
+| SUCK ME | `/tagserveur` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ▫️ |
 | SUCK ME | `/guide` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/pourquoi` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/presence` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
@@ -164,7 +170,6 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | LE FISC | `/roulette` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/blackjack` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/business` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
-| LE FISC | `/invest` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/casino` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/impots` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | LE FISC | `/pret` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
@@ -180,6 +185,7 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | LE FISC | `/largage` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
 | Invest + | `/abonnement` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | Invest + | `/investadmin` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
+| Invest + | `/invest` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/profil` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/bio` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SOCIAL | `/rep` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
