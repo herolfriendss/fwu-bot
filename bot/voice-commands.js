@@ -28,6 +28,7 @@ import { withVoiceChannelLock } from "./voice-channel-lock.js";
 import { handleAntiMoveMessage } from "./anti-move.js";
 import { runWithActionQuota } from "./shared/action-quotas.js";
 import { listRoleTiers, memberTier } from "./shared/tiers.js";
+import { accessExpiriesFor, applyVoiceFriends, clearAccessExpiry, formatAccessList, individualAccessIds, parseAccessDuration, scheduleAccessExpiry, voiceFriendsReply } from "./voice-access-extras.js";
 
 const enforcingMenottes = new Set();
 // PV/UNPV snapshots now live in SQLite (voice-lock-store.js). The legacy
@@ -214,9 +215,13 @@ function panelPayload(channel, panelId) {
       new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`voice:${panelId}:lock`).setLabel("Privatiser").setEmoji("🔒").setStyle(ButtonStyle.Danger),
         new ButtonBuilder().setCustomId(`voice:${panelId}:unlock`).setLabel("Rétablir l’accès").setEmoji("🔓").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(`voice:${panelId}:list`).setLabel("Qui a accès ?").setEmoji("🔐").setStyle(ButtonStyle.Secondary),
       ),
       new ActionRowBuilder().addComponents(
-        new UserSelectMenuBuilder().setCustomId(`voice:${panelId}:allow`).setPlaceholder("Autoriser une personne").setMinValues(1).setMaxValues(1),
+        new UserSelectMenuBuilder().setCustomId(`voice:${panelId}:allow`).setPlaceholder("Donner l'accès à une personne (elle seule)").setMinValues(1).setMaxValues(1),
+      ),
+      new ActionRowBuilder().addComponents(
+        new UserSelectMenuBuilder().setCustomId(`voice:${panelId}:unallow`).setPlaceholder("Retirer l'accès d'une personne").setMinValues(1).setMaxValues(1),
       ),
       new ActionRowBuilder().addComponents(
         new UserSelectMenuBuilder().setCustomId(`voice:${panelId}:block`).setPlaceholder("Bloquer une personne").setMinValues(1).setMaxValues(1),
@@ -507,6 +512,14 @@ export async function handleVoiceMessage(message, rawSettings) {
     if (command === "=anti-moove") {
       return await handleAntiMoveMessage(message, rawSettings);
     }
+    if (command === "=amis") {
+      // Liste personnelle (décision 122) : aucun salon touché ici, elle sert au prochain =pv.
+      const parts = message.content.trim().split(/\s+/);
+      const action = ({ add: "ajouter", ajouter: "ajouter", remove: "retirer", retirer: "retirer", list: "liste", liste: "liste" })[(parts[1] ?? "liste").toLowerCase()] ?? null;
+      const friend = message.mentions.users?.first?.() ?? null;
+      await message.reply({ content: action ? voiceFriendsReply({ guildId: message.guild.id, ownerId: message.author.id, action, friendId: friend?.id ?? null, friendIsBot: Boolean(friend?.bot) }) : "Utilisation : `=amis ajouter @membre`, `=amis retirer @membre` ou `=amis liste`.", allowedMentions: { parse: [] } });
+      return true;
+    }
     if (command === "=demandevocal") {
       await handleVoiceAccessRequestMessage(message, normalizeSettings(rawSettings));
       return true;
@@ -558,7 +571,13 @@ export async function handleVoiceMessage(message, rawSettings) {
       await message.reply({ content: locks.length ? `🔒 **Salons privatisés (${locks.length})**\n${lines.join("\n")}${locks.length > 25 ? `\n… et ${locks.length - 25} autre(s).` : ""}` : "🔓 Aucun salon privatisé par le bot sur ce serveur.", allowedMentions: { parse: [] } });
       return true;
     }
-    const { channel, member, bot } = await authorizedChannel(message.guild, message.author.id, undefined, command, settings);
+    // =accesliste : mêmes droits que =access (lecture des accès du vocal où l'on se trouve).
+    const { channel, member, bot } = await authorizedChannel(message.guild, message.author.id, undefined, command === "=accesliste" ? "=access" : command, settings);
+    if (command === "=accesliste") {
+      const ids = individualAccessIds([...(channel.permissionOverwrites?.cache?.values?.() ?? [])], { exclude: [bot.id] });
+      await message.reply({ content: formatAccessList(channel.name, ids, accessExpiriesFor(message.guild.id, channel.id)), allowedMentions: { parse: [] } });
+      return true;
+    }
     if (command === "=access" || command === "=unaccess") {
       const parts = message.content.trim().split(/\s+/);
       const targetId = message.mentions.members.first()?.id ?? parts[1]?.match(/^<@!?([0-9]{5,25})>$/)?.[1];
@@ -566,11 +585,18 @@ export async function handleVoiceMessage(message, rawSettings) {
       const target = await message.guild.members.fetch(targetId).catch(() => null);
       if (!target) throw new Error("Je ne trouve pas ce membre sur le serveur.");
       if (target.id === bot.id) throw new Error("Le bot a déjà accès à ses salons vocaux.");
+      const key = { guildId: message.guild.id, channelId: channel.id, memberId: target.id };
       if (command === "=access") {
         // Accès individuel seulement : voir et rejoindre ce vocal (même privé et masqué), rien pour les autres.
+        // Durée facultative (décision 122) : `=access @membre 1h` ; retiré automatiquement à l'échéance.
+        const durationMs = parseAccessDuration(parts.slice(2).find((part) => !/^<@/.test(part)) ?? "");
         await channel.permissionOverwrites.edit(target, { ViewChannel: true, Connect: true }, `Accès vocal accordé par ${message.author.tag} avec =access`);
-        await message.reply({ content: `✅ <@${target.id}> peut maintenant rejoindre **${channel.name}**.`, allowedMentions: { users: [target.id] } });
+        const expiresAt = durationMs ? Date.now() + durationMs : null;
+        if (expiresAt) scheduleAccessExpiry({ ...key, grantedBy: message.author.id, expiresAt });
+        else clearAccessExpiry(key);
+        await message.reply({ content: `✅ <@${target.id}> peut maintenant rejoindre **${channel.name}**${expiresAt ? `, jusqu'à <t:${Math.floor(expiresAt / 1000)}:t> (fin <t:${Math.floor(expiresAt / 1000)}:R>)` : ""}.`, allowedMentions: { users: [target.id] } });
       } else {
+        clearAccessExpiry(key);
         await channel.permissionOverwrites.edit(target, { ViewChannel: null, Connect: null }, `Accès vocal retiré par ${message.author.tag} avec =unaccess`);
         await message.reply({ content: `✅ L’accès individuel de <@${target.id}> à **${channel.name}** a été retiré.`, allowedMentions: { users: [target.id] } });
       }
@@ -579,8 +605,9 @@ export async function handleVoiceMessage(message, rawSettings) {
       await message.reply({ content: `🔓 **${channel.name}** est de nouveau accessible : les permissions d’origine sont restaurées.`, allowedMentions: { parse: [] } });
     } else if (command === "=pv") {
       await withVoiceChannelLock(channel.id, () => lock(channel, member, bot, { sysPlusRoleId: settings.sysPlus?.roleId ?? null, whitelistRoleId: settings.sysPlus?.whitelistRoleId ?? null }));
+      const friends = await applyVoiceFriends(channel, member.id, { botId: bot.id }).catch(() => 0);
       await message.reply({
-        content: `🔒 **${channel.name}** est privé. Les membres sans accès ne peuvent plus rejoindre ; les administrateurs Discord et le propriétaire restent exemptés selon les règles Discord. Les personnes déjà présentes restent dans le vocal.`,
+        content: `🔒 **${channel.name}** est privé. Les membres sans accès ne peuvent plus rejoindre ; les administrateurs Discord et le propriétaire restent exemptés selon les règles Discord. Les personnes déjà présentes restent dans le vocal.${friends ? ` 🤝 ${friends} ami(s) vocal(aux) ont reçu l'accès (\`/amis liste\`).` : ""}`,
         allowedMentions: { parse: [] },
       });
     } else {
@@ -644,11 +671,23 @@ export async function handleVoiceInteraction(interaction, rawSettings) {
       throw new Error("Le bot doit avoir « Gérer les rôles » dans ce vocal pour modifier les accès.");
     }
 
+    let listText = null;
     await withVoiceChannelLock(channel.id, async () => {
-      if (action === "lock" || action === "unlock") {
+      if (action === "list") {
+        const ids = individualAccessIds([...(channel.permissionOverwrites?.cache?.values?.() ?? [])], { exclude: [bot.id] });
+        listText = formatAccessList(channel.name, ids, accessExpiriesFor(interaction.guild.id, channel.id));
+      } else if (action === "unallow" && interaction.isUserSelectMenu()) {
+        const targetId = interaction.values[0];
+        if (!targetId || targetId === bot.id || targetId === member.id) throw new Error("Choisis une autre personne.");
+        clearAccessExpiry({ guildId: interaction.guild.id, channelId: channel.id, memberId: targetId });
+        await channel.permissionOverwrites.edit(targetId, { ViewChannel: null, Connect: null }, `Accès vocal retiré depuis le panneau par ${interaction.user.tag}`);
+      } else if (action === "lock" || action === "unlock") {
         const canUsePv = canUseVoiceCommand("=pv", memberPermissions, roles, settings.voiceAccess, interaction.guild.ownerId === member.id, adminPlusRoleId, sysPlusRoleId);
         if (!canUsePv) throw new Error("Le verrouillage demande aussi l'accès à =pv.");
-        if (action === "lock") await lock(channel, member, bot, { sysPlusRoleId, whitelistRoleId: settings.sysPlus?.whitelistRoleId ?? null });
+        if (action === "lock") {
+          await lock(channel, member, bot, { sysPlusRoleId, whitelistRoleId: settings.sysPlus?.whitelistRoleId ?? null });
+          await applyVoiceFriends(channel, member.id, { botId: bot.id }).catch(() => 0);
+        }
         else await unlock(channel);
       } else if ((action === "allow" || action === "block") && interaction.isUserSelectMenu()) {
         const targetId = interaction.values[0];
@@ -665,17 +704,19 @@ export async function handleVoiceInteraction(interaction, rawSettings) {
         if (action === "block" && target.voice.channelId === channel.id && !botPermissions.has(PermissionFlagsBits.MoveMembers)) {
           throw new Error("Le bot doit avoir « Déplacer les membres » pour sortir cette personne du vocal.");
         }
-        await channel.permissionOverwrites.edit(target, { Connect: action === "allow" }, `Accès vocal depuis le panneau par ${interaction.user.tag}`);
+        // Autoriser = voir et rejoindre (vocal privé masqué compris), pour cette personne seulement.
+        if (action === "allow") clearAccessExpiry({ guildId: interaction.guild.id, channelId: channel.id, memberId: target.id });
+        await channel.permissionOverwrites.edit(target, action === "allow" ? { ViewChannel: true, Connect: true } : { Connect: false }, `Accès vocal depuis le panneau par ${interaction.user.tag}`);
         if (action === "block" && target.voice.channelId === channel.id) await target.voice.disconnect("Bloqué depuis le panneau vocal");
       } else {
         throw new Error("Action inconnue.");
       }
     });
     await interaction.editReply({
-      content: action === "allow" ? "✅ Accès autorisé."
+      content: listText ?? (action === "unallow" ? "✅ Accès retiré." : null) ?? (action === "allow" ? "✅ Accès donné à cette personne seulement."
         : action === "block" ? "✅ Personne bloquée."
           : action === "lock" ? "🔒 Vocal privatisé."
-            : "🔓 Accès du vocal rétabli.",
+            : "🔓 Accès du vocal rétabli."),
       allowedMentions: { parse: [] },
     });
   } catch (error) {

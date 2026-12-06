@@ -319,7 +319,17 @@ export function buildPlan(interaction) {
     // ── Vocal ───────────────────────────────────────────────────────────────
     case "access": {
       const user = options.getUser("membre", true);
-      return userPlan(`=access <@${user.id}>`, user, { handler: "voice", ephemeral: true });
+      const duration = String(options.getString?.("duree") ?? "").trim().replace(/\s+/g, "");
+      return userPlan(`=access <@${user.id}>${duration ? ` ${duration}` : ""}`, user, { handler: "voice", ephemeral: true });
+    }
+    case "accesliste":
+      return { handler: "voice", content: "=accesliste", mentions, ephemeral: true };
+    case "amis": {
+      const subcommand = options.getSubcommand(false) ?? "liste";
+      const user = subcommand === "liste" ? null : options.getUser("membre", true);
+      return user
+        ? userPlan(`=amis ${subcommand} <@${user.id}>`, user, { handler: "voice", ephemeral: true })
+        : { handler: "voice", content: "=amis liste", mentions, ephemeral: true };
     }
     case "unaccess": {
       const user = options.getUser("membre", true);

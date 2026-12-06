@@ -561,14 +561,20 @@ Catégorie : Modération · Utilisation : `/wet ajouter|lier|verifier|liste|role
 
 Musique, radio, vocaux temporaires, accès vocaux, vmv et vaccessall
 
-24 commandes.
+26 commandes.
+
+### /accesliste
+
+Qui a un accès individuel à ton salon vocal (et jusqu'à quand)  
+Catégorie : Général · Utilisation : `/accesliste`
 
 ### /access
 
 Donne à un membre l'accès à ton salon vocal privé (lui seul)  
-Catégorie : Vocal & DOG · Utilisation : `/access membre`
+Catégorie : Vocal & DOG · Utilisation : `/access membre [durée]`
 
 - `membre` (membre, obligatoire) — Membre à autoriser
+- `duree` (texte, facultatif, 6 caractères max) — Accès temporaire, retiré tout seul : 30m, 2h, 1j (7 jours au plus)
 
 ### /accessall
 
@@ -576,6 +582,15 @@ Donne l'accès à ton vocal à tous les membres présents (pas aux autres) ; ann
 Catégorie : Vocal & DOG · Utilisation : `/accessall [annuler]`
 
 - `annuler` (oui/non, facultatif) — Revenir aux permissions d'avant
+
+### /amis
+
+Tes amis vocaux : ils reçoivent l'accès dès que tu passes ton vocal en privé  
+Catégorie : Social & cartes · Utilisation : `/amis ajouter membre · retirer membre · liste`
+
+- `/amis ajouter` — Ajoute un ami vocal permanent · préfixe `;amis ajouter`<br>`membre` (membre, obligatoire) — Membre à ajouter
+- `/amis retirer` — Retire un ami vocal · préfixe `;amis retirer`<br>`membre` (membre, obligatoire) — Membre à retirer
+- `/amis liste` — Tes amis vocaux · préfixe `;amis liste`
 
 ### /attente
 

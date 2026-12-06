@@ -64,7 +64,7 @@ export function restoreVoicePlan(current, original) {
 
 export function voiceCommand(content) {
   const name = content.trim().split(/\s+/)[0]?.toLowerCase();
-  return ["=panel", "=pv", "=unpv", "=access", "=unaccess", "=demandevocal", "=menotte", "=unmenotte", "=menotteinfo", "=vocalpresence", "=anti-moove", "=anti-move", "=wakeup"].includes(name) ? (name === "=anti-move" ? "=anti-moove" : name) : null;
+  return ["=panel", "=pv", "=unpv", "=access", "=unaccess", "=accesliste", "=amis", "=demandevocal", "=menotte", "=unmenotte", "=menotteinfo", "=vocalpresence", "=anti-moove", "=anti-move", "=wakeup"].includes(name) ? (name === "=anti-move" ? "=anti-moove" : name) : null;
 }
 
 /**

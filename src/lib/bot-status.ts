@@ -26,7 +26,7 @@ export const runtimeEventCodes = [
   "gateway_wait_restarts", "gateway_wait_reserve", "guild_not_allowed", "logs_hub_refused", "fleet_bot_down", "fleet_bot_waiting", "fleet_bot_stopped", "fleet_bot_not_started", "fleet_bot_online", "fleet_watch_error",
   // File persistante FWU CORE (bot/core-queue.js).
   "core_job_dead", "core_job_error",
-  "ticket_reminder_sent", "ticket_followup_error", "lease_tick_error", "permission_check_error", "vps_health_error", "automation_schedule_error", "update_announce_error",
+  "ticket_reminder_sent", "ticket_followup_error", "lease_tick_error", "permission_check_error", "voice_access_expiry_error", "vps_health_error", "automation_schedule_error", "update_announce_error",
   // Rôles perso (bot/systems/sysplus/personal-role-panel.js).
   "personal_role_restored", "personal_role_restore_error",
 ] as const;
@@ -358,6 +358,7 @@ export const EVENT_LABELS: Record<typeof runtimeEventCodes[number], string> = {
   ticket_followup_error: "Erreur du suivi des tickets",
   lease_tick_error: "Erreur du renouvellement des domaines entre bots",
   permission_check_error: "Erreur de la vérification des permissions du bot",
+  voice_access_expiry_error: "Erreur du retrait des accès vocaux temporaires",
   vps_health_error: "Erreur de la lecture de la santé du VPS",
   automation_schedule_error: "Erreur des automatisations planifiées",
   update_announce_error: "Erreur de l’annonce du résultat de mise à jour",
