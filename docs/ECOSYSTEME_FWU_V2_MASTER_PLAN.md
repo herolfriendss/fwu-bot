@@ -1,5 +1,7 @@
 # FWU V2 — plan directeur historique de l'écosystème (11 bots)
 
+> **Document historique (06/12/2026)** : la vision en vigueur est `docs/FWU_MASTER_PLAN.md`.
+
 > Document conservé pour l'historique. Sa cible multi-bot est remplacée par la décision monobot de FWU ULTIMATE dans `docs/architecture/DECISION_ARCHITECTURE_MONOBOT.md`.
 
 Document de référence unique du chantier FWU V2 : il ne remplace pas `docs/FEUILLE_DE_ROUTE.md`

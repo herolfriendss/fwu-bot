@@ -1,5 +1,7 @@
 # Feuille de route (notée le 27/11/2026)
 
+> **Document historique (06/12/2026)** : la roadmap en vigueur est `docs/FWU_EXECUTION_ROADMAP.md`.
+
 > Extension validée par l'OWNER : [Centre de commandement OWNER et feuille de route](specs/OWNER_CONTROL_CENTER_ROADMAP.md). L'audit du site Claude et sa synchronisation avec les six profils sont à traiter par phases, sans remplacement à l'aveugle ni action en production non autorisée.
 
 Une tâche à la fois, dans l'ordre. Cocher au fur et à mesure.

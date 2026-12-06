@@ -13,6 +13,7 @@ Documents à jour, à la racine du dépôt :
 - `FWU_V3_V4_MASTER_TRACKER.md` : suivi central de la mission en cours.
 - `FWU_SESSION_HANDOFF.md` : où en est le travail (passation de session).
 - `AGENTS.md` : règles pour les agents qui modifient le code.
+- `docs/FWU_MASTER_PLAN.md`, `docs/FWU_MASTER_BACKLOG.md`, `docs/FWU_EXECUTION_ROADMAP.md`, `docs/FWU_AGENT_ARCHITECTURE.md`, `docs/FWU_SECURITY_TARGET.md`, `docs/FWU_SAAS_ARCHITECTURE.md` : programme consolidé du 06/12/2026.
 
 ## Archivés le 05/12/2026 (T5)
 

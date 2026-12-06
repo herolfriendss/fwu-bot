@@ -1,5 +1,7 @@
 # FWU ULTIMATE — cahier des charges maître
 
+> **Document historique (06/12/2026)** : la vision en vigueur est `docs/FWU_MASTER_PLAN.md`. La stratégie monobot décrite ici est remplacée par la flotte de 11 applications (décision 72).
+
 Version de travail : 30 novembre 2026  
 Branche de référence : `work/fwu-ultimate-autonomous-2026-11-28`  
 PR de travail : #138 — brouillon, jamais fusionnée automatiquement.

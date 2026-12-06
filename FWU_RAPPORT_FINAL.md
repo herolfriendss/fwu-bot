@@ -43,7 +43,7 @@ Vérification finale sur `main` : bot 1770/1770 · Vitest 370/370 · smoke 5028 
 | EVENT | token refusé par Discord, puis invitation sur « fwu » | OWNER |
 | Limites des outils 6+ | choix de valeurs (aucune imposée) | OWNER : `/quota action` |
 | Protection de `main` sur GitHub | l'outil de l'agent a refusé la modification des réglages | OWNER : Settings → Branches (interdire force-push et suppression, sans contrôles obligatoires à cause de Lovable) |
-| Rotation des secrets exposés dans l'historique (T13) | secrets de production | OWNER : `docs/SECURITY_AUDIT_2026-11-29.md` |
+| Rotation des secrets exposés dans l'historique (T13) | **caduc** : historique analysé le 05/12, aucun secret réel (décision 120) | — |
 | TypeScript 7 (#159) | typescript-eslint ne prend pas encore en charge TS 7 (tsc, tests et build passent) | attendre la mise à jour de typescript-eslint |
 
 ## 4. Essais Discord à faire après `/maj` (🧪)
