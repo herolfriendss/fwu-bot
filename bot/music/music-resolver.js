@@ -66,6 +66,32 @@ export function soundCloudFallbackText(query, fallbackTitle = null) {
   return text ? text.slice(0, 200) : null;
 }
 
+/**
+ * Titre d'une vidéo YouTube par l'oEmbed public (sans flux, donc sans vérification anti-robot).
+ * Sert au repli SoundCloud quand un lien YouTube est collé directement. null si indisponible.
+ */
+export async function youTubeOEmbedTitle(link, { fetchImpl = globalThis.fetch, timeoutMs = 5_000 } = {}) {
+  let url;
+  try { url = new URL(String(link)); } catch { return null; }
+  if (url.protocol !== "https:" || !/^(www\.|music\.)?youtube\.com$|^(www\.)?youtu\.be$/i.test(url.hostname) || typeof fetchImpl !== "function") return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  timer.unref?.();
+  try {
+    const response = await fetchImpl(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url.toString())}`, { signal: controller.signal, redirect: "error" });
+    if (!response?.ok) return null;
+    const body = await response.json();
+    const title = String(body?.title ?? "").replace(/[\r\n]+/g, " ").trim();
+    const author = String(body?.author_name ?? "").replace(/\s*-\s*topic\s*$/i, "").trim();
+    if (!title) return null;
+    return (author && !title.toLowerCase().includes(author.toLowerCase()) ? `${author} ${title}` : title).slice(0, 200);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Pur : cause d'un échec yt-dlp à partir de sa sortie d'erreur (jamais montrée telle quelle). */
 export function classifyYtDlpFailure(stderr = "") {
   const text = String(stderr);
@@ -141,8 +167,11 @@ export async function resolveMusicInput(input, options = {}) {
     }
   } catch (error) {
     // YouTube bloque le serveur (« Sign in to confirm you're not a bot ») : même titre sur SoundCloud.
-    const text = soundCloudFallbackText(query, options.fallbackTitle);
-    if (!["bot_check", "blocked"].includes(error.ytDlpFailure) || !text || options.noFallback) throw error;
+    if (!["bot_check", "blocked"].includes(error.ytDlpFailure) || options.noFallback) throw error;
+    let text = soundCloudFallbackText(query, options.fallbackTitle);
+    // Lien YouTube collé sans titre connu : titre public par oEmbed.
+    if (!text && /^https:\/\//i.test(query)) text = await youTubeOEmbedTitle(query, { fetchImpl: options.fetch ?? globalThis.fetch });
+    if (!text) throw error;
     try {
       result = await run(runtimeArgs, `scsearch1:${text}`);
       fallbackUsed = true;
