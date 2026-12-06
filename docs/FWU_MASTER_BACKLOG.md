@@ -25,18 +25,18 @@ Complexité : S (≤ ½ j) · M (1–2 j) · L (3–5 j) · XL (> 1 semaine, à 
 | P0-11 | Contradictions documentaires | 🟡 corrigées partiellement le 06/12 (voir handoff) | — | S | aucun document actif n'affirme une rotation de secrets due ni un monobot ; handoff = HEAD réel |
 | P0-14 | Mute vocal au clic droit annulé | ✅ ①② PR #242 (décision 127), CI verte · 🔒 fusion, `/maj`, `/quota palier` des rôles staff · 🧪 | — | M | ADMIN+→SYS+ annulé, SYS+→ADMIN+ maintenu, démute par un inférieur remis |
 | P0-12 | Valeurs des quotas 6+ | 🔒 aucune limite imposée par le code | — | S | `/quota action` réglé pour WAKEUP, DOG, WAOUF, LOCKNAME, TIPEU |
-| P0-13 | Environnement de test local aligné CI | 🟡 Node 24 exigé (`engines`) ; 36 tests bot ignorés sans PostgreSQL | — | S | `verify-all.sh` documente le démarrage PG ; résultat identique local/CI |
+| P0-13 | Environnement de test local aligné CI | ✅ ① PR #244 : préflight Node 24 / PostgreSQL dans `verify-all.sh`, `VERIFY_REQUIRE_PG=1` | — | S | message clair avant les tests ignorés ; base arrêtée = échec explicite |
 
 ## P1 — Architecture commune FWU CORE
 
 | ID | Chantier | État | Dépendances | Cx | Critères d'acceptation |
 |---|---|---|---|---|---|
-| P1-01 | Registre d'état unique des 11 apps (déclarée / processus / Gateway / installée / configurée / vérifiée) | 🟡 données dispersées (`bot_runtime_status`, health-report, fleet-watch) | P0 | M | une fonction pure + un endpoint owner-only renvoient les 6 états par app ; tests |
-| P1-02 | Contrat inter-modules (event bus + core-queue) documenté et typé | 🟡 code présent, pas de schéma d'événements central | — | M | catalogue des types d'événements/tâches versionné ; test qui refuse un type inconnu |
+| P1-01 | Registre d'état unique des 11 apps (déclarée / processus / Gateway / installée / configurée / vérifiée) | ✅ ①② PR #245 : `src/lib/fleet-registry.ts` + `getFleetRegistry` (owner-only), 5 tests | P0 | M | affichage console → P2-01 |
+| P1-02 | Contrat inter-modules (event bus + core-queue) | ✅ ③ vérifié le 06/12 : `EVENT_KINDS` fermé (type inconnu refusé), `EVENT_SCHEMA_VERSION`, idempotence, UID. `core-queue` n'a encore **aucun producteur** en production (seulement les tests) : son catalogue fermé sera créé avec le premier producteur réel | — | S | premier producteur = ajout d'un `CORE_JOB_KINDS` fermé + test |
 | P1-03 | `core-permissions.decide()` comme passage obligé pour tout nouveau module | 🟡 utilisé par les nouveaux modules seulement | — | M | test d'architecture : nouveau module sans `decide()` = échec |
 | P1-04 | CONFIG CENTER : versions restaurables de la configuration | 🟡 `config_changes` existe, pas de restauration globale | P1-01 | L | snapshot + diff + restauration d'une version, owner-only, audité |
 | P1-05 | MODULE SYSTEM : écran unique d'activation | 🟡 coupure de commande sans redémarrage | P1-04 | M | activer/désactiver un module par serveur, journalisé |
-| P1-06 | SECURITY SCORE | ❌ | P1-01 | S | score calculé à partir des contrôles existants (ACL, 2FA staff, protections actives), affiché console + `/sysp` |
+| P1-06 | SECURITY SCORE | ✅ ①② PR #246 : `bot/security-score.js`, affiché en tête de `/sysp diagnostic acl`, 5 tests | P1-01 | S | affichage console → P2-01 |
 
 ## P2 — Supervision et FWU COMMAND
 

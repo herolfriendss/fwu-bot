@@ -35,12 +35,14 @@ Vitest 372/372 ; tsc OK ; ESLint 0. Sur la PR #242 : bot 1773 / 0 échec / 36 ig
 3. Bouclier 0 % vs OWNER : un mute de l'OWNER sur un membre 0 % est rétabli (règle AGENTS.md) → 🔒 décision OWNER.
 4. Environnement local : `engines` exige Node ≥ 24 ; sans PostgreSQL 36 tests bot sont ignorés.
 
-**Prochaine tâche exacte** : la phase 0 n'est franchissable que par des actions OWNER (P0-01 protection de `main`,
-fusion #242 puis `/maj` et `/quota palier`, P0-02 rôles SQL, P0-03/04 PRIME et EVENT, P0-05 durcissement). P0-07
-s'est révélé déjà couvert par le code (backlog mis à jour). Dès la phase 0 franchie, l'agent lance **P1-01**
-(registre d'état à 6 niveaux par application : fonction pure dans `bot/`, endpoint owner-only dans
-`src/routes/api/`, réutilise `bot_runtime_status`, `fleet-watch.profileState` et `health-report`).
-Faisable avant, sans risque : **P0-13** (documenter le démarrage de PostgreSQL local dans `scripts/verify-all.sh`).
+**PR ouvertes de cette session (aucune fusionnée)** : #242 mute vocal · #243 documentation · #244 P0-13 préflight
+tests · #245 P1-01 registre d'état · #246 P1-06 score de sécurité. #242 et #246 régénèrent toutes deux
+`public/downloads/bot-oracle.zip` : fusionner l'une, puis relancer `python3 scripts/package-bot.py` sur l'autre.
+
+**Prochaine tâche exacte (agent)** : **P1-03** — test d'architecture : tout module de `bot/features/` qui exécute une
+action sur un membre passe par `core-permissions.decide()` ou `openModerationGate` (liste blanche des modules
+historiques figée). Puis P2-03 (file d'approbation AUTHORITY), P2-01 (vue COMMAND affichant `getFleetRegistry` et le
+score), P1-04/P1-05. Côté OWNER : P0-01, fusions, `/maj`, `/quota palier`, scripts VPS.
 
 **Reprendre sans refaire l'analyse** : lire ce bloc, puis le backlog (colonne État) ; vérifier seulement
 `git log -5 origin/main`, la liste des PR ouvertes et `rules/branches/main`. Ne pas relire les anciens plans.
