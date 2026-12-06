@@ -30,6 +30,10 @@ import {
   undoRankAllJob,
 } from "./rankall-runner.js";
 import { fetchAllMembers } from "./member-cache.js";
+import { grantTo as grantPersonalRole, takeFrom as takePersonalRole, ownerOfPersonalRole } from "./systems/sysplus/personal-role-panel.js";
+import { isSysPlus } from "./systems/sysplus/permissions.js";
+import { loadRoleTiersStrict } from "./shared/tiers.js";
+import { addRankDelegate, isRankDelegate, listRankDelegates, removeRankDelegate, MAX_RANK_DELEGATES } from "./rank-delegates.js";
 
 const P = PermissionFlagsBits;
 const MEMBER_SELECT = "herrole:member";
@@ -56,9 +60,64 @@ function hierarchyError(actor, target, role, botMember) {
   }).reason;
 }
 
+export const RANK_DENIED = "⛔ /rank : réservé à l'OWNER, aux ADMIN+ autorisés, au palier 0 % et aux membres autorisés par l'OWNER (/rankacces). Un SYS+ peut donner son propre rôle perso.";
+
+function roleIdsOf(member) {
+  const cache = member?.roles?.cache;
+  if (typeof cache?.keys === "function") return [...cache.keys()];
+  return Array.isArray(cache) ? cache.map((role) => role.id) : [];
+}
+
+/** Palier 0 % : association explicite d'un des rôles ACTUELS du membre (jamais son nom). */
+async function hasTier0Role(member) {
+  try {
+    const tiers = await loadRoleTiersStrict(member.guild.id);
+    return roleIdsOf(member).some((id) => tiers.get(id) === 0);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pure : quel droit /rank s'applique. `full` (OWNER, ADMIN+ autorisé, palier 0 %, délégué) :
+ * rôles ordinaires avec hiérarchie et garde centrale ; `personal` : le SYS+ donne SON rôle perso ;
+ * null : refus.
+ */
+export function rankMode({ full, sysPlus, ownsRole }) {
+  if (ownsRole && sysPlus) return "personal";
+  if (full) return "full";
+  return null;
+}
+
+async function rankAccess(guild, member, settings, roleId) {
+  const full = canManageRoles(member, settings) || isRankDelegate(guild.id, member.id) || await hasTier0Role(member);
+  const ownsRole = Boolean(roleId) && ownerOfPersonalRole(guild.id, roleId) === member.id;
+  const sysPlus = ownsRole && isSysPlus(member, settings?.sysPlus?.roleId ?? null);
+  return rankMode({ full, sysPlus, ownsRole });
+}
+
+async function applyPersonalRole({ guild, actor, target, role, add, settings }) {
+  if (target.user?.bot) throw new Error("Un rôle perso ne se donne pas à un bot.");
+  if (target.id === actor.id) throw new Error("C'est déjà ton rôle perso.");
+  const hasRole = target.roles.cache.has(role.id);
+  if (add && hasRole) return { changed: false, target, role };
+  if (!add && !hasRole) return { changed: false, target, role };
+  if (add) {
+    const { done, refused } = await grantPersonalRole(guild, role, actor.id, [target.id], settings);
+    if (!done.length) throw new Error(refused[0] ? `Refusé : ${refused[0].replace(/^<@\d+> \(|\)$/g, "")}.` : "Attribution impossible.");
+  } else {
+    const done = await takePersonalRole(guild, role, actor.id, [target.id]);
+    if (!done.length) throw new Error("Retrait impossible.");
+  }
+  recordSysPlusAudit(guild.id, actor.id, add ? "role.personal_add" : "role.personal_remove", target.id, { roleId: role.id, roleName: role.name });
+  await sendCentralLog(guild, settings, systemLogEmbed({ category: "permissions", title: add ? "🎭 Rôle perso donné" : "🎭 Rôle perso retiré", description: `Acteur : <@${actor.id}>\nCible : <@${target.id}>\nRôle : <@&${role.id}>` })).catch(() => {});
+  return { changed: true, target, role };
+}
+
 async function applyRole({ guild, actor, targetId, roleId, add, settings }) {
   const freshActor = await guild.members.fetch({ user: actor.id, force: true });
-  if (!canManageRoles(freshActor, settings)) throw new Error("Accès réservé aux membres SYS+ ou ADMIN+ autorisés.");
+  const mode = await rankAccess(guild, freshActor, settings, roleId);
+  if (!mode) throw new Error(RANK_DENIED.replace(/^⛔ /, ""));
   const [target, role, botMember] = await Promise.all([
     guild.members.fetch({ user: targetId, force: true }).catch(() => null),
     guild.roles.fetch(roleId, { force: true }).catch(() => null),
@@ -67,10 +126,14 @@ async function applyRole({ guild, actor, targetId, roleId, add, settings }) {
   if (!target) throw new Error("Membre introuvable sur ce serveur.");
   if (!role) throw new Error("Rôle introuvable.");
   if (!botMember.permissions.has(P.ManageRoles)) throw new Error("Je dois avoir la permission Gérer les rôles.");
+  if (role.position >= botMember.roles.highest.position) throw new Error("Le rôle demandé est au-dessus ou au même niveau que le rôle du bot.");
+  // Rôle perso du SYS+ : placé à son niveau, sans permission ; la garde centrale (BLR, permissions)
+  // et la limite d'amis du panneau s'appliquent dans grantTo.
+  if (mode === "personal") return applyPersonalRole({ guild, actor: freshActor, target, role, add, settings });
   const denied = hierarchyError(freshActor, target, role, botMember);
   if (denied) throw new Error(denied);
-  // SYS+, ADMIN+, WHITELIST, rôles de palier et rôles à permissions sensibles : OWNER seulement.
-  await assertRoleGrantable(guild, role, { actorId: freshActor.id, settings, removal: !add, targetId: target.id });
+  // SYS+, ADMIN+, WHITELIST, rôles de palier : OWNER seulement ; rôles à permissions : OWNER ou palier 0 %.
+  await assertRoleGrantable(guild, role, { actorId: freshActor.id, actorRoleIds: roleIdsOf(freshActor), settings, removal: !add, targetId: target.id });
   const hasRole = target.roles.cache.has(role.id);
   if (add && hasRole) return { changed: false, target, role };
   if (!add && !hasRole) return { changed: false, target, role };
@@ -84,6 +147,35 @@ async function applyRole({ guild, actor, targetId, roleId, add, settings }) {
 function isPndOwner(userId) {
   const owner = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
   return Boolean(owner && owner === userId);
+}
+
+/** /rankacces donner|retirer|liste : OWNER configuré uniquement (décision 121). */
+export function rankAccessReply(interaction) {
+  if (!interaction.guild) return { content: "Cette commande doit être utilisée dans un serveur." };
+  if (!isPndOwner(interaction.user.id)) return { content: "⛔ Seul l'OWNER configuré des bots autorise un membre à utiliser /rank." };
+  const sub = interaction.options.getSubcommand(false);
+  const guildId = interaction.guild.id;
+  if (sub === "liste") {
+    const rows = listRankDelegates(guildId);
+    return { content: rows.length
+      ? `🎭 Membres autorisés à utiliser /rank (${rows.length}/${MAX_RANK_DELEGATES}) :\n${rows.map((r) => `• <@${r.memberId}> depuis <t:${Math.floor(r.grantedAt / 1000)}:d>`).join("\n")}\nIls donnent seulement des rôles ordinaires placés sous leur rôle le plus haut.`
+      : "Aucun membre autorisé : /rank reste réservé à l'OWNER, aux ADMIN+ autorisés et au palier 0 % (et aux SYS+ pour leur propre rôle perso)." };
+  }
+  const user = interaction.options.getUser("membre", true);
+  if (user.bot) return { content: "Un bot ne peut pas être autorisé." };
+  if (sub === "donner") {
+    const result = addRankDelegate(guildId, user.id, interaction.user.id);
+    if (result === "full") return { content: `Limite atteinte (${MAX_RANK_DELEGATES} membres). Retire d'abord quelqu'un.` };
+    if (result === "already") return { content: `ℹ️ <@${user.id}> est déjà autorisé.` };
+    recordSysPlusAudit(guildId, interaction.user.id, "role.rank_delegate_add", user.id, {});
+    return { content: `✅ <@${user.id}> peut maintenant utiliser /rank sur ce serveur, pour des rôles ordinaires seulement : jamais SYS+, ADMIN+, WHITELIST, un rôle de palier ou un rôle à permissions, et toujours sous son rôle le plus haut. Retrait : \`/rankacces retirer\`.` };
+  }
+  if (sub === "retirer") {
+    if (!removeRankDelegate(guildId, user.id)) return { content: `ℹ️ <@${user.id}> n'était pas autorisé.` };
+    recordSysPlusAudit(guildId, interaction.user.id, "role.rank_delegate_remove", user.id, {});
+    return { content: `✅ <@${user.id}> ne peut plus utiliser /rank (sauf s'il est ADMIN+ autorisé ou au palier 0 %).` };
+  }
+  return { content: "Sous-commande inconnue." };
 }
 
 const RANKALL_DENIED = "⛔ Commande réservée au propriétaire configuré des bots.";
@@ -333,8 +425,9 @@ export async function handleRoleInteraction(interaction, settings = {}) {
       return true;
     }
     const actor = await interaction.guild.members.fetch({ user: interaction.user.id, force: true }).catch(() => null);
-    if (!actor || !canManageRoles(actor, settings)) {
-      await interaction.reply({ content: "⛔ Accès réservé aux membres SYS+ ou ADMIN+ autorisés.", ephemeral: true });
+    // /rank et /removerole : le droit exact (rôle perso, délégué, palier 0 %) est vérifié par applyRole.
+    if (!actor || (isRolePanelManage && !canManageRoles(actor, settings))) {
+      await interaction.reply({ content: isRolePanelManage ? "⛔ Accès réservé aux membres SYS+ ou ADMIN+ autorisés." : "Membre introuvable.", ephemeral: true });
       return true;
     }
     if (interaction.commandName === "rolepanel") {
@@ -357,6 +450,10 @@ export async function handleRoleInteraction(interaction, settings = {}) {
     return true;
   }
 
+  if (interaction.isChatInputCommand() && interaction.commandName === "rankacces") {
+    await interaction.reply({ ...rankAccessReply(interaction), ephemeral: true, allowedMentions: { parse: [] } });
+    return true;
+  }
   if (interaction.isButton() && interaction.customId.startsWith("rankall:")) {
     return handleRankAllButton(interaction, settings);
   }

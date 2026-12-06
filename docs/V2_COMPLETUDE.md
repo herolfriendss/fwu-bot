@@ -13,7 +13,7 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | FWU PRIME | 27 | slash seul (décision 21) | 27/27 | 1/27 | 7/27 | 26/27 |
 | GUARD | 27 | 27/27 | 27/27 | 1/27 | 13/27 | 27/27 |
 | FDPDLAVOC | 24 | 24/24 | 24/24 | 1/24 | 10/24 | 24/24 |
-| SUCK ME | 49 | 49/49 | 49/49 | 2/49 | 24/49 | 48/49 |
+| SUCK ME | 50 | 50/50 | 50/50 | 2/50 | 25/50 | 49/50 |
 | LE FISC | 30 | 30/30 | 30/30 | 0/30 | 1/30 | 30/30 |
 | Invest + | 3 | 3/3 | 3/3 | 0/3 | 0/3 | 3/3 |
 | SOCIAL | 14 | 14/14 | 14/14 | 0/14 | 2/14 | 14/14 |
@@ -107,6 +107,7 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | SUCK ME | `/panel` | ✅ | ✅ pont | ✅ | ✅ | ✅ | ✅ |
 | SUCK ME | `/knowledge` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/rank` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
+| SUCK ME | `/rankacces` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/rankall` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/removerole` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/rolepanel` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |

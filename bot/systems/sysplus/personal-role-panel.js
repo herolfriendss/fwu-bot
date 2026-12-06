@@ -196,7 +196,7 @@ async function createOwnRole(guild, member, name, color) {
   return role;
 }
 
-async function grantTo(guild, role, ownerId, userIds, settings) {
+export async function grantTo(guild, role, ownerId, userIds, settings) {
   const done = []; const refused = [];
   const current = role.members?.size ?? 1;
   let room = MAX_HOLDERS + 1 - current;
@@ -214,7 +214,7 @@ async function grantTo(guild, role, ownerId, userIds, settings) {
   return { done, refused };
 }
 
-async function takeFrom(guild, role, ownerId, userIds) {
+export async function takeFrom(guild, role, ownerId, userIds) {
   const done = [];
   for (const userId of userIds) {
     if (userId === ownerId) continue;
