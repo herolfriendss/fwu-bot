@@ -561,11 +561,18 @@ Catégorie : Modération · Utilisation : `/wet ajouter|lier|verifier|liste|role
 
 Musique, radio, vocaux temporaires, accès vocaux, vmv et vaccessall
 
-22 commandes.
+24 commandes.
+
+### /access
+
+Donne à un membre l'accès à ton salon vocal privé (lui seul)  
+Catégorie : Vocal & DOG · Utilisation : `/access membre`
+
+- `membre` (membre, obligatoire) — Membre à autoriser
 
 ### /accessall
 
-Ouvre ton vocal à tout le monde (photo des permissions) ; annuler = retour  
+Donne l'accès à ton vocal à tous les membres présents (pas aux autres) ; annuler = retour  
 Catégorie : Vocal & DOG · Utilisation : `/accessall [annuler]`
 
 - `annuler` (oui/non, facultatif) — Revenir aux permissions d'avant
@@ -700,6 +707,13 @@ Catégorie : Vocal & DOG · Utilisation : `/swap membre_a membre_b`
 
 - `membre_a` (membre, obligatoire) — Premier membre
 - `membre_b` (membre, obligatoire) — Second membre
+
+### /unaccess
+
+Retire l'accès individuel d'un membre à ton salon vocal  
+Catégorie : Vocal & DOG · Utilisation : `/unaccess membre`
+
+- `membre` (membre, obligatoire) — Membre dont l'accès est retiré
 
 ### /undo
 

@@ -49,7 +49,7 @@ export const {
 
 /** Commands replaced by another one: removed from every application. */
 export const RETIRED_SLASH_COMMANDS = Object.freeze([
-  "mute", "vocal-panel", "access", "unaccess",
+  "mute", "vocal-panel",
   // Music controls now have one canonical slash route: /music player <action>.
   ...RETIRED_MUSIC_SLASH_ROOTS,
 ]);

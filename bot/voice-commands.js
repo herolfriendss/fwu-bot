@@ -567,10 +567,11 @@ export async function handleVoiceMessage(message, rawSettings) {
       if (!target) throw new Error("Je ne trouve pas ce membre sur le serveur.");
       if (target.id === bot.id) throw new Error("Le bot a déjà accès à ses salons vocaux.");
       if (command === "=access") {
-        await channel.permissionOverwrites.edit(target, { Connect: true }, `Accès vocal accordé par ${message.author.tag} avec =access`);
+        // Accès individuel seulement : voir et rejoindre ce vocal (même privé et masqué), rien pour les autres.
+        await channel.permissionOverwrites.edit(target, { ViewChannel: true, Connect: true }, `Accès vocal accordé par ${message.author.tag} avec =access`);
         await message.reply({ content: `✅ <@${target.id}> peut maintenant rejoindre **${channel.name}**.`, allowedMentions: { users: [target.id] } });
       } else {
-        await channel.permissionOverwrites.edit(target, { Connect: null }, `Accès vocal retiré par ${message.author.tag} avec =unaccess`);
+        await channel.permissionOverwrites.edit(target, { ViewChannel: null, Connect: null }, `Accès vocal retiré par ${message.author.tag} avec =unaccess`);
         await message.reply({ content: `✅ L’accès individuel de <@${target.id}> à **${channel.name}** a été retiré.`, allowedMentions: { users: [target.id] } });
       }
     } else if (command === "=unpv") {

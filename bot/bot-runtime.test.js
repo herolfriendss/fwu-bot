@@ -58,7 +58,10 @@ test("owner decisions of 2026-11-24 are encoded (FWU = staff + embeds, GUARD = b
     assert.ok(RETIRED_SLASH_COMMANDS.includes(name), `/${name} sera supprimée au prochain enregistrement`);
   }
   assert.equal(slashCommandOwner("voice"), "fdpdlavoc");
-  for (const retired of ["access", "unaccess"]) assert.equal(slashCommandOwner(retired), null, retired);
+  for (const name of ["access", "unaccess"]) {
+    assert.equal(slashCommandOwner(name), "fdpdlavoc", `/${name} rétablie (06/12)`);
+    assert.equal(RETIRED_SLASH_COMMANDS.includes(name), false, `/${name} n'est plus supprimée à l'enregistrement`);
+  }
   for (const name of ["pv", "unpv"]) assert.equal(slashCommandOwner(name), "fdpdlavoc", `/${name} rétablie (27/11)`);
   assert.equal(slashCommandOwner("voc"), "fdpdlavoc");
   assert.equal(slashCommandOwner("sysp"), "fwu", "SYS+ est centralisé sur FWU PRIME");

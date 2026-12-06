@@ -305,9 +305,12 @@ pgTest(";accessall : accès donné à chaque membre présent, bots exclus, usage
   world.makeMember("300000000000000001", room);
   world.makeMember("300000000000000002", room);
   await handleVoiceMoveCommand(world.message("=accessall", author), null, { bot: "fdpdlavoc" });
-  // @everyone (guild id) is opened too, then each human member present gets their own access.
-  assert.deepEqual([...room.permissionOverwrites.cache.keys()].sort(), ["200000000000000777", "300000000000000001", "300000000000000002", "author"]);
-  assert.match(world.replies.at(-1), /3 accès accordé/);
+  // Décision du 06/12 : seuls les membres humains présents reçoivent un accès ; @everyone (id du serveur) n'est jamais ouvert.
+  assert.deepEqual([...room.permissionOverwrites.cache.keys()].sort(), ["300000000000000001", "300000000000000002", "author"]);
+  assert.equal(room.permissionOverwrites.cache.has("200000000000000777"), false);
+  assert.deepEqual(room.permissionOverwrites.cache.get("300000000000000001").perms, { ViewChannel: true, Connect: true });
+  assert.match(world.replies.at(-1), /3 accordé/);
+  assert.match(world.replies.at(-1), /reste fermé aux autres/);
   const { rows } = await sharedQuery("SELECT outcome FROM command_usage WHERE command = 'accessall'");
   assert.deepEqual(rows.map((r) => r.outcome), ["ok"]);
 });

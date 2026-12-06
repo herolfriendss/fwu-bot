@@ -1709,6 +1709,25 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     dmPermission: false,
     requiresBotProcess: true,
   },
+  // Rétablies le 06/12 (demande de l'OWNER) : accès individuel à ton vocal, comme ;access et ;unaccess.
+  {
+    name: "access",
+    description: "Donne à un membre l'accès à ton salon vocal privé (lui seul)",
+    usage: "/access membre",
+    category: "Vocal & DOG",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(6, "membre", "Membre à autoriser", { required: true })],
+  },
+  {
+    name: "unaccess",
+    description: "Retire l'accès individuel d'un membre à ton salon vocal",
+    usage: "/unaccess membre",
+    category: "Vocal & DOG",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(6, "membre", "Membre dont l'accès est retiré", { required: true })],
+  },
 
     {
     name: "panel",
@@ -3635,7 +3654,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "accessall",
-    description: "Ouvre ton vocal à tout le monde (photo des permissions) ; annuler = retour",
+    description: "Donne l'accès à ton vocal à tous les membres présents (pas aux autres) ; annuler = retour",
     usage: "/accessall [annuler]",
     category: "Vocal & DOG",
     dmPermission: false,
