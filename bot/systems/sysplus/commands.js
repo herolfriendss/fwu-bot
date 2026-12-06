@@ -31,6 +31,10 @@ import { interactionActorProof, messageActorProof } from "../../actor-proof.js";
 import { formatBotsDiagnostic, formatRelayLossLine } from "../../bot-runtime.js";
 import { formatSharedDbLine } from "../../shared/index.js";
 import { formatBackupLine, readBackupStatus } from "../../backup-status.js";
+import { backupHealthy, computeSecurityScore, formatSecurityScore } from "../../security-score.js";
+import { tier0ProtectionEnabled } from "../../tier0-shield.js";
+import { nativeModerationQuotaEnabled } from "../../native-moderation-quota.js";
+import { sharedDbAvailable, sharedDbConfigured } from "../../shared/db.js";
 import { buildInstallationReport } from "../../install-check.js";
 import { handleFreezeCommand } from "./freeze-commands.js";
 import { handleAbuseAlertCommand } from "./abuse-alerts.js";
@@ -57,7 +61,17 @@ export async function runSysPlusDiagnostic(guild, member, roleId, action, record
     const findings = analyzeGuildAcl(normalizeGuildForAcl(guild, { sysPlusRoleId: roleId, adminPlusRoleId: getAdminPlusRoleId(guild.id) }));
     recordSysPlusAudit(guild.id, member.id, "diagnostic.acl", null, { findings: findings.length, critical: findings.filter((f) => f.severity === "critical").length });
     if (findings.some((f) => f.severity === "critical")) record("acl_critical_found");
-    return formatAclReport(findings);
+    // SECURITY SCORE (P1-06) : calculé à partir des contrôles existants, lecture seule.
+    const score = computeSecurityScore({
+      aclFindings: findings,
+      sysPlusRoleId: roleId,
+      adminPlusRoleId: getAdminPlusRoleId(guild.id),
+      tier0Enabled: tier0ProtectionEnabled(),
+      nativeQuotaEnabled: nativeModerationQuotaEnabled(),
+      sharedDb: sharedDbConfigured() ? sharedDbAvailable() : false,
+      backup: backupHealthy(readBackupStatus()),
+    });
+    return `${formatSecurityScore(score)}\n\n${formatAclReport(findings)}`;
   }
   if (action === "sante" || action === "santé") {
     const { text } = buildHealthReport(guild.client, guild);
