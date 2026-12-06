@@ -185,10 +185,38 @@ test("YouTube bloque le serveur : le même titre est cherché sur SoundCloud (d�
   assert.equal(linkCalls[1].at(-1), "scsearch1:J. Cole – No Role Modelz");
   // SoundCloud échoue aussi : l'erreur d'origine (anti-robot) est gardée.
   await assert.rejects(resolveMusicInput("x y", { spawn: botCheckThenSoundCloud([], { soundCloudOk: false }), env: {} }), /anti-robot/);
-  // Lien sans titre connu : pas de repli possible.
+  // Lien sans titre connu et oEmbed indisponible : pas de repli possible.
   const noTitle = [];
-  await assert.rejects(resolveMusicInput("https://www.youtube.com/watch?v=abcdefghijk", { spawn: botCheckThenSoundCloud(noTitle), env: {} }), /anti-robot/);
+  await assert.rejects(resolveMusicInput("https://www.youtube.com/watch?v=abcdefghijk", { spawn: botCheckThenSoundCloud(noTitle), env: {}, fetch: async () => ({ ok: false }) }), /anti-robot/);
   assert.equal(noTitle.length, 1);
+  // Lien collé directement (06/12) : titre public par oEmbed, puis SoundCloud.
+  const oembedCalls = [];
+  const fetched = [];
+  const viaOEmbed = await resolveMusicInput("https://youtu.be/abcdefghijk", {
+    spawn: botCheckThenSoundCloud(oembedCalls), env: {},
+    fetch: async (url) => { fetched.push(url); return { ok: true, json: async () => ({ title: "Grünt #66", author_name: "Jolagreen23 - Topic" }) }; },
+  });
+  assert.match(fetched[0], /^https:\/\/www\.youtube\.com\/oembed\?format=json&url=https%3A%2F%2Fyoutu\.be%2Fabcdefghijk/);
+  assert.equal(oembedCalls[1].at(-1), "scsearch1:Jolagreen23 Grünt #66");
+  assert.equal(viaOEmbed.source, "SoundCloud (YouTube indisponible)");
+});
+
+test("oEmbed : seulement pour un lien YouTube https, jamais une autre adresse", async () => {
+  const { youTubeOEmbedTitle } = await import("./music-resolver.js");
+  let called = 0;
+  const fetchImpl = async () => { called += 1; return { ok: true, json: async () => ({ title: "T" }) }; };
+  assert.equal(await youTubeOEmbedTitle("https://evil.example/watch?v=x", { fetchImpl }), null);
+  assert.equal(await youTubeOEmbedTitle("http://www.youtube.com/watch?v=x", { fetchImpl }), null);
+  assert.equal(called, 0);
+  assert.equal(await youTubeOEmbedTitle("https://www.youtube.com/watch?v=x", { fetchImpl: async () => { throw new Error("réseau"); } }), null);
+  assert.equal(await youTubeOEmbedTitle("https://music.youtube.com/watch?v=x", { fetchImpl }), "T");
+});
+
+test("choix d'une recherche : le titre choisi sert au repli SoundCloud", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("./music.js", import.meta.url), "utf8");
+  assert.match(source, /musicFallbackTitle: String\(result\.title/);
+  assert.match(source, /resolveMusicInput\(input, message\.musicFallbackTitle \? \{ fallbackTitle: message\.musicFallbackTitle \}/);
 });
 
 test("cookies YouTube facultatifs : seulement un chemin absolu existant", async () => {

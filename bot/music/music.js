@@ -524,7 +524,8 @@ export async function handleMusicMessage(message) {
       await message.channel.sendTyping?.();
       // Playlist YouTube ou lien Spotify : tous les titres d'un coup ; sinon un titre (lien ou recherche).
       const collection = await resolveMusicCollection(input);
-      const tracks = collection ? collection.tracks : [await resolveMusicInput(input)];
+      // Titre connu (choix d'une recherche) : si YouTube bloque le serveur, même titre sur SoundCloud.
+      const tracks = collection ? collection.tracks : [await resolveMusicInput(input, message.musicFallbackTitle ? { fallbackTitle: message.musicFallbackTitle } : {})];
       state = await connectMember(message.member, message.channel);
       const room = MAX_TRACKS_PER_GUILD - state.queue.length - (state.current ? 1 : 0);
       if (room <= 0) throw new Error(`La file est pleine (${MAX_TRACKS_PER_GUILD} titres). Retire des titres ou vide la file.`);
@@ -670,6 +671,7 @@ export async function handleMusicPick(interaction) {
   await handleMusicMessage({
     guild: interaction.guild, member, author: interaction.user, channel: pick.channel,
     content: `=play ${result.url}`,
+    musicFallbackTitle: String(result.title ?? "").slice(0, 200) || null,
     reply: (payload) => pick.channel.send(typeof payload === "string" ? { content: payload, allowedMentions: { parse: [] } } : { ...payload, allowedMentions: { parse: [] } }),
   });
   return true;
