@@ -10,6 +10,12 @@ function isTrustedMediaHost(hostname) {
   return TRUSTED_MEDIA_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
 }
 
+/**
+ * Flux d'un seul tenant (https) d'abord : SoundCloud propose souvent aussi un flux HLS découpé.
+ * Le HLS reste accepté en dernier recours (lu par audio-source.js, segments SoundCloud vérifiés).
+ */
+export const MUSIC_FORMAT = "bestaudio[protocol=https]/bestaudio[protocol=http]/bestaudio/best";
+
 export function normalizeMusicQuery(input) {
   const value = String(input ?? "").trim();
   if (!value || value.length > 500) throw new Error("Indique un lien YouTube/SoundCloud ou un titre de 1 à 500 caractères.");
@@ -120,7 +126,7 @@ export async function resolveMusicInput(input, options = {}) {
   const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 25_000;
   const maxOutputBytes = options.maxOutputBytes ?? 2_000_000;
-  const baseArgs = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--no-warnings", "--no-playlist", "--no-call-home", "--format", "bestaudio/best"];
+  const baseArgs = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--no-warnings", "--no-playlist", "--no-call-home", "--format", MUSIC_FORMAT];
   const runtimeArgs = [...ytDlpJsRuntimeArgs(options.env ?? process.env, options.nodePath), ...ytDlpCookieArgs(options.env ?? process.env, options.fileExists)];
 
   const run = (extraArgs, target = query) => new Promise((resolve, reject) => {
