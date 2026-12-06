@@ -8,7 +8,8 @@
 //
 // Qui peut donner un rôle protégé ?
 //   • les commandes manuelles (=rank, /roletemp, /staff promouvoir…) : l'OWNER configuré
-//     (PND_OWNER_DISCORD_ID) seulement ;
+//     (PND_OWNER_DISCORD_ID) seulement ; exception (décision 121) : avec /rank, un membre au
+//     palier 0 % peut donner un rôle à permissions, jamais un rôle d'accès ou de palier ;
 //   • les attributions automatiques (boutique, niveaux, réaction, CAPTCHA, rôle automatique,
 //     règles d'automatisation, anniversaire, couleur de pseudo) : personne, jamais.
 // Les restaurations (fin de quarantaine, DOG, rôle 0 % remis) ne passent pas par la garde
@@ -93,7 +94,7 @@ export function accessRoleIds(guildId, settings = null) {
  * Décision pure. `role` = { id, managed, permissions }, `tiers` = Map(roleId → palier),
  * `access` = { sysPlus, adminPlus, whitelist }. Retourne la raison du refus, ou null.
  */
-export function protectedRoleReason({ role, guildId, tiers = new Map(), access = {}, removal = false }) {
+export function protectedRoleReason({ role, guildId, tiers = new Map(), access = {}, removal = false, actorTier0 = false }) {
   if (!role?.id) return "Rôle introuvable.";
   if (role.id === guildId || role.managed) return "Ce rôle est protégé ou géré par une intégration.";
   if (role.id === access.sysPlus) return "Le rôle SYS+ ne se donne qu'avec /sysp staff add (OWNER).";
@@ -106,6 +107,9 @@ export function protectedRoleReason({ role, guildId, tiers = new Map(), access =
   // Retirer un rôle à permissions n'élève personne : seuls les rôles d'accès et de palier
   // restent réservés à l'OWNER dans ce sens.
   if (removal) return null;
+  // Décision 121 (OWNER, 06/12) : un membre au palier 0 % (association explicite) peut donner
+  // un rôle à permissions ; les rôles d'accès et de palier restent réservés à l'OWNER (plus haut).
+  if (actorTier0) return null;
   const dangerous = privilegedPermissionNames(role.permissions);
   if (dangerous.length) return `Ce rôle porte des permissions sensibles (${dangerous.join(", ")}) : seul l'OWNER peut le donner.`;
   return null;
@@ -116,7 +120,7 @@ export function protectedRoleReason({ role, guildId, tiers = new Map(), access =
  * `actorId` : membre derrière l'action ; seul l'OWNER configuré passe outre (sauf `automatic`).
  * Si les paliers sont illisibles (base centrale en panne, sans cache), on refuse par sécurité.
  */
-export async function roleGrantRefusal(guild, role, { actorId = null, settings = null, automatic = false, removal = false, targetId = null, env = process.env } = {}) {
+export async function roleGrantRefusal(guild, role, { actorId = null, actorRoleIds = null, settings = null, automatic = false, removal = false, targetId = null, env = process.env } = {}) {
   if (!guild?.id) return "Serveur introuvable.";
   // V2 : la garde regarde aussi la personne qui reçoit. Un membre BLR ne reçoit rien
   // au-dessus du rôle membre, même de l'OWNER (lever le BLR d'abord).
@@ -134,7 +138,9 @@ export async function roleGrantRefusal(guild, role, { actorId = null, settings =
   } catch {
     return "Paliers illisibles (base centrale indisponible) : attribution refusée par sécurité.";
   }
-  return protectedRoleReason({ role, guildId: guild.id, tiers, access: accessRoleIds(guild.id, settings), removal });
+  // Palier 0 % : lu sur les rôles ACTUELS de l'acteur (passés par l'appelant), jamais déduit d'un nom.
+  const actorTier0 = !automatic && Array.isArray(actorRoleIds) && actorRoleIds.some((id) => tiers.get(id) === 0);
+  return protectedRoleReason({ role, guildId: guild.id, tiers, access: accessRoleIds(guild.id, settings), removal, actorTier0 });
 }
 
 /** Comme roleGrantRefusal, mais lève une Error lisible. */

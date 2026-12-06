@@ -444,7 +444,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "rank",
-    description: "Attribue un rôle à un membre (SYS+ / ADMIN+)",
+    description: "Attribue un rôle à un membre (ADMIN+, palier 0 %, autorisés ; SYS+ : son rôle perso)",
     usage: "/rank membre rôle",
     category: "SYS+",
     dmPermission: false,
@@ -452,6 +452,19 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     options: [
       opt(6, "membre", "Membre à promouvoir", { required: true }),
       opt(8, "role", "Rôle à attribuer", { required: true }),
+    ],
+  },
+  {
+    name: "rankacces",
+    description: "OWNER : autorise un membre à utiliser /rank (rôles ordinaires seulement)",
+    usage: "/rankacces donner membre · retirer membre · liste",
+    category: "SYS+",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("donner", "Autorise ce membre à utiliser /rank sur ce serveur", [opt(6, "membre", "Membre à autoriser", { required: true })]),
+      sub("retirer", "Retire l'autorisation /rank", [opt(6, "membre", "Membre concerné", { required: true })]),
+      sub("liste", "Membres autorisés à utiliser /rank"),
     ],
   },
   {

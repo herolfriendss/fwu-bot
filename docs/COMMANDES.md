@@ -789,7 +789,7 @@ Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice 
 
 Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
-49 commandes.
+50 commandes.
 
 ### /annonce
 
@@ -1078,11 +1078,20 @@ Catégorie : SYS+ · Utilisation : `/pseudo changer membre nom · reset membre`
 
 ### /rank
 
-Attribue un rôle à un membre (SYS+ / ADMIN+)  
+Attribue un rôle à un membre (ADMIN+, palier 0 %, autorisés ; SYS+ : son rôle perso)  
 Catégorie : SYS+ · Utilisation : `/rank membre rôle`
 
 - `membre` (membre, obligatoire) — Membre à promouvoir
 - `role` (rôle, obligatoire) — Rôle à attribuer
+
+### /rankacces
+
+OWNER : autorise un membre à utiliser /rank (rôles ordinaires seulement)  
+Catégorie : SYS+ · Utilisation : `/rankacces donner membre · retirer membre · liste`
+
+- `/rankacces donner` — Autorise ce membre à utiliser /rank sur ce serveur · préfixe `=rankacces donner`<br>`membre` (membre, obligatoire) — Membre à autoriser
+- `/rankacces retirer` — Retire l'autorisation /rank · préfixe `=rankacces retirer`<br>`membre` (membre, obligatoire) — Membre concerné
+- `/rankacces liste` — Membres autorisés à utiliser /rank · préfixe `=rankacces liste`
 
 ### /rankall
 
