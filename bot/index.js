@@ -82,6 +82,7 @@ import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
 import { HELP_ASK_PREFIX, handleHelpAskInteraction, handleHelpAssistantInteraction } from "./help-assistant.js";
 import { handleAutomationInteraction, handleAutomationJoin, handleAutomationMessage, startAutomationScheduler } from "./automation.js";
 import { handleRoleInteraction, handleRoleMessage } from "./role-commands.js";
+import { sweepVoiceAccessExpiries } from "./voice-access-extras.js";
 import { handleCustomRolesInteraction, handleCustomRolesMessage } from "./systems/sysplus/custom-roles.js";
 import { handleCasinoMessage } from "./casino.js";
 import { handleCasinoInteraction } from "./casino/commands.js";
@@ -1432,6 +1433,8 @@ function checkOwnPermissions() {
   }
 }
 setInterval(guardedJob("permission_check_error", checkOwnPermissions, (code) => record(code)), 10 * 60_000).unref?.();
+// Accès vocaux temporaires (/access durée, décision 122) : retirés à l'échéance, chaque minute.
+setInterval(guardedJob("voice_access_expiry_error", () => (client?.isReady?.() ? sweepVoiceAccessExpiries(client) : undefined), (code) => record(code)), 60_000).unref?.();
 // Santé du VPS (bot principal seulement, un seul message pour tout le VPS).
 const vpsHealthWatch = createHealthWatch();
 let lastVpsHealth = null;

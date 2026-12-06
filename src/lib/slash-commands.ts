@@ -1726,11 +1726,14 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "access",
     description: "Donne à un membre l'accès à ton salon vocal privé (lui seul)",
-    usage: "/access membre",
+    usage: "/access membre [durée]",
     category: "Vocal & DOG",
     dmPermission: false,
     requiresBotProcess: true,
-    options: [opt(6, "membre", "Membre à autoriser", { required: true })],
+    options: [
+      opt(6, "membre", "Membre à autoriser", { required: true }),
+      opt(3, "duree", "Accès temporaire, retiré tout seul : 30m, 2h, 1j (7 jours au plus)", { max_length: 6 }),
+    ],
   },
   {
     name: "unaccess",
@@ -1740,6 +1743,28 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     dmPermission: false,
     requiresBotProcess: true,
     options: [opt(6, "membre", "Membre dont l'accès est retiré", { required: true })],
+  },
+  {
+    name: "accesliste",
+    description: "Qui a un accès individuel à ton salon vocal (et jusqu'à quand)",
+    usage: "/accesliste",
+    category: "Général",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [],
+  },
+  {
+    name: "amis",
+    description: "Tes amis vocaux : ils reçoivent l'accès dès que tu passes ton vocal en privé",
+    usage: "/amis ajouter membre · retirer membre · liste",
+    category: "Social & cartes",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("ajouter", "Ajoute un ami vocal permanent", [opt(6, "membre", "Membre à ajouter", { required: true })]),
+      sub("retirer", "Retire un ami vocal", [opt(6, "membre", "Membre à retirer", { required: true })]),
+      sub("liste", "Tes amis vocaux"),
+    ],
   },
 
     {

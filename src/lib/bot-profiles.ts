@@ -159,7 +159,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
     shortcuts: ["music", "voc", "pv", "unpv", "mvall", "pull"],
     categories: [
       { id: "musique", label: "Musique et radio", emoji: "🎵", description: "Lecteur, playlists, effets, rôle DJ, radio, blind test", commands: ["music", "playlist", "effet", "dj", "radio", "blindtest"] },
-      { id: "monvocal", label: "Mon salon vocal", emoji: "🔊", description: "Vocal temporaire, préréglages, privé, ouverture, accès", commands: ["voc", "vocal-plus", "pv", "unpv", "access", "unaccess", "accessall", "voice"] },
+      { id: "monvocal", label: "Mon salon vocal", emoji: "🔊", description: "Vocal temporaire, préréglages, privé, ouverture, accès", commands: ["voc", "vocal-plus", "pv", "unpv", "access", "unaccess", "accesliste", "amis", "accessall", "voice"] },
       { id: "masse", label: "Déplacer et gérer les vocaux", emoji: "🚚", description: "Déplacements, échanges, sourdine, déconnexion, annulation", commands: ["mvall", "mvrole", "pull", "swap", "muteall", "unmuteall", "vclear", "undo"] },
       { id: "support", label: "Lecture et support", emoji: "🗣️", description: "Lecture du chat à voix haute, salle d'attente du support", commands: ["lecture", "attente"] },
     ],
@@ -283,7 +283,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "doublecompte", "medias", "nuit",
   ],
   fdpdlavoc: [
-    "voice", "voc", "music", "radio", "effet", "playlist", "dj", "pv", "unpv", "access", "unaccess",
+    "voice", "voc", "music", "radio", "effet", "playlist", "dj", "pv", "unpv", "access", "unaccess", "accesliste", "amis",
     // 27/11 : blind test vocal, lecture vocale pour les muets
     "blindtest", "lecture", "attente",
     // V2 (26/11) : vocal de masse
