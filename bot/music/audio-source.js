@@ -164,7 +164,7 @@ export async function openAuthorizedAudioStream(sourceUrl, allowedHosts, options
           return;
         }
 
-        transcoder = spawnProcess(ffmpegPath, ffmpegOpusArgs(options.audioFilter ?? null), {
+        transcoder = spawnProcess(ffmpegPath, ffmpegOpusArgs(options.audioFilter ?? null, { volume: options.volume ?? null, seekSeconds: options.seekSeconds ?? 0 }), {
           stdio: ["pipe", "pipe", "ignore"],
           windowsHide: true,
           env: mediaEnv,

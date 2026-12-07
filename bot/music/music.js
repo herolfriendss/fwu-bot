@@ -129,6 +129,15 @@ async function radioTracks(config) {
 // Radio playlist : après plusieurs titres illisibles d'affilée (moteur YouTube en panne…), on
 // ralentit au lieu d'enchaîner les tentatives en boucle.
 /** Pur : cause lisible d'un échec de lecture, sans lien (les URL de flux sont signées) ni détail technique long. */
+/** Pur : position de reprise (secondes) ; 0 si inconnue ou trop près de la fin. */
+export function resumePosition(elapsedSeconds, durationSeconds = 0) {
+  const elapsed = Math.floor(Number(elapsedSeconds));
+  if (!Number.isFinite(elapsed) || elapsed < 1) return 0;
+  const duration = Number(durationSeconds);
+  if (Number.isFinite(duration) && duration > 0 && elapsed >= duration - 2) return 0;
+  return elapsed;
+}
+
 /** Codes internes du lecteur → phrase lisible (jamais le code brut dans Discord). */
 const AUDIO_FAILURE_TEXT = Object.freeze({
   audio_source_content_type: "la source n'envoie pas un format audio lisible",
@@ -146,7 +155,12 @@ const AUDIO_FAILURE_TEXT = Object.freeze({
 export function trackFailureCause(error) {
   const code = String(error?.message ?? "").trim();
   if (AUDIO_FAILURE_TEXT[code]) return AUDIO_FAILURE_TEXT[code];
-  const text = String(error?.message ?? "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
+  // Jamais de chemin du serveur ni de pile d'appels dans Discord.
+  if (/cannot find module|require stack/i.test(code)) return "un composant audio manque sur le serveur du bot (préviens le staff)";
+  const text = String(error?.message ?? "")
+    .replace(/\s*Require stack:[\s\S]*$/i, "")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/(?:\/[\w.@-]+){2,}\/?/g, "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
   return text ? text.slice(0, 160) : "";
 }
 
@@ -255,21 +269,24 @@ async function connectMember(member, textChannel) {
   return connectChannel(member.guild, channel, textChannel);
 }
 
-async function playTrack(state, track) {
+async function playTrack(state, track, { seekSeconds = 0 } = {}) {
   const resolved = track?.resolveOnPlay ? await resolveMusicInput(track.url, { fallbackTitle: track.title }) : track;
   const playable = { ...resolved, ...(track?.requesterId ? { requesterId: track.requesterId } : {}) };
   const hosts = playable.allowedMediaHost ? [playable.allowedMediaHost] : await allowedAudioHosts(state.guildId);
   const stream = await openAuthorizedAudioStream(playable.url, hosts, {
     audioFilter: AUDIO_FILTERS[state.filterKey] ?? null,
     headers: playable.httpHeaders,
+    // Volume appliqué par FFmpeg (décision 126) : pas de décodage Opus dans Node.
+    volume: state.volume,
+    seekSeconds: state.radio ? 0 : seekSeconds,
   });
   const resource = createAudioResource(stream.stream, {
     inputType: StreamType.OggOpus,
-    inlineVolume: true,
+    inlineVolume: false,
     metadata: playable,
   });
   resource.playStream.once("close", stream.stop);
-  resource.volume?.setVolume(state.volume);
+  state.currentOffset = state.radio ? 0 : seekSeconds;
   state.current = playable;
   state.player.play(resource);
   await updatePanel(state);
@@ -627,7 +644,11 @@ export async function handleMusicMessage(message) {
     } else if (command === "=volume" || command === "=vol") {
       if (!input) throw new Error("Utilisation : `=volume 50` (0 à 100).");
       state.volume = parseVolume(input);
-      state.player.state.resource?.volume?.setVolume(state.volume);
+      // Le volume est appliqué par FFmpeg : on relance le titre à la position atteinte.
+      if (state.current && state.connection) {
+        const elapsed = (state.currentOffset ?? 0) + (state.player.state.resource?.playbackDuration ?? 0) / 1000;
+        await playTrack(state, state.current, { seekSeconds: resumePosition(elapsed, state.current.duration) });
+      }
       await updatePanel(state);
       await message.reply(`🔊 Volume réglé à **${Math.round(state.volume * 100)} %**.`);
     } else if (command === "=loop") {

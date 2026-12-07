@@ -100,3 +100,28 @@ test("message de lecture : code interne traduit en français", () => {
   assert.equal(trackFailureCause(new Error("audio_source_content_type")), "la source n'envoie pas un format audio lisible");
   assert.equal(trackFailureCause(new Error("audio_hls_encrypted")), "ce morceau est protégé (flux chiffré)");
 });
+
+test("volume par FFmpeg (décision 126) : plus de bibliothèque Opus, reprise à la position", async () => {
+  const { ffmpegOpusArgs } = await import("./audio-source-policy.js");
+  const { resumePosition } = await import("./music.js");
+  const args = ffmpegOpusArgs("bass=g=8", { volume: 0.5, seekSeconds: 42.7 });
+  assert.equal(args[args.indexOf("-af") + 1], "bass=g=8,volume=0.50");
+  assert.equal(args[args.indexOf("-ss") + 1], "42");
+  assert.ok(args.indexOf("-ss") > args.indexOf("-i"), "recherche après l'entrée (flux par tuyau)");
+  assert.ok(!ffmpegOpusArgs(null, { volume: 1 }).includes("-af"), "100 % : aucun filtre");
+  assert.ok(!ffmpegOpusArgs(null, { volume: 7 }).includes("-af"), "valeur hors bornes ignorée");
+  assert.ok(!ffmpegOpusArgs(null, { seekSeconds: 0.5 }).includes("-ss"));
+  assert.equal(resumePosition(65.9, 200), 65);
+  assert.equal(resumePosition(199, 200), 0, "trop près de la fin : reprise au début");
+  assert.equal(resumePosition(NaN), 0);
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("./music.js", import.meta.url), "utf8");
+  assert.match(source, /inlineVolume: false/);
+  assert.doesNotMatch(source, /volume\?\.setVolume/);
+});
+
+test("message de lecture : ni chemin du serveur ni pile d'appels", () => {
+  const leaked = new Error("Error: Cannot find module '@discordjs/opus' Require stack: - /home/opc/fwu-bots/x/node_modules/prism-media/src/util/loader.js");
+  assert.equal(trackFailureCause(leaked), "un composant audio manque sur le serveur du bot (préviens le staff)");
+  assert.doesNotMatch(trackFailureCause(new Error("échec dans /home/opc/fwu-bots/fichier.js")), /home\/opc/);
+});
