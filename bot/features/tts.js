@@ -8,6 +8,7 @@
 import { spawn } from "node:child_process";
 import { ChannelType, PermissionFlagsBits as P } from "discord.js";
 import { respondInPlaceSafe } from "../interaction-reply.js";
+import { ffmpegOpusArgs } from "../music/audio-source-policy.js";
 
 export const TTS_COMMANDS = new Set(["lecture"]);
 export const TTS = Object.freeze({ maxChars: 200, maxQueue: 5, idleMs: 30 * 60_000, synthTimeoutMs: 15_000 });
@@ -64,6 +65,22 @@ export function synthesize(text, { engine = ttsEngine(), spawnProcess = spawn } 
   });
 }
 
+/**
+ * WAV → Ogg/Opus par FFmpeg (décision 126) : Discord reçoit de l'Opus déjà encodé, aucune
+ * bibliothèque Opus n'est nécessaire dans Node (absente des paquets des bots).
+ */
+export function toOggOpus(audio, { spawnProcess = spawn, ffmpegPath = process.env.PND_FFMPEG_PATH || "ffmpeg" } = {}) {
+  const ffmpeg = spawnProcess(ffmpegPath, ffmpegOpusArgs(), { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  ffmpeg.stdin.on("error", () => {});
+  audio.stream.on("error", () => ffmpeg.stdin.destroy());
+  audio.stream.pipe(ffmpeg.stdin);
+  return {
+    stream: ffmpeg.stdout,
+    stop: () => { audio.stop(); if (ffmpeg.exitCode === null) ffmpeg.kill("SIGTERM"); },
+    process: ffmpeg,
+  };
+}
+
 // ---------------------------------------------------------------- Sessions
 const sessions = new Map(); // guildId → { voiceChannelId, ownerId, queue, playing, connection, player, lastAt }
 
@@ -88,8 +105,9 @@ async function playNext(session) {
   const line = session.queue.shift();
   try {
     const voice = await import("@discordjs/voice");
-    const audio = await synthesize(line);
-    const resource = voice.createAudioResource(audio.stream, { inputType: voice.StreamType.Arbitrary });
+    const audio = toOggOpus(await synthesize(line));
+    audio.process.once("error", (error) => session.onError?.(new Error(error?.code === "ENOENT" ? "FFmpeg n'est pas installé sur le serveur du bot." : "Impossible de convertir la lecture vocale.")));
+    const resource = voice.createAudioResource(audio.stream, { inputType: voice.StreamType.OggOpus });
     resource.playStream.once("close", audio.stop);
     session.player.play(resource);
   } catch (error) {

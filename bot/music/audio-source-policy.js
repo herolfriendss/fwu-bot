@@ -187,8 +187,17 @@ export function isPlayableAudioContentType(value) {
   return type.startsWith("audio/") || type === "application/octet-stream";
 }
 
-/** `filter` is an ffmpeg audio filter chain from music-extras AUDIO_FILTERS (never user text). */
-export function ffmpegOpusArgs(filter = null) {
+/**
+ * `filter` is an ffmpeg audio filter chain from music-extras AUDIO_FILTERS (never user text).
+ * `volume` (0 à 1, décision 126) est appliqué par FFmpeg : aucune bibliothèque Opus n'est
+ * nécessaire côté Node (le flux Ogg/Opus est transmis tel quel à Discord).
+ * `seekSeconds` : reprise à une position (changement de volume en cours de titre).
+ */
+export function ffmpegOpusArgs(filter = null, { volume = null, seekSeconds = 0 } = {}) {
+  const level = Number(volume);
+  const volumeFilter = volume !== null && Number.isFinite(level) && level >= 0 && level <= 1 && level !== 1 ? `volume=${level.toFixed(2)}` : null;
+  const chain = [filter, volumeFilter].filter(Boolean).join(",");
+  const seek = Number(seekSeconds);
   return [
     "-hide_banner",
     "-loglevel",
@@ -198,8 +207,9 @@ export function ffmpegOpusArgs(filter = null) {
     "pipe",
     "-i",
     "pipe:0",
+    ...(Number.isFinite(seek) && seek >= 1 ? ["-ss", String(Math.floor(seek))] : []),
     "-vn",
-    ...(filter ? ["-af", filter] : []),
+    ...(chain ? ["-af", chain] : []),
     "-c:a",
     "libopus",
     "-b:a",

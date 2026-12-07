@@ -59,3 +59,33 @@ test("messages ignorés sans lecture active, hors du chat du vocal, ou venant d'
   assert.equal(handleTtsMessage({ guild: { id: "g" }, author: { bot: false }, channelId: "v", content: "salut" }), false);
   assert.equal(handleTtsMessage(null), false);
 });
+
+test("lecture vocale : WAV converti en Ogg/Opus par FFmpeg, sans bibliothèque Opus (décision 126)", async () => {
+  const { EventEmitter } = await import("node:events");
+  const { PassThrough } = await import("node:stream");
+  const { toOggOpus } = await import("./tts.js");
+  const calls = [];
+  const received = [];
+  const fake = (bin, args) => {
+    calls.push([bin, args]);
+    const child = new EventEmitter();
+    child.exitCode = null;
+    child.kill = () => { child.exitCode = 0; };
+    child.stdin = new PassThrough();
+    child.stdout = new PassThrough();
+    child.stdin.on("data", (chunk) => received.push(chunk.toString()));
+    return child;
+  };
+  const wav = new PassThrough();
+  let stopped = false;
+  const out = toOggOpus({ stream: wav, stop: () => { stopped = true; } }, { spawnProcess: fake, ffmpegPath: "ffmpeg" });
+  wav.end("RIFF");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls[0][0], "ffmpeg");
+  assert.ok(calls[0][1].includes("libopus") && calls[0][1].includes("ogg"));
+  assert.deepEqual(received, ["RIFF"]);
+  out.stop();
+  assert.equal(stopped, true);
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync(new URL("./tts.js", import.meta.url), "utf8"), /inputType: voice\.StreamType\.OggOpus/);
+});
