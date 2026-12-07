@@ -97,7 +97,7 @@
     "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.x",
     "eslint": "^10.0.0",
-    "eslint-config-prettier": "^10.1.1",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.2.6",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.4.20",
