@@ -128,7 +128,7 @@ export async function roleGrantRefusal(guild, role, { actorId = null, actorRoleI
     const blr = blrGrantRefusal(guild.id, targetId, role);
     if (blr) return blr;
   }
-  const owner = parsePndOwnerId(env.PND_OWNER_DISCORD_ID);
+  const owner = parsePndOwnerId(env.PND_OWNER_DISCORD_ID) ?? parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
   if (!automatic && owner && actorId === owner) {
     return role?.id && role.id !== guild.id && !role.managed ? null : "Ce rôle est protégé ou géré par une intégration.";
   }

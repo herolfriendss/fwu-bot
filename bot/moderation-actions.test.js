@@ -10,6 +10,29 @@ test("ban proof: capture, link in proof or in reason; nothing otherwise", async 
   assert.equal(banProof({ proof: "court", reason: "spam" }), null);
 });
 
+test("ban preview: aperçu privé, auteur lié et confirmation à usage unique", async () => {
+  const { buildBanPreviewPayload, createBanPreview, takeBanPreview, banPreviewButtons } = await import("./moderation.js");
+  const guild = { id: "200000000000000001", name: "Test" };
+  const actor = { id: "100000000000000001" };
+  const payload = buildBanPreviewPayload({
+    guild, actor, targetId: "300000000000000001", targetTag: "membre#0001",
+    reason: "spam répété", proof: "https://discord.com/channels/1/2/3",
+  });
+  assert.match(payload.embeds[0].data.title, /Aperçu/);
+  assert.match(payload.embeds[0].data.fields.map((field) => field.value).join("\n"), /spam répété/);
+
+  const token = createBanPreview({
+    guildId: guild.id, actorId: actor.id, targetId: "300000000000000001",
+    targetTag: "membre#0001", reason: "spam répété",
+    proof: "https://discord.com/channels/1/2/3", bot: "guard", settings: {},
+  });
+  assert.equal(takeBanPreview(token, { actorId: "other", guildId: guild.id }), null);
+  const preview = takeBanPreview(token, { actorId: actor.id, guildId: guild.id });
+  assert.equal(preview?.targetId, "300000000000000001");
+  assert.equal(takeBanPreview(token, { actorId: actor.id, guildId: guild.id }), null);
+  assert.equal(banPreviewButtons(token).length, 1);
+});
+
 test("an appeal cannot be reviewed by the moderator who issued the sanction", async () => {
   const { createSanctionAppeal, recordModerationCase, reviewModerationAppeal } = await import("./moderation.js");
   const recorded = recordModerationCase({ guildId: "ga", userId: "u", moderatorId: "mod", action: "ban", reason: "x" });

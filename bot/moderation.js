@@ -7,7 +7,7 @@ import { recordVerification } from "./verification-panel.js";
 import { updateModuleSettings } from "./module-settings.js";
 import { assertRoleGrantable, roleGrantRefusal } from "./role-grant-guard.js";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { db, transaction } from "./database.js";
 import { sendCentralLog } from "./logs.js";
 import { LOGS_HUB_GUILD_ID, logSourceForGuild, sendToLogsHub } from "./logs-hub.js";
@@ -33,6 +33,8 @@ const MODERATION_COMMANDS = new Set(["warn", "warnings", "unmute", "kick", "ban"
 const CASE_ACTIONS = new Set(["warn", "mute", "unmute", "kick", "ban"]);
 const APPEALABLE_ACTIONS = new Set(["warn", "mute", "kick", "ban"]);
 const APPEAL_WINDOW_MS = 7 * 86_400_000;
+const BAN_PREVIEW_TTL_MS = 5 * 60_000;
+const banPreviews = new Map();
 
 function encodeCaseDetails(details) {
   if (details == null) return null;
@@ -197,6 +199,53 @@ async function confirm(interaction, content) {
   await interaction.editReply({ content, allowedMentions: { parse: [] } });
 }
 
+export function buildBanPreviewPayload({ guild, actor, targetId, targetTag, reason, proof }) {
+  const embed = new EmbedBuilder()
+    .setColor(0xef4444)
+    .setTitle("Aperçu du bannissement")
+    .addFields(
+      { name: "Serveur", value: `${guild.name} (${guild.id})`, inline: false },
+      { name: "Membre", value: `${targetTag ? `${targetTag} ` : ""}<@${targetId}> (${targetId})`, inline: false },
+      { name: "Motif", value: reason || "Non précisé", inline: false },
+      { name: "Preuve", value: proof || "Aucune", inline: false },
+      { name: "Auteur", value: `<@${actor.id}> (${actor.id})`, inline: false },
+    )
+    .setTimestamp(new Date());
+  return { embeds: [embed] };
+}
+
+function pruneBanPreviews(now = Date.now()) {
+  for (const [token, preview] of banPreviews) {
+    if (preview.expiresAt <= now) banPreviews.delete(token);
+  }
+}
+
+export function createBanPreview({ guildId, actorId, targetId, targetTag, reason, proof, bot, settings }) {
+  pruneBanPreviews();
+  const token = randomUUID();
+  banPreviews.set(token, {
+    guildId, actorId, targetId, targetTag, reason, proof, bot, settings,
+    expiresAt: Date.now() + BAN_PREVIEW_TTL_MS,
+  });
+  return token;
+}
+
+export function takeBanPreview(token, { actorId, guildId }) {
+  pruneBanPreviews();
+  const preview = banPreviews.get(token);
+  if (!preview) return null;
+  if (preview.actorId !== actorId || preview.guildId !== guildId) return null;
+  banPreviews.delete(token);
+  return preview;
+}
+
+export function banPreviewButtons(token) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`moderation:ban-preview-confirm:${token}`).setLabel("Confirmer le ban").setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId(`moderation:ban-preview-cancel:${token}`).setLabel("Annuler").setStyle(ButtonStyle.Secondary),
+  )];
+}
+
 export function appealButton(caseId) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`moderation:appeal:${caseId}`).setLabel("Faire appel").setStyle(ButtonStyle.Secondary),
@@ -288,6 +337,50 @@ async function handleSanctionAppealReview(interaction) {
 }
 
 export async function handleModerationInteraction(interaction, guildSettings = {}, api = null) {
+  if (interaction.isButton() && interaction.customId.startsWith("moderation:ban-preview-")) {
+    const parts = String(interaction.customId).split(":");
+    const action = parts[1]?.endsWith("cancel") ? "cancel" : "confirm";
+    const token = parts.at(-1);
+    const guildId = interaction.guildId ?? interaction.guild?.id;
+    const preview = takeBanPreview(token, { actorId: interaction.user.id, guildId });
+    if (!preview) {
+      await interaction.update({ content: "Cette confirmation a expiré ou appartient à un autre membre.", embeds: [], components: [] }).catch(() => {});
+      return true;
+    }
+    if (action === "cancel") {
+      await interaction.update({ content: "Bannissement annulé. Aucun membre n'a été sanctionné.", embeds: [], components: [] }).catch(() => {});
+      return true;
+    }
+    const guild = interaction.guild;
+    if (!guild) {
+      await interaction.update({ content: "Serveur introuvable : bannissement annulé.", embeds: [], components: [] }).catch(() => {});
+      return true;
+    }
+    try {
+      await interaction.deferUpdate();
+      const actor = await guild.members.fetch(interaction.user.id).catch(() => null);
+      if (!actor) throw new Error("Je ne trouve plus ton profil sur ce serveur.");
+      const targetMember = await targetMember(guild, { id: preview.targetId });
+      const targetUser = targetMember?.user ?? await interaction.client.users.fetch(preview.targetId).catch(() => null);
+      if (!targetUser) throw new Error("Utilisateur Discord introuvable.");
+      const banReason = preview.proof ? `${preview.reason} · preuve : ${preview.proof}`.slice(0, 500) : preview.reason;
+      await runModerationAction({
+        guild, actor, command: "ban", bot: preview.bot, targetId: preview.targetId,
+        targetMember, targetUser, reason: banReason, settings: preview.settings,
+        recordCase: recordModerationCase, appealButton, discardCase: discardModerationCase,
+        execute: () => guild.members.ban(preview.targetId, { reason: banReason.slice(0, 450), deleteMessageSeconds: 0 }),
+      });
+      await interaction.editReply({
+        content: `Bannissement confirmé : <@${preview.targetId}> banni.`,
+        embeds: [], components: [], allowedMentions: { parse: [] },
+      });
+    } catch (error) {
+      const { content, embeds } = refusalPayload(error, `❌ ${error instanceof Error ? error.message : "Action impossible."}`);
+      if (interaction.deferred) await interaction.editReply({ content, embeds, components: [] }).catch(() => {});
+      else await interaction.update({ content, embeds, components: [] }).catch(() => {});
+    }
+    return true;
+  }
   if (interaction.isButton() && interaction.customId.startsWith("moderation:appeal:")) {
     await showSanctionAppealModal(interaction);
     return true;
@@ -380,6 +473,32 @@ export async function handleModerationInteraction(interaction, guildSettings = {
         return true;
       }
       await startVerificationChallenge(interaction, settings);
+      return true;
+    }
+
+    if (command === "ban") {
+      const user = interaction.options.getUser("membre", true);
+      const reason = sanitizeReason(interaction.options.getString("raison") ?? "");
+      if (!reason) throw new Error("Indique un motif pour le bannissement.");
+      const proof = banProof({
+        proof: interaction.options.getString?.("preuve") ?? null,
+        attachment: interaction.options.getAttachment?.("capture") ?? null,
+        reason,
+      });
+      if (!proof && String(process.env.PND_BAN_PROOF ?? "").trim().toLowerCase() !== "off") {
+        throw new Error("Un ban demande une preuve : joins une capture (`capture`) ou un lien de message (`preuve`). Elle est gardée dans le dossier.");
+      }
+      const bot = api?.bot ?? "fwu";
+      const token = createBanPreview({
+        guildId: guild.id, actorId: interaction.user.id, targetId: user.id,
+        targetTag: user.tag, reason, proof, bot, settings,
+      });
+      await interaction.reply({
+        ...buildBanPreviewPayload({ guild, actor, targetId: user.id, targetTag: user.tag, reason, proof }),
+        components: banPreviewButtons(token),
+        ephemeral: true,
+        allowedMentions: { parse: [] },
+      });
       return true;
     }
 
