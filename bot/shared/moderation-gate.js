@@ -17,12 +17,15 @@ export async function openModerationGate({ member, command, bot, targetId = null
   const userId = member?.id ?? member?.user?.id;
   if (!guildId || !userId) return { ok: false, message: "⛔ Commande utilisable uniquement sur un serveur." };
   const isBot = Boolean(member.user?.bot);
-  let tier = null;
+  let tier;
+  try {
+    tier = isBot ? null : await memberTierStrict(member, env);
+  } catch {
+    await logCommandUsage({ guildId, userId, bot, command, targetId, outcome: "unavailable", detail: "strict_tier_unavailable" });
+    return { ok: false, tier: null, decision: { allowed: false, reason: "unavailable" }, message: "⛔ Paliers illisibles (base centrale indisponible) : modération refusée par sécurité." };
+  }
   let decision;
   try {
-    // Palier illisible (base injoignable, pas de cache) = « base injoignable », jamais « aucun palier » :
-    // sinon une panne passagère annulait un mute légitime fait au clic droit (hotfix 06/12).
-    tier = isBot ? null : await memberTierStrict(member, env);
     decision = await consumeQuota({ guildId, userId, command, tier, bot, isBot });
   } catch {
     decision = { allowed: false, reason: "unavailable" };

@@ -161,12 +161,16 @@ test("journal d'audit : auteur de la levée et auteur du mute d'origine", async 
   assert.deepEqual(await findVoiceFlagHistory(g, MEMBER, "mute", { waits: [0], now: () => now }), { liftedBy: MOD, appliedBy: SYS, appliedByBot: false });
 });
 
-test("18. après redémarrage, palier illisible = base injoignable (pas « aucun palier ») ; OWNER toujours palier 0", async () => {
+test("18. palier illisible malgré un cache local = refus strict ; OWNER toujours palier 0", async () => {
   const env = { PND_OWNER_DISCORD_ID: OWNER, SHARED_DATABASE_URL: "postgres://user@127.0.0.1:1/none" };
   forgetTierCache();
   const g = { id: "190000000000000019" };
   assert.equal(await memberTierStrict({ id: OWNER, guild: g, roles: { cache: new Map() } }, env), 0);
   setRoleTiersForTests(g.id, [["r10", 10]]);
-  assert.equal(await memberTierStrict({ id: MOD, guild: g, roles: { cache: new Map([["r10", { id: "r10", name: "x" }]]) } }, env), 10);
+  await assert.rejects(
+    memberTierStrict({ id: MOD, guild: g, roles: { cache: new Map([["r10", { id: "r10", name: "x" }]]) } }, env),
+    (error) => error?.code === "SHARED_DB_UNAVAILABLE",
+    "une lecture stricte ne doit jamais utiliser un cache local périmé",
+  );
   forgetTierCache();
 });

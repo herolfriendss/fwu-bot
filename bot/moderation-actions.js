@@ -12,7 +12,7 @@ import { evaluateTargetHierarchy } from "./target-hierarchy-policy.js";
 import { getStaffSupervisorId } from "./staff-hierarchy.js";
 import { openModerationGate } from "./shared/moderation-gate.js";
 import { recordSanction } from "./shared/audit.js";
-import { memberTier, TIER_LABELS } from "./shared/tiers.js";
+import { memberTierStrict, TIER_LABELS } from "./shared/tiers.js";
 import { formatDurationFr } from "./shared/quotas.js";
 
 const ACTION_LABELS = Object.freeze({
@@ -65,7 +65,12 @@ export async function assertCanTarget({ guild, actor, actorTier, targetId, targe
   const decision = evaluateTargetHierarchy({ actor, target: targetMember, bot, guildOwnerId: guild.ownerId, pndOwnerId, enforceActorRank: !fullAccess });
   if (!decision.allowed) throw new ModerationRefusal(decision.reason);
   if (!fullAccess) {
-    const targetTier = await memberTier(targetMember);
+    let targetTier;
+    try {
+      targetTier = await memberTierStrict(targetMember);
+    } catch {
+      throw new ModerationRefusal("Paliers illisibles (base centrale indisponible) : modération refusée par sécurité.");
+    }
     if (targetTier != null && actorTier != null && targetTier <= actorTier) {
       throw new ModerationRefusal(`Ce membre a un palier égal ou supérieur au tien (${TIER_LABELS[targetTier]}).`);
     }
@@ -119,7 +124,12 @@ export async function runModerationAction({
   durationSeconds = null, sanctionTypeId = null, sanctionLabel = null, settings = null,
   execute, notify = NOTIFY.has(command), recordCase = null, appealButton = null, discardCase = null,
 }) {
-  const actorTier = await memberTier(actor);
+  let actorTier;
+  try {
+    actorTier = await memberTierStrict(actor);
+  } catch {
+    throw new ModerationRefusal("Paliers illisibles (base centrale indisponible) : modération refusée par sécurité.");
+  }
   await assertCanTarget({ guild, actor, actorTier, targetId, targetMember, command });
 
   const gate = await openModerationGate({ member: actor, command, bot, targetId });
