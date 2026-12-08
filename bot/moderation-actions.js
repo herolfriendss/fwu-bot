@@ -54,14 +54,13 @@ export function describeDiscordError(error) {
  * Hierarchy for an action on a member (or on an ID only, for ban/unban).
  * Throws ModerationRefusal. `actorTier` comes from shared/tiers.js.
  */
-export async function assertCanTarget({ guild, actor, actorTier, targetId, targetMember, command }) {
-  const pndOwnerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
+export async function assertCanTarget({ guild, actor, actorTier, targetId, targetMember, command, pndOwnerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) }) {
   if (targetId === actor.id) throw new ModerationRefusal("Tu ne peux pas t'appliquer cette action.");
   if (targetId === guild.ownerId || (pndOwnerId && targetId === pndOwnerId)) throw new ModerationRefusal("Cette personne est protégée (propriétaire) : action refusée.");
   if (targetId === guild.client?.user?.id) throw new ModerationRefusal("Je ne peux pas me sanctionner moi-même.");
   if (!targetMember) return;
   const bot = guild.members.me ?? await guild.members.fetchMe();
-  const fullAccess = actorTier === 0 || actor.id === guild.ownerId;
+  const fullAccess = actor.id === guild.ownerId || actor.id === pndOwnerId;
   const decision = evaluateTargetHierarchy({ actor, target: targetMember, bot, guildOwnerId: guild.ownerId, pndOwnerId, enforceActorRank: !fullAccess });
   if (!decision.allowed) throw new ModerationRefusal(decision.reason);
   if (!fullAccess) {

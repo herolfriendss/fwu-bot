@@ -15,7 +15,7 @@ import {
   activeWarnings, sanitizeReason, verificationEligible, warningExpiry, warningExpiryDays,
 } from "./moderation-policy.js";
 import { respondInPlaceSafe } from "./interaction-reply.js";
-import { refusalPayload, runModerationAction } from "./moderation-actions.js";
+import { hasDiscordPermission, refusalPayload, runModerationAction } from "./moderation-actions.js";
 import { publishEventSafe } from "./event-bus.js";
 import { clearTempban, parseTempbanDuration, scheduleTempban } from "./guard/tempban.js";
 import { formatDurationFr } from "./shared/quotas.js";
@@ -362,6 +362,7 @@ export async function handleModerationInteraction(interaction, guildSettings = {
       await interaction.deferUpdate();
       const actor = await guild.members.fetch(interaction.user.id).catch(() => null);
       if (!actor) throw new Error("Je ne trouve plus ton profil sur ce serveur.");
+      if (!hasDiscordPermission(actor, P.BanMembers)) throw new Error("Permission « Bannir des membres » requise.");
       const targetMember = await targetMember(guild, { id: preview.targetId });
       const targetUser = targetMember?.user ?? await interaction.client.users.fetch(preview.targetId).catch(() => null);
       if (!targetUser) throw new Error("Utilisateur Discord introuvable.");
@@ -479,6 +480,7 @@ export async function handleModerationInteraction(interaction, guildSettings = {
     }
 
     if (command === "ban") {
+      if (!hasDiscordPermission(actor, P.BanMembers)) throw new Error("Permission « Bannir des membres » requise.");
       const user = interaction.options.getUser("membre", true);
       const reason = sanitizeReason(interaction.options.getString("raison") ?? "");
       if (!reason) throw new Error("Indique un motif pour le bannissement.");
