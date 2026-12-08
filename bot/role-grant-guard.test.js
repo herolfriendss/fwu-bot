@@ -12,7 +12,7 @@ delete process.env.SHARED_DATABASE_URL;
 const {
   privilegedPermissionNames, stripPrivilegedPermissions, protectedRoleReason, roleGrantRefusal, filterGrantableRoleIds,
 } = await import("./role-grant-guard.js");
-const { setRoleTiersForTests, forgetTierCache, resolveTier } = await import("./shared/tiers.js");
+const { setRoleTiersForTests, forgetTierCache, resolveTier, memberTierStrict } = await import("./shared/tiers.js");
 const { isTier0Role } = await import("./tier0-shield.js");
 const { memberRolePosition } = await import("./systems/sysplus/member-roles.js");
 const { normalizeCustomRoleName } = await import("./systems/sysplus/custom-roles-policy.js");
@@ -90,6 +90,15 @@ test("roleGrantRefusal : panne PostgreSQL ne réutilise pas un cache de palier, 
     "un cache même récent ne prouve pas l'état partagé après une modification dans un autre processus",
   );
   assert.equal(await roleGrantRefusal(g, g.roles.cache.get("r10"), { actorId: OWNER, env: outage }), null, "l'OWNER reste autorisé sans lecture de paliers");
+  forgetTierCache();
+});
+
+test("memberTierStrict : le cache de test donne le palier, mais l'OWNER reste servi sans base", async () => {
+  setRoleTiersForTests(G, [["r10", 10]]);
+  const member = { id: "300000000000000001", guild: { id: G }, roles: { cache: new Map([["r10", { id: "r10", name: "r10" }]]) } };
+  assert.equal(await memberTierStrict(member, {}), 10);
+  const owner = { ...member, id: OWNER };
+  assert.equal(await memberTierStrict(owner, { SHARED_DATABASE_URL: "postgres://configured.invalid/fwu" }), 0);
   forgetTierCache();
 });
 

@@ -28,7 +28,7 @@ export function isTier(value) {
 }
 
 export function ownerId(env = process.env) {
-  return parsePndOwnerId(env.PND_OWNER_DISCORD_ID);
+  return parsePndOwnerId(env.PND_OWNER_DISCORD_ID) ?? parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
 }
 
 /**
@@ -105,6 +105,15 @@ export async function memberTier(member, env = process.env) {
   if (!member?.guild) return null;
   const explicit = await loadRoleTiers(member.guild.id);
   return resolveTier({ userId: member.id, roles: memberRoles(member), explicit, owner: ownerId(env) });
+}
+
+/** Comme memberTier, mais pour une décision de sécurité : pas de cache périmé ni de panne masquée. */
+export async function memberTierStrict(member, env = process.env) {
+  if (!member?.guild) return null;
+  const owner = ownerId(env);
+  if (owner && member.id === owner) return 0;
+  const explicit = await loadRoleTiersStrict(member.guild.id, env);
+  return resolveTier({ userId: member.id, roles: memberRoles(member), explicit, owner });
 }
 
 export async function listRoleTiers(guildId) {

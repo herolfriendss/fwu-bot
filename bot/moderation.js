@@ -588,18 +588,6 @@ export async function handleModerationInteraction(interaction, guildSettings = {
       return true;
     }
 
-    if (command === "ban") {
-      // Preuve obligatoire (PND_BAN_PROOF=off pour la rendre facultative) : capture jointe, ou lien dans « preuve » ou dans la raison.
-      const proof = banProof({ proof: interaction.options.getString?.("preuve") ?? null, attachment: interaction.options.getAttachment?.("capture") ?? null, reason });
-      if (!proof && String(process.env.PND_BAN_PROOF ?? "").trim().toLowerCase() !== "off") {
-        throw new Error("Un ban demande une preuve : joins une capture (`capture`) ou un lien de message (`preuve`). Elle est gardée dans le dossier.");
-      }
-      const banReason = proof ? `${reason} · preuve : ${proof}`.slice(0, 500) : reason;
-      const { caseId } = await runModerationAction({ ...common, reason: banReason, execute: () => guild.members.ban(user.id, { reason: banReason.slice(0, 450), deleteMessageSeconds: 0 }) });
-      await confirm(interaction, `🔨 ${caseId ? `Dossier #${caseId} · ` : ""}<@${user.id}> banni.`);
-      return true;
-    }
-
     if (command === "tempban") {
       const duration = parseTempbanDuration(interaction.options.getString("duree", true));
       if (duration.error) throw new Error(duration.error);
