@@ -1,4 +1,4 @@
-import { BOT_PROFILE_IDS, BOT_PROFILES, type BotProfileId } from "./bot-profiles";
+import { BOT_PROFILE_IDS, BOT_PROFILES, FLEET_HOSTS, type BotProfileId } from "./bot-profiles";
 
 const SNOWFLAKE = /^\d{5,25}$/;
 const ADMINISTRATOR = 1n << 3n;
@@ -15,7 +15,34 @@ export function canProfilePerformOwnerBotSyncAction(profile: unknown, action: un
   return profile === "fwu" && typeof action === "string" && OWNER_BOT_SYNC_ACTIONS.has(action);
 }
 
-const BOT_SYNC_ACTIONS: ReadonlySet<string> = new Set([
+/**
+ * Modules saved from a slash command that a dedicated bot owns (B-13, decision 144).
+ * FWU PRIME may write every module; otherwise only the owner of the command that saves
+ * the module, or the bot hosting it while it is offline (FLEET_HOSTS), may write it.
+ */
+export const MODULE_SETTINGS_OWNERS: Readonly<Record<string, BotProfileId>> = Object.freeze({
+  guildGuard: "guard", // /guildguard
+  verification: "guard", // /verify
+  automation: "suckme", // /automation
+  liveAlerts: "event", // /live
+});
+
+function isActiveProfile(profile: unknown): profile is BotProfileId {
+  return typeof profile === "string" && BOT_PROFILE_IDS.includes(profile as BotProfileId) && !BOT_PROFILES[profile as BotProfileId].planned;
+}
+
+/** Profiles allowed to save one module through bot-sync `module-settings`. */
+export function moduleSettingsWriters(module: string): BotProfileId[] {
+  const owner = Object.hasOwn(MODULE_SETTINGS_OWNERS, module) ? MODULE_SETTINGS_OWNERS[module] : undefined;
+  const host = owner ? FLEET_HOSTS[owner] : undefined;
+  return [...new Set<BotProfileId>(["fwu", ...(owner ? [owner] : []), ...(host ? [host] : [])])];
+}
+
+export function canProfileWriteModuleSettings(profile: unknown, module: unknown): boolean {
+  return isActiveProfile(profile) && typeof module === "string" && moduleSettingsWriters(module).includes(profile);
+}
+
+export const BOT_SYNC_ACTIONS: ReadonlySet<string> = new Set([
   ...OWNER_BOT_SYNC_ACTIONS,
   "module-settings",
   "ai-memory-clear",
@@ -37,7 +64,9 @@ export function canProfileInvokeBotSyncAction(profile: unknown, action: unknown)
   const profileId = profile as BotProfileId;
   if (BOT_PROFILES[profileId].planned) return false;
   if (typeof action !== "string" || !BOT_SYNC_ACTIONS.has(action)) return false;
-  if (OWNER_BOT_SYNC_ACTIONS.has(action) || action === "module-settings") return profile === "fwu";
+  if (OWNER_BOT_SYNC_ACTIONS.has(action)) return profile === "fwu";
+  // Narrowed again per module by canProfileWriteModuleSettings once the body is read.
+  if (action === "module-settings") return Object.keys(MODULE_SETTINGS_OWNERS).some((module) => canProfileWriteModuleSettings(profileId, module));
   if (action === "ai-memory-clear") return profile === "suckme";
   if (action === "ai-reply" || action === "ai-summary" || action === "ai-rules") return profile === "fwu";
   if (action === "ai-translate" || action === "ai-help-answer" || action === "ai-action-plan") return profile === "suckme";

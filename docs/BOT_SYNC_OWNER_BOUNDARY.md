@@ -32,7 +32,8 @@ Aucun secret, token, réglage Discord, migration distante ou ressource VPS n'est
 
 ## Tests
 
-- `src/test/bot-sync-authorization.test.ts` : profils spécialisés, profils planifiés, identité OWNER et actions refusées.
+- `src/test/bot-sync-authorization.test.ts` : profils spécialisés, profils planifiés, identité OWNER et actions refusées ; écriture des modules par bot dédié (décision 144).
+- `src/test/bot-sync-contract.test.ts` : actions envoyées par le bot = actions acceptées par le site, chacune depuis le bot qui l'envoie (décision 144).
 - `src/test/bot-sync-auth.test.ts` : accès application/guilde refusé pour les profils planifiés.
 - `src/test/bot-settings-profile-scope.test.ts` : aucune configuration de guilde n'est projetée aux profils planifiés.
 

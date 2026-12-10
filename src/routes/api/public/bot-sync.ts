@@ -3,7 +3,7 @@ import { readBoundedText } from "@/lib/http-body";
 import { BOT_MODULE_SETTINGS_KEYS, scopeBotSettingsForProfile, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
-import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction } from "@/lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction, canProfileWriteModuleSettings } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
 import { authenticateBotProfile, profileCanAccessCustomCommand, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
 import { verifyActorProof } from "@/lib/actor-proof.server";
@@ -235,6 +235,7 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           if (!modules.has(module) || !isDiscordSnowflake(guildId) || !isDiscordSnowflake(actorId)) {
             return json({ error: "invalid module or actor" }, 400);
           }
+          if (!canProfileWriteModuleSettings(profile, module)) return json({ error: "profile_forbidden" }, 403);
           let actorAuthorized: boolean;
           try {
             actorAuthorized = await verifyGuildModuleSettingsActor(guildId, actorId);

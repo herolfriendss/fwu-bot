@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "../lib/bot-sync-authorization";
+import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfileWriteModuleSettings, moduleSettingsWriters, canProfilePerformConfiguredOwnerAction, canProfilePerformOwnerBotSyncAction, isConfiguredPndOwner, OWNER_BOT_SYNC_ACTIONS } from "../lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS, BOT_PROFILES } from "../lib/bot-profiles";
 
 const GUILD = "100000000000000001";
@@ -14,7 +14,7 @@ describe("bot-sync actor authorization", () => {
       for (const action of OWNER_BOT_SYNC_ACTIONS) {
         expect(canProfileInvokeBotSyncAction(profile, action)).toBe(profile === "fwu");
       }
-      expect(canProfileInvokeBotSyncAction(profile, "module-settings")).toBe(profile === "fwu");
+      expect(canProfileInvokeBotSyncAction(profile, "module-settings")).toBe(["fwu", "guard", "suckme", "event"].includes(profile));
       expect(canProfileInvokeBotSyncAction(profile, "ai-rules")).toBe(profile === "fwu");
       expect(canProfileInvokeBotSyncAction(profile, "ai-memory-clear")).toBe(profile === "suckme");
       expect(canProfileInvokeBotSyncAction(profile, "ai-reply")).toBe(profile === "fwu");
@@ -27,6 +27,23 @@ describe("bot-sync actor authorization", () => {
     expect(canProfileInvokeBotSyncAction("future-unknown-profile", "ai-summary")).toBe(false);
     expect(canProfileInvokeBotSyncAction("fwu", "unregistered-action")).toBe(false);
     expect(canProfileInvokeBotSyncAction("guard", null)).toBe(false);
+  });
+
+  it("lets a dedicated bot save only the modules of its own commands, FWU every module", () => {
+    expect(moduleSettingsWriters("guildGuard")).toEqual(["fwu", "guard"]);
+    expect(moduleSettingsWriters("verification")).toEqual(["fwu", "guard"]);
+    expect(moduleSettingsWriters("automation")).toEqual(["fwu", "suckme"]);
+    expect(moduleSettingsWriters("liveAlerts")).toEqual(["fwu", "event", "suckme"]);
+    expect(moduleSettingsWriters("tickets")).toEqual(["fwu"]);
+    expect(moduleSettingsWriters("__proto__")).toEqual(["fwu"]);
+    expect(canProfileWriteModuleSettings("guard", "guildGuard")).toBe(true);
+    expect(canProfileWriteModuleSettings("guard", "automation")).toBe(false);
+    expect(canProfileWriteModuleSettings("guard", "tickets")).toBe(false);
+    expect(canProfileWriteModuleSettings("suckme", "liveAlerts")).toBe(true);
+    expect(canProfileWriteModuleSettings("fisc", "liveAlerts")).toBe(false);
+    expect(canProfileWriteModuleSettings("fwu", "tickets")).toBe(true);
+    expect(canProfileWriteModuleSettings("unknown", "tickets")).toBe(false);
+    expect(canProfileWriteModuleSettings("fwu", 42)).toBe(false);
   });
 
   it("reserves OWNER-only mutations to the central FWU profile", () => {

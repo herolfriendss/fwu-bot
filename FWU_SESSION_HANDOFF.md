@@ -40,7 +40,9 @@
 - Console : écran « Sanctions » sur `/statut` (comptes par action, décision 141). Correction d'audit : AUTHORITY avait déjà son écran dans `/console/` (miroir + décisions OWNER).
 - Mission 09 : simulateur de permissions `/quota simuler` (décision 142 ; staging : réenregistrer `/quota`, simuler un staff à quota épuisé et une cible au-dessus).
 - Mission 04, B-12 : `bot/index.js` découpé sans changement de comportement, 3078 → 1249 lignes, en 7 modules `bot/routers/` (décision 143). Même ordre des 66 écouteurs Discord qu'avant, démarrage hors ligne identique à chaque étape. Staging : démarrer le bot de test, vérifier `/aide`, une commande préfixée, un bouton du panneau et le message de démarrage.
-- Bot 1911/1911, smoke 0 anomalie, ESLint propre sur le dernier commit.
+- Correctif B-12 : 35 clés courtes mal réécrites par l'outil d'extraction (`ctx.recordcord`, `ctx.settingsings`) rétablies ; test qui refuse tout `ctx.X` non fourni.
+- Mission 04, B-13 : contrat bot-sync testé (décision 144). Réparé côté site : `/guildguard`, `/verify`, `/automation` et `/live` ne pouvaient pas enregistrer leurs réglages depuis leur bot dédié (403). Déployer le site suffit ; à relire avant fusion.
+- Bot 1912/1912, Vitest 386/386, tsc, ESLint, build et smoke propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
@@ -51,6 +53,7 @@
 6. Rôles perso : faut-il des modèles (styles prêts) et une expiration automatique (rôle retiré ou supprimé après X jours d'inactivité) ? Rien n'est fait sans accord.
 7. Commandes : regrouper les familles (ex. `/dog add · remove · all · info` au lieu de 5 commandes, `bl`/`blacklist`) ? Change ce que voient les membres et demande de réenregistrer les commandes sur Discord.
 8. LE FISC et EVENT : préciser les règles avant tout code — factures (qui émet, échéance, pénalité), faillite (seuil, effet sur le solde et les entreprises), journal comptable (qui le voit) ; EVENT : équipes, résultats, calendrier, réservations.
+9. Relais IA de SUCK ME : quand FWU PRIME couvre SUCK ME hors ligne (ou en mode monobot), le site refuse les actions IA réservées à SUCK ME (traduction par drapeau, réponses de `/ia`, plan d'action, effacement de mémoire). Faut-il les accepter aussi de FWU PRIME (et de GUARD, secours de SUCK ME) ? Élargit l'autorisation bot-sync ; rien n'est changé sans accord.
 
 **Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; 10 entamée (écran quotas) ; staging : bot principal avec base partagée → section remplie sur `/statut` en moins de 30 s.
 
