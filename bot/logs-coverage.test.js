@@ -19,7 +19,7 @@ test("every covered gateway event has a listener and its intent in index.js", ()
 });
 
 test("bans need the GuildModeration intent (regression: listeners never fired without it)", () => {
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const source = runtimeSource();
   assert.ok(source.includes("GatewayIntentBits.GuildModeration"));
   assert.ok(
     LOG_EVENT_MATRIX.some(

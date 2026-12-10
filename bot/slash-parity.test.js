@@ -6,6 +6,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SLASH_FOR_PREFIX, prefixifyPayload, prefixifyText, slashifyPayload, slashifyText } from "./prefix-to-slash.js";
+import { runtimeSource } from "./runtime-source.js";
 
 const { SLASH_COMMANDS, EXTRA_SLASH_COMMANDS } = await import("../src/lib/slash-commands.ts");
 
@@ -59,7 +60,7 @@ test("each bot reads its own prefix and commands answer only on their owning bot
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "A" }), /une seule lettre minuscule/);
   assert.throws(() => validatePrefixes({ ...DEFAULT_PREFIXES, guard: "/" }), /une seule lettre minuscule/);
   assert.deepEqual(validatePrefixes({ ...DEFAULT_PREFIXES, guard: "q" }).guard, "q");
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const source = runtimeSource();
   // Le domaine d'une commande préfixée vient de prefixCommandDomain (profil courant ; monobot : préfixe tapé).
   assert.match(source, /const commandDomain = prefixCommandDomain\(\{ monobot: MONOBOT, profile: RUNTIME\.profile, prefixedOwner: prefixed\?\.owner \?\? null, hosted: hostedList\(\) \}\);/);
   assert.match(source, /const runCmd = \(\.\.\.domains\) => ownCommand && domains\.includes\(commandDomain\);/);
@@ -68,7 +69,7 @@ test("each bot reads its own prefix and commands answer only on their owning bot
   assert.doesNotMatch(source, /PND_PREFIX_COMMANDS/);
 });
 test("slash registration refuses an over-limit plan before retiring or mutating commands", () => {
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const source = runtimeSource();
   const guard = source.indexOf("if (plan.skipped.length)");
   const retirement = source.indexOf("for (const name of plan.retire)");
   const update = source.indexOf("for (const command of plan.register)");

@@ -1,11 +1,11 @@
 // Bot Discord 24h/24 — à lancer sur ton VPS. Les réglages viennent du site (onglet « Bot 24h/24 »).
-import { unwrapSyntheticGroup } from "./synthetic-group.js";
+
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, Partials, PermissionFlagsBits, REST } from "discord.js";
-import { applyBotDescription, handlePresenceInteraction, startPresence } from "./presence.js";
+import { applyBotDescription, startPresence } from "./presence.js";
 import { currentlyPlayingTitle } from "./music/music.js";
 import { jackpotAmount } from "./casino/store.js";
 import { buildActivitySnapshot } from "./activity-snapshot.js";
-import { loadCommandUsage, usageEntry } from "./shared/usage-stats.js";
+import { loadCommandUsage } from "./shared/usage-stats.js";
 import { guardedJob } from "./shared/guarded-job.js";
 import { buildCoreSnapshot } from "./core-snapshot.js";
 import { existsSync } from "node:fs";
@@ -19,9 +19,9 @@ const { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand, registeredMem
 const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
 const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
-import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths, prefixCommandDomain, routeMonobotInteraction } from "./monobot-runtime.js";
+import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths, prefixCommandDomain } from "./monobot-runtime.js";
 import { resolvePrefixCommand } from "./prefix-commands.js";
-import { handleVoiceMessage, handleVoiceInteraction, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
+import { handleVoiceMessage, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
@@ -31,76 +31,67 @@ import { handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } fr
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
 import { capabilityRefusal } from "./systems/sysplus/capabilities.js";
 import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
-import { reportInteractionFailure } from "./interaction-reply.js";
 import { buildHealthReport, registerHealthProvider } from "./health-report.js";
 import { expireVoiceAccessRequests } from "./voice-access-store.js";
-import { handleSysPlusMessage, handleSysPlusInteraction } from "./systems/sysplus/commands.js";
-import { handlePackInteraction } from "./systems/entitlements/commands.js";
-import { handleMarketInteraction } from "./systems/marketplace/commands.js";
+import { handleSysPlusMessage } from "./systems/sysplus/commands.js";
+
+
 import { createClientStudioSender, publishDueDrafts, recoverInterruptedStudioPublishes } from "./creator-studio.js";
-import { handleWhitelistInteraction } from "./systems/sysplus/whitelist-commands.js";
-import { enforceProtectedNickname, handleLocknameInteraction, handleLocknameMessage, reconcileProtectedNicknames } from "./systems/lockname/commands.js";
-import { expireWaoufActions, handleWaoufInteraction, handleWaoufMessage } from "./systems/waouf/commands.js";
-import { expireMalus, handleMalusInteraction, handleMalusMessage } from "./systems/malus/commands.js";
+import { enforceProtectedNickname, handleLocknameMessage, reconcileProtectedNicknames } from "./systems/lockname/commands.js";
+import { expireWaoufActions, handleWaoufMessage } from "./systems/waouf/commands.js";
+import { expireMalus, handleMalusMessage } from "./systems/malus/commands.js";
 import { handleExileVoiceState, handlePatateMessage } from "./systems/malus/voice-games.js";
 import { handleCibleMessage, handleRansomMessage } from "./systems/malus/economy-malus.js";
 import { cachedBans, createPermissionWatch, isPhishingExecution, matchBanEvader, missingPermissions, permissionLabel } from "./guard/extra-watch.js";
 import { quarantineMember } from "./guard/commands.js";
 import { recordAiUsage, sendMonthlyAiReport } from "./ai-usage.js";
-import { handleVoicePlusInteraction } from "./features/voice-plus.js";
 import { createHealthWatch, healthProblems, readVpsHealth } from "./vps-health.js";
 import { checkFlow, recordFlow } from "./guard/flow-watch.js";
 import { dirname as pathDirname } from "node:path";
 import { awardRichestOfMonth } from "./features/richest-month.js";
-import { countChallengeMessage, expireTempChannels, handleBoost, handleFwuPlusInteraction, payChallenge, sendWeeklySummary } from "./features/fwu-plus.js";
-import { astreinteMembers, expireFrozenChannels, handleGardeInteraction, msUntilWeeklyReport, sendSanctionEndReminders, sendWeeklyStaffReports } from "./systems/garde/commands.js";
-import { enforceLeashNickname, handleDogCommand, handleLeashVoiceState, handleUndogAllInteraction, reconcileLeashedMembers } from "./dog-commands.js";
-import { handleMusicExtrasInteraction, handleMusicMessage, handleMusicInteraction, handleMusicPick, handleRadioMessage, startConfiguredRadios } from "./music/music.js";
-import { economySnapshot, grantPnd, handleEconomyMessage, handleEconomyInteraction, reconcilePendingEconomy, recoverBlackjackGames, settleExpiredEconomyAuctions, transferEconomyRole } from "./economy.js";
-import { handleV4SlashInteraction, runPrefixFromSlash } from "./v4-commands.js";
+import { countChallengeMessage, expireTempChannels, handleBoost, payChallenge, sendWeeklySummary } from "./features/fwu-plus.js";
+import { astreinteMembers, expireFrozenChannels, msUntilWeeklyReport, sendSanctionEndReminders, sendWeeklyStaffReports } from "./systems/garde/commands.js";
+import { enforceLeashNickname, handleDogCommand, handleLeashVoiceState, reconcileLeashedMembers } from "./dog-commands.js";
+import { handleMusicMessage, handleRadioMessage, startConfiguredRadios } from "./music/music.js";
+import { economySnapshot, grantPnd, handleEconomyMessage, reconcilePendingEconomy, recoverBlackjackGames, settleExpiredEconomyAuctions, transferEconomyRole } from "./economy.js";
 import { handleSocialMessage } from "./social.js";
 import { handleCardsMessage } from "./cards.js";
-import { handleGuildGuardInteraction } from "./guild-guard-commands.js";
 import { enforceGuildAllowlist, guildAllowed, handleGuildCreate, handleGuildGuardJoin, parseGuildAllowlist } from "./guild-guard.js";
-import { handleModerationInteraction } from "./moderation.js";
 import { handleReactionVerificationCommand, handleReactionVerificationReaction } from "./reaction-verification.js";
 import { shouldApplySpamLimit } from "./spam-policy.js";
 import { enforceMentionFlood } from "./spam-runtime.js";
 import { handleGuardianReviewMessage, recordGuardianMessageRisk, pruneGuardianRiskSignals, pruneGuardianReviews } from "./guardian-risk.js";
-import { handleVoiceV2Interaction, handleVoiceV2State, reconcileTempVoices } from "./voice-v2.js";
-import { handleGamesInteraction, handleGamesMessage, startGamesScheduler } from "./games.js";
-import { handleCommandPanelInteraction, openCommandPanel, openPanelAt, panelLayoutFor } from "./command-panel.js";
-import { CONTEXT_MENUS, contextMenuBody, contextMenuByName, contextMenusFor, contextMenuValue } from "./context-menus.js";
+import { handleVoiceV2State, reconcileTempVoices } from "./voice-v2.js";
+import { handleGamesMessage, startGamesScheduler } from "./games.js";
+import { panelLayoutFor } from "./command-panel.js";
+import { CONTEXT_MENUS, contextMenuBody, contextMenusFor } from "./context-menus.js";
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
-import { handleTicketsInteraction, handleTicketsMessage, isTicketStaff } from "./tickets.js";
+import { handleTicketsMessage, isTicketStaff } from "./tickets.js";
 import { noteTicketMessage, runTicketReminders } from "./features/ticket-followup.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
-import { handleWelcomeConfigInteraction, welcomeFor } from "./features/welcome-config.js";
-import { invocationOf, parsePersonalHelpButton, personalHelpPages, personalHelpPayload } from "./features/personal-help.js";
+import { welcomeFor } from "./features/welcome-config.js";
+import { invocationOf, personalHelpPages, personalHelpPayload } from "./features/personal-help.js";
 import { purgeExpiredTranscripts } from "./ticket-records.js";
-import { getKnowledgePage, handleKnowledgeInteraction, handleKnowledgeMessage } from "./pnd-knowledge.js";
+import { getKnowledgePage, handleKnowledgeMessage } from "./pnd-knowledge.js";
 import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
-import { HELP_ASK_PREFIX, handleHelpAskInteraction, handleHelpAssistantInteraction } from "./help-assistant.js";
-import { handleAutomationInteraction, handleAutomationJoin, handleAutomationMessage, startAutomationScheduler } from "./automation.js";
-import { handleRoleInteraction, handleRoleMessage } from "./role-commands.js";
+import { handleAutomationJoin, handleAutomationMessage, startAutomationScheduler } from "./automation.js";
+import { handleRoleMessage } from "./role-commands.js";
 import { sweepVoiceAccessExpiries } from "./voice-access-extras.js";
-import { handleCustomRolesInteraction, handleCustomRolesMessage } from "./systems/sysplus/custom-roles.js";
+import { handleCustomRolesMessage } from "./systems/sysplus/custom-roles.js";
 import { handleCasinoMessage } from "./casino.js";
-import { handleCasinoInteraction } from "./casino/commands.js";
 import { runCascade, startCascade } from "./cascade.js";
-import { handleConfessionInteraction } from "./features/confessions-commands.js";
-import { handleInvestPlusInteraction, handleInvestPlusMessage, runInvestPlusJobs } from "./features/investplus-commands.js";
-import { handleAnimationInteraction, handleCountingDelete, handleCountingMessage, handleStarboardReaction } from "./features/animation-commands.js";
+import { handleInvestPlusMessage, runInvestPlusJobs } from "./features/investplus-commands.js";
+import { handleCountingDelete, handleCountingMessage, handleStarboardReaction } from "./features/animation-commands.js";
 import { runQotd } from "./features/qotd.js";
-import { handleOverviewInteraction } from "./features/overview.js";
-import { handleClanInteraction } from "./features/clans-commands.js";
-import { handleQuestInteraction } from "./features/quests-commands.js";
-import { handlePerkInteraction } from "./features/perks-commands.js";
+
+
+
+
 import { removeColourRole } from "./features/perks.js";
 import { pruneEvents } from "./event-bus.js";
 import { handleBusinessInvestmentMessage } from "./business-investments-commands.js";
 import { startInvestmentMaintenance } from "./business-investments-maintenance.js";
-import { handlePndIntelligenceMessage, handlePndIntelligenceInteraction, expirePendingPndIntelligenceActions, recoverInterruptedPndIntelligenceActions } from "./pnd-intelligence.js";
+import { handlePndIntelligenceMessage, expirePendingPndIntelligenceActions, recoverInterruptedPndIntelligenceActions } from "./pnd-intelligence.js";
 import { handleOrganizationMessage } from "./organization-commands.js";
 import { startOrganizationMaintenance } from "./organization-maintenance.js";
 import { recordAnalyticsMetric, flushAnalyticsMetrics } from "./analytics-buffer.js";
@@ -121,47 +112,42 @@ import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, re
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
 import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, staffCommandsHidden, PANEL_LAYOUTS, slashCommandNamesForProfile, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
-import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
+import { handleLiveMessage } from "./live-commands.js";
 import { SLASH_FOR_PREFIX, menuifyPayload, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
-import { enableLearnMore, handleDossierButton, installMessageReplyLayer, installReplyLayer } from "./reply-layer.js";
+import { enableLearnMore, installMessageReplyLayer, installReplyLayer } from "./reply-layer.js";
 import { installMonochromeTheme } from "./monochrome-theme.js";
 import { installBlrShield } from "./blr-shield.js";
-import { createErrorWatch, globalMaintenanceState, maintenanceState, parseGlobalMaintenanceButton, runToolCommand, stabilityRefusal } from "./stability.js";
-import { handleSmashInteraction } from "./features/smash.js";
-import { handleFamilyInteraction } from "./features/family.js";
+import { createErrorWatch, globalMaintenanceState, maintenanceState, stabilityRefusal } from "./stability.js";
+
+
 import { expireTempbans } from "./guard/tempban.js";
-import { checkMfa, handleBotAdded, handleRoleDrift, handleTokenLeak, handleTrapPardon, handleWebhookCreated, isGuardAdmin, isRaidActive, raidAutoExit, recordJoinForRaid, springBlrTrap } from "./guard/raid-protection.js";
-import { handleRaidInteraction, handleRaidPrefix } from "./guard/raid-commands.js";
-import { handleChannelAuditButton } from "./guard/channel-audit.js";
-import { handleMassButton, handleMassInteraction, handleMassMessage } from "./voice-mass.js";
+import { checkMfa, handleBotAdded, handleRoleDrift, handleTokenLeak, handleWebhookCreated, isRaidActive, raidAutoExit, recordJoinForRaid, springBlrTrap } from "./guard/raid-protection.js";
+import { handleRaidPrefix } from "./guard/raid-commands.js";
+import { handleMassMessage } from "./voice-mass.js";
 import { handlePrivateVoiceOwnerState, resetAbandonedPrivateVoices } from "./voice-private-reset.js";
-import { handleAccessAllInteraction } from "./voice-move.js";
-import { LEARN_MORE_PREFIX, handleGuideInteraction, handleGuideMessage, startGuideRefresh } from "./permission-guide.js";
-import { handleBlrInteraction, handleBlrMemberAdd, handleBlrMemberUpdate, handleBlrMessage, sweepBlr } from "./blr-commands.js";
-import { handleTipeuInteraction, handleTipeuMessage } from "./tipeu.js";
-import { handleServerTagInteraction, sweepServerTagRoles, syncServerTagRole } from "./server-tag-role.js";
-import { handleLogsInteraction, handleLogsMessage } from "./logs-commands.js";
+import { LEARN_MORE_PREFIX, handleGuideMessage, startGuideRefresh } from "./permission-guide.js";
+import { handleBlrMemberAdd, handleBlrMemberUpdate, handleBlrMessage, sweepBlr } from "./blr-commands.js";
+import { handleTipeuMessage } from "./tipeu.js";
+import { sweepServerTagRoles, syncServerTagRole } from "./server-tag-role.js";
+import { handleLogsMessage } from "./logs-commands.js";
 import { logEvent, startLogMaintenance } from "./log-events.js";
 import { activeSourceGuildIds } from "./logs-config.js";
-import { enforceBlacklistOnJoin, handleBlacklistInteraction, handleBlacklistMessage, isBlacklisted } from "./blacklist.js";
-import { enforceWetOnJoin, handleWetInteraction, processPendingWetBans, processPendingWetUnbans } from "./wet.js";
-import { handleDmAllInteraction, handleDmAllMessage, recoverInterruptedDmAllJobs } from "./dmall.js";
-import { handleResumeInteraction, handleResumeMessage, pruneResumeEvents, recordResumeEvent } from "./resume.js";
-import { handleStaffModerationInteraction, STAFF_COMMANDS } from "./staff-moderation.js";
+import { enforceBlacklistOnJoin, handleBlacklistMessage, isBlacklisted } from "./blacklist.js";
+import { enforceWetOnJoin, processPendingWetBans, processPendingWetUnbans } from "./wet.js";
+import { handleDmAllMessage, recoverInterruptedDmAllJobs } from "./dmall.js";
+import { handleResumeMessage, pruneResumeEvents, recordResumeEvent } from "./resume.js";
 import { handleGuardPrefixCommand } from "./guard-commands.js";
-import { checkAltOnJoin, handleAltInteraction, handleAltMessage } from "./guard/alt-detect.js";
+import { checkAltOnJoin, handleAltMessage } from "./guard/alt-detect.js";
 import { handleGhostPing } from "./guard/ghost-ping.js";
-import { handleSnipeInteraction, rememberDeleted } from "./features/snipe.js";
-import { handleInviteRewardsInteraction, runInviteRewards } from "./features/invite-rewards.js";
-import { expireBounties, handleBountyInteraction } from "./features/bounty.js";
-import { handleMediaOnlyInteraction, handleMediaOnlyMessage } from "./guard/media-only.js";
-import { handleNightInteraction, runNightMode } from "./guard/night-mode.js";
+import { rememberDeleted } from "./features/snipe.js";
+import { runInviteRewards } from "./features/invite-rewards.js";
+import { expireBounties } from "./features/bounty.js";
+import { handleMediaOnlyMessage } from "./guard/media-only.js";
+import { runNightMode } from "./guard/night-mode.js";
 import { handleFlagReaction } from "./features/flag-translate.js";
-import { commandsByBot, handleHelpComponent, helpAudienceAllows, helpPayload, lockHelpChannel, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
-import { REPORT_CONTEXT_COMMAND, handleReportInteraction, reportButtons } from "./guard/report-message.js";
-import { handleTicketRatingButton } from "./features/ticket-rating.js";
+import { commandsByBot, helpAudienceAllows, helpPayload, lockHelpChannel, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
+import { REPORT_CONTEXT_COMMAND, reportButtons } from "./guard/report-message.js";
 import { handleVoiceMoveCommand } from "./voice-move.js";
-import { handleEmbedInteraction, EMBED_COMMANDS } from "./embeds.js";
 import { SHARED_DB_ALERTS, startSharedLayer } from "./shared/index.js";
 import { startUsageRetention } from "./shared/retention.js";
 import { logCommandUsage } from "./shared/audit.js";
@@ -170,47 +156,44 @@ import { hasAiMemoryConsent, setAiMemoryConsent } from "./ai-memory-preferences.
 import { canUseAiMemory } from "./ai-memory-policy.js";
 import { describePndAiFailure } from "./ai-error-messages.js";
 import { checkLiveAlerts } from "./live-alerts.js";
-import { handleWebhookInteraction } from "./webhooks.js";
-import { handlePanelSetupInteraction } from "./systems/setup/panel-setup.js";
+
+
 import { getPndPrivilegedIds, parsePndOwnerId } from "./pnd-owner-policy.js";
 import { memberTier, TIER_LABELS } from "./shared/tiers.js";
 import { quotaStatusForUser, formatQuotaStatus } from "./shared/quotas.js";
 import { isSysPlus, isAdminPlus } from "./systems/sysplus/permissions.js";
-import { checkInteractionHierarchy, checkPrefixHierarchy, prefixTargetId } from "./hierarchy-guard.js";
+import { checkPrefixHierarchy, prefixTargetId } from "./hierarchy-guard.js";
 import { createAntiNuke, fwuBotIds, lockdownFor, registerBotIdentity } from "./guard/anti-nuke.js";
 /** Verrou GUARD du serveur (null si coupé) : qui n'a pas le droit d'ajouter bots, webhooks et permissions. */
 const guardLockdown = (guild) => { try { return lockdownFor(guild, { ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID), selfId: client.user?.id ?? null }); } catch { return null; } };
 import { createAutomod } from "./guard/automod.js";
-import { handleShieldInteraction, checkHoneypotMessage } from "./guard/shield-commands.js";
+import { checkHoneypotMessage } from "./guard/shield-commands.js";
 import { runAutoconfig } from "./autoconfig.js";
-import { handleGuardInteraction } from "./guard/commands.js";
-import { communityAutoconfig, handleCommunityInteraction, handleLevelMessage, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
+import { communityAutoconfig, handleLevelMessage, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
 import { resetWeeklyVoicePresence } from "./weekly-leaderboard.js";
-import { economyText, handleFiscInteraction, runLoanCollection, runWealthTax } from "./features/fisc.js";
+import { economyText, runLoanCollection, runWealthTax } from "./features/fisc.js";
 import { takeInflationAlerts } from "./features/economy-balance.js";
-import { handleHeistInteraction } from "./features/heist.js";
-import { handleBlindtestInteraction, handleBlindtestMessage, isBlindTestRunning } from "./features/blindtest.js";
-import { handleTtsInteraction, handleTtsMessage } from "./features/tts.js";
-import { handleStatChannelsInteraction, runStatChannels } from "./features/stat-channels.js";
-import { handleMemberOfMonthInteraction, runMemberOfMonth } from "./features/member-of-month.js";
-import { handleStaffLogInteraction } from "./systems/sysplus/staff-log.js";
-import { handleCharterInteraction } from "./systems/sysplus/charter.js";
+import { handleBlindtestMessage } from "./features/blindtest.js";
+import { handleTtsMessage } from "./features/tts.js";
+import { runStatChannels } from "./features/stat-channels.js";
+import { runMemberOfMonth } from "./features/member-of-month.js";
+
+
 import { maybeAutoFreeze } from "./systems/sysplus/auto-freeze.js";
-import { handleDoubleValidationButton } from "./systems/sysplus/double-validation.js";
-import { handleTrialConfirm, runTemporarySysPlus } from "./systems/sysplus/temporary.js";
+import { runTemporarySysPlus } from "./systems/sysplus/temporary.js";
 import { runTemporaryWhitelist } from "./systems/sysplus/whitelist-temporary.js";
-import { handleStaffRoutineInteraction, runStaffRoutine } from "./systems/sysplus/staff-routine.js";
-import { handleWaitingButton, handleWaitingInteraction, handleWaitingVoiceState } from "./features/support-waiting.js";
-import { handleCountdownInteraction, runCountdowns } from "./features/event-countdown.js";
-import { handleSeniorityInteraction, runSeniority } from "./features/seniority.js";
-import { handleDropButton, handleDropInteraction, noteActivity, runPndDrops } from "./features/pnd-drop.js";
-import { handleModmailDm, handleToolsInteraction, onStickyChannelMessage } from "./features/tools-commands.js";
-import { handleVersusInteraction, runVersusExpiry } from "./features/versus.js";
-import { announceTournaments, handleTournamentInteraction } from "./features/tournament.js";
-import { announceUpdateResult, handleSelfUpdateInteraction } from "./features/self-update.js";
-import { handleSuckmeInteraction, ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, runTempRoles, saveLadder } from "./features/suckme.js";
-import { armSlowCommandWatchdog } from "./interaction-watchdog.js";
-import { gateInteraction, refuseGatedInteraction } from "./interaction-gate.js";
+import { runStaffRoutine } from "./systems/sysplus/staff-routine.js";
+import { handleWaitingVoiceState } from "./features/support-waiting.js";
+import { runCountdowns } from "./features/event-countdown.js";
+import { runSeniority } from "./features/seniority.js";
+import { noteActivity, runPndDrops } from "./features/pnd-drop.js";
+import { handleModmailDm, onStickyChannelMessage } from "./features/tools-commands.js";
+import { runVersusExpiry } from "./features/versus.js";
+import { announceTournaments } from "./features/tournament.js";
+import { announceUpdateResult } from "./features/self-update.js";
+import { ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, runTempRoles, saveLadder } from "./features/suckme.js";
+
+
 import { STAFF_ONLY_MESSAGE, isServerStaff } from "./server-staff.js";
 import { installOwnerShield, runAsActor } from "./owner-shield.js";
 import { assertOwnerConfig } from "./owner-config.js";
@@ -221,16 +204,16 @@ import { clearGatewayWait, clearSessionWaitMarker, listGatewayWaits, planGateway
 import { createFleetWatcher, describeFleetChange, installedProfiles, profileState, watchedProfiles } from "./fleet-watch.js";
 import { pruneJobs, runJobs } from "./core-queue.js";
 import { expireDue as expireAuthorityExceptions } from "./authority.js";
-import { handleAuthorityInteraction } from "./features/authority-commands.js";
-import { handleAgentsInteraction } from "./features/agents-commands.js";
+
+
 import { recoverAgentMissions } from "./core-agents.js";
 import { runAuthoritySync } from "./authority-sync.js";
-import { handleUserCardInteraction } from "./features/user-card.js";
 import { helpPublishRefusal } from "./help-publish-policy.js";
 import { buildRuntimeReport } from "./runtime-report.js";
 import { registerServerAuditEvents } from "./routers/server-audit-events.js";
+import { registerInteractionRouter } from "./routers/interaction-router.js";
 import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
-import { enforcePersonalRole, handlePersonalRolePanel, publishPanel as publishPersonalRolePanel, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
+import { enforcePersonalRole, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
 import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
 
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
@@ -2552,354 +2535,34 @@ function commandPanelContext(interaction) {
   };
 }
 
-client.on("interactionCreate", (rawInteraction) => {
-  // Monobot : chemin enregistré → forme historique, avant tout autre traitement.
-  let interaction = rawInteraction;
-  let monobotRefusal = null;
-  if (MONOBOT && (rawInteraction.isChatInputCommand?.() || rawInteraction.isAutocomplete?.())) {
-    ({ interaction, refusal: monobotRefusal } = routeMonobotInteraction(rawInteraction, MONOBOT_DEPS));
-  }
-  unwrapSyntheticGroup(interaction);
-  // Désarmé par settle() à la fin du traitement : jamais de deferReply après un refus ou une sortie anticipée.
-  const watchdog = armSlowCommandWatchdog(interaction);
-  slashifyInteractionReplies(interaction);
-  runAsActor(interaction.user?.id, async () => {
-    if (monobotRefusal) {
-      record("monobot_route_refused");
-      if (interaction.isAutocomplete?.()) await interaction.respond([]).catch(() => {});
-      else await interaction.reply({ content: monobotRefusal, ephemeral: true }).catch(() => {});
-      return;
-    }
-    // Serveur non autorisé ou serveur de logs : refus privé explicite (plus de sortie silencieuse).
-    const logsOwner = slashCommandOwner("logs");
-    const gate = gateInteraction(interaction, {
-      allowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS),
-      isLogsHub,
-      carriesLogsCommand: MONOBOT || logsOwner === RUNTIME.profile || HOSTED.has(logsOwner),
-    });
-    if (!gate.pass) {
-      record(gate.reason);
-      await refuseGatedInteraction(interaction, gate.message);
-      return;
-    }
-    // Boutons de maintenance globale : visibles uniquement dans la session éphémère de l'OWNER.
-    if (interaction.isButton?.() && String(interaction.customId).startsWith("stability:global:")) {
-      const action = parseGlobalMaintenanceButton(interaction.customId, interaction.user?.id, process.env);
-      const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-      if (!action || !ownerId) {
-        await interaction.reply({ content: "⛔ Seul l'OWNER configuré peut piloter la maintenance globale.", ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
-        return;
-      }
-      const wasActive = Boolean(globalMaintenanceState());
-      if ((action === "on" && wasActive) || (action === "off" && !wasActive)) {
-        const current = runToolCommand({ member: interaction.member, sub: "etat", profile: RUNTIME.profile });
-        await interaction.update({ content: current, components: [globalMaintenanceActionRow(ownerId, wasActive)], allowedMentions: { parse: [] } }).catch(() => {});
-        return;
-      }
-      const sub = action === "on" ? "maintenance-global-on" : "maintenance-global-off";
-      const actionResult = runToolCommand({ member: interaction.member, sub, reason: "Maintenance globale", profile: RUNTIME.profile });
-      const succeeded = action === "on"
-        ? actionResult.startsWith("🛠️ Maintenance globale activée")
-        : actionResult.startsWith("✅ Maintenance globale terminée");
-      if (!succeeded) {
-        await interaction.update({ content: actionResult, components: [globalMaintenanceActionRow(ownerId, wasActive)], allowedMentions: { parse: [] } }).catch(() => {});
-        return;
-      }
-      const active = Boolean(globalMaintenanceState());
-      const changed = action === "on" ? active : !active;
-      let announcementError = false;
-      // Accusé immédiat : l'annonce publique peut dépasser les 3 s accordées par Discord (limite de débit).
-      const deferred = await interaction.deferUpdate().then(() => true).catch(() => false);
-      if (changed) {
-        const channel = interaction.channel;
-        const announcement = action === "on"
-          ? "🛠️ **Maintenance globale activée.** Les commandes sont temporairement suspendues sur tous les bots."
-          : "✅ **La maintenance globale est terminée.** Les commandes sont de nouveau disponibles.";
-        if (channel?.isTextBased?.() && typeof channel.send === "function") {
-          await channel.send({ content: announcement, allowedMentions: { parse: [] } }).catch(() => { announcementError = true; });
-        } else announcementError = true;
-      }
-      const status = runToolCommand({ member: interaction.member, sub: "etat", profile: RUNTIME.profile });
-      const reply = announcementError ? `${status}\n⚠️ L'annonce publique n'a pas pu être envoyée dans ce salon.` : status;
-      const panel = { content: reply, components: [globalMaintenanceActionRow(ownerId, active)], allowedMentions: { parse: [] } };
-      await (deferred ? interaction.editReply(panel) : interaction.update(panel)).catch(() => {});
-      return;
-    }
-    // Note de ticket (bouton reçu en MP, sans serveur).
-    if (await handleTicketRatingButton(interaction).catch(() => true)) return;
-    // Menu du bot (/menu) : navigation privée liée à l'auteur ; l'action choisie repasse
-    // par ce même chemin (gel, maintenance, hiérarchie, permissions, handlers).
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "menu") {
-      await openCommandPanel(interaction, commandPanelContext(interaction)).catch(() => record("menu_error"));
-      auditSlashUsage(interaction, "Menu");
-      return;
-    }
-    if (interaction.isUserContextMenuCommand?.() || interaction.isMessageContextMenuCommand?.()) {
-      const menu = contextMenuByName(interaction.commandName, interaction.isUserContextMenuCommand() ? 2 : 3, RUNTIME.profile, hostedList());
-      if (menu) {
-        await openPanelAt(interaction, commandPanelContext(interaction), { command: menu.command, group: menu.group ?? null, sub: menu.sub ?? null, preset: { [menu.option]: contextMenuValue(menu, interaction) } })
-          .catch(() => record("menu_error"));
-        auditSlashUsage(interaction, "Menu clic droit");
-        return;
-      }
-    }
-    if (String(interaction.customId ?? "").startsWith("cp:")) {
-      await handleCommandPanelInteraction(interaction, {
-        dispatch: (fake) => { client.emit("interactionCreate", fake); },
-        canRun: (definition, member) => panelCanSee(definition, member, interaction.user?.id),
-      }).catch(() => record("menu_error"));
-      return;
-    }
-    // A slash command is handled only by the bot that owns its domain. Buttons
-    // and menus always come back to the bot that posted them: no filter needed.
-    // Gel d'urgence du staff : commandes du staff refusées (sauf owner), sur les 5 bots.
-    // V2 : mode maintenance du bot et commandes coupées par le staff (l'OWNER passe toujours).
-    if (interaction.isChatInputCommand?.() && interaction.commandName !== "stabilite") {
-      const stop = stabilityRefusal({ profile: RUNTIME.profile, command: interaction.commandName, userId: interaction.user?.id });
-      if (stop) { await interaction.reply({ content: stop, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {}); return; }
-    }
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "stabilite") {
-      const o = interaction.options;
-      const sub = o.getSubcommand();
-      const reason = o.getString("raison", false);
-      const content = runToolCommand({ member: interaction.member, sub, command: o.getString("commande", false), reason, profile: o.getString("bot", false) ?? RUNTIME.profile });
-      let announcementError = false;
-      if (sub === "maintenance-global-on" || sub === "maintenance-global-off") {
-        const channel = o.getChannel("salon", false) ?? interaction.channel;
-        const started = sub === "maintenance-global-on" && content.startsWith("🛠️ Maintenance globale activée");
-        const ended = sub === "maintenance-global-off" && content.startsWith("✅ Maintenance globale terminée");
-        if ((started || ended) && channel?.isTextBased?.() && typeof channel.send === "function") {
-          const announcement = started
-            ? `🛠️ **Le serveur passe en maintenance globale.** Les commandes sont temporairement suspendues sur tous les bots.${reason ? `\nMotif : ${reason}` : ""}`
-            : "✅ **La maintenance globale est terminée.** Les commandes sont de nouveau disponibles.";
-          await channel.send({ content: announcement, allowedMentions: { parse: [] } }).catch(() => { announcementError = true; });
-        } else if (started || ended) announcementError = true;
-      }
-      const reply = announcementError ? `${content}\n⚠️ L'annonce publique n'a pas pu être envoyée dans le salon choisi.` : content;
-      const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-      const controls = sub === "etat" && ownerId && interaction.user?.id === ownerId
-        ? [globalMaintenanceActionRow(ownerId, Boolean(globalMaintenanceState()))]
-        : [];
-      await interaction.reply({ content: reply, components: controls, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
-      return;
-    }
-    if (interaction.isChatInputCommand?.() && interaction.guildId) {
-      const definition = SLASH_COMMANDS.find((c) => c.name === interaction.commandName);
-      const refusal = await freezeRefusal({ guildId: interaction.guildId, member: interaction.member, commandName: interaction.commandName, category: definition?.category ?? "", settings });
-      if (refusal) { await interaction.reply({ content: refusal, ephemeral: true }).catch(() => {}); return; }
-      // Capacités SYS+ retirées par l'OWNER (décision 131).
-      const capabilityStop = capabilityRefusal({ guildId: interaction.guildId, member: interaction.member, commandName: interaction.commandName, ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) });
-      if (capabilityStop) { await interaction.reply({ content: capabilityStop, ephemeral: true }).catch(() => {}); return; }
-    }
-    if (interaction.isChatInputCommand?.() || interaction.isAutocomplete?.()) {
-      const owner = slashCommandOwner(interaction.commandName);
-      if (owner && owner !== RUNTIME.profile && !HOSTED.has(owner) && !MONOBOT) {
-        if (interaction.isChatInputCommand()) {
-          await interaction.reply({ content: `Cette commande est désormais gérée par **${BOT_PROFILES[owner].label}**.`, ephemeral: true }).catch(() => {});
-        }
-        return;
-      }
-    }
-    // Statistiques d'usage : chaque commande lancée, sans contenu (décision 76).
-    if (interaction.isChatInputCommand?.() && interaction.guildId) void logCommandUsage(usageEntry(interaction, RUNTIME.profile));
-    // Autocomplete (sanction types, embeds) answers before the hierarchy check: no target is acted upon.
-    if (interaction.isAutocomplete?.()) {
-      if (STAFF_COMMANDS.has(interaction.commandName)) await handleStaffModerationInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile });
-      else if (EMBED_COMMANDS.has(interaction.commandName)) await handleEmbedInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: auditLog });
-      return;
-    }
-    // Hierarchy: a member can only be targeted by someone ranked above them (OWNER: full access).
-    const hierarchyRefusal = await checkInteractionHierarchy(interaction).catch(() => "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.");
-    if (hierarchyRefusal) {
-      record("hierarchy_refused");
-      await interaction.reply({ content: hierarchyRefusal, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
-      return;
-    }
-    // Centre d'aide : « Poser une question » (bouton du panneau public puis modale).
-    if (String(interaction.customId ?? "").startsWith(HELP_ASK_PREFIX)
-      && await handleHelpAskInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, ...buildAiHelpContext(interaction.guildId) })) return;
-    if ((interaction.isButton?.() || interaction.isStringSelectMenu?.()) && await handleHelpComponent(interaction, helpContextFor(interaction))) return;
-    const helpPage = interaction.isButton?.() ? parsePersonalHelpButton(interaction.customId) : null;
-    if (helpPage) {
-      if (helpPage.userId !== interaction.user.id) {
-        await interaction.reply({ content: "Cette aide appartient à un autre membre : tape `=help` ou `/aide` pour la tienne.", ephemeral: true }).catch(() => {});
-        return;
-      }
-      // Droits relus à chaque page.
-      const pages = await personalHelpFor(interaction).catch(() => null);
-      if (pages) await interaction.update(personalHelpPayload(pages, helpPage.page, interaction.user.id)).catch(() => {});
-      else await interaction.reply({ content: "Aide indisponible pour le moment.", ephemeral: true }).catch(() => {});
-      return;
-    }
-    if (await handleReportInteraction(interaction, { client, logReport: reportToStaff }).catch(() => { record("report_error"); return true; })) { record("report"); return; }
-    if (await handleDossierButton(interaction, { settings: settings[interaction.guildId] })) return;
-    if (await handleLogsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Journaux"); return; }
-    if (await handleBlrInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "BLR"); return; }
-    if (await handleTipeuInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "TIPEU"); return; }
-    if (await handleServerTagInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Tag du serveur"); return; }
-    if (await handleGuideInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Guide"); return; }
-    if (await handlePresenceInteraction(interaction)) { auditSlashUsage(interaction, "Statut"); return; }
-    if (await handleSmashInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Smash or pass"); return; }
-    if (await handleFamilyInteraction(interaction)) { auditSlashUsage(interaction, "Famille"); return; }
-    if (await handleTrapPardon(interaction, { client, getSettings: (guildId) => settings[guildId] })) return;
-    if (await handleRaidInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Anti-raid"); return; }
-    if (await handleChannelAuditButton(interaction, { isAdmin: (member) => isGuardAdmin(member), audit: async (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
-    if (await handleMassButton(interaction, { settings: settings[interaction.guildId] })) return;
-    if (await handleMassInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Vocal de masse"); return; }
-    if (await handleAccessAllInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: (title, description) => auditLog(interaction.guild, settings[interaction.guildId], title, description) })) { auditSlashUsage(interaction, "Vocal"); return; }
-    if (await handleToolsInteraction(interaction, { client, guildAllowed: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) })) { auditSlashUsage(interaction, "Outils staff"); return; }
-    if (await handleResumeInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "RESUME"); return; }
-    if (await handleDmAllInteraction(interaction, settings[interaction.guildId])) return;
-    if (await handleUndogAllInteraction(interaction, settings[interaction.guildId])) return;
-    if (await handleWetInteraction(interaction, settings[interaction.guildId], [...client.guilds.cache.values()].filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)))) { auditSlashUsage(interaction, "WET"); return; }
-    if (await handleBlacklistInteraction(interaction, settings[interaction.guildId])) return;
-    if (await handleWelcomeConfigInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Accueil"); return; }
-    if (await handleAltInteraction(interaction)) { auditSlashUsage(interaction, "Doubles comptes"); return; }
-    if (await handleGuardInteraction(interaction, settings[interaction.guildId], { report: guardReport })) { auditSlashUsage(interaction, "GUARD"); return; }
-    if (await handleCommunityInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Communauté"); return; }
-    if (await handleFiscInteraction(interaction)) { auditSlashUsage(interaction, "LE FISC"); return; }
-    if (await handleHeistInteraction(interaction)) { auditSlashUsage(interaction, "LE FISC"); return; }
-    if (await handleBlindtestInteraction(interaction)) { auditSlashUsage(interaction, "Blind test"); return; }
-    if (await handleTtsInteraction(interaction, { busy: isBlindTestRunning })) { auditSlashUsage(interaction, "Lecture vocale"); return; }
-    if (await handleStatChannelsInteraction(interaction)) { auditSlashUsage(interaction, "Salons compteurs"); return; }
-    if (await handleStaffLogInteraction(interaction, { getSettings: (id) => settings[id] }).catch(() => { record("staff_log_error"); return true; })) return;
-    if (await handleDoubleValidationButton(interaction, { client, roleIdOf: (id) => settings[id]?.sysPlus?.roleId ?? null }).catch(() => { record("sysplus_temporary_error"); return true; })) return;
-    if (await handleTrialConfirm(interaction, { client }).catch(() => { record("sysplus_temporary_error"); return true; })) return;
-    if (await handleCharterInteraction(interaction, { getSettings: (id) => settings[id] }).catch(() => { record("charter_error"); return true; })) return;
-    if (await handleStaffRoutineInteraction(interaction)) { auditSlashUsage(interaction, "Rapport du staff"); return; }
-    if (await handleWaitingButton(interaction)) return;
-    if (await handleWaitingInteraction(interaction)) { auditSlashUsage(interaction, "Salle d'attente"); return; }
-    if (await handleCountdownInteraction(interaction)) { auditSlashUsage(interaction, "Compte à rebours"); return; }
-    if (await handleSeniorityInteraction(interaction)) { auditSlashUsage(interaction, "Ancienneté"); return; }
-    if (await handleDropButton(interaction)) return;
-    if (await handleDropInteraction(interaction)) { auditSlashUsage(interaction, "Largage PND"); return; }
-    if (await handleMemberOfMonthInteraction(interaction)) { auditSlashUsage(interaction, "Membre du mois"); return; }
-    if (await handleSnipeInteraction(interaction)) { auditSlashUsage(interaction, "Snipe"); return; }
-    if (await handleInviteRewardsInteraction(interaction)) { auditSlashUsage(interaction, "Invitations"); return; }
-    if (await handleBountyInteraction(interaction)) { auditSlashUsage(interaction, "LE FISC"); return; }
-    if (await handleMediaOnlyInteraction(interaction)) { auditSlashUsage(interaction, "Salons médias"); return; }
-    if (await handleNightInteraction(interaction)) { auditSlashUsage(interaction, "Mode nuit"); return; }
-    if (await handleVersusInteraction(interaction)) { auditSlashUsage(interaction, "Jeux entre membres"); void announceTournaments(client).catch(() => record("versus_error")); return; }
-    if (await handleTournamentInteraction(interaction)) { auditSlashUsage(interaction, "Tournois"); return; }
-    if (await handleSelfUpdateInteraction(interaction)) { auditSlashUsage(interaction, "SUCK ME"); return; }
-    if (await handleAuthorityInteraction(interaction)) { auditSlashUsage(interaction, "AUTHORITY"); return; }
-    if (await handleAgentsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Agents"); return; }
-    if (await handleUserCardInteraction(interaction)) { auditSlashUsage(interaction, "Fiche membre"); return; }
-    if (await handleSuckmeInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "SUCK ME"); return; }
-    if (await handleMusicExtrasInteraction(interaction)) { auditSlashUsage(interaction, "Musique & radio"); return; }
-    if (await handleLiveInteraction(interaction, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditSlashUsage(interaction, "Alertes LIVE"); return; }
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && ["demande", "historique"].includes(interaction.options.getSubcommand(false))) {
-      // PND Intelligence (former =pndia): same engine, preview then confirmation button.
-      const sub = interaction.options.getSubcommand();
-      await runPrefixFromSlash(interaction, sub === "historique" ? "=pndia history" : `=pndia ${interaction.options.getString("texte", true)}`,
-        (message) => handlePndIntelligenceMessage(message, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: settings[interaction.guildId]?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) }),
-        { ephemeral: false });
-      auditSlashUsage(interaction, "PND Intelligence");
-      return;
-    }
-    if (await handleAiMemoryInteraction(interaction)) return;
-    if (await handlePndIntelligenceInteraction(interaction, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditSlashUsage(interaction, "PND Intelligence"); return; }
-    if (await handlePackInteraction(interaction, { configuredOwners: process.env.PND_OWNER_DISCORD_ID })) return;
-    if (await handleMarketInteraction(interaction, { roleId: settings[interaction.guildId]?.sysPlus?.roleId ?? null, configuredOwners: process.env.PND_OWNER_DISCORD_ID })) return;
-    if (await handleWhitelistInteraction(interaction, settings, { audit: (guild, title, description) => auditLog(guild, settings[guild?.id], title, description) })) return;
-    if (await handleLocknameInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "LOCKNAME"); return; }
-    if (await handleWaoufInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "WAOUF"); return; }
-    if (await handleMalusInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "MALUS"); return; }
-    if (await handleGardeInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "GARDE"); return; }
-    if (await handleFwuPlusInteraction(interaction, settings[interaction.guildId], { grant: grantPnd, record, ai: { apiUrl: API, secret: BOT_SYNC_CREDENTIAL } })) { auditSlashUsage(interaction, "Communauté"); return; }
-    if (await handleVoicePlusInteraction(interaction, record)) { auditSlashUsage(interaction, "Vocal"); return; }
-    if (await handleSysPlusInteraction(interaction, settings, {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-      // Les handlers SYS+ appellent audit(guild, titre, description) : on ajoute les réglages du serveur.
-      audit: (guild, title, description) => auditLog(guild, settings[guild?.id], title, description),
-    })) return;
-    if (await handlePersonalRolePanel(interaction, settings[interaction.guildId])) return;
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "rolepanel" && interaction.options.getSubcommand(false) === "espace") {
-      await interaction.deferReply({ ephemeral: true });
-      const content = await publishPersonalRolePanel(interaction, settings[interaction.guildId]).catch((error) => `❌ ${error instanceof Error ? error.message : "Publication impossible."}`);
-      await interaction.editReply({ content, allowedMentions: { parse: [] } }).catch(() => {});
-      return;
-    }
-    if (await handleCustomRolesInteraction(interaction, settings[interaction.guildId])) return;
-    if (await handleRoleInteraction(interaction, settings[interaction.guildId])) return;
-
-    if (await handlePanelSetupInteraction(interaction, settings, {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-      audit: auditLog,
-      commandGroups: commandGroupsForThisBot(),
-    })) {
-      if (interaction.isChatInputCommand?.() || interaction.isButton?.() || interaction.isStringSelectMenu?.()) {
-        auditSlashUsage(interaction, "Centre de contrôle");
-      }
-      return;
-    }
-
-    if (await handleCoreSlashInteraction(interaction)) return;
-    if (await handleGuildGuardInteraction(interaction, settings[interaction.guildId], {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-    })) return;
-    if (await handleStaffModerationInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile })) { auditSlashUsage(interaction, "Modération staff"); return; }
-    if (await handleEmbedInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: auditLog, ai: { apiUrl: API, secret: BOT_SYNC_CREDENTIAL } })) return;
-    if (await handleModerationInteraction(interaction, settings[interaction.guildId], { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, bot: RUNTIME.profile })) return;
-    if (await handleVoiceV2Interaction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "Vocal temporaire"); return; }
-    // Commandes et boutons : une commande slash n'arrive qu'à son bot propriétaire (filtre en tête),
-    // un bouton revient toujours au bot qui l'a publié. Aucune condition de domaine ici.
-    if (await handleShieldInteraction(interaction)) { auditSlashUsage(interaction, "Bouclier"); return; }
-    if (await handleQuestInteraction(interaction)) { auditSlashUsage(interaction, "Quêtes"); return; }
-    if (await handleClanInteraction(interaction)) { auditSlashUsage(interaction, "Clans & saisons"); return; }
-    if (await handleOverviewInteraction(interaction)) { auditSlashUsage(interaction, "Profil membre"); return; }
-    if (await handleConfessionInteraction(interaction)) { auditSlashUsage(interaction, "Confessions"); return; }
-    if (await handleInvestPlusInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Invest +"); return; }
-    if (await handleAnimationInteraction(interaction)) { auditSlashUsage(interaction, "Animation"); return; }
-    if (await handleCasinoInteraction(interaction)) { auditSlashUsage(interaction, "PND Casino"); return; }
-    if (await handlePerkInteraction(interaction)) { auditSlashUsage(interaction, "Avantages"); return; }
-    if (await handleGamesInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "Jeux & événements"); return; }
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && interaction.options.getSubcommand(false) === "question") {
-      if (await handleHelpAssistantInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, ...buildAiHelpContext(interaction.guildId) })) {
-        auditSlashUsage(interaction, "Assistant d'aide");
-        return;
-      }
-    }
-    if (await handleKnowledgeInteraction(interaction)) return;
-    if (await handleTicketsInteraction(interaction, settings[interaction.guildId], {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-    })) return;
-    if (await handleWebhookInteraction(interaction, settings[interaction.guildId], record)) return;
-    if (await handleAutomationInteraction(interaction, settings[interaction.guildId], {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-    })) { auditSlashUsage(interaction, "Automatisation"); return; }
-    if (await handleV4SlashInteraction(interaction, settings[interaction.guildId])) {
-      const category = ECONOMY_V4_COMMANDS.has(interaction.commandName)
-        ? "Économie PND"
-        : "Commande V4";
-      auditSlashUsage(interaction, category);
-      return;
-    }
-    if (await handleEconomyInteraction(interaction)) { auditSlashUsage(interaction, "Économie PND"); return; }
-    if (await handleMusicPick(interaction)) return;
-    if (await handleMusicInteraction(interaction)) { auditSlashUsage(interaction, "Musique & radio"); return; }
-    await handleVoiceInteraction(interaction, settings[interaction.guildId]);
-    await handleSavedSlashCommand(interaction);
-  }).catch(async (error) => {
-    if (error?.code === "OWNER_PROTECTED" || error?.code === "BLR_PROTECTED") {
-      const payload = { content: error.message, ephemeral: true, allowedMentions: { parse: [] } };
-      await (interaction.deferred || interaction.replied ? interaction.followUp(payload) : interaction.reply(payload)).catch(() => {});
-      return;
-    }
-    console.error("[bot] interaction_error:", error?.message ?? "Unknown error");
-    record("interaction_error");
-    await reportInteractionFailure(interaction);
-  }).finally(() => watchdog.settle());
+registerInteractionRouter(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get API() { return API; },
+  get BOT_SYNC_CREDENTIAL() { return BOT_SYNC_CREDENTIAL; },
+  get ECONOMY_V4_COMMANDS() { return ECONOMY_V4_COMMANDS; },
+  get HOSTED() { return HOSTED; },
+  get MONOBOT() { return MONOBOT; },
+  get MONOBOT_DEPS() { return MONOBOT_DEPS; },
+  get RUNTIME() { return RUNTIME; },
+  get SLASH_COMMANDS() { return SLASH_COMMANDS; },
+  get auditLog() { return auditLog; },
+  get auditSlashUsage() { return auditSlashUsage; },
+  get buildAiHelpContext() { return buildAiHelpContext; },
+  get commandGroupsForThisBot() { return commandGroupsForThisBot; },
+  get commandPanelContext() { return commandPanelContext; },
+  get globalMaintenanceActionRow() { return globalMaintenanceActionRow; },
+  get guardReport() { return guardReport; },
+  get handleAiMemoryInteraction() { return handleAiMemoryInteraction; },
+  get handleCoreSlashInteraction() { return handleCoreSlashInteraction; },
+  get handleSavedSlashCommand() { return handleSavedSlashCommand; },
+  get helpContextFor() { return helpContextFor; },
+  get hostedList() { return hostedList; },
+  get panelCanSee() { return panelCanSee; },
+  get personalHelpFor() { return personalHelpFor; },
+  get record() { return record; },
+  get reportToStaff() { return reportToStaff; },
+  get settings() { return settings; },
+  get slashifyInteractionReplies() { return slashifyInteractionReplies; },
 });
 
 // Base centrale (quotas, sanctions, journaux) : jamais bloquante au démarrage.

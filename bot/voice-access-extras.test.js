@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runtimeSource } from "./runtime-source.js";
 
 process.env.HER_DB_PATH = join(mkdtempSync(join(tmpdir(), "fwu-voice-extras-")), "db.sqlite");
 
@@ -117,6 +118,6 @@ test("source : panneau vocal (donner, retirer, qui a accès), durée et amis bra
   assert.match(source, /applyVoiceFriends\(channel, member\.id/);
   const extrasSource = readFileSync(new URL("./voice-access-extras.js", import.meta.url), "utf8");
   assert.doesNotMatch(extrasSource, /roles\.everyone/);
-  const index = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const index = runtimeSource();
   assert.match(index, /guardedJob\("voice_access_expiry_error", .*sweepVoiceAccessExpiries\(client\)/);
 });

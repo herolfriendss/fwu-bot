@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { privateVoicePlan } from "./voice-permissions.js";
 import { isServerStaff } from "./server-staff.js";
+import { runtimeSource } from "./runtime-source.js";
 
 test("a private voice blocks everyone except SYS+, the OWNER, the channel owner and the bot", () => {
   const existing = [{ id: "roleMembers", type: 0 }, { id: "someone", type: 1 }, { id: "sys", type: 0 }];
@@ -31,7 +32,7 @@ test("/sondage is staff only", () => {
   assert.equal(isServerStaff(member("u", ["sys"]), settings), true);
   assert.equal(isServerStaff(member("go"), settings), true);
   assert.equal(isServerStaff(member("u", [], [8192n]), settings), true); // Manage Messages
-  const index = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const index = runtimeSource();
   const at = index.indexOf('if (command === "sondage") {');
   assert.ok(index.slice(at, at + 200).includes("isServerStaff(interaction.member"));
 });

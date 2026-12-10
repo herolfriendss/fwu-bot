@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { runtimeSource } from "./runtime-source.js";
 import {
   auditDirectory,
   findUnsafeCatchReplies,
@@ -31,7 +32,7 @@ test("no handler of the bot replies twice from a catch block", () => {
 // FWU V2 — couche de réponses centrale : toute réponse passe par reply-layer.js.
 test("every interaction and prefix reply goes through the central reply layer", async () => {
   const { readFileSync } = await import("node:fs");
-  const index = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const index = runtimeSource();
   assert.match(index, /installReplyLayer\(interaction,/, "interactions wrapped");
   assert.match(index, /installMessageReplyLayer\(msg,/, "prefix replies wrapped");
   assert.match(index, /slashifyInteractionReplies\(interaction\);\s*\n\s*runAsActor/, "installed before any handler runs");

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { armSlowCommandWatchdog } from "./interaction-watchdog.js";
+import { runtimeSource } from "./runtime-source.js";
 
 function fake() {
   const calls = [];
@@ -44,8 +45,8 @@ test("a handler that defers itself after the watchdog does not defer twice", asy
 });
 
 test("the watchdog is armed for every interaction before the reply rewriter", () => {
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
-  assert.match(source, /const watchdog = armSlowCommandWatchdog\(interaction\);\n  slashifyInteractionReplies\(interaction\);/);
+  const source = runtimeSource();
+  assert.match(source, /const watchdog = armSlowCommandWatchdog\(interaction\);\n  (?:ctx\.)?slashifyInteractionReplies\(interaction\);/);
   assert.match(source, /\}\)\.finally\(\(\) => watchdog\.settle\(\)\);\n\}\);/, "the dispatcher settles the watchdog once it is done");
 });
 

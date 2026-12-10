@@ -25,6 +25,7 @@ import {
   pendingRelayedLogs,
 } from "./bot-runtime.js";
 import { db } from "./database.js";
+import { runtimeSource } from "./runtime-source.js";
 
 const { existsSync } = await import("node:fs");
 const sharedCatalogue = new URL("../src/lib/slash-commands.ts", import.meta.url);
@@ -171,7 +172,7 @@ test("prefix ownership matches the handler that really answers each command", as
     }
   }
   // Each handler domain label in index.js must match the bot that owns its commands.
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const source = runtimeSource();
   assert.match(source, /runCmd\("suckme", "social"\) && await handleResumeMessage/);
   assert.match(source, /runCmd\("guard"\) && await handleBlacklistMessage/);
   assert.match(source, /runCmd\("suckme", "dispatch"\) && await handleTicketsMessage/);
@@ -503,8 +504,8 @@ test("flotte : SUCK ME et LE FISC hébergent les nouveaux bots tant qu'ils ne so
   assert.equal(prefixCommandDomain({ monobot: false, profile: "fisc", prefixedOwner: "guard", hosted: ["arcade"] }), null, "jamais le domaine d'un bot non hébergé");
   // L'hôte réenregistre ses commandes quand l'état change.
   const { readFileSync } = await import("node:fs");
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
-  assert.match(source, /if \(owner && owner !== RUNTIME\.profile && !HOSTED\.has\(owner\) && !MONOBOT\)/);
+  const source = runtimeSource();
+  assert.match(source, /if \(owner && owner !== (?:ctx\.)?RUNTIME\.profile && !(?:ctx\.)?HOSTED\.has\(owner\) && !(?:ctx\.)?MONOBOT\)/);
   assert.match(source, /HOSTED = new Set\(next\);[\s\S]{0,200}void registerSlashCommands\(\);/);
   // La fin d'un giveaway modifie le message publié par /giveaway : même bot que la commande.
   assert.match(source, /startGamesScheduler\(client, record, \(\) => carriesDomain\("event"\)\);/);

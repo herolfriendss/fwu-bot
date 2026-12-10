@@ -5,6 +5,7 @@ import { HIERARCHY_MESSAGES, HIERARCHY_TARGETS, checkInteractionHierarchy, comma
 import { canModerate } from "./moderation-policy.js";
 import { roleAssignmentDecision } from "./role-policy.js";
 import { evaluateTargetHierarchy } from "./target-hierarchy-policy.js";
+import { runtimeSource } from "./runtime-source.js";
 
 const OWNER = "100000000000000001";
 const GUILD_OWNER = "100000000000000009";
@@ -130,7 +131,7 @@ test("module policies also give the OWNER full access", () => {
 });
 
 test("the guard runs in interactionCreate before any command handler", () => {
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const source = runtimeSource();
   const guard = source.indexOf("checkInteractionHierarchy(interaction)");
   assert.ok(guard > 0);
   assert.ok(guard < source.indexOf("handleDmAllInteraction(interaction"), "guard before handlers");
