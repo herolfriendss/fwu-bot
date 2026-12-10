@@ -115,6 +115,14 @@ export async function nativeHierarchyRefusal({ guild, actorId, targetId, action,
   return null;
 }
 
+/** Vrai si le membre porte un des rôles staff FWU configurés par ID (jamais par nom). */
+export function isConfiguredStaff(member, roleIds = []) {
+  const ids = (roleIds ?? []).filter(Boolean).map(String);
+  if (!ids.length) return false;
+  const cache = member?.roles?.cache;
+  return ids.some((id) => Boolean(cache?.has?.(id)));
+}
+
 /** Décision pure : faut-il compter cette action pour cet auteur ? */
 export function actorCountsAgainstQuota({ actorId, actorIsBot, targetId, guildOwnerId, configuredOwnerId }) {
   if (!actorId || actorIsBot || actorId === targetId) return false;
@@ -131,7 +139,7 @@ async function report(audit, guild, title, lines, color) {
  * Compte une action native dans le quota de son auteur et l'annule au-delà.
  * `deps` permet de remplacer la porte de quota et la lecture d'auteur dans les tests.
  */
-export async function applyNativeQuota({ guild, targetId, actorId, action, bot, audit = () => {}, record = () => {}, openGate = openModerationGate, checkHierarchy = checkTargetHierarchy, isProtected = isTier0Protected, logUsage = logCommandUsage }) {
+export async function applyNativeQuota({ guild, targetId, actorId, action, bot, audit = () => {}, record = () => {}, openGate = openModerationGate, checkHierarchy = checkTargetHierarchy, isProtected = isTier0Protected, logUsage = logCommandUsage, staffRoleIds = () => [] }) {
   // 1. Acteur et cible. Les actions des bots (dont nos propres annulations) ne sont jamais rejouées.
   const actor = await guild.members.fetch({ user: actorId }).catch(() => null);
   if (!actor || actor.user?.bot) return { counted: false };
@@ -158,6 +166,14 @@ export async function applyNativeQuota({ guild, targetId, actorId, action, bot, 
   }
   const reason = gate.decision?.reason ?? "denied";
   const lines = [`Auteur : <@${actorId}>${gate.decision?.tier != null ? ` (palier ${gate.decision.tier} %)` : ""}`, `Membre visé : <@${targetId}>`, `Action : **${action.kind}** (quota « ${action.command} »)`, formatQuotaRefusal(gate.decision ?? {}, action.command)];
+  // Décision 128 : un SYS+ ou ADMIN+ configuré (par ID) qui a passé la hiérarchie n'est pas
+  // annulé faute de palier associé — c'était la cause du « mute puis démute » de la décision 127.
+  // Un membre qui n'a que la permission Discord native, sans rôle staff FWU, reste annulé.
+  if (reason === "no_access" && isConfiguredStaff(actor, staffRoleIds(guild))) {
+    record("native_quota_staff_unmapped");
+    await report(audit, guild, "palier non associé", [...lines, "Action conservée : l'auteur est SYS+ ou ADMIN+. Associe-lui un palier avec /quota palier pour appliquer un quota."], 0xf59e0b);
+    return { counted: false, reverted: false, reason };
+  }
   if (!REVERT_REASONS.has(reason) || !action.undo) {
     record("native_quota_unenforced");
     await report(audit, guild, REVERT_REASONS.has(reason) ? "action impossible à annuler" : "quota non vérifié", [...lines, action.undo ? "Rien n'a été annulé (quota indisponible ou non configuré)." : "Discord ne permet pas d'annuler une déconnexion."], 0xf59e0b);
@@ -222,7 +238,7 @@ export async function handleNativeVoiceModeration(oldState, newState, { bot = "s
 }
 
 /** guildMemberUpdate : exclusion temporaire posée au clic droit. */
-export async function handleNativeTimeout(oldMember, newMember, { bot = "suckme", audit = () => {}, record = () => {}, env = process.env, findActor = findMemberUpdateActor } = {}) {
+export async function handleNativeTimeout(oldMember, newMember, { bot = "suckme", audit = () => {}, record = () => {}, env = process.env, findActor = findMemberUpdateActor, applyDeps = {} } = {}) {
   const guild = newMember?.guild;
   if (!guild || newMember.user?.bot || !nativeModerationQuotaEnabled(env)) return null;
   const until = newMember.communicationDisabledUntilTimestamp ?? null;
@@ -230,7 +246,7 @@ export async function handleNativeTimeout(oldMember, newMember, { bot = "suckme"
   const actorId = await findActor(guild, newMember.id, ["communication_disabled_until"], { type: AuditLogEvent.MemberUpdate }).catch(() => null);
   if (!actorId) return null;
   const action = { kind: "exclusion temporaire", command: "tempmute", hierarchy: true, undo: (reason = REASON) => newMember.timeout(null, reason) };
-  return applyNativeQuota({ guild, targetId: newMember.id, actorId, action, bot, audit, record });
+  return applyNativeQuota({ guild, targetId: newMember.id, actorId, action, bot, audit, record, ...applyDeps });
 }
 
 /**

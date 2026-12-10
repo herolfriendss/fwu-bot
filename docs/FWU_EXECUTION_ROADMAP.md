@@ -5,7 +5,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | Mission | Objet | État au 10/12 |
 |---|---|---|
 | 01 | Audit intégral | **Fait** — `docs/FWU_AUDIT_2026-12-10.md` (+ #267) |
-| 02 | Sécurité fondamentale | **Préparée** (ci-dessous), en attente des réponses Q1 |
+| 02 | Sécurité fondamentale | **Étapes 1–5 et 7 faites** (PR #268) ; étape 6 (capacités SYS+) en cours |
 | 03 | Dérogations | En attente Q2 |
 | 04 | CORE | — |
 | 05 | Commandes | — |

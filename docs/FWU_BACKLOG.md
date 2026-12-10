@@ -8,16 +8,18 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 
 ## Mission 02 — Sécurité fondamentale
 
+✅ = fait le 10/12 sur `claude/zealous-knuth-i0c39p` (PR #268), décisions 128–130, suite bot 1858/1858.
+
 | ID | Élément | Prio | Cx | Dépend de | Preuve / fichier |
 |---|---|---|---|---|---|
-| B-01 | Corriger `loadRoleTiersStrict` (base initialisée = configurée) pour rendre #264 verte | P1 | S | — | audit §1 |
-| B-02 | Clic droit : ne plus annuler sur `no_access` / `not_configured` (le membre a la permission Discord native) ; annuler uniquement `quota`, `frozen`, `command_forbidden` explicite | **P0** | S | B-01 | `native-moderation-quota.js:23` |
-| B-03 | Clic droit : comparer auteur ↔ cible (palier + rôle le plus haut) et annuler l'action d'un inférieur ou égal sur un supérieur | **P0** | M | B-01 | #242/#264 |
-| B-04 | Tier 0 : instantané durable SQLite des rôles palier 0 (dernier état connu), utilisé si PostgreSQL est injoignable à froid ; alerte « mode dégradé » | **P0** | M | — | `tiers.js:75`, `tier0-shield.js` |
-| B-05 | Une seule branche de consolidation (#264) ; fermer #242 et #263 comme intégrées | P1 | S | B-01..B-03 | 🔒 fusion |
+| B-01 ✅ | Corriger `loadRoleTiersStrict` (base initialisée = configurée) pour rendre #264 verte | P1 | S | — | audit §1 |
+| B-02 ✅ | Clic droit : ne plus annuler sur `no_access` / `not_configured` (le membre a la permission Discord native) ; annuler uniquement `quota`, `frozen`, `command_forbidden` explicite | **P0** | S | B-01 | `native-moderation-quota.js:23` |
+| B-03 ✅ | Clic droit : comparer auteur ↔ cible (palier + rôle le plus haut) et annuler l'action d'un inférieur ou égal sur un supérieur | **P0** | M | B-01 | #242/#264 |
+| B-04 ✅ | Tier 0 : instantané durable SQLite des rôles palier 0 (dernier état connu), utilisé si PostgreSQL est injoignable à froid ; alerte « mode dégradé » | **P0** | M | — | `tiers.js:75`, `tier0-shield.js` |
+| B-05 ✅ (intégrée sur la branche de travail ; fermer #242/#263/#264 = 🔒) | Une seule branche de consolidation (#264) ; fermer #242 et #263 comme intégrées | P1 | S | B-01..B-03 | 🔒 fusion |
 | B-06 | Capacités SYS+ individuelles (`dog`, `wouaf`, `menotte`, `wakeup`, `lockname`, `antimove`, `garde`, `moderation.*`) ; compatibilité : rôle SYS+ actuel = toutes les capacités tant que l'OWNER n'a rien restreint | P1 | L | 🔒 Q1 | audit §3.1 |
 | B-07 | Retirer à SYS+ la config GUARD et les webhooks (ou en faire des capacités explicites) | P1 | S | B-06, 🔒 Q1 | `guard/commands.js:54`, `webhooks.js:21` |
-| B-08 | Tests : inférieur/égal/supérieur, OWNER, propriétaire du serveur, Tier 0, PG coupé à froid/chaud, quota non configuré | P1 | M | B-02..B-04 | — |
+| B-08 ✅ | Tests : inférieur/égal/supérieur, OWNER, propriétaire du serveur, Tier 0, PG coupé à froid/chaud, quota non configuré | P1 | M | B-02..B-04 | — |
 
 ## Missions suivantes (résumé)
 

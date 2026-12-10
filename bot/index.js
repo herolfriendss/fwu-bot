@@ -25,9 +25,10 @@ import { handleVoiceMessage, handleVoiceInteraction, handleMenotteVoiceState, re
 import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
-import { handleTier0Ban, handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, primeTier0Members } from "./tier0-shield.js";
+import { handleTier0Ban, handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, onTier0Degraded, primeTier0Members } from "./tier0-shield.js";
 import { handleManualRoleUpdate } from "./manual-role-guard.js";
 import { handleNativeBan, handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
+import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
 import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
 import { reportInteractionFailure } from "./interaction-reply.js";
 import { labelPermissions, newlyGrantedDangerous, newlyRiskyOverwrites } from "./acl-risk.js";
@@ -565,6 +566,12 @@ record("started");
 if (serves("fisc")) recoverBlackjackGames();
 
 let settings = {}; // { [guildId]: BotSettings }
+// Rôles staff FWU (par ID) dont un mute au clic droit n'est pas annulé faute de palier (décision 128).
+function nativeStaffRoleIds(guild) {
+  let adminPlus = null;
+  try { adminPlus = getAdminPlusRoleId(guild.id); } catch { adminPlus = null; }
+  return [settings[guild.id]?.sysPlus?.roleId ?? null, adminPlus];
+}
 
 let syncEtag = null;
 async function sync() {
@@ -1380,7 +1387,7 @@ client.on("guildMemberUpdate", (oldMember, newMember) => {
       void handleManualRoleUpdate(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
         .catch(() => record("manual_role_error"));
       // Exclusion temporaire au clic droit : même quota que la commande du bot.
-      void handleNativeTimeout(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
+      void handleNativeTimeout(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record, applyDeps: { staffRoleIds: nativeStaffRoleIds } })
         .catch(() => record("native_quota_error"));
     }
   }
@@ -1540,7 +1547,7 @@ client.on("voiceStateUpdate", (oldState, newState) => {
     .then((restored) => { if (restored) record("anti_move_restored"); })
     .catch(() => record("anti_move_error"));
   // Micro, casque, déconnexion et déplacement au clic droit : mêmes quotas que les commandes.
-  void handleNativeVoiceModeration(oldState, newState, { audit: tier0Audit, record })
+  void handleNativeVoiceModeration(oldState, newState, { audit: tier0Audit, record, applyDeps: { staffRoleIds: nativeStaffRoleIds } })
     .catch(() => record("native_quota_error"));
   if (!oldState.channelId && newState.channelId) {
     const details = buildAutomationEventFromMember(newState.member);
@@ -1821,6 +1828,14 @@ client.once("clientReady", () => {
     try { recoverInterruptedStudioPublishes(); } catch { record("creator_studio_recovery_error"); }
     publishDueDrafts({ sender: studioSender }).catch(() => {});
   }, 60_000).unref?.();
+  // Palier 0 : PostgreSQL injoignable sans cache → instantané durable utilisé (au plus un signal / 10 min / serveur).
+  const tier0DegradedAt = new Map();
+  onTier0Degraded((guildId) => {
+    const last = tier0DegradedAt.get(guildId) ?? 0;
+    if (Date.now() - last < 600_000) return;
+    tier0DegradedAt.set(guildId, Date.now());
+    record("tier0_degraded_snapshot");
+  });
   for (const guild of client.guilds.cache.values()) {
     if (serves("fwu") && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) {
       void captureGuildInviteSnapshot(guild).then((result) => { if (!result.captured) record("invite_snapshot_unavailable"); }).catch(() => record("invite_snapshot_error"));

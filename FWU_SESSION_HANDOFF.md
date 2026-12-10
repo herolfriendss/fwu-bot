@@ -17,7 +17,13 @@
 2. Dérogations : faire évoluer AUTHORITY (qui les porte déjà) plutôt que de les déplacer vers DISPATCH ?
 3. Fermer la PR #243 (ses documents utiles sont repris ici) et la PR #242 (intégrée à #264) ?
 
-**Prochaine étape.** Mission 02 sur la branche de #264, étapes 1 à 5 de `docs/FWU_EXECUTION_ROADMAP.md` ; étapes 6–7 après la réponse à la question 1.
+**Mission 02 (même jour, consigne OWNER : tout le programme en autonomie, sans production ni fusion).**
+- #264 (qui contient #242 et #263) fusionnée dans la branche de travail (merge, sans réécriture).
+- Décision 130 : CI de #264 réparée (`loadRoleTiersStrict` reconnaît un pool ouvert). Décision 128 : SYS+/ADMIN+ configurés sans palier ne sont plus démutés au clic droit. Décision 129 : instantané SQLite du palier 0 utilisé si PostgreSQL est injoignable au démarrage.
+- Nouveaux tests : `bot/native-staff-unmapped.test.js`, `bot/tier0-snapshot.test.js`. Vérifié : bot 1858/1858 (PostgreSQL 16), Vitest 372, tsc, ESLint, smoke, audits ; archive `bot-oracle.zip` régénérée et inspectée.
+- Recette staging à faire (non exécutée) : SYS+ sans palier mute un membre → conservé ; membre avec permission native seule → démuté ; démarrage du bot PostgreSQL coupé → palier 0 toujours protégé.
+
+**Prochaine étape.** Étape 6 de la mission 02 : capacités SYS+ individuelles, rétrocompatibles par défaut (aucun retrait de pouvoir sans décision OWNER).
 
 Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`

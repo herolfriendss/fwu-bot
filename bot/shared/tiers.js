@@ -8,7 +8,7 @@
 //     son rôle perso comme il veut, ce serait une faille de droits).
 // Le membre prend le palier le plus fort (le plus petit) parmi ses rôles.
 import { parsePndOwnerId } from "../pnd-owner-policy.js";
-import { sharedDbConfigured, sharedQuery, sharedTransaction } from "./db.js";
+import { sharedDbConfigured, sharedDbInitialized, sharedQuery, sharedTransaction } from "./db.js";
 
 export const TIERS = Object.freeze([0, 1, 5, 10, 50, 70, 80, 100]);
 export const MODERATION_TIERS = Object.freeze([1, 5, 10, 50]);
@@ -65,15 +65,25 @@ export function setRoleTiersForTests(guildId, entries) {
 
 /** Explicit role → tier mapping for a guild (cached 30 s; stale cache kept if the DB is down). */
 export async function loadRoleTiers(guildId) {
+  return (await loadRoleTiersDetailed(guildId)).map;
+}
+
+/**
+ * Comme loadRoleTiers, en disant d'où vient la carte : "db" (lue à l'instant), "cache"
+ * (cache récent, ou cache périmé gardé pendant une panne) ou "none" (base injoignable ou
+ * non configurée et aucun cache). Le bouclier du palier 0 s'en sert pour savoir quand
+ * se rabattre sur son instantané durable.
+ */
+export async function loadRoleTiersDetailed(guildId) {
   const cached = cache.get(guildId);
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.map;
+  if (cached && Date.now() - cached.at < CACHE_MS) return { map: cached.map, source: "cache" };
   try {
     const { rows } = await sharedQuery("SELECT role_id, tier FROM role_tiers WHERE guild_id = $1", [guildId]);
     const map = new Map(rows.map((row) => [row.role_id, Number(row.tier)]));
     cache.set(guildId, { at: Date.now(), map });
-    return map;
+    return { map, source: "db" };
   } catch {
-    return cached?.map ?? new Map();
+    return cached ? { map: cached.map, source: "cache" } : { map: new Map(), source: "none" };
   }
 }
 
@@ -82,11 +92,15 @@ export async function loadRoleTiers(guildId) {
  * un autre processus peut avoir modifié les paliers depuis son remplissage.
  * Une panne de la base configurée lève une erreur plutôt que d'autoriser sur
  * une association périmée. Sans base configurée, aucune association n'existe.
+ * « Configurée » = URL présente dans l'environnement OU pool déjà ouvert : un pool
+ * initialisé avec une URL explicite (tests, profil) fait foi même sans variable.
  */
 export async function loadRoleTiersStrict(guildId, env = process.env) {
   if (!sharedDbConfigured(env)) {
+    // Associations posées par setRoleTiersForTests (tests uniquement, jamais en production).
     const testCache = cache.get(guildId);
-    return testCache?.testOnly ? testCache.map : new Map();
+    if (testCache?.testOnly) return testCache.map;
+    if (!sharedDbInitialized()) return new Map();
   }
   const { rows } = await sharedQuery("SELECT role_id, tier FROM role_tiers WHERE guild_id = $1", [guildId]);
   const map = new Map(rows.map((row) => [row.role_id, Number(row.tier)]));
