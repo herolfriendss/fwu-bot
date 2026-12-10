@@ -7,7 +7,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | 01 | Audit intégral | **Fait** — `docs/FWU_AUDIT_2026-12-10.md` (+ #267) |
 | 02 | Sécurité fondamentale | **Faite** (PR #268, décisions 128–131) ; reste Q1 : config GUARD / déplacements de masse pour SYS+ |
 | 03 | Dérogations | **Faite** (décision 132) — AUTHORITY conservé comme moteur |
-| 04 | CORE | #244 et #245 intégrées (registre affiché, 138) ; B-12 découpage `index.js` fait (143) ; B-13 : contrat bot-sync (144) ; reste relais de logs |
+| 04 | CORE | #244 et #245 intégrées (registre affiché, 138) ; B-12 découpage `index.js` fait (143) ; B-13 : contrats bot-sync (144) et Logs Hub (145) testés ; mission close, sauf question 9 |
 | 05 | Commandes | B-17 fait (205 = 202 + 3 communes), 202/202 commandes testées ; regroupement des familles = 🔒 Q7 |
 | 06 | Musique et radio | Livré : choix des résultats `/play` (134), favoris `/playlist ajouter/voir/retirer` (135). Radio non modifiée. |
 | 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` a déjà sa demande d'accès (salle d'attente) ; mode déconnexion = 🔒 Q4 |

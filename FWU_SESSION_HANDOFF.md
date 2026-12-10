@@ -42,7 +42,8 @@
 - Mission 04, B-12 : `bot/index.js` découpé sans changement de comportement, 3078 → 1249 lignes, en 7 modules `bot/routers/` (décision 143). Même ordre des 66 écouteurs Discord qu'avant, démarrage hors ligne identique à chaque étape. Staging : démarrer le bot de test, vérifier `/aide`, une commande préfixée, un bouton du panneau et le message de démarrage.
 - Correctif B-12 : 35 clés courtes mal réécrites par l'outil d'extraction (`ctx.recordcord`, `ctx.settingsings`) rétablies ; test qui refuse tout `ctx.X` non fourni.
 - Mission 04, B-13 : contrat bot-sync testé (décision 144). Réparé côté site : `/guildguard`, `/verify`, `/automation` et `/live` ne pouvaient pas enregistrer leurs réglages depuis leur bot dédié (403). Déployer le site suffit ; à relire avant fusion.
-- Bot 1912/1912, Vitest 386/386, tsc, ESLint, build et smoke propres sur le dernier commit.
+- B-13 : relais vers le Logs Hub testé de bout en bout (décision 145). Mission 04 close, sauf la question 9.
+- Bot 1917/1917, Vitest 386/386, tsc, ESLint, build et smoke propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
