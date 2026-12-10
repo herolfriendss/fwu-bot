@@ -50,3 +50,23 @@ test("/maj pipeline: the version is recorded only after the fleet health check p
   assert.match(script, /0\) expect="\$expect fwu-\$b" ;;/);
   assert.match(script, /\[\[ "\$HEALTH_RC" == 0 \]\] \|\| fail "Santé après mise à jour/);
 });
+
+test("/maj report: the Render line compares the published commit, never assumes Render followed the VPS", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const script = fs.readFileSync(fileURLToPath(new URL("../scripts/installation/fwu-auto-update.sh", import.meta.url)), "utf8");
+  const block = script.slice(script.indexOf('RENDER_URL="${FWU_RENDER_URL'), script.indexOf('echo "$RENDER_NOTE"'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fwu-render-"));
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  const run = (body, target) => {
+    fs.writeFileSync(path.join(dir, "curl"), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    return execFileSync("bash", ["-c", `${block}\nprintf '%s' "$RENDER_NOTE"`], { env: { PATH: `${dir}:/usr/bin:/bin`, TARGET_COMMIT: target }, encoding: "utf8" });
+  };
+  assert.equal(run(`echo '{"commit":"${sha}","host":"render"}'`, sha), "Render : même version");
+  assert.match(run(`echo '{"commit":"${"f".repeat(40)}"}'`, sha), /^Render : autre version \(fffffff\), il se déploie seul depuis main$/);
+  assert.equal(run("exit 22", sha), "Render : version non lisible, non vérifié");
+  assert.equal(run(`echo '{"commit":"$(id)"}'`, sha), "Render : version non lisible, non vérifié");
+  assert.equal(run(`echo '{"commit":"${sha}"}'`, ""), "Render : commit visé inconnu, non comparé");
+  assert.match(script, /status "done" "Terminée .*· VPS à jour · \$RENDER_NOTE"/);
+});

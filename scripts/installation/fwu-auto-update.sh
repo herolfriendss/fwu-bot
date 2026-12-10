@@ -365,7 +365,20 @@ HEALTH="$(node "$REPO/bot/fleet-health.js" --expect "$expect" --window "${FWU_HE
 HEALTH_RC=$?
 echo "$HEALTH"
 [[ "$HEALTH_RC" == 0 ]] || fail "Santé après mise à jour : ${HEALTH#❌ Santé de la flotte : }"
+# Render (décision 149) : le site public se déploie seul depuis main, indépendamment du VPS. On
+# compare seulement son commit publié à celui installé ici, pour le dire honnêtement dans le rapport.
+RENDER_URL="${FWU_RENDER_URL:-https://her-v3-dashboard.onrender.com}"
+RENDER_COMMIT="$(curl -fsS --max-time 10 "$RENDER_URL/api/public/version" 2>/dev/null </dev/null 9>&- | python3 -I -c 'import json,sys,re
+try: c=json.load(sys.stdin).get("commit") or ""
+except Exception: c=""
+print(c if re.fullmatch(r"[0-9a-f]{40}", c) else "")' || true)"
+if [[ -z "$RENDER_COMMIT" ]]; then RENDER_NOTE="Render : version non lisible, non vérifié"
+elif [[ -z "$TARGET_COMMIT" ]]; then RENDER_NOTE="Render : commit visé inconnu, non comparé"
+elif [[ "$RENDER_COMMIT" == "$TARGET_COMMIT" ]]; then RENDER_NOTE="Render : même version"
+else RENDER_NOTE="Render : autre version (${RENDER_COMMIT:0:7}), il se déploie seul depuis main"
+fi
+echo "$RENDER_NOTE"
 printf '%s\n' "$REF" > "$INSTALLED_FILE"
 [[ -n "$TARGET_COMMIT" ]] && printf '%s\n' "$TARGET_COMMIT" > "$COMMIT_FILE"
 echo "✅ Mise à jour terminée."
-status "done" "Terminée ($REF · $(basename "$REPO")) · ${HEALTH#✅ Santé de la flotte : }"
+status "done" "Terminée ($REF · $(basename "$REPO")) · ${HEALTH#✅ Santé de la flotte : } · VPS à jour · $RENDER_NOTE"

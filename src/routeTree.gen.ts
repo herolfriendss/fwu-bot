@@ -27,6 +27,7 @@ import { Route as ApiPublicBotStatusRouteImport } from './routes/api/public/bot-
 import { Route as ApiPublicBotSyncRouteImport } from './routes/api/public/bot-sync'
 import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord-interactions'
 import { Route as ApiPublicEconomySnapshotRouteImport } from './routes/api/public/economy-snapshot'
+import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
 import { Route as ApiAuthDiscordCallbackRouteImport } from './routes/api/auth/discord/callback'
 import { Route as ApiAuthDiscordDiagnosticRouteImport } from './routes/api/auth/discord/diagnostic'
 import { Route as ApiAuthDiscordStartRouteImport } from './routes/api/auth/discord/start'
@@ -125,6 +126,11 @@ const ApiPublicEconomySnapshotRoute =
     path: '/api/public/economy-snapshot',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
+  id: '/api/public/version',
+  path: '/api/public/version',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthDiscordCallbackRoute = ApiAuthDiscordCallbackRouteImport.update({
   id: '/api/auth/discord/callback',
   path: '/api/auth/discord/callback',
@@ -166,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
+  '/api/public/version': typeof ApiPublicVersionRoute
   '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
   '/api/auth/discord/diagnostic': typeof ApiAuthDiscordDiagnosticRoute
   '/api/auth/discord/start': typeof ApiAuthDiscordStartRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
+  '/api/public/version': typeof ApiPublicVersionRoute
   '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
   '/api/auth/discord/diagnostic': typeof ApiAuthDiscordDiagnosticRoute
   '/api/auth/discord/start': typeof ApiAuthDiscordStartRoute
@@ -215,6 +223,7 @@ export interface FileRoutesById {
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
+  '/api/public/version': typeof ApiPublicVersionRoute
   '/api/auth/discord/callback': typeof ApiAuthDiscordCallbackRoute
   '/api/auth/discord/diagnostic': typeof ApiAuthDiscordDiagnosticRoute
   '/api/auth/discord/start': typeof ApiAuthDiscordStartRoute
@@ -241,6 +250,7 @@ export interface FileRouteTypes {
     | '/api/public/bot-sync'
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
+    | '/api/public/version'
     | '/api/auth/discord/callback'
     | '/api/auth/discord/diagnostic'
     | '/api/auth/discord/start'
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
     | '/api/public/bot-sync'
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
+    | '/api/public/version'
     | '/api/auth/discord/callback'
     | '/api/auth/discord/diagnostic'
     | '/api/auth/discord/start'
@@ -289,6 +300,7 @@ export interface FileRouteTypes {
     | '/api/public/bot-sync'
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
+    | '/api/public/version'
     | '/api/auth/discord/callback'
     | '/api/auth/discord/diagnostic'
     | '/api/auth/discord/start'
@@ -314,6 +326,7 @@ export interface RootRouteChildren {
   ApiPublicBotSyncRoute: typeof ApiPublicBotSyncRoute
   ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
   ApiPublicEconomySnapshotRoute: typeof ApiPublicEconomySnapshotRoute
+  ApiPublicVersionRoute: typeof ApiPublicVersionRoute
   ApiAuthDiscordCallbackRoute: typeof ApiAuthDiscordCallbackRoute
   ApiAuthDiscordDiagnosticRoute: typeof ApiAuthDiscordDiagnosticRoute
   ApiAuthDiscordStartRoute: typeof ApiAuthDiscordStartRoute
@@ -448,6 +461,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicEconomySnapshotRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/version': {
+      id: '/api/public/version'
+      path: '/api/public/version'
+      fullPath: '/api/public/version'
+      preLoaderRoute: typeof ApiPublicVersionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/discord/callback': {
       id: '/api/auth/discord/callback'
       path: '/api/auth/discord/callback'
@@ -498,6 +518,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBotSyncRoute: ApiPublicBotSyncRoute,
   ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
   ApiPublicEconomySnapshotRoute: ApiPublicEconomySnapshotRoute,
+  ApiPublicVersionRoute: ApiPublicVersionRoute,
   ApiAuthDiscordCallbackRoute: ApiAuthDiscordCallbackRoute,
   ApiAuthDiscordDiagnosticRoute: ApiAuthDiscordDiagnosticRoute,
   ApiAuthDiscordStartRoute: ApiAuthDiscordStartRoute,

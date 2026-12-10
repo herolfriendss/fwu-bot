@@ -77,3 +77,10 @@ Aucune branche ne peut être choisie par une variable.
 Une fois tous les bots mis à jour, `/maj lancer` vérifie pendant 60 s que chaque processus mis à jour reste en
 ligne sans redémarrer, et que le site local répond. Sinon, la version n'est pas inscrite comme installée et le
 MP de résultat nomme les processus en cause. Sinon, il donne « n/n en ligne et stables ».
+
+## VPS et Render (décision 149)
+
+`/maj lancer` met à jour **le VPS** : les bots et le site local. Le site public sur Render se déploie seul à
+chaque push sur `main`, indépendamment de `/maj`. Le rapport compare le commit publié par Render
+(`/api/public/version`) à celui installé sur le VPS : « même version », « autre version » ou « non lisible,
+non vérifié ». Il ne l'affirme jamais sans l'avoir lu.
