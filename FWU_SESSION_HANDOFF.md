@@ -58,7 +58,7 @@
 5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
 6. ~~Rôles perso~~ : tranché par l'OWNER le 10/12, fait (décision 156). Expiration par date (7, 30, 90 jours), pas par inactivité. À valider sur le staging, dont l'affichage d'une icône GIF.
 7. ~~Familles de commandes~~ : tranché par l'OWNER le 10/12. Première vague faite (`/dog`, `/menotte`, décision 157) ; les suivantes (`/bl`, `/tipeu`, `/muteall`, `/wet`) par vagues. Prend effet sur Discord au prochain démarrage de SUCK ME (déploiement avec accord OWNER).
-8. LE FISC et EVENT : préciser les règles avant tout code — factures (qui émet, échéance, pénalité), faillite (seuil, effet sur le solde et les entreprises), journal comptable (qui le voit) ; EVENT : équipes, résultats, calendrier, réservations.
+8. LE FISC et EVENT : **propositions détaillées prêtes** dans `docs/specs/PROPOSITIONS_FISC_EVENT.md` (choix F-1 à F-5 et E-1 à E-5, conséquences, recommandation). Répondre par exemple « F-1 B, F-2 B… ». Rien n'est codé avant.
 9. ~~Relais IA de SUCK ME~~ : accordé par l'OWNER sous conditions strictes, fait (décision 146). Avant mise en service : appliquer la migration `202612100001_bot_ai_memory_audit.sql` (accord OWNER), puis déployer le site, puis le bot.
 
 **Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; 10 entamée (écran quotas) ; staging : bot principal avec base partagée → section remplie sur `/statut` en moins de 30 s.
