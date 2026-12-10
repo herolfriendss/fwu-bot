@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { runtimeSource } from "./runtime-source.js";
 
-const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+const source = runtimeSource();
 
 test("a dedicated bot claims its domain only when present on every protected server", () => {
   assert.match(source, /function dedicatedBotReady\(\) \{[\s\S]*?servers\.every\(\(guildId\) => client\.guilds\.cache\.has\(guildId\)\)/);

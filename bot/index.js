@@ -21,18 +21,17 @@ const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
 import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths, prefixCommandDomain, routeMonobotInteraction } from "./monobot-runtime.js";
 import { resolvePrefixCommand } from "./prefix-commands.js";
-import { handleVoiceMessage, handleVoiceInteraction, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, forgetVoicePanels, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
+import { handleVoiceMessage, handleVoiceInteraction, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
-import { handleTier0Ban, handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, onTier0Degraded, primeTier0Members } from "./tier0-shield.js";
+import { handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, onTier0Degraded, primeTier0Members } from "./tier0-shield.js";
 import { handleManualRoleUpdate } from "./manual-role-guard.js";
-import { handleNativeBan, handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
+import { handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
 import { capabilityRefusal } from "./systems/sysplus/capabilities.js";
 import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
 import { reportInteractionFailure } from "./interaction-reply.js";
-import { labelPermissions, newlyGrantedDangerous, newlyRiskyOverwrites } from "./acl-risk.js";
 import { buildHealthReport, registerHealthProvider } from "./health-report.js";
 import { expireVoiceAccessRequests } from "./voice-access-store.js";
 import { handleSysPlusMessage, handleSysPlusInteraction } from "./systems/sysplus/commands.js";
@@ -68,12 +67,12 @@ import { handleReactionVerificationCommand, handleReactionVerificationReaction }
 import { shouldApplySpamLimit } from "./spam-policy.js";
 import { enforceMentionFlood } from "./spam-runtime.js";
 import { handleGuardianReviewMessage, recordGuardianMessageRisk, pruneGuardianRiskSignals, pruneGuardianReviews } from "./guardian-risk.js";
-import { handleVoiceV2Interaction, handleVoiceV2State, forgetGuildTempVoices, forgetTempVoice, reconcileTempVoices } from "./voice-v2.js";
+import { handleVoiceV2Interaction, handleVoiceV2State, reconcileTempVoices } from "./voice-v2.js";
 import { handleGamesInteraction, handleGamesMessage, startGamesScheduler } from "./games.js";
 import { handleCommandPanelInteraction, openCommandPanel, openPanelAt, panelLayoutFor } from "./command-panel.js";
 import { CONTEXT_MENUS, contextMenuBody, contextMenuByName, contextMenusFor, contextMenuValue } from "./context-menus.js";
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
-import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage, isTicketStaff } from "./tickets.js";
+import { handleTicketsInteraction, handleTicketsMessage, isTicketStaff } from "./tickets.js";
 import { noteTicketMessage, runTicketReminders } from "./features/ticket-followup.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
 import { handleWelcomeConfigInteraction, welcomeFor } from "./features/welcome-config.js";
@@ -90,7 +89,7 @@ import { handleCasinoMessage } from "./casino.js";
 import { handleCasinoInteraction } from "./casino/commands.js";
 import { runCascade, startCascade } from "./cascade.js";
 import { handleConfessionInteraction } from "./features/confessions-commands.js";
-import { handleInvestPlusChannelDelete, handleInvestPlusInteraction, handleInvestPlusMessage, runInvestPlusJobs } from "./features/investplus-commands.js";
+import { handleInvestPlusInteraction, handleInvestPlusMessage, runInvestPlusJobs } from "./features/investplus-commands.js";
 import { handleAnimationInteraction, handleCountingDelete, handleCountingMessage, handleStarboardReaction } from "./features/animation-commands.js";
 import { runQotd } from "./features/qotd.js";
 import { handleOverviewInteraction } from "./features/overview.js";
@@ -150,12 +149,12 @@ import { handleDmAllInteraction, handleDmAllMessage, recoverInterruptedDmAllJobs
 import { handleResumeInteraction, handleResumeMessage, pruneResumeEvents, recordResumeEvent } from "./resume.js";
 import { handleStaffModerationInteraction, STAFF_COMMANDS } from "./staff-moderation.js";
 import { handleGuardPrefixCommand } from "./guard-commands.js";
-import { checkAltOnJoin, forgetBanList, handleAltInteraction, handleAltMessage } from "./guard/alt-detect.js";
+import { checkAltOnJoin, handleAltInteraction, handleAltMessage } from "./guard/alt-detect.js";
 import { handleGhostPing } from "./guard/ghost-ping.js";
-import { handleSnipeInteraction, rememberDeleted, rememberEdited } from "./features/snipe.js";
+import { handleSnipeInteraction, rememberDeleted } from "./features/snipe.js";
 import { handleInviteRewardsInteraction, runInviteRewards } from "./features/invite-rewards.js";
 import { expireBounties, handleBountyInteraction } from "./features/bounty.js";
-import { handleMediaOnlyInteraction, handleMediaOnlyMessage, removeMediaChannel } from "./guard/media-only.js";
+import { handleMediaOnlyInteraction, handleMediaOnlyMessage } from "./guard/media-only.js";
 import { handleNightInteraction, runNightMode } from "./guard/night-mode.js";
 import { handleFlagReaction } from "./features/flag-translate.js";
 import { commandsByBot, handleHelpComponent, helpAudienceAllows, helpPayload, lockHelpChannel, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
@@ -192,7 +191,7 @@ import { takeInflationAlerts } from "./features/economy-balance.js";
 import { handleHeistInteraction } from "./features/heist.js";
 import { handleBlindtestInteraction, handleBlindtestMessage, isBlindTestRunning } from "./features/blindtest.js";
 import { handleTtsInteraction, handleTtsMessage } from "./features/tts.js";
-import { forgetStatChannel, handleStatChannelsInteraction, runStatChannels } from "./features/stat-channels.js";
+import { handleStatChannelsInteraction, runStatChannels } from "./features/stat-channels.js";
 import { handleMemberOfMonthInteraction, runMemberOfMonth } from "./features/member-of-month.js";
 import { handleStaffLogInteraction } from "./systems/sysplus/staff-log.js";
 import { handleCharterInteraction } from "./systems/sysplus/charter.js";
@@ -229,6 +228,7 @@ import { runAuthoritySync } from "./authority-sync.js";
 import { handleUserCardInteraction } from "./features/user-card.js";
 import { helpPublishRefusal } from "./help-publish-policy.js";
 import { buildRuntimeReport } from "./runtime-report.js";
+import { registerServerAuditEvents } from "./routers/server-audit-events.js";
 import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
 import { enforcePersonalRole, handlePersonalRolePanel, publishPanel as publishPersonalRolePanel, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
 import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
@@ -1600,104 +1600,10 @@ client.on("voiceStateUpdate", (oldState, newState) => {
     .catch(() => logTempVoice("temp_voice_error"));
 });
 
-client.on("channelCreate", (channel) => {
-  if (!serves("fwu") || !channel.guild || !guildAllowed(channel.guild.id, ALLOWED_GUILDS)) return;
-  auditLog(channel.guild, settings[channel.guild.id], "➕ Salon créé", `Salon : **${channel.name}**\nID : \`${channel.id}\`\nType : \`${channel.type}\``);
-});
-const serializeChannelOverwrites = (channel) => [...(channel.permissionOverwrites?.cache?.values?.() ?? [])]
-  .map((o) => ({ id: o.id, type: o.type, allow: o.allow?.bitfield ?? 0n, deny: o.deny?.bitfield ?? 0n }));
-client.on("channelUpdate", (oldChannel, newChannel) => {
-  if (!serves("fwu") || !newChannel.guild || !guildAllowed(newChannel.guild.id, ALLOWED_GUILDS) || isLogsHub(newChannel.guild.id)) return;
-  if (oldChannel.name !== newChannel.name) {
-    auditLog(newChannel.guild, settings[newChannel.guild.id], "✏️ Salon renommé", `Salon : <#${newChannel.id}>\nAvant : **${oldChannel.name}**\nAprès : **${newChannel.name}**`);
-  }
-  const before = serializeChannelOverwrites(oldChannel);
-  const after = serializeChannelOverwrites(newChannel);
-  const fingerprint = (list) => list.map((o) => `${o.id}:${o.allow}:${o.deny}`).sort().join("|");
-  if (fingerprint(before) === fingerprint(after)) return;
-  auditLog(newChannel.guild, settings[newChannel.guild.id], "🔐 Permissions d’un salon modifiées", `Salon : <#${newChannel.id}>\nOverwrites : **${before.length}** → **${after.length}**`);
-  for (const risk of newlyRiskyOverwrites(before, after, newChannel.guild.id)) {
-    record("acl_risk_detected");
-    auditLog(newChannel.guild, settings[newChannel.guild.id], "🚨 ACL risquée sur un salon", `Salon : <#${newChannel.id}>\nBénéficiaire : ${risk.everyone ? "@everyone" : `<@${risk.id}>`}\nNouvelles autorisations : **${labelPermissions(risk.added)}**\nAucune correction automatique : vérification humaine requise.`, 0xdc2626);
-  }
-});
-client.on("channelDelete", (channel) => {
-  if (channel.guild && !guildAllowed(channel.guild.id, ALLOWED_GUILDS)) return;
-  if (channel.guild && serves("fwu")) auditLog(channel.guild, settings[channel.guild.id], "➖ Salon supprimé", `Nom : **${channel.name ?? "inconnu"}**\nID : \`${channel.id}\``);
-  // Local memory cleanup is harmless in every process.
-  forgetTempVoice(channel.id);
-  forgetVoicePanels(channel.id);
-  if (serves("fwu")) handleTicketChannelDelete(channel, record);
-  if (channel.guild && serves("investplus")) { try { handleInvestPlusChannelDelete(channel); } catch { record("investplus_job_error"); } }
-  try { forgetStatChannel(channel.id); } catch { record("stat_channels_error"); }
-  try { removeMediaChannel(channel.id); } catch { record("media_only_error"); }
-});
-client.on("roleCreate", (role) => {
-  if (serves("fwu") && guildAllowed(role.guild.id, ALLOWED_GUILDS)) auditLog(role.guild, settings[role.guild.id], "🎭 Rôle créé", `Rôle : **${role.name}**\nID : \`${role.id}\``);
-});
-client.on("roleDelete", (role) => {
-  if (serves("fwu") && guildAllowed(role.guild.id, ALLOWED_GUILDS)) auditLog(role.guild, settings[role.guild.id], "🎭 Rôle supprimé", `Rôle : **${role.name}**\nID : \`${role.id}\``);
-});
-client.on("roleUpdate", (oldRole, newRole) => {
-  if (!serves("fwu") || !guildAllowed(newRole.guild.id, ALLOWED_GUILDS)) return;
-  const changed = oldRole.name !== newRole.name || oldRole.color !== newRole.color
-    || oldRole.hoist !== newRole.hoist || oldRole.mentionable !== newRole.mentionable
-    || oldRole.permissions.bitfield !== newRole.permissions.bitfield;
-  if (!changed) return;
-  const granted = newlyGrantedDangerous(oldRole.permissions.bitfield, newRole.permissions.bitfield);
-  if (granted.length) {
-    record("acl_risk_detected");
-    auditLog(newRole.guild, settings[newRole.guild.id], "🚨 Permission dangereuse accordée", `Rôle : ${newRole.id === newRole.guild.id ? "@everyone" : `<@&${newRole.id}>`}\nMembres concernés : **${newRole.id === newRole.guild.id ? newRole.guild.memberCount : newRole.members?.size ?? "?"}**\nNouvelles permissions : **${labelPermissions(granted)}**\nAucune correction automatique : vérification humaine requise.`, 0xdc2626);
-  }
-  auditLog(newRole.guild, settings[newRole.guild.id], "✏️ Rôle modifié", `Rôle : <@&${newRole.id}>\nNom : **${oldRole.name}** → **${newRole.name}**\nPermissions ou affichage modifiés : ${oldRole.permissions.bitfield !== newRole.permissions.bitfield || oldRole.hoist !== newRole.hoist || oldRole.mentionable !== newRole.mentionable ? "oui" : "non"}`);
-});
-client.on("guildBanAdd", (ban) => {
-  forgetBanList(ban.guild.id);
-  if (serves("suckme") && guildAllowed(ban.guild.id, ALLOWED_GUILDS)) {
-    void handleTier0Ban(ban, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("tier0_error"));
-    void handleNativeBan(ban, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("native_quota_error"));
-  }
-  if (serves("fwu") && guildAllowed(ban.guild.id, ALLOWED_GUILDS)) auditLog(ban.guild, settings[ban.guild.id], "⛔ Membre banni", `Membre : <@${ban.user.id}>\nID : \`${ban.user.id}\`` , 0xef4444);
-});
-client.on("guildBanRemove", (ban) => {
-  forgetBanList(ban.guild.id);
-  if (!serves("fwu") || !guildAllowed(ban.guild.id, ALLOWED_GUILDS)) return;
-  const stillBlacklisted = isBlacklisted(ban.guild.id, ban.user.id);
-  auditLog(ban.guild, settings[ban.guild.id], "✅ Bannissement retiré", `Membre : <@${ban.user.id}>\nID : \`${ban.user.id}\`${stillBlacklisted ? "\n⚠️ Ce compte est toujours **blacklisté** : il sera rebanni s'il revient. Retire-le avec \`/blacklist remove\` si c'est voulu." : ""}` , 0x22c55e);
-});
-// Reconnected: renew the lease at once, so a backup bot stops relaying without waiting 20 s.
-client.on("shardReady", () => tickDomainLease());
-client.on("shardResume", () => tickDomainLease());
-client.on("guildDelete", (guild) => { forgetGuildTempVoices(guild.id); if (!IS_FWU) tickDomainLease(); });
-client.on("messageUpdate", (oldMessage, newMessage) => {
-  const guild = newMessage.guild;
-  ghostPing(oldMessage, newMessage);
-  if (serves("fwu") && guild && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) { try { rememberEdited(oldMessage, newMessage); } catch { /* sans effet */ } }
-  if (!serves("fwu") || !guild || !guildAllowed(guild.id, ALLOWED_GUILDS) || isLogsHub(guild.id) || newMessage.author?.bot) return;
-  // Embeds unfurling also emit messageUpdate: only log a real text edit. Content is never copied.
-  if (oldMessage.partial || oldMessage.content == null || oldMessage.content === newMessage.content) return;
-  auditLog(guild, settings[guild.id], "✏️ Message modifié", `Auteur : <@${newMessage.author?.id ?? "inconnu"}>\nSalon : <#${newMessage.channelId}>\nLien : ${newMessage.url ?? "indisponible"}\nContenu non enregistré pour préserver la confidentialité.`);
-});
-client.on("guildUpdate", (oldGuild, newGuild) => {
-  if (!serves("fwu") || !guildAllowed(newGuild.id, ALLOWED_GUILDS) || isLogsHub(newGuild.id)) return;
-  const changes = [];
-  if (oldGuild.name !== newGuild.name) changes.push(`Nom : **${oldGuild.name}** → **${newGuild.name}**`);
-  if (oldGuild.verificationLevel !== newGuild.verificationLevel) changes.push(`Niveau de vérification : ${oldGuild.verificationLevel} → ${newGuild.verificationLevel}`);
-  if (oldGuild.explicitContentFilter !== newGuild.explicitContentFilter) changes.push(`Filtre de contenu : ${oldGuild.explicitContentFilter} → ${newGuild.explicitContentFilter}`);
-  if (oldGuild.mfaLevel !== newGuild.mfaLevel) changes.push(`2FA modération : ${oldGuild.mfaLevel} → ${newGuild.mfaLevel}`);
-  if (oldGuild.vanityURLCode !== newGuild.vanityURLCode) changes.push("URL personnalisée modifiée");
-  if (oldGuild.ownerId !== newGuild.ownerId) changes.push(`Propriété transférée : <@${oldGuild.ownerId}> → <@${newGuild.ownerId}>`);
-  if (oldGuild.icon !== newGuild.icon) changes.push("Icône modifiée");
-  if (!changes.length) return;
-  auditLog(newGuild, settings[newGuild.id], "⚙️ Serveur modifié", changes.join("\n"), oldGuild.ownerId !== newGuild.ownerId ? 0xdc2626 : 0xe21d2f);
-});
-client.on("threadCreate", (thread, newlyCreated) => {
-  if (!serves("fwu") || !newlyCreated || !thread.guild || !guildAllowed(thread.guild.id, ALLOWED_GUILDS) || isLogsHub(thread.guild.id)) return;
-  auditLog(thread.guild, settings[thread.guild.id], "🧵 Fil créé", `Fil : <#${thread.id}>\nSalon parent : <#${thread.parentId}>\nCréateur : ${thread.ownerId ? `<@${thread.ownerId}>` : "inconnu"}`);
-});
-client.on("threadDelete", (thread) => {
-  if (!serves("fwu") || !thread.guild || !guildAllowed(thread.guild.id, ALLOWED_GUILDS) || isLogsHub(thread.guild.id)) return;
-  auditLog(thread.guild, settings[thread.guild.id], "🧵 Fil supprimé", `Nom : **${thread.name ?? "inconnu"}**\nSalon parent : <#${thread.parentId}>`);
+registerServerAuditEvents(client, {
+  serves, ALLOWED_GUILDS, IS_FWU, record, tickDomainLease, ghostPing,
+  settingsFor: (guildId) => settings[guildId],
+  auditLog,
 });
 
 async function reconcilePvLocks() {

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { runtimeSource } from "./runtime-source.js";
 import {
   LOG_EVENT_MATRIX,
   formatCoverageSummary,
@@ -13,7 +14,7 @@ test("every journaled event of the matrix lands in its expected Logs Hub channel
 });
 
 test("every covered gateway event has a listener and its intent in index.js", () => {
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const source = runtimeSource();
   assert.deepEqual(verifyGatewayWiring(source), []);
 });
 
@@ -30,6 +31,7 @@ test("bans need the GuildModeration intent (regression: listeners never fired wi
 test("every matrix sample title is actually emitted somewhere in the bot", () => {
   const files = [
     "index.js",
+    ...readdirSync(new URL("./routers/", import.meta.url)).filter((name) => name.endsWith(".js") && !name.endsWith(".test.js")).map((name) => `routers/${name}`),
     "anti-move.js",
     "role-commands.js",
     "voice-commands.js",
