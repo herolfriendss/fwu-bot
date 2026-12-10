@@ -71,3 +71,9 @@ Aucune branche ne peut être choisie par une variable.
   l'autorité TLS. Sans ce fichier, une version qui apporte une migration s'arrête avant tout changement et le
   message de résultat le dit.
 - Essai à blanc (`FWU_UPDATE_DRY_RUN=1`) : liste les migrations à appliquer, n'en applique aucune.
+
+## Contrôle de santé final (décision 148)
+
+Une fois tous les bots mis à jour, `/maj lancer` vérifie pendant 60 s que chaque processus mis à jour reste en
+ligne sans redémarrer, et que le site local répond. Sinon, la version n'est pas inscrite comme installée et le
+MP de résultat nomme les processus en cause. Sinon, il donne « n/n en ligne et stables ».

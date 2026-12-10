@@ -335,14 +335,14 @@ fi
 status running "Mise à jour des bots"
 echo "==> Bots"
 cd "$H/fwu-bots" || fail "Dossier des bots introuvable."
-broken=""; rolled=""
+broken=""; rolled=""; expect="her-v5-bot her-v5-web"
 # Chaque bot : copie de l'ancienne version, mise à jour, et retour arrière si son installateur échoue.
 for pair in GUARD:guard FDPDLAVOC:fdpdlavoc SUCK-ME:suckme LE-FISC:fisc INVEST-PLUS:investplus SOCIAL:social EVENT:event DISPATCH:dispatch ARCADE:arcade AUTHORITY:authority; do
   z="${pair%%:*}"; b="${pair##*:}"
   echo "--- $b"
   bash "$REPO/scripts/installation/fwu-maj-un-bot.sh" "$H/FWU-installation/FWU-$z.zip" "$H/fwu-bots" "$b" 9>&-
   case $? in
-    0) ;;
+    0) expect="$expect fwu-$b" ;;
     2) case "$b" in
          investplus) echo "Invest + passé (pas de token, facultatif)." ;;
          social|event|dispatch|arcade|authority) echo "$b passé (pas encore de token : ses commandes restent sur SUCK ME / LE FISC). Pour l'activer : bash $H/fwu-bots/fwu-$b/installer.sh" ;;
@@ -356,7 +356,16 @@ pm2 save >/dev/null 2>&1 9>&- || true
 pm2 ls --no-color 9>&- || true
 [[ -z "$rolled" ]] || fail "Ancienne version remise pour :$rolled${broken:+ · en erreur :$broken} (détails : /maj etat)"
 [[ -z "$broken" ]] || fail "Bots en erreur :$broken"
+# Santé d'ensemble (décision 148) : chaque processus mis à jour doit rester en ligne sans redémarrer
+# pendant 60 s, et le site local (synchronisation et relais entre bots) doit répondre. Sinon la
+# version n'est pas inscrite comme installée : la prochaine /maj lancer la reprend, et l'échec est signalé.
+status running "Contrôle de santé de la flotte"
+echo "==> Santé de la flotte"
+HEALTH="$(node "$REPO/bot/fleet-health.js" --expect "$expect" --window "${FWU_HEALTH_WINDOW:-60}" --site http://127.0.0.1:3000/ </dev/null 9>&-)"
+HEALTH_RC=$?
+echo "$HEALTH"
+[[ "$HEALTH_RC" == 0 ]] || fail "Santé après mise à jour : ${HEALTH#❌ Santé de la flotte : }"
 printf '%s\n' "$REF" > "$INSTALLED_FILE"
 [[ -n "$TARGET_COMMIT" ]] && printf '%s\n' "$TARGET_COMMIT" > "$COMMIT_FILE"
 echo "✅ Mise à jour terminée."
-status "done" "Terminée ($REF · $(basename "$REPO"))"
+status "done" "Terminée ($REF · $(basename "$REPO")) · ${HEALTH#✅ Santé de la flotte : }"
