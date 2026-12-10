@@ -18,10 +18,15 @@ import { db } from "./database.js";
 
 // V2 : =accessall donne l'accès individuel à chaque membre présent (jamais à @everyone, décision du 06/12)
 // après une photo des permissions ;
-// =accessall annuler rend exactement les permissions d'avant.
+// =accessall annuler retire seulement les accès que =accessall a donnés (mission 07) : chaque membre
+// concerné retrouve son overwrite d'avant ; les accès donnés ensuite (/access…) et les autres
+// changements du salon sont conservés. Un ancien instantané sans cette liste est restauré en entier.
 db.exec(`CREATE TABLE IF NOT EXISTS voice_accessall_snapshots (
   channel_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, actor_id TEXT, overwrites_json TEXT NOT NULL, created_at INTEGER NOT NULL
 )`);
+if (!db.prepare("PRAGMA table_info(voice_accessall_snapshots)").all().some((column) => column.name === "granted_json")) {
+  db.exec("ALTER TABLE voice_accessall_snapshots ADD COLUMN granted_json TEXT");
+}
 
 export function serializeOverwrites(channel) {
   return [...(channel.permissionOverwrites?.cache?.values?.() ?? [])].map((o) => ({ id: o.id, type: o.type, allow: String(o.allow?.bitfield ?? 0n), deny: String(o.deny?.bitfield ?? 0n) }));
@@ -32,13 +37,30 @@ export function saveAccessAllSnapshot(channel, actorId, now = Date.now()) {
 }
 export function getAccessAllSnapshot(channelId) {
   const row = db.prepare("SELECT * FROM voice_accessall_snapshots WHERE channel_id = ?").get(String(channelId));
-  return row ? { guildId: row.guild_id, overwrites: JSON.parse(row.overwrites_json) } : null;
+  return row ? { guildId: row.guild_id, overwrites: JSON.parse(row.overwrites_json), granted: row.granted_json == null ? null : JSON.parse(row.granted_json) } : null;
 }
-/** Rend au salon ses permissions d'avant =accessall (set complet des overwrites). */
+/** Ajoute à l'instantané les membres à qui =accessall vient de donner l'accès. */
+export function recordAccessAllGrants(channelId, memberIds) {
+  const snapshot = getAccessAllSnapshot(channelId);
+  if (!snapshot) return;
+  const granted = [...new Set([...(snapshot.granted ?? []), ...memberIds.map(String)])];
+  db.prepare("UPDATE voice_accessall_snapshots SET granted_json = ? WHERE channel_id = ?").run(JSON.stringify(granted), String(channelId));
+}
+/** Pur : overwrites après annulation, en ne revenant en arrière que pour les membres accordés. */
+export function overwritesAfterUndo(current, snapshot) {
+  if (!snapshot.granted) return snapshot.overwrites;
+  const granted = new Set(snapshot.granted);
+  const before = new Map(snapshot.overwrites.map((o) => [o.id, o]));
+  const kept = current.filter((o) => !granted.has(o.id));
+  const restored = [...granted].map((id) => before.get(id)).filter(Boolean);
+  return [...kept, ...restored];
+}
+/** Annule =accessall : seuls les accès qu'il a donnés reviennent à leur état d'avant. */
 export async function restoreAccessAll(channel, reason = "Retour aux permissions d'avant =accessall") {
   const snapshot = getAccessAllSnapshot(channel.id);
   if (!snapshot || snapshot.guildId !== channel.guild.id) return false;
-  await channel.permissionOverwrites.set(snapshot.overwrites.map((o) => ({ id: o.id, type: o.type, allow: BigInt(o.allow), deny: BigInt(o.deny) })), reason);
+  const target = overwritesAfterUndo(serializeOverwrites(channel), snapshot);
+  await channel.permissionOverwrites.set(target.map((o) => ({ id: o.id, type: o.type, allow: BigInt(o.allow), deny: BigInt(o.deny) })), reason);
   db.prepare("DELETE FROM voice_accessall_snapshots WHERE channel_id = ?").run(channel.id);
   return true;
 }
@@ -150,6 +172,7 @@ async function handleAccessAll(message, settings, { bot, audit }) {
   const members = [...channel.members.values()].filter((member) => !member.user.bot).slice(0, ACCESSALL_MAX_MEMBERS);
   let granted = 0;
   let already = 0;
+  const grantedIds = [];
   const failed = [];
   for (const member of members) {
     const current = channel.permissionOverwrites.cache.get(member.id);
@@ -157,11 +180,13 @@ async function handleAccessAll(message, settings, { bot, audit }) {
     try {
       await channel.permissionOverwrites.edit(member, { ViewChannel: true, Connect: true }, `;accessall par ${author.user?.tag ?? author.id}`);
       granted++;
+      grantedIds.push(member.id);
     } catch {
       failed.push(member.id);
     }
     await wait(250); // reste sous les limites de requêtes de Discord sur un même salon
   }
+  recordAccessAllGrants(channel.id, grantedIds);
   await logCommandUsage({ guildId: guild.id, userId: author.id, bot, command: "accessall", outcome: failed.length && !granted ? "error" : "ok", detail: `${granted} accordé(s), ${already} déjà, ${failed.length} échec(s)` });
   audit("🔓 Accès vocal aux membres présents (;accessall)", `Par : <@${author.id}>\nSalon : <#${channel.id}>\nAccès accordés : **${granted}** · déjà présents : **${already}** · échecs : **${failed.length}**`);
   const extra = channel.members.size > ACCESSALL_MAX_MEMBERS ? ` (limité aux ${ACCESSALL_MAX_MEMBERS} premiers)` : "";

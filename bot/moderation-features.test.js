@@ -215,7 +215,7 @@ function fakeVoiceWorld({ authorRoles = ["10% Modérateur"], authorPerms = [P.Vi
     },
     channels: { cache: channels },
   };
-  // @everyone has the guild's id, as on Discord (=accessall opens the vocal to it).
+  // @everyone has the guild's id, as on Discord (=accessall never touches it: individual grants only).
   guild.roles = { everyone: { id: guild.id } };
   const makeChannel = (id, name) => {
     const overwrites = new Map();
