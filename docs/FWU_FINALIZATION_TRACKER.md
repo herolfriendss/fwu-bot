@@ -1,0 +1,40 @@
+# FWU V2 — suivi de la finalisation (document unique)
+
+Mission : « Finalisation complète de FWU » (10/12/2026). Objectif : la seule action manuelle restante est `/maj lancer`
+sur Discord (bot SUCK ME). Travail séquentiel, une tâche à la fois. Références conservées : `DECISIONS.md`,
+`docs/FWU_BACKLOG.md`, `docs/FWU_AUDIT_2026-12-10.md`, `FWU_SESSION_HANDOFF.md`. Ce document ordonne le travail.
+
+## Point de départ (constaté le 10/12/2026)
+
+| Élément | Constat | Classement |
+|---|---|---|
+| `main` 6fa1091 | Base de production, inchangée. | Référence |
+| PR #268 (`claude/zealous-knuth-i0c39p`, brouillon) | 46 commits d'avance, aucun de retard ; CI verte à chaque commit (B-12, B-13, décision 146). | Fait, **non déployable tant que non fusionné** : `/maj` n'installe que `main` ou une version publiée |
+| PR #267 (audit documentaire, 1 fichier) | Ouverte, fusionnable. | Doc seule |
+| PR #265 (configuration Copilot, 1 fichier) | Ouverte, brouillon. | Hors périmètre produit |
+| Chaîne `/maj` | `bot/features/self-update.js` → `fwu-auto-update.sh` → `update-1942.sh` + `fwu-maj-un-bot.sh` (sauvegarde, verrou, retour arrière par bot). | Partiel |
+| Migrations Supabase dans `/maj` | Le script avertissait puis passait `PND_SUPABASE_MIGRATIONS_APPLIED=YES` sans vérifier. | **Incorrect → corrigé (T1)** |
+| `202612100001_bot_ai_memory_audit.sql` | Absente du registre du projet Supabase lu en lecture seule (dernière inscrite : `ai_slots_server_only_policy`). Idempotente, non destructive. | Prête, non appliquée en production |
+| Site (Render) | Se déploie seul à chaque push sur `main` selon `docs/MODE_EMPLOI.md`. Non vérifiable depuis cette session. Le VPS fait aussi tourner un site local (`her-v5-web`, port 3000) que `/maj` met à jour. | Distinct du VPS |
+
+## Tâches (ordre d'exécution)
+
+| # | Tâche | État | Changements / preuves |
+|---|---|---|---|
+| T1 | `/maj` : migrations Supabase automatiques, idempotentes, non destructives | Terminé | Décision 147. `bot/supabase-migrate.js`, `bot/supabase-migrate.test.js` (9 tests, dont PostgreSQL réel), `scripts/installation/fwu-auto-update.sh`, `docs/VERSIONS_ET_MAJ.md`, `MISE_EN_PRODUCTION.md`. Bot 1927/1927, smoke 0, scripts Python 7/7. |
+| T2 | `/maj` : santé de chaque bot, communication inter-bots, retour arrière automatique, rapport | À faire | — |
+| T3 | `/maj` : rapport distinguant VPS et Render ; pas de boucle de redémarrage ni de mise à jour concurrente | À faire | — |
+| T4 | Sécurité et hiérarchie sur les six bots (OWNER, SYS+, ADMIN+, WHITELIST, palier 0, rôles protégés) | À faire | — |
+| T5 | Fonctionnalités : état réel et manques (vocal privé, studio de rôles, FISC, Invest +, EVENT, quotas, IA) | À faire | — |
+| T6 | Console et site : accès, autorisations serveur, synchronisation, santé | À faire | — |
+| T7 | Base : RLS, droits, sauvegarde et restauration | À faire | — |
+| T8 | Infrastructure : PM2, journaux, surveillance, sauvegardes chiffrées, alertes | À faire | — |
+| T9 | Vérification complète : bot, smoke, Vitest, tsc, `eslint .`, scripts d'audit | À faire | — |
+| T10 | Mise en `main` de la version validée (PR #268) | Bloqué (OWNER) | Fusion interdite sans validation ; déclenche aussi Render et Lovable. |
+
+## Interventions externes identifiées
+
+1. **Fusion de la PR #268 dans `main`** : accord de l'OWNER. `/maj lancer` n'installe que `main` ou une version publiée.
+2. **Identifiant de base Supabase sur le VPS**, une seule fois : chaîne de connexion PostgreSQL du projet dans
+   `/home/opc/fwu-data/.supabase-db-url` (mode 600). Sans lui, `/maj lancer` s'arrête proprement avant tout
+   changement dès qu'une version apporte une migration. Celle du 10/12 en apporte une.

@@ -32,9 +32,10 @@ tous appliqués dans le projet Supabase de production le 28/11/2026 (vérifié :
 Ils ne sont jamais exécutés par les scripts du VPS : `PND_SUPABASE_MIGRATIONS_APPLIED=YES` est ta confirmation
 qu'ils sont appliqués.
 
-La mise à jour automatique de 8 h compare les migrations de la nouvelle version avec celles de la version
-installée. S'il y en a une nouvelle, elle s'arrête **avant tout changement** et `/maj etat` (et le message privé
-de résultat) donne leurs noms : applique-les dans Supabase, puis lance `/maj lancer`, qui vaut confirmation.
+Depuis la décision 147 (10/12/2026), `/maj lancer` applique lui-même les nouvelles migrations, sans risque de
+double application, et refuse les migrations destructives : voir `docs/VERSIONS_ET_MAJ.md`. Prérequis, une
+seule fois : `/home/opc/fwu-data/.supabase-db-url` (mode 600). Sans lui, une version qui apporte une migration
+s'arrête avant tout changement.
 
 - S'ils sont déjà appliqués dans Supabase (cas normal si la V5 tourne déjà) : rien à faire.
 - Sinon : applique-les dans l'éditeur SQL de Supabase, dans l'ordre des noms, après une sauvegarde.

@@ -53,9 +53,21 @@ Aucune branche ne peut être choisie par une variable.
   `FWU_KEEP_PREVIOUS=0` garde tout (avertissement dans `maj.log` au-delà de 3). Les sauvegardes de
   `docs/SAUVEGARDES.md` restent la vraie copie de sécurité des données.
 
-## Migrations Supabase et mise à jour automatique (28/11/2026)
+## Migrations Supabase pendant `/maj lancer` (décision 147, 10/12/2026)
 
-- Si la version à installer ajoute un fichier dans `supabase/migrations/`, la mise à jour automatique s'arrête avant
-  tout changement (« Nouvelles migrations Supabase à appliquer d'abord : … »). Applique-les dans Supabase, dans
-  l'ordre des noms, puis `/maj lancer` : une mise à jour lancée à la main les considère comme appliquées et le note
-  dans `maj.log`.
+- `/maj lancer` applique lui-même les nouvelles migrations de `supabase/migrations/`, **avant** d'installer le
+  nouveau code (`bot/supabase-migrate.js`, appelé par `fwu-auto-update.sh`).
+- Registre : `supabase_migrations.schema_migrations`, le même que celui du connecteur et de la CLI Supabase.
+  Une migration inscrite n'est jamais rejouée ; celles qui précèdent la dernière inscrite sont considérées comme
+  appliquées.
+- Une transaction par migration, inscription au registre comprise : un échec n'applique rien, la mise à jour
+  s'arrête et l'ancien code reste en place.
+- Migrations destructives (DROP TABLE/COLUMN/SCHEMA, TRUNCATE, DELETE, UPDATE, changement de type,
+  CONCURRENTLY) : toujours refusées en automatique, rien n'est modifié. Elles demandent une procédure manuelle
+  avec sauvegarde.
+- Prérequis, une seule fois : la chaîne de connexion PostgreSQL du projet Supabase dans
+  `/home/opc/fwu-data/.supabase-db-url` (mode 600, propriétaire `opc`). Elle n'est jamais affichée ni
+  journalisée. Facultatif : le certificat Supabase dans `/home/opc/fwu-data/supabase-ca.crt` pour vérifier
+  l'autorité TLS. Sans ce fichier, une version qui apporte une migration s'arrête avant tout changement et le
+  message de résultat le dit.
+- Essai à blanc (`FWU_UPDATE_DRY_RUN=1`) : liste les migrations à appliquer, n'en applique aucune.

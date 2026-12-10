@@ -201,18 +201,24 @@ mkdir "$WORK/src" && unzip -q "$WORK/src.zip" -d "$WORK/src" || fail "Archive Gi
 REPO="$(find "$WORK/src" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 [[ -f "$REPO/bot/index.js" && -f "$REPO/scripts/update-1942.sh" ]] || fail "Archive incomplète."
 
-# Migrations Supabase : le script de déploiement exige qu'elles soient appliquées avant le nouveau code.
-# Une nouvelle migration n'est jamais confirmée en mode automatique : la mise à jour s'arrête avant tout
-# changement, et l'OWNER l'applique dans Supabase puis lance /maj lancer (confirmation manuelle).
+# Migrations Supabase (décision 147) : appliquées ici, avant tout changement de code, par
+# bot/supabase-migrate.js. Registre supabase_migrations.schema_migrations (aucune migration rejouée),
+# une transaction par migration (un échec n'applique rien), migrations destructives refusées.
+# Sans identifiant de base ($DATA/.supabase-db-url, mode 600), une migration en attente arrête la
+# mise à jour avant tout changement. Le code est ensuite installé seulement si la base est prête.
 INSTALLED_MIGRATIONS="$H/her-v5-production/supabase/migrations"
-NEW_MIGRATIONS=""
-if [[ -d "$INSTALLED_MIGRATIONS" && -d "$REPO/supabase/migrations" ]]; then
-  NEW_MIGRATIONS="$(comm -13 <(find "$INSTALLED_MIGRATIONS" -maxdepth 1 -name '*.sql' -printf '%f\n' | sort) \
-    <(find "$REPO/supabase/migrations" -maxdepth 1 -name '*.sql' -printf '%f\n' | sort) | paste -sd ' ' -)"
-fi
-if [[ -n "$NEW_MIGRATIONS" ]]; then
-  echo "⚠️ Nouvelles migrations Supabase dans cette version : $NEW_MIGRATIONS (mise à jour manuelle : elles doivent déjà être appliquées)."
-fi
+status running "Migrations Supabase"
+echo "==> Migrations Supabase"
+MIGRATE_RC=0
+node "$REPO/bot/supabase-migrate.js" --dir "$REPO/supabase/migrations" --baseline "$INSTALLED_MIGRATIONS" \
+  --db-url-file "$DATA/.supabase-db-url" --ca "$DATA/supabase-ca.crt" --pg-from "$H/her-v5-production/bot" $([[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]] && echo --check) </dev/null 9>&- \
+  || MIGRATE_RC=$?
+case "$MIGRATE_RC" in
+  0) ;;
+  3) fail "Migrations Supabase en attente et identifiant de base absent ($DATA/.supabase-db-url) : rien n'a été modifié." ;;
+  4) fail "Migration destructive refusée en automatique : rien n'a été modifié (procédure manuelle avec sauvegarde)." ;;
+  *) fail "Migrations Supabase en échec (annulées) : rien d'autre n'a été modifié." ;;
+esac
 echo "Version : $(basename "$REPO")"
 
 status running "Préparation des paquets"
