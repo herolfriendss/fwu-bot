@@ -1,9 +1,9 @@
 // Bot Discord 24h/24 — à lancer sur ton VPS. Les réglages viennent du site (onglet « Bot 24h/24 »).
 
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, Partials, PermissionFlagsBits, REST } from "discord.js";
-import { applyBotDescription, startPresence } from "./presence.js";
-import { currentlyPlayingTitle } from "./music/music.js";
-import { jackpotAmount } from "./casino/store.js";
+
+
+
 import { buildActivitySnapshot } from "./activity-snapshot.js";
 import { loadCommandUsage } from "./shared/usage-stats.js";
 import { guardedJob } from "./shared/guarded-job.js";
@@ -21,73 +21,66 @@ const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
 import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths } from "./monobot-runtime.js";
 import { handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
-import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
+import { handleAntiMoveVoiceState } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
-import { handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, onTier0Degraded, primeTier0Members } from "./tier0-shield.js";
+import { handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState } from "./tier0-shield.js";
 import { handleManualRoleUpdate } from "./manual-role-guard.js";
 import { handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
-import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
 import { buildHealthReport, registerHealthProvider } from "./health-report.js";
-import { expireVoiceAccessRequests } from "./voice-access-store.js";
 
 
 
-import { createClientStudioSender, publishDueDrafts, recoverInterruptedStudioPublishes } from "./creator-studio.js";
+
+
 import { enforceProtectedNickname, reconcileProtectedNicknames } from "./systems/lockname/commands.js";
 import { expireWaoufActions } from "./systems/waouf/commands.js";
-import { expireMalus } from "./systems/malus/commands.js";
 import { handleExileVoiceState } from "./systems/malus/voice-games.js";
 import { cachedBans, createPermissionWatch, isPhishingExecution, matchBanEvader, missingPermissions, permissionLabel } from "./guard/extra-watch.js";
 import { quarantineMember } from "./guard/commands.js";
-import { sendMonthlyAiReport } from "./ai-usage.js";
 import { createHealthWatch, healthProblems, readVpsHealth } from "./vps-health.js";
 import { checkFlow, recordFlow } from "./guard/flow-watch.js";
 import { dirname as pathDirname } from "node:path";
-import { awardRichestOfMonth } from "./features/richest-month.js";
-import { expireTempChannels, handleBoost, sendWeeklySummary } from "./features/fwu-plus.js";
-import { astreinteMembers, expireFrozenChannels, msUntilWeeklyReport, sendSanctionEndReminders, sendWeeklyStaffReports } from "./systems/garde/commands.js";
+import { handleBoost } from "./features/fwu-plus.js";
+import { astreinteMembers } from "./systems/garde/commands.js";
 import { enforceLeashNickname, handleLeashVoiceState, reconcileLeashedMembers } from "./dog-commands.js";
-import { startConfiguredRadios } from "./music/music.js";
-import { economySnapshot, grantPnd, reconcilePendingEconomy, recoverBlackjackGames, settleExpiredEconomyAuctions, transferEconomyRole } from "./economy.js";
+import { economySnapshot, grantPnd, recoverBlackjackGames } from "./economy.js";
 
 
 import { enforceGuildAllowlist, guildAllowed, handleGuildCreate, handleGuildGuardJoin, parseGuildAllowlist } from "./guild-guard.js";
 import { handleReactionVerificationReaction } from "./reaction-verification.js";
 
 
-import { pruneGuardianRiskSignals, pruneGuardianReviews } from "./guardian-risk.js";
-import { handleVoiceV2State, reconcileTempVoices } from "./voice-v2.js";
+
+import { handleVoiceV2State } from "./voice-v2.js";
 import { startGamesScheduler } from "./games.js";
 import { panelLayoutFor } from "./command-panel.js";
 import { CONTEXT_MENUS, contextMenuBody, contextMenusFor } from "./context-menus.js";
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
-import { runTicketReminders } from "./features/ticket-followup.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
 import { welcomeFor } from "./features/welcome-config.js";
 import { invocationOf, personalHelpPages, personalHelpPayload } from "./features/personal-help.js";
-import { purgeExpiredTranscripts } from "./ticket-records.js";
 import { getKnowledgePage } from "./pnd-knowledge.js";
 import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
 import { handleAutomationJoin, startAutomationScheduler } from "./automation.js";
 import { sweepVoiceAccessExpiries } from "./voice-access-extras.js";
 
 
-import { runCascade, startCascade } from "./cascade.js";
-import { runInvestPlusJobs } from "./features/investplus-commands.js";
+
+
 import { handleCountingDelete, handleStarboardReaction } from "./features/animation-commands.js";
-import { runQotd } from "./features/qotd.js";
 
 
 
 
-import { removeColourRole } from "./features/perks.js";
-import { pruneEvents } from "./event-bus.js";
-import { startInvestmentMaintenance } from "./business-investments-maintenance.js";
-import { expirePendingPndIntelligenceActions, recoverInterruptedPndIntelligenceActions } from "./pnd-intelligence.js";
-import { startOrganizationMaintenance } from "./organization-maintenance.js";
-import { recordAnalyticsMetric, flushAnalyticsMetrics } from "./analytics-buffer.js";
+
+
+
+
+
+
+import { recordAnalyticsMetric } from "./analytics-buffer.js";
 import { installProcessGuard } from "./process-guard.js";
 import { decideRemoteCommand } from "./remote-control.js";
 import { autoIncidentNotice, recordGuardIncident } from "./systems/sysplus/auto-incidents.js";
@@ -96,52 +89,49 @@ import { startFreezeRefresh } from "./staff-freeze-gate.js";
 import { startFreezeExpiry } from "./systems/sysplus/freeze-commands.js";
 import { startStaffAbuseAlerts } from "./systems/sysplus/abuse-alerts.js";
 import { startNotesRetention } from "./systems/sysplus/staff-notes.js";
-import { recoverInterruptedAutomationRuns } from "./automation-rules.js";
-import { previewGuildAutomationRules, previewScheduledAutomationRules, buildAutomationEventFromMember } from "./automation-rules-runtime.js";
-import { reconcileActiveVoiceSessions, trackVoiceStateUpdate } from "./voice-audit.js";
+import { previewGuildAutomationRules, buildAutomationEventFromMember } from "./automation-rules-runtime.js";
+import { trackVoiceStateUpdate } from "./voice-audit.js";
 import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, staffCommandsHidden, PANEL_LAYOUTS, slashCommandNamesForProfile, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
+import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, slashRegistrationBody, staffCommandsHidden, PANEL_LAYOUTS, slashCommandNamesForProfile, botSyncBase, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
 
 
 import { SLASH_FOR_PREFIX, menuifyPayload, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
 import { enableLearnMore, installMessageReplyLayer, installReplyLayer } from "./reply-layer.js";
 import { installMonochromeTheme } from "./monochrome-theme.js";
 import { installBlrShield } from "./blr-shield.js";
-import { createErrorWatch, globalMaintenanceState, maintenanceState } from "./stability.js";
+import { createErrorWatch } from "./stability.js";
 
 
-import { expireTempbans } from "./guard/tempban.js";
-import { checkMfa, handleBotAdded, handleRoleDrift, handleWebhookCreated, isRaidActive, raidAutoExit, recordJoinForRaid } from "./guard/raid-protection.js";
+
+import { handleBotAdded, handleRoleDrift, handleWebhookCreated, recordJoinForRaid } from "./guard/raid-protection.js";
 
 
 import { handlePrivateVoiceOwnerState, resetAbandonedPrivateVoices } from "./voice-private-reset.js";
-import { LEARN_MORE_PREFIX, startGuideRefresh } from "./permission-guide.js";
-import { handleBlrMemberAdd, handleBlrMemberUpdate, sweepBlr } from "./blr-commands.js";
-import { sweepServerTagRoles, syncServerTagRole } from "./server-tag-role.js";
+import { LEARN_MORE_PREFIX } from "./permission-guide.js";
+import { handleBlrMemberAdd, handleBlrMemberUpdate } from "./blr-commands.js";
+import { syncServerTagRole } from "./server-tag-role.js";
 import { logEvent, startLogMaintenance } from "./log-events.js";
 import { activeSourceGuildIds } from "./logs-config.js";
 import { enforceBlacklistOnJoin, isBlacklisted } from "./blacklist.js";
-import { enforceWetOnJoin, processPendingWetBans, processPendingWetUnbans } from "./wet.js";
-import { recoverInterruptedDmAllJobs } from "./dmall.js";
-import { pruneResumeEvents, recordResumeEvent } from "./resume.js";
+import { enforceWetOnJoin } from "./wet.js";
+import { recordResumeEvent } from "./resume.js";
 import { checkAltOnJoin } from "./guard/alt-detect.js";
 import { handleGhostPing } from "./guard/ghost-ping.js";
 import { rememberDeleted } from "./features/snipe.js";
-import { runInviteRewards } from "./features/invite-rewards.js";
-import { expireBounties } from "./features/bounty.js";
-import { runNightMode } from "./guard/night-mode.js";
+
+
+
 import { handleFlagReaction } from "./features/flag-translate.js";
 import { commandsByBot, helpAudienceAllows, helpPayload, lockHelpChannel, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
 import { REPORT_CONTEXT_COMMAND, reportButtons } from "./guard/report-message.js";
 import { SHARED_DB_ALERTS, startSharedLayer } from "./shared/index.js";
 import { startUsageRetention } from "./shared/retention.js";
 import { logCommandUsage } from "./shared/audit.js";
-import { getVoiceConnections } from "@discordjs/voice";
 import { setAiMemoryConsent } from "./ai-memory-preferences.js";
 
 
-import { checkLiveAlerts } from "./live-alerts.js";
+
 
 
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
@@ -149,33 +139,33 @@ import { memberTier, TIER_LABELS } from "./shared/tiers.js";
 import { quotaStatusForUser, formatQuotaStatus } from "./shared/quotas.js";
 import { isSysPlus, isAdminPlus } from "./systems/sysplus/permissions.js";
 import { prefixTargetId } from "./hierarchy-guard.js";
-import { createAntiNuke, fwuBotIds, lockdownFor, registerBotIdentity } from "./guard/anti-nuke.js";
+import { createAntiNuke, fwuBotIds, lockdownFor } from "./guard/anti-nuke.js";
 /** Verrou GUARD du serveur (null si coupé) : qui n'a pas le droit d'ajouter bots, webhooks et permissions. */
 const guardLockdown = (guild) => { try { return lockdownFor(guild, { ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID), selfId: client.user?.id ?? null }); } catch { return null; } };
 import { createAutomod } from "./guard/automod.js";
-import { runAutoconfig } from "./autoconfig.js";
-import { communityAutoconfig, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
+
+
 import { resetWeeklyVoicePresence } from "./weekly-leaderboard.js";
-import { economyText, runLoanCollection, runWealthTax } from "./features/fisc.js";
-import { takeInflationAlerts } from "./features/economy-balance.js";
 
 
-import { runStatChannels } from "./features/stat-channels.js";
-import { runMemberOfMonth } from "./features/member-of-month.js";
+
+
+
+
 
 
 import { maybeAutoFreeze } from "./systems/sysplus/auto-freeze.js";
-import { runTemporarySysPlus } from "./systems/sysplus/temporary.js";
-import { runTemporaryWhitelist } from "./systems/sysplus/whitelist-temporary.js";
-import { runStaffRoutine } from "./systems/sysplus/staff-routine.js";
+
+
+
 import { handleWaitingVoiceState } from "./features/support-waiting.js";
-import { runCountdowns } from "./features/event-countdown.js";
-import { runSeniority } from "./features/seniority.js";
-import { runPndDrops } from "./features/pnd-drop.js";
-import { runVersusExpiry } from "./features/versus.js";
-import { announceTournaments } from "./features/tournament.js";
-import { announceUpdateResult } from "./features/self-update.js";
-import { ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, runTempRoles, saveLadder } from "./features/suckme.js";
+
+
+
+
+
+
+
 
 
 import { STAFF_ONLY_MESSAGE, isServerStaff } from "./server-staff.js";
@@ -183,7 +173,7 @@ import { installOwnerShield } from "./owner-shield.js";
 import { assertOwnerConfig } from "./owner-config.js";
 import { db } from "./database.js";
 import { installDiscordCompat } from "./discord-compat.js";
-import { clearConnectedMarker, clearGatewayFailures, createGatewayWatchdog, listGatewayFailures, parseSessionLimit, recordGatewayFailure, writeConnectedMarker } from "./gateway-watchdog.js";
+import { clearConnectedMarker, createGatewayWatchdog, listGatewayFailures, parseSessionLimit, recordGatewayFailure } from "./gateway-watchdog.js";
 import { clearGatewayWait, clearSessionWaitMarker, listGatewayWaits, planGatewayLogin, recentlyStartedProfiles, recordGatewayStart, recordGatewayWait, sessionReserveFromEnv, writeSessionWaitMarker } from "./session-budget.js";
 import { createFleetWatcher, describeFleetChange, installedProfiles, profileState, watchedProfiles } from "./fleet-watch.js";
 import { pruneJobs, runJobs } from "./core-queue.js";
@@ -197,9 +187,10 @@ import { buildRuntimeReport } from "./runtime-report.js";
 import { registerServerAuditEvents } from "./routers/server-audit-events.js";
 import { registerInteractionRouter } from "./routers/interaction-router.js";
 import { registerMessageRouter } from "./routers/message-router.js";
+import { registerReadyTasks } from "./routers/ready-tasks.js";
 import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
 import { enforcePersonalRole, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
-import { LOGS_HUB_GUILD_ID, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
+import { filterInactiveSourceGuilds, isLogsHub } from "./logs-hub.js";
 
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
 installDiscordCompat();
@@ -1308,386 +1299,30 @@ async function reconcileDogLeashes() {
   }
 }
 
-client.once("clientReady", () => {
-  // BLR : vérification de tous les BLR au démarrage (rôles donnés pendant une panne), puis
-  // expiration automatique (contrôle chaque minute).
-  // GUARD : double authentification non exigée → alerte ; sortie automatique du mode raid.
-  if (serves("guard")) {
-    // Resume durable /unwet jobs after restarts and retry Discord permission/network failures.
-    void processPendingWetUnbans(client, { record }).catch(() => record("wet_unban_recovery_error"));
-    void processPendingWetBans(client, { record }).catch(() => record("wet_ban_recovery_error"));
-    setInterval(() => {
-      void processPendingWetUnbans(client, { record }).catch(() => record("wet_unban_recovery_error"));
-      void processPendingWetBans(client, { record }).catch(() => record("wet_ban_recovery_error"));
-    }, 60_000).unref?.();
-    for (const guild of client.guilds.cache.values()) if (guardWatch(guild)) void checkMfa(guild, { settings: settings[guild.id] }).catch(() => {});
-    setInterval(() => { void raidAutoExit(client, { getSettings: (guildId) => settings[guildId] }).catch(() => record("guild_guard_error")); }, 60_000).unref?.();
-    // AutoMod natif de Discord, posé une seule fois par serveur (jamais recréé si le staff le supprime).
-    // PND_NATIVE_AUTOMOD=off pour ne pas le poser.
-    if (String(process.env.PND_NATIVE_AUTOMOD ?? "").trim().toLowerCase() !== "off") setTimeout(() => void installNativeAutomodOnce(), 30_000).unref?.();
-  }
-  if (serves("suckme")) startGuideRefresh({ client, getSettings: (guildId) => settings[guildId], guildIds: () => ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), record });
-  if (serves("suckme")) {
-    const blrGuilds = () => ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId));
-    void sweepBlr(client, { guildIds: blrGuilds(), record }).catch(() => record("blr_error"));
-    setInterval(() => { void sweepBlr(client, { guildIds: blrGuilds(), record }).catch(() => record("blr_error")); }, 10 * 60_000).unref?.();
-  }
-  writeConnectedMarker();
-  try { clearGatewayFailures(db, RUNTIME.profile); } catch { /* diagnostic only */ }
-  if (!IS_FWU) tickDomainLease();
-  // Every FWU bot records its Discord id so GUARD's anti-nuke never targets its siblings.
-  try { registerBotIdentity(RUNTIME.profile, client.user.id); } catch { record("bot_identity_error"); }
-  // FWU community jobs: voice XP (1 min), reminders (30 s), birthdays (5 min).
-  const communityGuilds = () => [...client.guilds.cache.values()].filter((g) => guildAllowed(g.id, ALLOWED_GUILDS) && !isLogsHub(g.id));
-  // Statut riche : chaque bot affiche sa propre rotation (réglable dans bots.json).
-  startPresence(client, {
-    profile: RUNTIME.profile, label: BOT_LABEL, prefix: OWN_PREFIX, guilds: communityGuilds, onError: () => record("presence_error"),
-    // Statut qui réagit : mode raid (GUARD), musique en cours (FDPDLAVOC), cagnotte (LE FISC).
-    events: () => ({
-      maintenance: (globalMaintenanceState() ?? maintenanceState(RUNTIME.profile)) ? ((globalMaintenanceState() ?? maintenanceState(RUNTIME.profile)).message ?? true) : null,
-      raidActive: communityGuilds().some((guild) => isRaidActive(guild.id)),
-      nowPlaying: serves("fdpdlavoc") ? currentlyPlayingTitle() : null,
-      jackpot: serves("fisc") ? communityGuilds().reduce((max, guild) => Math.max(max, Number(jackpotAmount(guild.id) ?? 0)), 0) : null,
-    }),
-  });
-  const descriptionTimer = setInterval(() => { void applyBotDescription(client, RUNTIME.profile).catch(() => record("presence_error")); }, 60_000);
-  descriptionTimer.unref?.();
-  // One-time automatic configuration (channels, roles, staff ladder) once leases are settled.
-  setTimeout(() => {
-    void runAutoconfig(communityGuilds(), (domain) => serves(domain) && (IS_FWU ? domain === "fwu" : domain !== "fwu"), { ...communityAutoconfig, ladder: ladderOf, saveLadder }, (guild, line) => {
-      console.log(`[autoconfig] ${guild.name} : ${line}`);
-      auditLog(guild, settings[guild.id], "⚙️ Configuration automatique", line, 0xe21d2f);
-    }).catch(() => record("autoconfig_error"));
-  }, 45_000).unref?.();
-  setInterval(guardedJob("levels_error", () => (serves("fwu") ? tickVoiceXp(communityGuilds()) : undefined), (code) => record(code)), 60_000).unref?.();
-  setInterval(guardedJob("reminders_error", () => (serves("fwu") ? runReminders(client) : undefined), (code) => record(code)), 30_000).unref?.();
-  setInterval(() => { if (serves("fwu")) void runBirthdays(communityGuilds()).catch(() => record("birthdays_error")); }, 5 * 60_000).unref?.();
-  // SUCK ME: tell the OWNER how the last /maj ended (checked every 2 minutes).
-  setInterval(guardedJob("update_announce_error", () => (serves("suckme") ? announceUpdateResult(client) : undefined), (code) => record(code)), 2 * 60_000).unref?.();
-  // Politique OWNER (2026-11-30) : aucune mise à jour automatique à 08 h.
-  // La commande /maj reste disponible, manuelle et réservée à l'OWNER.
-  // SUCK ME animation: question of the day, checked every 5 minutes (Paris time).
-  setInterval(() => { if (serves("suckme")) void runQotd(communityGuilds()).catch(() => record("qotd_error")); }, 5 * 60_000).unref?.();
-  // LE FISC : récompenses d'invitation (invité resté 7 jours), vérifiées toutes les heures.
-  setInterval(() => { if (serves("fisc")) void runInviteRewards(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("invite_rewards_error")); }, 60 * 60_000).unref?.();
-  // LE FISC : primes sans preneur remboursées après 7 jours.
-  setInterval(() => { if (serves("fisc")) { try { expireBounties(); } catch { record("bounty_error"); } } }, 30 * 60_000).unref?.();
-  // GUARD : mode nuit planifié (mode lent, verrouillage, anti-raid renforcé), vérifié chaque minute.
-  setInterval(() => { if (serves("guard")) void runNightMode(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: async (guild, text) => auditLog(guild, settings[guild.id], "🌙 Mode nuit", text) }).catch(() => record("night_mode_error")); }, 60_000).unref?.();
-  // SUCK ME : salons compteurs (membres, en vocal, boosts), renommés au plus toutes les 10 minutes.
-  setInterval(() => { if (serves("fisc")) void runPndDrops(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("drop_error")); }, 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runSeniority(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), announce: motmAnnounce }).catch(() => record("seniority_error")); }, 60 * 60_000).unref?.();
-  setInterval(() => { if (carriesDomain("event")) void runCountdowns(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("countdown_error")); }, 60_000).unref?.();
-  // /wl temp (décision 109) : la WHITELIST échue est retirée par le bot qui porte /wl.
-  setInterval(() => { if (serves("fwu")) void runTemporaryWhitelist(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: (guild, title, description) => sendCentralLog(guild, settings[guild.id], systemLogEmbed({ category: "staff", title, description, color: 0xf59e0b })) }).catch(() => record("whitelist_temporary_error")); }, 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runTemporarySysPlus(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: (guild, title, description, components = []) => sendCentralLog(guild, settings[guild.id], systemLogEmbed({ category: "staff", title, description, color: 0xf59e0b }), [], components) }).catch(() => record("sysplus_temporary_error")); }, 5 * 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runStaffRoutine(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), getSettings: (id) => settings[id] }).catch(() => record("staff_routine_error")); }, 60 * 60_000).unref?.();
-  // Membre du mois : clôture le 1er (heure de Paris), rôles expirés retirés ; contrôle toutes les heures.
-  const motmAnnounce = async (guild, channelId, content, winnerId) => {
-    const channel = guild.channels.cache.get(channelId) ?? await guild.channels.fetch(channelId).catch(() => null);
-    await channel?.send?.({ content, allowedMentions: { users: [winnerId] } });
-  };
-  setInterval(() => { if (serves("suckme")) void runMemberOfMonth(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), announce: motmAnnounce }).catch(() => record("motm_error")); }, 60 * 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runStatChannels(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("stat_channels_error")); }, 60_000).unref?.();
-  // SUCK ME jobs: expired temporary roles and scheduled announcements (every minute).
-  setInterval(() => {
-    if (!serves("suckme")) return;
-    void runTempRoles(client).catch(() => record("suckme_job_error"));
-    void runAnnouncements(client).catch(() => record("suckme_job_error"));
-    try { runStaffShiftExpiry(); } catch { record("suckme_job_error"); }
-    void runMeetingReminders(client).catch(() => record("suckme_job_error"));
-  }, 60_000).unref?.();
-  // LE FISC: /jeu invitations (2 min), idle players (3 min) and idle hangman games (10 min).
-  setInterval(guardedJob("ticket_followup_error", () => (carriesDomain("dispatch") ? runTicketReminders(client, { settingsFor: (id) => settings[id] ?? null, isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), record }) : undefined), (code) => record(code)), 15 * 60_000).unref?.();
-  setInterval(guardedJob("versus_error", () => (serves("fisc") ? runVersusExpiry(client).then(() => announceTournaments(client)) : undefined), (code) => record(code)), 60_000).unref?.();
-  // LE FISC jobs: weekly wealth tax and overdue loans (hourly checks).
-  setInterval(() => {
-    if (!serves("fisc")) return;
-    // Independent jobs: a failing wealth tax must not block overdue loan collection (and vice versa).
-    try { runWealthTax(communityGuilds().map((g) => g.id)); } catch { record("fisc_job_error"); }
-    try { runLoanCollection(); } catch { record("fisc_job_error"); }
-    // Équilibre de l'économie (décision 77) : alerte au staff, au plus une fois par jour et par serveur.
-    try {
-      for (const alert of takeInflationAlerts(communityGuilds().map((g) => g.id))) {
-        const guild = client.guilds.cache.get(alert.guildId);
-        if (guild) auditLog(guild, settings[guild.id], "📈 Économie — les PND grimpent vite", `${economyText(guild.id)}\n\n${alert.config.enabled ? "Le régulateur freine déjà les gains." : "Active le frein avec `/impots regulateur actif:true` (dans `/menu` de LE FISC)."}`);
-      }
-    } catch { record("fisc_job_error"); }
-  }, 60 * 60_000).unref?.();
-  // Invest + jobs: reminders before the due date, then expirations (every 5 minutes).
-  setInterval(() => {
-    if (!serves("investplus")) return;
-    void runInvestPlusJobs(client, { isAllowedGuild: (gid) => guildAllowed(gid, ALLOWED_GUILDS) && !isLogsHub(gid), settingsFor: (gid) => settings[gid] ?? null })
-      .catch(() => record("investplus_job_error"));
-  }, 5 * 60_000).unref?.();
-  // Creator Studio scheduler: publishes due drafts only on allowlisted guilds (MZ stays excluded).
-  const studioSender = createClientStudioSender(client, { isAllowedGuild: (gid) => guildAllowed(gid, ALLOWED_GUILDS) && !isLogsHub(gid) });
-  // Each scheduled job checks its domain at every tick: exactly one process runs it.
-  setInterval(() => {
-    if (!serves("suckme")) return;
-    try { recoverInterruptedStudioPublishes(); } catch { record("creator_studio_recovery_error"); }
-    publishDueDrafts({ sender: studioSender }).catch(() => {});
-  }, 60_000).unref?.();
-  // Palier 0 : PostgreSQL injoignable sans cache → instantané durable utilisé (au plus un signal / 10 min / serveur).
-  const tier0DegradedAt = new Map();
-  onTier0Degraded((guildId) => {
-    const last = tier0DegradedAt.get(guildId) ?? 0;
-    if (Date.now() - last < 600_000) return;
-    tier0DegradedAt.set(guildId, Date.now());
-    record("tier0_degraded_snapshot");
-  });
-  for (const guild of client.guilds.cache.values()) {
-    if (serves("fwu") && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) {
-      void captureGuildInviteSnapshot(guild).then((result) => { if (!result.captured) record("invite_snapshot_unavailable"); }).catch(() => record("invite_snapshot_error"));
-    }
-    // Rôle 0 % intouchable : repère les membres protégés (utile pour annuler un bannissement).
-    if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void primeTier0Members(guild).catch(() => record("tier0_error"));
-  }
-  record("connected");
-  if (serves("suckme")) {
-    try {
-      const recovered = recoverInterruptedAutomationRuns(Date.now());
-      if (recovered) record("automation_interrupted_runs_marked_for_review");
-    } catch { record("automation_recovery_error"); }
-    try {
-      const recovered = recoverInterruptedStudioPublishes();
-      if (recovered) record("creator_studio_interrupted_publications_marked_for_review");
-    } catch { record("creator_studio_recovery_error"); }
-  }
-  // Analytics counters are buffered in memory per process: every bot flushes its own.
-  flushAnalyticsMetrics();
-  const analyticsTimer = setInterval(() => flushAnalyticsMetrics(), 60_000);
-  analyticsTimer.unref?.();
-  if (serves("fwu")) try { if (recoverInterruptedPndIntelligenceActions()) record("pnd_intelligence_interrupted_actions_marked_unknown"); } catch { record("pnd_intelligence_recovery_error"); }
-  // Synchronous SQLite call inside a timer: an exception here would be uncaught and stop the process.
-  const intelligenceExpiryTimer = setInterval(() => {
-    if (!serves("fwu")) return;
-    try { expirePendingPndIntelligenceActions(); } catch { record("pnd_intelligence_recovery_error"); }
-  }, 60_000);
-  intelligenceExpiryTimer.unref?.();
-  const guardianRetentionTimer = setInterval(() => {
-    if (!serves("guard")) return;
-    try { pruneGuardianRiskSignals(); pruneGuardianReviews(); } catch { record("guardian_retention_error"); }
-  }, 6 * 60 * 60_000);
-  guardianRetentionTimer.unref?.();
-  if (serves("guard")) try { pruneGuardianRiskSignals(); pruneGuardianReviews(); } catch { record("guardian_retention_error"); }
-  const scheduledAutomationTimer = setInterval(guardedJob("automation_schedule_error", () => {
-    if (!serves("suckme")) return;
-    return previewScheduledAutomationRules(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), Date.now(), record);
-  }, (code) => record(code)), 60_000);
-  scheduledAutomationTimer.unref?.();
-  if (serves("suckme")) void previewScheduledAutomationRules(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), Date.now(), record);
-  if (serves("suckme")) try {
-    const approximateSessions = reconcileActiveVoiceSessions(client, Date.now(), (guildId) => guildAllowed(guildId, ALLOWED_GUILDS) && !isLogsHub(guildId));
-    if (approximateSessions) record("voice_sessions_reconciled");
-  } catch {
-    record("voice_sessions_reconcile_error");
-  }
-  if (IS_FWU) {
-    const logsGuild = client.guilds.cache.get(LOGS_HUB_GUILD_ID);
-    const report = logsGuild ? inspectLogsHub(logsGuild) : { ready: false };
-    record(report.ready ? "logs_hub_verified" : "logs_hub_incomplete");
-  }
-  if (serves("fdpdlavoc")) void reconcileTempVoices(client, record, settings).catch(() => record("temp_voice_reconcile_error"));
-  startOrganizationMaintenance(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), record, () => serves("fwu"));
-  startInvestmentMaintenance(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), record, () => serves("fisc"));
-  void enforceGuildAllowlist(client, ALLOWED_GUILDS, record);
-  if (IS_FWU) {
-    // FWU posts the logs handed over by the dedicated bots (Logs Hub + RESUME).
-    let relaying = false;
-    let lastRelayWarning = 0;
-    const relayTimer = setInterval(() => {
-      if (relaying) return;
-      relaying = true;
-      void (async () => {
-        for (const item of takeRelayedLogs(25)) {
-          const guild = client.guilds.cache.get(item.guildId);
-          if (!guild) { countLostRelayedLogs("serveur_absent"); continue; }
-          // Un nouvel essai ne repasse pas par RESUME : il l'a déjà enregistré au premier.
-          const delivered = await sendCentralLog(guild, item.hubOnly ? null : settings[guild.id], item.embed, item.hubOnly ? [] : item.fallbackChannelIds, item.components, item.allowedUserIds, { skipObservers: item.attempts > 0 || item.hubOnly === true, archived: true, noQueue: true, category: item.category ?? null, mentionRoleIds: item.mentionRoleIds ?? [] }).catch(() => false);
-          if (!delivered) {
-            record("central_log_error"); requeueRelayedLog(item);
-            const why = lastLogsHubFailure();
-            if (why && Date.now() - lastRelayWarning > 60_000) { lastRelayWarning = Date.now(); console.error(`[relais de logs] non livré : ${why.reason}`); }
-          }
-        }
-      })().catch(() => record("log_relay_error")).finally(() => { relaying = false; });
-    }, 2_000);
-    relayTimer.unref?.();
-    const resumeRetentionTimer = setInterval(() => { try { pruneResumeEvents(); } catch { record("resume_retention_error"); } }, 60 * 60_000);
-    resumeRetentionTimer.unref?.();
-    // Hand-over to FDPDLAVOC: once it holds the voice domain, FWU leaves the voice channels it still occupies.
-    const voiceHandoverTimer = setInterval(() => {
-      if (serves("fdpdlavoc")) return;
-      for (const connection of getVoiceConnections().values()) {
-        try { connection.destroy(); record("voice_handed_over"); } catch { record("voice_handover_error"); }
-      }
-    }, 30_000);
-    voiceHandoverTimer.unref?.();
-  }
-
-  // Merge the V4 command surface one command at a time. A bulk PUT would wipe
-  // commands created from the dashboard (custom commands) or by other tools.
-  void registerSlashCommands();
-  setInterval(() => {
-    if (MONOBOT || !client?.isReady?.()) return;
-    const next = currentHostedProfiles(RUNTIME.profile);
-    if (!next) return; // base illisible : on garde l'état actuel
-    if (next.length === HOSTED.size && next.every((id) => HOSTED.has(id))) return;
-    HOSTED = new Set(next);
-    console.log(`[flotte] ${BOT_LABEL} héberge : ${next.length ? next.map((id) => BOT_PROFILES[id].label).join(", ") : "aucun bot"}.`);
-    void registerSlashCommands();
-  }, 5 * 60_000).unref?.();
-
-  void reportStatus();
-  if (serves("fisc")) void reportEconomy();
-  if (serves("fwu")) void checkLiveAlerts(client, settings, record).catch(() => record("live_alert_feed_error"));
-  const liveAlertsTimer = setInterval(() => { if (serves("fwu")) void checkLiveAlerts(client, settings, record).catch(() => record("live_alert_feed_error")); }, 60_000);
-  liveAlertsTimer.unref?.();
-  const economyTimer = setInterval(() => { if (serves("fisc")) void reportEconomy(); }, 5 * 60_000);
-  economyTimer.unref?.();
-  if (serves("fwu")) void reportActivity();
-  const activityTimer = setInterval(() => { if (serves("fwu")) void reportActivity(); }, 15 * 60_000);
-  activityTimer.unref?.();
-  const auctionSettlementTimer = setInterval(() => {
-    if (!client.isReady() || !serves("fisc")) return;
-    void settleExpiredEconomyAuctions(Date.now(), async (transfer) => {
-      const guild = await client.guilds.fetch(transfer.guildId);
-      return transferEconomyRole(guild, transfer);
-    }).then((result) => {
-      if (result.sold || result.expired) record("auction_settled");
-      if (result.failed) record("auction_settlement_error");
-    }).catch(() => record("auction_settlement_error"));
-  }, 60_000);
-  auctionSettlementTimer.unref?.();
-  // GUARD : fin des bans temporaires (reprise par le bot principal si GUARD est arrêté).
-  const tempbanTimer = setInterval(() => {
-    if (!client.isReady() || !serves("guard")) return;
-    void expireTempbans({
-      guildFor: (guildId) => (guildAllowed(guildId, ALLOWED_GUILDS) && !isLogsHub(guildId) ? client.guilds.cache.get(guildId) ?? null : null),
-      onLifted: (guild, row) => {
-        record("tempban_lifted");
-        void logEvent(guild, settings[guild.id], { category: "moderation", action: "unban", severity: "notice", targetId: row.user_id, details: `Fin du ban temporaire${row.case_id ? ` (dossier #${row.case_id})` : ""} : débanni automatiquement.`, bot: RUNTIME.profile }).catch(() => {});
-      },
-      onFailed: (guild, row) => {
-        record("tempban_error");
-        void logEvent(guild, settings[guild.id], { category: "moderation", action: "unban", severity: "warning", targetId: row.user_id, details: "Ban temporaire arrivé à échéance mais Discord refuse le débannissement après 5 essais : à faire à la main.", bot: RUNTIME.profile }).catch(() => {});
-      },
-    }).catch(() => record("tempban_error"));
-  }, 60_000);
-  tempbanTimer.unref?.();
-  const runEconomyReconciliation = (minAgeMs) => reconcilePendingEconomy({
-    minAgeMs,
-    inspectRoles: async (guildId, { sellerId, buyerId, roleId }) => {
-      if (!guildAllowed(guildId, ALLOWED_GUILDS)) return null;
-      const guild = client.guilds.cache.get(guildId);
-      if (!guild) return null;
-      const [seller, buyer] = await Promise.all([
-        guild.members.fetch({ user: sellerId, force: true }).catch((error) => (error?.code === 10007 ? false : null)),
-        guild.members.fetch({ user: buyerId, force: true }).catch((error) => (error?.code === 10007 ? false : null)),
-      ]);
-      if (seller === null || buyer === null) return null; // transient error: never decide
-      return { sellerHas: Boolean(seller && seller.roles.cache.has(roleId)), buyerHas: Boolean(buyer && buyer.roles.cache.has(roleId)) };
-    },
-    transferRole: async (transfer) => transferEconomyRole(await client.guilds.fetch(transfer.guildId), transfer),
-  }).then((result) => {
-    if (result.settled || result.reopened) record("economy_pending_reconciled");
-    if (result.review) record("economy_pending_review");
-  }).catch(() => record("economy_reconcile_error"));
-  // At startup nothing can be in flight in this process: reconcile immediately.
-  // (Split mode: another process may have been mid-purchase, so keep the 10 min margin.)
-  if (serves("fisc")) void runEconomyReconciliation(gate.servesAll() ? 0 : 10 * 60_000);
-  const economyReconcileTimer = setInterval(() => { if (serves("fisc")) void runEconomyReconciliation(10 * 60_000); }, 10 * 60_000);
-  economyReconcileTimer.unref?.();
-
-  // Inter-bot reactions: one process drains the shared bus so a bonus is never
-  // paid twice. The bot serving "fwu" owns it; if it is down the events wait.
-  if (serves("fwu")) {
-    startCascade();
-    const drain = () => void runCascade({
-      guildIds: ALLOWED_GUILDS,
-      onEffect: (event, line) => console.log(`[cascade] ${event.kind} → ${line}`),
-      onPerkExpired: async ({ guildId, userId, kind }) => {
-        if (kind !== "couleur") return;
-        const guild = client.guilds.cache.get(guildId);
-        if (guild) await removeColourRole(guild, userId).catch(() => {});
-      },
-    }).catch(() => record("cascade_error"));
-    drain();
-    const cascadeTimer = setInterval(drain, 20_000);
-    cascadeTimer.unref?.();
-    const pruneTimer = setInterval(() => { try { pruneEvents(); } catch { record("event_prune_error"); } }, 6 * 60 * 60_000);
-    pruneTimer.unref?.();
-  }
-  if (serves("suckme")) {
-    void reconcileDogLeashes();
-    void expireVoiceMenottes(client, settings).then((count) => { if (count) record("menotte_expired"); }).catch(() => record("menotte_expiration_error"));
-    void reconcileVoiceMenottes(client, settings).then((count) => { if (count) record("menottes_restored"); }).catch(() => record("menotte_reconcile_error"));
-  }
-  const menotteExpiryTimer = setInterval(guardedJob("menotte_expiration_error", () => {
-    if (!serves("suckme")) return;
-    return expireVoiceMenottes(client, settings).then((count) => { if (count) record("menotte_expired"); });
-  }, (code) => record(code)), 30_000);
-  menotteExpiryTimer.unref?.();
-  if (serves("fdpdlavoc")) void Promise.resolve().then(() => { const count = expireVoiceAccessRequests(); if (count) record("voice_access_requests_expired"); }).catch(() => record("voice_access_expiration_error"));
-  const voiceAccessExpiryTimer = setInterval(() => {
-    if (!serves("fdpdlavoc")) return;
-    try { const count = expireVoiceAccessRequests(); if (count) record("voice_access_requests_expired"); }
-    catch { record("voice_access_expiration_error"); }
-  }, 30_000);
-  voiceAccessExpiryTimer.unref?.();
-  if (serves("fdpdlavoc")) void reconcilePvLocks();
-  if (serves("suckme")) {
-    try { if (recoverInterruptedRankAllJobs()) record("rankall_interrupted_jobs_marked"); } catch { record("rankall_recovery_error"); }
-    try { if (recoverInterruptedDmAllJobs()) record("dmall_interrupted_jobs_marked"); } catch { record("dmall_recovery_error"); }
-    void primeAntiMoveAuditSnapshots(client).catch(() => record("anti_move_snapshot_error"));
-  }
-  const transcriptPurgeTimer = setInterval(() => {
-    if (!serves("fwu")) return;
-    try { if (purgeExpiredTranscripts()) record("ticket_transcripts_purged"); } catch { record("ticket_transcript_purge_error"); }
-  }, 60 * 60_000);
-  transcriptPurgeTimer.unref?.();
-  if (serves("fwu")) try { purgeExpiredTranscripts(); } catch { record("ticket_transcript_purge_error"); }
-  const healthTimer = setInterval(checkHealthAlerts, 5 * 60_000);
-  healthTimer.unref?.();
-  const antiMoveSnapshotTimer = setInterval(guardedJob("anti_move_snapshot_error", () => {
-    if (!serves("suckme")) return;
-    return primeAntiMoveAuditSnapshots(client);
-  }, (code) => record(code)), 30_000);
-  antiMoveSnapshotTimer.unref?.();
-  const sweepServerTags = () => {
-    if (!serves("suckme")) return;
-    for (const guild of client.guilds.cache.values()) {
-      if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void sweepServerTagRoles(guild, { settings: settings[guild.id] }).catch(() => record("server_tag_error"));
-    }
-  };
-  sweepServerTags();
-  setInterval(sweepServerTags, 30 * 60_000).unref?.();
-  if (serves("suckme")) {
-    void reconcileProtectedNicknames(client, settings).then((count) => { if (count) record("lockname_restored"); }).catch(() => record("lockname_reconcile_error"));
-    void expireWaoufActions(client, settings).then((count) => { if (count) record("waouf_expired"); }).catch(() => record("waouf_expiration_error"));
-  }
-  const waoufExpiryTimer = setInterval(() => {
-    if (!serves("suckme")) return;
-    void expireWaoufActions(client, settings).then((count) => { if (count) record("waouf_expired"); }).catch(() => record("waouf_expiration_error"));
-    void expireMalus(client, settings).then((count) => { if (count) record("malus_expired"); }).catch(() => record("malus_error"));
-    void expireFrozenChannels(client).catch(() => record("garde_error"));
-    if (IS_FWU) void sendSanctionEndReminders(client).catch(() => record("garde_error"));
-    if (IS_FWU) void expireTempChannels(client).catch(() => record("fwu_plus_error"));
-    if (IS_FWU) void sendMonthlyAiReport(client, parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID)).catch(() => {});
-    if (serves("fisc")) for (const guild of client.guilds.cache.values()) if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void awardRichestOfMonth(guild, { settings: settings[guild.id] }).catch(() => record("fwu_plus_error"));
-  }, 30_000);
-  // Bilan SYS+ du dimanche soir, en message privé (une fois par semaine et par serveur).
-  const scheduleWeeklyStaffReport = () => setTimeout(() => {
-    if (serves("suckme")) void sendWeeklyStaffReports(client, settings, { guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)) }).catch(() => record("garde_error"));
-    if (IS_FWU) for (const guild of client.guilds.cache.values()) if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void sendWeeklySummary(guild, { grant: grantPnd }).catch(() => record("fwu_plus_error"));
-    scheduleWeeklyStaffReport();
-  }, Math.max(60_000, msUntilWeeklyReport())).unref?.();
-  scheduleWeeklyStaffReport();
-  waoufExpiryTimer.unref?.();
-  if (serves("fdpdlavoc")) void startConfiguredRadios(client).then((started) => {
-    if (started) record("radio_autostarted");
-  }).catch(() => record("radio_autostart_error"));
+registerReadyTasks(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get BOT_LABEL() { return BOT_LABEL; },
+  get HOSTED() { return HOSTED; }, set HOSTED(value) { HOSTED = value; },
+  get IS_FWU() { return IS_FWU; },
+  get MONOBOT() { return MONOBOT; },
+  get OWN_PREFIX() { return OWN_PREFIX; },
+  get RUNTIME() { return RUNTIME; },
+  get auditLog() { return auditLog; },
+  get carriesDomain() { return carriesDomain; },
+  get checkHealthAlerts() { return checkHealthAlerts; },
+  get gate() { return gate; },
+  get guardWatch() { return guardWatch; },
+  get installNativeAutomodOnce() { return installNativeAutomodOnce; },
+  get reconcileDogLeashes() { return reconcileDogLeashes; },
+  get reconcilePvLocks() { return reconcilePvLocks; },
+  get record() { return record; },
+  get registerSlashCommands() { return registerSlashCommands; },
+  get reportActivity() { return reportActivity; },
+  get reportEconomy() { return reportEconomy; },
+  get reportStatus() { return reportStatus; },
+  get serves() { return serves; },
+  get settings() { return settings; },
+  get tickDomainLease() { return tickDomainLease; },
 });
 client.on("shardDisconnect", () => { record("disconnected"); void reportStatus(); });
 client.on("shardReconnecting", () => { record("reconnecting"); void reportStatus(); });
