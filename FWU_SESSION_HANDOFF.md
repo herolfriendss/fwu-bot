@@ -39,7 +39,8 @@
 - Contrat du rapport de statut bot → site testé côté site (décision 140) ; anciens suivis marqués historiques (B-29).
 - Console : écran « Sanctions » sur `/statut` (comptes par action, décision 141). Correction d'audit : AUTHORITY avait déjà son écran dans `/console/` (miroir + décisions OWNER).
 - Mission 09 : simulateur de permissions `/quota simuler` (décision 142 ; staging : réenregistrer `/quota`, simuler un staff à quota épuisé et une cible au-dessus).
-- Bot 1909/1909, Vitest 382, tsc et ESLint propres sur le dernier commit.
+- Mission 04, B-12 : `bot/index.js` découpé sans changement de comportement, 3078 → 1249 lignes, en 7 modules `bot/routers/` (décision 143). Même ordre des 66 écouteurs Discord qu'avant, démarrage hors ligne identique à chaque étape. Staging : démarrer le bot de test, vérifier `/aide`, une commande préfixée, un bouton du panneau et le message de démarrage.
+- Bot 1911/1911, smoke 0 anomalie, ESLint propre sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
