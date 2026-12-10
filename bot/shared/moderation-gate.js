@@ -8,7 +8,7 @@
 // l'action rend l'usage consommé. Base injoignable = refus (fail closed).
 import { logCommandUsage } from "./audit.js";
 import { consumeQuota, formatQuotaRefusal, quotaRefusalEmbed, refundQuota } from "./quotas.js";
-import { memberTier } from "./tiers.js";
+import { memberTierStrict } from "./tiers.js";
 
 const OUTCOME_BY_REASON = { quota: "quota", unavailable: "unavailable" };
 
@@ -17,7 +17,13 @@ export async function openModerationGate({ member, command, bot, targetId = null
   const userId = member?.id ?? member?.user?.id;
   if (!guildId || !userId) return { ok: false, message: "⛔ Commande utilisable uniquement sur un serveur." };
   const isBot = Boolean(member.user?.bot);
-  const tier = isBot ? null : await memberTier(member, env);
+  let tier;
+  try {
+    tier = isBot ? null : await memberTierStrict(member, env);
+  } catch {
+    await logCommandUsage({ guildId, userId, bot, command, targetId, outcome: "unavailable", detail: "strict_tier_unavailable" });
+    return { ok: false, tier: null, decision: { allowed: false, reason: "unavailable" }, message: "⛔ Paliers illisibles (base centrale indisponible) : modération refusée par sécurité." };
+  }
   let decision;
   try {
     decision = await consumeQuota({ guildId, userId, command, tier, bot, isBot });

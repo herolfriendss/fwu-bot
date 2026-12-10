@@ -101,6 +101,34 @@ Les colonnes tempmute, kick et ban sont celles du cahier des charges ; les autre
 - **Laisse** (emoji 🦮) : le bot exigeait que la personne en laisse ait elle-même « Se connecter » sur le salon du maître : impossible de la suivre dans un vocal verrouillé. Seul le bot a besoin des permissions (Discord). Ajouts : erreur Discord absorbée, anti-boucle (6 déplacements par minute et par membre), salon plein géré (le bot passe outre comme Discord l'autorise).
 - **Démarrage simultané** : deux bots démarrés en même temps sur une base SQLite à mettre à jour pouvaient planter (`duplicate column name`). Corrigé.
 
+## 5 ter. Mute vocal au clic droit : hiérarchie, quotas, OWNER (décision 127)
+
+Un micro ou un casque coupé (ou rétabli) au clic droit est un **mute serveur** : SUCK ME le voit et retrouve son
+auteur dans le journal d'audit. Le mute **local** (« Rendre muet » pour soi seul) reste dans le client Discord de
+celui qui clique : aucun bot ne le voit ni ne peut l'annuler.
+
+Ordre des contrôles : auteur → cible → hiérarchie → palier 0 → quota → enregistrement.
+
+| Cas | Résultat |
+|---|---|
+| OWNER configuré ou propriétaire du serveur | accepté, ni rang ni quota (bypass complet) ; personne ne peut viser l'OWNER |
+| Auteur strictement au-dessus de la cible (rôle le plus élevé, comparé par position, jamais par nom) | accepté et compté une fois dans son quota « tempmute » (« unmute » pour un rétablissement) |
+| Cible de rang égal ou supérieur | **annulé**, aucun quota consommé, Logs Hub + message privé à l'auteur |
+| Rétablir le micro d'une sanction posée par un rang égal ou supérieur, ou sa propre sanction | **remis** aussitôt |
+| Cible au palier 0 | rétablie par le bouclier 0 % (5 bis), rien n'est décompté — même pour l'OWNER (voir ci-dessous) |
+| Quota refusé : quota épuisé, quota à 0, aucun palier (`/quota palier`), gel du staff | **annulé**, raison envoyée à l'auteur |
+| Base centrale injoignable | rien n'est annulé, l'événement est signalé |
+
+Si le micro de quelqu'un se rallume tout de suite après un clic droit, vérifier d'abord dans le Logs Hub la ligne
+« Clic droit — action annulée » : la raison y est écrite. Cas le plus fréquent : le rôle de l'auteur (par exemple
+SYS+ ou ADMIN+) n'est associé à **aucun palier** ; l'OWNER l'associe avec `/quota palier`, puis règle les quotas
+« tempmute » et « unmute » de ce palier avec `/quota`. Chaque membre a son propre compteur ; deux paliers peuvent
+avoir les mêmes valeurs sans partager leurs droits. Les fenêtres de quota tiennent lieu de délai entre actions.
+
+**Point à trancher par l'OWNER** : le bouclier 0 % rétablit un micro coupé sur un membre 0 % quel que soit
+l'auteur, OWNER compris (règle d'AGENTS.md). Si un rôle SYS+ est associé au palier 0, l'OWNER ne peut donc pas le
+rendre muet au clic droit. Ce correctif n'a pas changé cette règle.
+
 ## 5 bis. Rôle 0 % intouchable (SUCK ME)
 
 Discord applique un clic droit tout de suite : aucun bot ne peut l'empêcher, SUCK ME l'**annule** aussitôt.
