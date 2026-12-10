@@ -32,7 +32,8 @@
 - Mission 06 (partie 1) : `/play <texte>` propose les résultats en boutons quand le premier n'est pas évident (décision 134, `PND_MUSIC_PLAY_PICK=off` pour revenir).
 - Mission 06 (partie 2) : favoris via `/playlist ajouter [nom]`, `voir`, `retirer` (décision 135). Correction d'audit : playlists perso et erreurs explicites existaient déjà. Mission 06 close côté code ; radio inchangée.
 - Mission 08 : bouton « Image » du panneau rôle perso (fichier vérifié sur ses octets, 256 Ko, 64–2048 px, CDN Discord seulement, aperçu ; décision 136).
-- Bot 1889/1889, Vitest 372, tsc et ESLint propres sur le dernier commit.
+- Mission 10 : écran « Quotas de modération » sur `/statut` (comptes par serveur, sans identifiant ; décision 137). Ordre de déploiement conseillé : site puis bot (le bot se replie seul sinon).
+- Bot 1893/1893, Vitest 373, tsc et ESLint propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
@@ -42,7 +43,7 @@
 5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
 6. Rôles perso : faut-il des modèles (styles prêts) et une expiration automatique (rôle retiré ou supprimé après X jours d'inactivité) ? Rien n'est fait sans accord.
 
-**Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; suivante : 10 (console).
+**Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; 10 entamée (écran quotas) ; staging : bot principal avec base partagée → section remplie sur `/statut` en moins de 30 s.
 
 Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`

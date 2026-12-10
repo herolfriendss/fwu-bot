@@ -227,6 +227,7 @@ import { handleAgentsInteraction } from "./features/agents-commands.js";
 import { recoverAgentMissions } from "./core-agents.js";
 import { runAuthoritySync } from "./authority-sync.js";
 import { handleUserCardInteraction } from "./features/user-card.js";
+import { createQuotaReportGate, quotaSummary } from "./shared/quota-summary.js";
 import { enforcePersonalRole, handlePersonalRolePanel, publishPanel as publishPersonalRolePanel, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
 import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
 
@@ -507,12 +508,17 @@ function checkHealthAlerts() {
     } catch { record("health_check_error"); }
   }
 }
+const quotaReportGate = createQuotaReportGate();
 async function reportStatus() {
   // Every FWU bot reports its own status; dedicated bots are stored in their own row.
   if (reporting) return;
   reporting = true;
   try {
-    const res = await fetch(STATUS_API, {
+    const visibleGuilds = [...client.guilds.cache.filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)).values()];
+    // Console (mission 10) : comptes de quotas, bot principal seulement (une seule source).
+    const withQuotas = IS_FWU && quotaReportGate.include();
+    const summaries = withQuotas ? await Promise.all(visibleGuilds.map((guild) => quotaSummary(guild.id).catch(() => null))) : [];
+    const send = (includeQuotas) => fetch(STATUS_API, {
       method: "POST", headers: { ...AUTH, "Content-Type": "application/json" }, signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         ...(IS_FWU ? {} : { profile: RUNTIME.profile }),
@@ -520,15 +526,18 @@ async function reportStatus() {
         startedAt,
         lastSync,
         events,
-        guilds: client.guilds.cache
-          .filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id))
-          .map((guild) => ({
-            id: guild.id,
-            name: guild.name,
-            icon: guild.icon,
-          })),
+        guilds: visibleGuilds.map((guild, index) => ({
+          id: guild.id,
+          name: guild.name,
+          icon: guild.icon,
+          ...(includeQuotas && summaries[index] ? { quotas: summaries[index] } : {}),
+        })),
       }),
     });
+    const included = withQuotas && summaries.some(Boolean);
+    let res = await send(included);
+    // Site pas encore à jour (schéma strict) : même rapport sans quotas, quotas en pause 1 h.
+    if (quotaReportGate.rejected(res.status, included)) res = await send(false);
     noteStatusDelivery(res.ok ? null : `HTTP ${res.status}`);
     // Console du site : la réponse peut contenir un ordre de redémarrage pour CE bot.
     if (res.ok) handleRemoteCommand(await res.json().catch(() => null));

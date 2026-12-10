@@ -31,10 +31,24 @@ export const runtimeEventCodes = [
   "personal_role_restored", "personal_role_restore_error",
 ] as const;
 
+const quotaCount = z.number().int().min(0).max(1_000_000);
+/** Console (mission 10) : comptes de quotas du serveur, sans identifiant de membre ni de rôle. */
+export const runtimeQuotaSummarySchema = z.object({
+  mappedRoles: quotaCount,
+  rules: quotaCount,
+  exemptions: quotaCount,
+  actions24h: quotaCount,
+  refunded24h: quotaCount,
+  staff24h: quotaCount,
+  frozenUntil: z.string().datetime().nullable(),
+}).strict();
+export type RuntimeQuotaSummary = z.infer<typeof runtimeQuotaSummarySchema>;
+
 const runtimeGuildSchema = z.object({
   id: z.string().regex(/^\d{5,25}$/),
   name: z.string().min(1).max(100),
   icon: z.string().nullable(),
+  quotas: runtimeQuotaSummarySchema.optional(),
 }).strict();
 
 export const runtimeReportSchema = z.object({

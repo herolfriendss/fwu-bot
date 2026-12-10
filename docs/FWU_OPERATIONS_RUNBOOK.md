@@ -29,3 +29,6 @@ Ne jamais coller de secret, de jeton ou de contenu de `.env` dans une conversati
 ## 3. Incident : comportement différent du code
 
 Si un comportement observé contredit `main` (exemple : `/access all` qui ouvrirait la vocale à tous), vérifier d'abord le point 1. Une version ancienne sur le VPS explique la plupart de ces écarts.
+
+## 4. Ordre de mise à jour site / bot (décision 137)
+Publier d'abord le site (Lovable), puis mettre à jour le bot sur le VPS. Si le bot passe en premier, le site encore ancien refuse le champ `quotas` de son rapport (HTTP 400) : le bot renvoie alors aussitôt le même rapport sans quotas (il reste vu en ligne) et retente les quotas une heure plus tard. Rien à faire à la main dans ce cas.

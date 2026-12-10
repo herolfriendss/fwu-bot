@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Activity, ArrowLeft, RefreshCw } from "lucide-react";
 import { getDedicatedBotStatuses, getRuntimeStatus } from "@/lib/bot-status.functions";
 import { BOT_PROFILES } from "@/lib/bot-profiles";
-import { connectionState, EVENT_LABELS } from "@/lib/bot-status";
+import { connectionState, EVENT_LABELS, type RuntimeStatus } from "@/lib/bot-status";
 import { Button } from "@/components/ui/button";
 
 const statusQuery = queryOptions({ queryKey: ["bot-runtime-status"], queryFn: () => getRuntimeStatus(), refetchInterval: 5_000, staleTime: 0 });
@@ -68,9 +68,39 @@ function StatusPage() {
           })}
         </ul>
       </section>
+      <QuotaSection guilds={q.data?.guilds ?? []} />
       <section><h2 className="mb-4 text-lg font-semibold">Journal du processus</h2><p className="mb-4 text-xs text-muted-foreground">50 derniers événements transmis · sans messages Discord ni données sensibles</p>
         {q.data?.events.length ? <ul className="divide-y divide-border">{[...q.data.events].reverse().map((e, i) => <li key={`${e.at}-${i}`} className="flex flex-wrap gap-x-6 gap-y-2 py-3 text-sm"><time className="font-mono text-xs text-muted-foreground">{date(e.at)}</time><span className={e.code.endsWith("error") ? "text-destructive" : "text-foreground"}>{EVENT_LABELS[e.code]}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">Aucun événement reçu.</p>}
       </section>
     </main>
   </div>;
+}
+
+/** Console (mission 10) : quotas par serveur, transmis par le bot principal (comptes seulement). */
+function QuotaSection({ guilds }: { guilds: RuntimeStatus["guilds"] }) {
+  const withQuotas = guilds.filter((g) => g.quotas);
+  return <section className="border-b border-border pb-8">
+    <h2 className="mb-1 text-lg font-semibold">Quotas de modération</h2>
+    <p className="mb-4 text-xs text-muted-foreground">Comptes seulement, recalculés toutes les 5 minutes par le bot principal · détail par membre avec <code className="font-mono">/quota</code> sur Discord</p>
+    {withQuotas.length ? <ul className="grid gap-3 md:grid-cols-2">{withQuotas.map((g) => {
+      const s = g.quotas!;
+      const frozen = s.frozenUntil ? new Date(s.frozenUntil) : null;
+      return <li key={g.id} className="rounded-md border border-border p-4">
+        <p className="flex items-center justify-between gap-2 font-medium"><span>{g.name}</span>{frozen && <span className="rounded bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Staff gelé jusqu’au {date(frozen.toISOString())}</span>}</p>
+        <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+          <QuotaStat label="Actions 24 h" value={s.actions24h} />
+          <QuotaStat label="Staff actif 24 h" value={s.staff24h} />
+          <QuotaStat label="Remboursées 24 h" value={s.refunded24h} />
+          <QuotaStat label="Rôles à palier" value={s.mappedRoles} warn={s.mappedRoles === 0} />
+          <QuotaStat label="Règles de quota" value={s.rules} warn={s.rules === 0} />
+          <QuotaStat label="Exemptions" value={s.exemptions} />
+        </dl>
+        {(s.mappedRoles === 0 || s.rules === 0) && <p className="mt-3 text-xs text-muted-foreground">{s.mappedRoles === 0 ? "Aucun rôle n’a de palier : `/quota palier` sur Discord. " : ""}{s.rules === 0 ? "Aucune règle propre au serveur : les valeurs par défaut s’appliquent." : ""}</p>}
+      </li>;
+    })}</ul> : <p className="text-sm text-muted-foreground">Aucun résumé reçu : le bot principal doit tourner avec la base partagée et une version à jour.</p>}
+  </section>;
+}
+
+function QuotaStat({ label, value, warn = false }: { label: string; value: number; warn?: boolean }) {
+  return <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className={`mt-1 font-mono text-lg ${warn ? "text-destructive" : ""}`}>{value.toLocaleString("fr-FR")}</dd></div>;
 }

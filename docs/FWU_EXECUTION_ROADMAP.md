@@ -13,7 +13,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` demande d'accès à faire |
 | 08 | Personal Role Studio | Image d'icône validée + aperçu livrés (136) ; modèles/expiration en attente OWNER |
 | 09 | Complétude des 11 bots | — |
-| 10 | Console | — |
+| 10 | Console | Écran quotas livré sur `/statut` (137) ; écrans suivants un par un |
 | 11–13 | Communauté, intelligence, automatisation | — |
 | 14 | Infrastructure | Accès VPS OWNER requis |
 | 15–17 | Growth, SaaS, audit final | — |

@@ -40,7 +40,7 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-22 | Invest + : arbitrer abonnements vs investissements | P3 | S | 09 · 🔒 |
 | B-23 | LE FISC : factures, faillites, journal comptable, logs typés | P3 | L | 09 |
 | B-24 | EVENT : équipes, résultats, calendrier, réservations | P3 | L | 09 / 11 |
-| B-25 | Console : écrans opérationnels un par un (quotas d'abord) | P2 | XL | 10 |
+| B-25 | Console : écrans opérationnels un par un (~~quotas~~ fait, décision 137 ; suivants : sanctions, AUTHORITY) | P2 | XL | 10 |
 | B-26 | GUARD : simulateur de permissions et mode simulation | P3 | L | 09 |
 | B-27 | Vérifier sur le VPS : version déployée, PM2, sauvegardes, rclone, chiffrement, dernière restauration | P1 | — | 14 · 🔒 accès VPS |
 | B-28 | Vérifier la protection de `main` (force-push interdit) dans GitHub | P1 | — | 🔒 |
