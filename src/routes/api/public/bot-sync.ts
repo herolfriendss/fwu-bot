@@ -3,10 +3,12 @@ import { readBoundedText } from "@/lib/http-body";
 import { BOT_MODULE_SETTINGS_KEYS, scopeBotSettingsForProfile, type BotModuleKey } from "@/lib/bot-settings";
 import { isDiscordSnowflake } from "@/lib/discord-ids";
 import { invalidateGuildModuleAuthorizationCache } from "@/lib/discord-guild-access";
-import { canClearAiMemory, canConfigureGuildModuleSettings, canProfileInvokeBotSyncAction, canProfilePerformConfiguredOwnerAction, canProfileWriteModuleSettings } from "@/lib/bot-sync-authorization";
+import { canConfigureGuildModuleSettings, canProfilePerformConfiguredOwnerAction, canProfileWriteModuleSettings } from "@/lib/bot-sync-authorization";
 import { BOT_PROFILE_IDS } from "@/lib/bot-profiles";
 import { authenticateBotProfile, profileCanAccessCustomCommand, profileCanAccessGuild, profileGuildAllowlist } from "@/lib/bot-sync-auth.server";
 import { verifyActorProof } from "@/lib/actor-proof.server";
+import { authorizeBotSyncAction } from "@/lib/bot-sync-relay";
+import { clearAiMemoryRequest } from "@/lib/ai-memory-clear";
 import { consumeDistributedBotAiRequestSlot, type BotAiRateLimitTask } from "@/lib/bot-ai-rate-limit.server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -97,9 +99,19 @@ export const Route = createFileRoute("/api/public/bot-sync")({
         // Default-deny action matrix: only registered actions and explicitly
         // authorised profiles can proceed. Domain-specific ID/permission checks
         // still run inside each action handler below.
-        if (!canProfileInvokeBotSyncAction(profile, action)) {
-          return json({ error: "profile_forbidden" }, 403);
-        }
+        // Relais de SUCK ME (décision 146) : FWU PRIME ou GUARD seulement pour les quatre
+        // actions de SUCK ME, selon l'état de la flotte lu par le site lui-même.
+        const access = await authorizeBotSyncAction({
+          profile,
+          action,
+          guildId: scopedGuildId,
+          readPresence: async (now) => {
+            const { readSuckmeRelayPresence } = await import("@/lib/bot-status.server");
+            return readSuckmeRelayPresence(now);
+          },
+          canAccessGuild: profileCanAccessGuild,
+        });
+        if (!access.ok) return json({ error: access.error }, access.status);
         if (body.action === "set-sysplus-role") {
           const guildId = String(body.guildId ?? "");
           const roleId = String(body.roleId ?? "");
@@ -261,19 +273,37 @@ export const Route = createFileRoute("/api/public/bot-sync")({
           return json({ ok: true, settings: saved });
         }
         if (body.action === "ai-memory-clear") {
+          // Effacement de sa propre mémoire seulement ; en relais, preuve d'acteur et journal
+          // obligatoires (décision 146, lib/ai-memory-clear.ts).
           const guildId = String(body.guildId ?? "");
-          const userId = String(body.userId ?? "");
           const actorId = String(body.actorId ?? "");
-          if (!isDiscordSnowflake(guildId) || !isDiscordSnowflake(userId) || !isDiscordSnowflake(actorId)) {
-            return json({ error: "invalid AI conversation identifiers" }, 400);
-          }
-          // Memory deletion is self-service only: never accept a bot-supplied
-          // target member different from the member who initiated the command.
-          if (!canClearAiMemory(actorId, userId)) return json({ error: "forbidden" }, 403);
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { error } = await supabaseAdmin.from("bot_ai_memory").delete().eq("guild_id", guildId).eq("user_id", userId);
-          if (error) return json({ error: "ai memory clear failed" }, 503);
-          return json({ ok: true });
+          const result = await clearAiMemoryRequest({
+            profile,
+            relay: access.relay !== null,
+            guildId,
+            userId: String(body.userId ?? ""),
+            actorId,
+            proof: body.actorProof,
+          }, {
+            verifyProof: (proof) => verifyActorProof({ profile, proof, actorId, guildId }),
+            audit: async (entry) => {
+              try {
+                const { error } = await supabaseAdmin.from("bot_ai_memory_audit").insert({
+                  guild_id: entry.guildId, user_id: entry.userId, actor_id: entry.actorId, profile: entry.profile,
+                  mode: entry.mode, proof_kind: entry.proofKind, outcome: entry.outcome, reason: entry.reason,
+                });
+                return !error;
+              } catch {
+                return false;
+              }
+            },
+            deleteMemory: async (memoryGuildId, memoryUserId) => {
+              const { error } = await supabaseAdmin.from("bot_ai_memory").delete().eq("guild_id", memoryGuildId).eq("user_id", memoryUserId);
+              return !error;
+            },
+          });
+          return json(result.body, result.status);
         }
         if (body.action === "custom-command") {
           // The gateway bot may receive a command created from the dashboard.

@@ -28,7 +28,7 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-10 ✅ (décision 132 : urgence + signaux ; AUTHORITY conservé) | Dérogations : faire évoluer AUTHORITY (périmètre, double validation, suspension, recherche, panneau mobile) | P1 | M | 03 · 🔒 Q2 |
 | B-11 | Retirer le secret bot-sync commun après présence des secrets dédiés | P2 | S | 04 · 🔒 secrets |
 | B-12 ✅ (décision 143 : 3078 → 1249 lignes, 7 modules `bot/routers/`) | Découper `bot/index.js` par routeur/scheduler, sans changement de comportement | P2 | L | 04 |
-| B-13 ✅ (décisions 140, 144, 145 ; question 9 ouverte) | Contrats inter-bots : rapport de statut testé des deux côtés (140) ; contrat bot-sync testé et écriture des modules par bot dédié réparée (144) ; relais vers le Logs Hub testé (145) ; reste la question 9 (relais IA de SUCK ME) | P2 | M | 04 |
+| B-13 ✅ (décisions 140, 144, 145, 146) | Contrats inter-bots : rapport de statut testé des deux côtés (140) ; contrat bot-sync testé et écriture des modules par bot dédié réparée (144) ; relais vers le Logs Hub testé (145) ; relais conditionnel des actions IA de SUCK ME par FWU PRIME et GUARD (146, migration à appliquer) | P2 | M | 04 |
 | B-14 ✅ (#244 fusionnée dans la branche de travail) | Intégrer #244 (préflight Node 24 / PostgreSQL dans `verify-all.sh`) | P2 | S | 04 |
 | B-15 ✅ (décision 138) | Intégrer #245 (registre d'état à 6 niveaux) après revue — fusionné et affiché sur `/statut` | P2 | M | 04 / 10 |
 | B-16 | Refonte des familles de commandes (catalogue) avec alias | P2 | M | 05 · 🔒 Q7 (commandes visibles + réenregistrement Discord) |

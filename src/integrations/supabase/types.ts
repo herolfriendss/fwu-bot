@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      bot_ai_memory_audit: {
+        Row: {
+          id: number
+          guild_id: string
+          user_id: string
+          actor_id: string
+          profile: string
+          mode: string
+          proof_kind: string | null
+          outcome: string
+          reason: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: never
+          guild_id: string
+          user_id: string
+          actor_id: string
+          profile: string
+          mode: string
+          proof_kind?: string | null
+          outcome: string
+          reason?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: never
+          guild_id?: string
+          user_id?: string
+          actor_id?: string
+          profile?: string
+          mode?: string
+          proof_kind?: string | null
+          outcome?: string
+          reason?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       sysplus_audit_log: {
         Row: {
           id: number

@@ -177,6 +177,7 @@ import { expireDue as expireAuthorityExceptions } from "./authority.js";
 import { recoverAgentMissions } from "./core-agents.js";
 import { runAuthoritySync } from "./authority-sync.js";
 import { buildRuntimeReport } from "./runtime-report.js";
+import { interactionActorProof } from "./actor-proof.js";
 import { registerServerAuditEvents } from "./routers/server-audit-events.js";
 import { registerInteractionRouter } from "./routers/interaction-router.js";
 import { registerMessageRouter } from "./routers/message-router.js";
@@ -691,12 +692,14 @@ async function reportEconomy() {
   }
 }
 
-async function clearAiMemory(guildId, userId) {
+// actorProof : trace relue par le site auprès de Discord (obligatoire quand ce bot relaie SUCK ME,
+// décision 146) ; jamais journalisée ici.
+async function clearAiMemory(guildId, userId, actorProof = null) {
   const res = await fetch(API, {
     method: "POST",
     headers: { ...AUTH, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({ action: "ai-memory-clear", guildId, userId, actorId: userId }),
+    body: JSON.stringify({ action: "ai-memory-clear", guildId, userId, actorId: userId, ...(actorProof ? { actorProof } : {}) }),
   });
   if (!res.ok) throw new Error(`AI memory clear failed (${res.status})`);
   return true;
@@ -718,7 +721,7 @@ async function handleAiMemoryInteraction(interaction) {
         return true;
       }
       setAiMemoryConsent(interaction.guildId, interaction.user.id, enabled);
-      if (!enabled) await clearAiMemory(interaction.guildId, interaction.user.id);
+      if (!enabled) await clearAiMemory(interaction.guildId, interaction.user.id, interactionActorProof(interaction));
       await interaction.editReply(enabled
         ? "✅ Ton consentement est enregistré. Le bot pourra utiliser les 12 derniers messages de contexte, pendant 30 jours maximum. Tu peux désactiver ou effacer ta mémoire à tout moment avec `/ia memoire` ou `/ia oublier`."
         : "🛑 Mémoire désactivée pour toi et historique effacé pour ce serveur.");
@@ -726,7 +729,7 @@ async function handleAiMemoryInteraction(interaction) {
       return true;
     }
     if (subcommand !== "oublier") return false;
-    await clearAiMemory(interaction.guildId, interaction.user.id);
+    await clearAiMemory(interaction.guildId, interaction.user.id, interactionActorProof(interaction));
     await interaction.editReply("🧹 Ta mémoire de conversation IA a été effacée pour ce serveur. Ton choix de consentement n'a pas été modifié.");
     if (interaction.guild) auditLog(interaction.guild, settings[interaction.guildId], "🧹 IA — mémoire effacée", `Membre : <@${interaction.user.id}>`);
   } catch {

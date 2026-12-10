@@ -73,6 +73,7 @@ import { handleVoiceMessage } from "../voice-commands.js";
 import { handleMassMessage } from "../voice-mass.js";
 import { handleVoiceMoveCommand } from "../voice-move.js";
 import { PermissionFlagsBits } from "discord.js";
+import { messageActorProof } from "../actor-proof.js";
 
 /** ctx : accès différés à l'état de bot/index.js (32 noms). */
 export function registerMessageRouter(client, ctx) {
@@ -296,7 +297,7 @@ async function handleMessageCreate(msg) {
       }
       try {
         setAiMemoryConsent(msg.guild.id, msg.author.id, enabled);
-        if (!enabled) await ctx.clearAiMemory(msg.guild.id, msg.author.id);
+        if (!enabled) await ctx.clearAiMemory(msg.guild.id, msg.author.id, messageActorProof(msg));
         await msg.reply({ content: enabled ? "✅ Ton consentement mémoire est activé. 12 messages maximum, 30 jours de rétention." : "🛑 Mémoire désactivée pour toi et historique effacé.", allowedMentions: ctx.noMentions });
         ctx.auditLog(msg.guild, s, enabled ? "🤖 IA — consentement mémoire activé" : "🤖 IA — consentement mémoire retiré", `Membre : <@${msg.author.id}>`);
       } catch {
@@ -306,7 +307,7 @@ async function handleMessageCreate(msg) {
     }
     if (runCmd("suckme") && /^=ia\s+oublier$/i.test(msg.content.trim())) {
       try {
-        await ctx.clearAiMemory(msg.guild.id, msg.author.id);
+        await ctx.clearAiMemory(msg.guild.id, msg.author.id, messageActorProof(msg));
         await msg.reply({ content: "🧹 Ta mémoire de conversation IA a été effacée pour ce serveur. Ton consentement n'a pas été modifié.", allowedMentions: ctx.noMentions });
         ctx.auditLog(msg.guild, s, "🧹 IA — mémoire effacée", `Membre : <@${msg.author.id}>`);
       } catch {

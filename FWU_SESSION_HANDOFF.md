@@ -43,7 +43,8 @@
 - Correctif B-12 : 35 clés courtes mal réécrites par l'outil d'extraction (`ctx.recordcord`, `ctx.settingsings`) rétablies ; test qui refuse tout `ctx.X` non fourni.
 - Mission 04, B-13 : contrat bot-sync testé (décision 144). Réparé côté site : `/guildguard`, `/verify`, `/automation` et `/live` ne pouvaient pas enregistrer leurs réglages depuis leur bot dédié (403). Déployer le site suffit ; à relire avant fusion.
 - B-13 : relais vers le Logs Hub testé de bout en bout (décision 145). Mission 04 close, sauf la question 9.
-- Bot 1917/1917, Vitest 386/386, tsc, ESLint, build et smoke propres sur le dernier commit.
+- Question 9 (décision 146) : FWU PRIME relaie les quatre actions IA de SUCK ME quand celui-ci n'est pas en service, GUARD quand ni SUCK ME ni FWU PRIME ne le sont ; état lu par le site, retour automatique, effacement de mémoire avec preuve et journal obligatoires en relais. Staging : couper SUCK ME, traduire par drapeau et `/ia oublier` depuis FWU PRIME ; le relancer et vérifier le refus du relais ; vérifier les lignes de `bot_ai_memory_audit`.
+- Bot 1918/1918, Vitest 403/403, tsc, ESLint, build et smoke propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
@@ -54,7 +55,7 @@
 6. Rôles perso : faut-il des modèles (styles prêts) et une expiration automatique (rôle retiré ou supprimé après X jours d'inactivité) ? Rien n'est fait sans accord.
 7. Commandes : regrouper les familles (ex. `/dog add · remove · all · info` au lieu de 5 commandes, `bl`/`blacklist`) ? Change ce que voient les membres et demande de réenregistrer les commandes sur Discord.
 8. LE FISC et EVENT : préciser les règles avant tout code — factures (qui émet, échéance, pénalité), faillite (seuil, effet sur le solde et les entreprises), journal comptable (qui le voit) ; EVENT : équipes, résultats, calendrier, réservations.
-9. Relais IA de SUCK ME : quand FWU PRIME couvre SUCK ME hors ligne (ou en mode monobot), le site refuse les actions IA réservées à SUCK ME (traduction par drapeau, réponses de `/ia`, plan d'action, effacement de mémoire). Faut-il les accepter aussi de FWU PRIME (et de GUARD, secours de SUCK ME) ? Élargit l'autorisation bot-sync ; rien n'est changé sans accord.
+9. ~~Relais IA de SUCK ME~~ : accordé par l'OWNER sous conditions strictes, fait (décision 146). Avant mise en service : appliquer la migration `202612100001_bot_ai_memory_audit.sql` (accord OWNER), puis déployer le site, puis le bot.
 
 **Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; 10 entamée (écran quotas) ; staging : bot principal avec base partagée → section remplie sur `/statut` en moins de 30 s.
 
