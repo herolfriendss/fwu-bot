@@ -26,7 +26,9 @@
 - Décision 131 : capacités SYS+ retirables par l'OWNER (`/sysp config capacites`), rien de retiré par défaut ; refus appliqué aux commandes slash et préfixées. Test `bot/sysplus-capabilities.test.js`. Bot 1866/1866.
 - Reste ouvert (question OWNER 1) : retirer à SYS+ la configuration GUARD et l'approbation des déplacements de masse.
 
-**Prochaine étape.** Mission 03 (dérogations) : faire évoluer AUTHORITY sans le déplacer (question OWNER 2, choix réversible).
+- Mission 03 faite (décision 132) : `/authority demander urgence:` et signaux d'anomalie dans les fiches OWNER ; test `bot/authority-signals.test.js`. Bot 1871/1871.
+
+**Prochaine étape.** Mission 04 (CORE) : intégrer le préflight de #244 dans `scripts/verify-all.sh`, puis découpage prudent de `bot/index.js`.
 
 Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`

@@ -6,7 +6,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 |---|---|---|
 | 01 | Audit intégral | **Fait** — `docs/FWU_AUDIT_2026-12-10.md` (+ #267) |
 | 02 | Sécurité fondamentale | **Faite** (PR #268, décisions 128–131) ; reste Q1 : config GUARD / déplacements de masse pour SYS+ |
-| 03 | Dérogations | En attente Q2 |
+| 03 | Dérogations | **Faite** (décision 132) — AUTHORITY conservé comme moteur |
 | 04 | CORE | — |
 | 05 | Commandes | — |
 | 06 | Musique et radio | — |

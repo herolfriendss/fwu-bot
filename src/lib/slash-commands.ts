@@ -3284,6 +3284,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "justification", "Pourquoi ? (obligatoire)", { required: true, max_length: 500 }),
         opt(3, "duree", "Durée : 12h, 3j (1 h à 30 j, 24 h par défaut)", { max_length: 20 }),
         opt(6, "beneficiaire", "Pour qui (vide = toi)"),
+        opt(5, "urgence", "Demande urgente (signalée en priorité à l'OWNER)"),
       ]),
       sub("mes-demandes", "Tes demandes et celles qui te concernent"),
       sub("statut", "État d'une demande", [opt(4, "numero", "Numéro", { required: true, min_value: 1 })]),

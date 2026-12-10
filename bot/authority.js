@@ -47,6 +47,9 @@ export function ensureAuthorityTables(db = defaultDb) {
       kind TEXT NOT NULL, actor_id TEXT NOT NULL, detail TEXT, created_at INTEGER NOT NULL
     );
   `);
+  // Mission 03 : demande d'urgence (colonne ajoutée aux bases existantes, sans perte).
+  const columns = db.prepare("PRAGMA table_info(authority_requests)").all().map((column) => column.name);
+  if (!columns.includes("urgent")) db.exec("ALTER TABLE authority_requests ADD COLUMN urgent INTEGER NOT NULL DEFAULT 0");
 }
 
 const secretOf = (env) => String(env.PND_AUTHORITY_SECRET || env.BOT_SYNC_SECRET || "");
@@ -68,7 +71,7 @@ function log(db, row, kind, actorId, detail, now) {
 }
 
 /** Any member may ask, for themself or someone else, with a mandatory justification. */
-export function createRequest({ guildId, requesterId, beneficiaryId, permission, service = "core", justification, durationMs = DEFAULT_DURATION_MS }, { db = defaultDb, env = process.env, now = Date.now() } = {}) {
+export function createRequest({ guildId, requesterId, beneficiaryId, permission, service = "core", justification, durationMs = DEFAULT_DURATION_MS, urgent = false }, { db = defaultDb, env = process.env, now = Date.now() } = {}) {
   ensureAuthorityTables(db);
   const ownerId = parsePndOwnerId(env.PND_OWNER_DISCORD_ID);
   if (!/^\d{5,25}$/.test(String(guildId))) return { error: "Serveur invalide." };
@@ -94,10 +97,10 @@ export function createRequest({ guildId, requesterId, beneficiaryId, permission,
     }
     const number = Number(db.prepare("SELECT COALESCE(MAX(number), 0) + 1 AS n FROM authority_requests WHERE guild_id = ?").get(String(guildId)).n);
     const uid = randomUUID();
-    const info = db.prepare(`INSERT INTO authority_requests(uid, guild_id, number, requester_id, beneficiary_id, permission, service, justification, duration_ms, nonce, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(uid, String(guildId), number, requesterId, beneficiaryId, permission, clean(service, 30), why, Math.round(duration), randomUUID(), now);
+    const info = db.prepare(`INSERT INTO authority_requests(uid, guild_id, number, requester_id, beneficiary_id, permission, service, justification, duration_ms, nonce, created_at, urgent)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(uid, String(guildId), number, requesterId, beneficiaryId, permission, clean(service, 30), why, Math.round(duration), randomUUID(), now, urgent ? 1 : 0);
     const row = db.prepare("SELECT * FROM authority_requests WHERE id = ?").get(info.lastInsertRowid);
-    log(db, row, "request", requesterId, why, now);
+    log(db, row, "request", requesterId, urgent ? `[urgent] ${why}` : why, now);
     db.exec("COMMIT");
     return { number, uid, nonce: row.nonce };
   } catch (error) {
@@ -248,4 +251,27 @@ export function takeExpiryReminders({ db = defaultDb, now = Date.now(), withinMs
   const rows = db.prepare("SELECT * FROM authority_requests WHERE status = 'active' AND reminded = 0 AND expires_at > ? AND expires_at <= ?").all(now, now + withinMs);
   const mark = db.prepare("UPDATE authority_requests SET reminded = 1 WHERE id = ? AND reminded = 0");
   return rows.filter((row) => mark.run(row.id).changes === 1);
+}
+
+/**
+ * Signaux à montrer à l'OWNER avant décision (mission 03 : détection des demandes anormales).
+ * Purement informatif : rien n'est refusé ni sanctionné automatiquement sur ces seuls indices.
+ */
+export function requestSignals(row, { db = defaultDb, now = Date.now() } = {}) {
+  if (!row) return [];
+  ensureAuthorityTables(db);
+  const signals = [];
+  const guildId = String(row.guild_id);
+  const refused = Number(db.prepare("SELECT COUNT(*) AS n FROM authority_requests WHERE guild_id = ? AND requester_id = ? AND status = 'refused' AND decided_at >= ?")
+    .get(guildId, row.requester_id, now - 7 * 86_400_000).n);
+  if (refused >= 2) signals.push(`${refused} demandes de ce demandeur refusées en 7 jours`);
+  const again = db.prepare("SELECT 1 FROM authority_requests WHERE guild_id = ? AND beneficiary_id = ? AND permission = ? AND status = 'refused' AND decided_at >= ? AND id <> ?")
+    .get(guildId, row.beneficiary_id, row.permission, now - 86_400_000, row.id ?? -1);
+  if (again) signals.push("même autorisation déjà refusée pour ce bénéficiaire dans les 24 h");
+  const askers = Number(db.prepare("SELECT COUNT(DISTINCT requester_id) AS n FROM authority_requests WHERE guild_id = ? AND beneficiary_id = ? AND created_at >= ?")
+    .get(guildId, row.beneficiary_id, now - 86_400_000).n);
+  if (askers >= 2) signals.push(`bénéficiaire visé par ${askers} demandeurs différents en 24 h`);
+  if (row.requester_id !== row.beneficiary_id) signals.push("demande faite pour un tiers");
+  if (Number(row.duration_ms) >= 7 * 86_400_000) signals.push("durée d'au moins 7 jours");
+  return signals;
 }
