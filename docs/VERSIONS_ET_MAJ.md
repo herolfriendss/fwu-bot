@@ -53,6 +53,17 @@ Aucune branche ne peut être choisie par une variable.
   `FWU_KEEP_PREVIOUS=0` garde tout (avertissement dans `maj.log` au-delà de 3). Les sauvegardes de
   `docs/SAUVEGARDES.md` restent la vraie copie de sécurité des données.
 
+## Ordre de `/maj lancer` (décisions 147 à 152)
+
+1. OWNER vérifié, aucune autre mise à jour en cours, version valide.
+2. Téléchargement et contrôle de l'archive.
+3. Sauvegarde vérifiée (`fwu-sauvegarde.sh`). Si elle échoue, rien n'est modifié.
+4. Migrations Supabase sûres.
+5. Installation, build et redémarrage de FWU et du site local, avec retour arrière automatique.
+6. Mise à jour de chaque bot, avec retour arrière par bot.
+7. Contrôle de santé de la flotte et du site local.
+8. Comparaison avec Render, puis rapport en MP.
+
 ## Migrations Supabase pendant `/maj lancer` (décision 147, 10/12/2026)
 
 - `/maj lancer` applique lui-même les nouvelles migrations de `supabase/migrations/`, **avant** d'installer le

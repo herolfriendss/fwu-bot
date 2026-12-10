@@ -161,7 +161,9 @@ test("/maj pipeline: migrations run after the integrity check and before any cod
     return index;
   };
   const migrate = at('node "$REPO/bot/supabase-migrate.js"');
-  assert.ok(at("Archive incomplète") < migrate);
+  const backup = at('bash "$REPO/scripts/installation/fwu-sauvegarde.sh"');
+  assert.ok(at("Archive incomplète") < backup && backup < migrate, "intégrité, puis sauvegarde, puis migrations");
+  assert.match(script, /fwu-sauvegarde\.sh" <\/dev\/null 9>&- \\\n    \|\| fail "Sauvegarde avant mise à jour impossible/);
   assert.ok(migrate < at('status running "Préparation des paquets"'));
   assert.ok(migrate < at('bash "$H/FWU-installation/update-1942.sh"'));
   assert.match(script, /3\) fail "Migrations Supabase en attente/);
@@ -169,4 +171,13 @@ test("/maj pipeline: migrations run after the integrity check and before any cod
   assert.match(script, /\*\) fail "Migrations Supabase en échec/);
   assert.match(script, /FWU_UPDATE_DRY_RUN:-\}" == "1" \]\] && echo --check/);
   assert.doesNotMatch(script, /elles doivent déjà être appliquées/);
+});
+
+test("every table created by a Supabase migration enables row level security and grants nothing to anon", () => {
+  const all = fs.readdirSync(REPO_MIGRATIONS).filter((name) => name.endsWith(".sql")).map((name) => fs.readFileSync(path.join(REPO_MIGRATIONS, name), "utf8")).join("\n");
+  const created = [...all.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?(\w+)"?/gi)].map((match) => match[1].toLowerCase());
+  assert.ok(created.length >= 10, "audit vide");
+  const missing = [...new Set(created)].filter((table) => !new RegExp(`alter\\s+table\\s+(?:if\\s+exists\\s+)?(?:public\\.)?"?${table}"?\\s+enable\\s+row\\s+level\\s+security`, "i").test(all));
+  assert.deepEqual(missing, []);
+  assert.doesNotMatch(all, /grant\s+[^;]*\bto\s+(?:anon|authenticated)\b/i);
 });

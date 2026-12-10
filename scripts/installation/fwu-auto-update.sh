@@ -206,6 +206,15 @@ REPO="$(find "$WORK/src" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 # une transaction par migration (un échec n'applique rien), migrations destructives refusées.
 # Sans identifiant de base ($DATA/.supabase-db-url, mode 600), une migration en attente arrête la
 # mise à jour avant tout changement. Le code est ensuite installé seulement si la base est prête.
+# Sauvegarde avant tout changement (décision 152) : bases SQLite et base centrale, vérifiées par une
+# restauration d'essai, copie chiffrée hors du VPS si elle est configurée. Sans sauvegarde réussie,
+# rien n'est modifié. Ignorée en essai à blanc.
+if [[ "${FWU_UPDATE_DRY_RUN:-}" != "1" ]]; then
+  status running "Sauvegarde avant mise à jour"
+  echo "==> Sauvegarde"
+  bash "$REPO/scripts/installation/fwu-sauvegarde.sh" </dev/null 9>&- \
+    || fail "Sauvegarde avant mise à jour impossible : rien n'a été modifié (détails : sauvegarde.log)."
+fi
 INSTALLED_MIGRATIONS="$H/her-v5-production/supabase/migrations"
 status running "Migrations Supabase"
 echo "==> Migrations Supabase"
