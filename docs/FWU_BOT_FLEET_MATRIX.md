@@ -8,7 +8,7 @@
 |---|---|---|---|---:|---:|---:|---:|---|---|
 | PRIME | `fwu` | `DISCORD_TOKEN` | cœur | 27 | 26 | 7 | 1 | Centre OWNER, SYS+, permissions, modération, supervision, IA ; reprend les domaines sans détenteur | Assistant/mémoire communautaire partiels |
 | GUARD | `guard` | `PND_GUARD_TOKEN` | cœur | 27 | 27 | 13 | 1 | Ban/kick, purge, lock, automod, raid, anti-nuke, quarantaine, pièges | Pas de simulateur de permissions ni de mode simulation ; SYS+ = staff de config |
-| FDPDLAVOC | `fdpdlavoc` | `PND_FDPDLAVOC_TOKEN` | cœur | 26 | 26 | 10 | 1 | Musique, radio, vocaux privés/temporaires, accès, `mv`, `accessall` | `/pv` sans demande d'accès ; pas de réservation/conférence ; musique à fiabiliser |
+| FDPDLAVOC | `fdpdlavoc` | `PND_FDPDLAVOC_TOKEN` | cœur | 26 | 26 | 10 | 1 | Musique, radio, vocaux privés/temporaires, accès, `mv`, `accessall` | `/pv` en mode salle d'attente (demande d'accès présente) ; pas de réservation/conférence ; musique à fiabiliser |
 | SUCK ME | `suckme` | `PND_SUCKME_TOKEN` | cœur | 50 | 49 | 25 | 2 | DOG, MENOTTE, WAKEUP, WOUAF, LOCKNAME, Anti-Move, rôles, tickets, IA, bouclier Tier 0 | Trop large (tickets, social, IA) ; pas de panneau « toolbox » par capacité |
 | LE FISC | `fisc` | `PND_FISC_TOKEN` | cœur | 30 | 30 | 1 | 0 | Économie PND, banque, métiers, entreprises, impôts, casino, cartes, investissements virtuels | Factures/faillites absentes ; logs typés quasi absents |
 | Invest + | `investplus` | `PND_INVESTPLUS_TOKEN` | facultatif | 3 | 3 | 0 | 0 | Formules/abonnements, espaces privés | Le registre dit « investissements », le code fait des abonnements ; les investissements sont dans LE FISC |

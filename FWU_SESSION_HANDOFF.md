@@ -28,7 +28,17 @@
 
 - Mission 03 faite (décision 132) : `/authority demander urgence:` et signaux d'anomalie dans les fiches OWNER ; test `bot/authority-signals.test.js`. Bot 1871/1871.
 
-**Prochaine étape.** Mission 04 (CORE) : intégrer le préflight de #244 dans `scripts/verify-all.sh`, puis découpage prudent de `bot/index.js`.
+- Mission 04 : préflight de #244 intégré (refus vérifiés). Mission 07 : `=accessall annuler` ciblé (décision 133). Correction d'audit : `/pv` a déjà une demande d'accès en mode salle d'attente.
+- Bot 1874/1874 sur le dernier commit.
+
+**Questions ouvertes à l'OWNER (mises à jour)**
+1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
+2. ~~Dérogations~~ : tranché de façon réversible, AUTHORITY garde le moteur (décision 132).
+3. Fermer #242, #243, #263, #264, #244 (toutes intégrées dans #268) ?
+4. `/pv` : ajouter le mode « on entre, on est déconnecté, la demande part » (vocale laissée ouverte, moins confidentiel) en plus de la salle d'attente actuelle ?
+5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
+
+**Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; commencer par la 06 (audit de la recherche `/play`).
 
 Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`
