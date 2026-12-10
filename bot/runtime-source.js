@@ -8,8 +8,13 @@ export function runtimeFiles() {
   return [new URL("./index.js", import.meta.url), ...routers.map((name) => new URL(name, dir))];
 }
 
+// Dans un routeur, `ctx.X` est la valeur X de index.js lue par un accesseur : la source est
+// présentée sans ce préfixe pour que les tests de câblage vérifient le même texte qu'avant.
 export function runtimeSource() {
   return runtimeFiles()
-    .map((url) => readFileSync(url, "utf8"))
+    .map((url) => {
+      const text = readFileSync(url, "utf8");
+      return url.pathname.includes("/routers/") ? text.replace(/\bctx\./g, "") : text;
+    })
     .join("\n");
 }

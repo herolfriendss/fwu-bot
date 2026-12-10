@@ -19,9 +19,8 @@ const { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand, registeredMem
 const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
 const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
-import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths, prefixCommandDomain } from "./monobot-runtime.js";
-import { resolvePrefixCommand } from "./prefix-commands.js";
-import { handleVoiceMessage, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
+import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths } from "./monobot-runtime.js";
+import { handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
@@ -29,59 +28,55 @@ import { handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, onTier
 import { handleManualRoleUpdate } from "./manual-role-guard.js";
 import { handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
-import { capabilityRefusal } from "./systems/sysplus/capabilities.js";
 import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
 import { buildHealthReport, registerHealthProvider } from "./health-report.js";
 import { expireVoiceAccessRequests } from "./voice-access-store.js";
-import { handleSysPlusMessage } from "./systems/sysplus/commands.js";
+
 
 
 import { createClientStudioSender, publishDueDrafts, recoverInterruptedStudioPublishes } from "./creator-studio.js";
-import { enforceProtectedNickname, handleLocknameMessage, reconcileProtectedNicknames } from "./systems/lockname/commands.js";
-import { expireWaoufActions, handleWaoufMessage } from "./systems/waouf/commands.js";
-import { expireMalus, handleMalusMessage } from "./systems/malus/commands.js";
-import { handleExileVoiceState, handlePatateMessage } from "./systems/malus/voice-games.js";
-import { handleCibleMessage, handleRansomMessage } from "./systems/malus/economy-malus.js";
+import { enforceProtectedNickname, reconcileProtectedNicknames } from "./systems/lockname/commands.js";
+import { expireWaoufActions } from "./systems/waouf/commands.js";
+import { expireMalus } from "./systems/malus/commands.js";
+import { handleExileVoiceState } from "./systems/malus/voice-games.js";
 import { cachedBans, createPermissionWatch, isPhishingExecution, matchBanEvader, missingPermissions, permissionLabel } from "./guard/extra-watch.js";
 import { quarantineMember } from "./guard/commands.js";
-import { recordAiUsage, sendMonthlyAiReport } from "./ai-usage.js";
+import { sendMonthlyAiReport } from "./ai-usage.js";
 import { createHealthWatch, healthProblems, readVpsHealth } from "./vps-health.js";
 import { checkFlow, recordFlow } from "./guard/flow-watch.js";
 import { dirname as pathDirname } from "node:path";
 import { awardRichestOfMonth } from "./features/richest-month.js";
-import { countChallengeMessage, expireTempChannels, handleBoost, payChallenge, sendWeeklySummary } from "./features/fwu-plus.js";
+import { expireTempChannels, handleBoost, sendWeeklySummary } from "./features/fwu-plus.js";
 import { astreinteMembers, expireFrozenChannels, msUntilWeeklyReport, sendSanctionEndReminders, sendWeeklyStaffReports } from "./systems/garde/commands.js";
-import { enforceLeashNickname, handleDogCommand, handleLeashVoiceState, reconcileLeashedMembers } from "./dog-commands.js";
-import { handleMusicMessage, handleRadioMessage, startConfiguredRadios } from "./music/music.js";
-import { economySnapshot, grantPnd, handleEconomyMessage, reconcilePendingEconomy, recoverBlackjackGames, settleExpiredEconomyAuctions, transferEconomyRole } from "./economy.js";
-import { handleSocialMessage } from "./social.js";
-import { handleCardsMessage } from "./cards.js";
+import { enforceLeashNickname, handleLeashVoiceState, reconcileLeashedMembers } from "./dog-commands.js";
+import { startConfiguredRadios } from "./music/music.js";
+import { economySnapshot, grantPnd, reconcilePendingEconomy, recoverBlackjackGames, settleExpiredEconomyAuctions, transferEconomyRole } from "./economy.js";
+
+
 import { enforceGuildAllowlist, guildAllowed, handleGuildCreate, handleGuildGuardJoin, parseGuildAllowlist } from "./guild-guard.js";
-import { handleReactionVerificationCommand, handleReactionVerificationReaction } from "./reaction-verification.js";
-import { shouldApplySpamLimit } from "./spam-policy.js";
-import { enforceMentionFlood } from "./spam-runtime.js";
-import { handleGuardianReviewMessage, recordGuardianMessageRisk, pruneGuardianRiskSignals, pruneGuardianReviews } from "./guardian-risk.js";
+import { handleReactionVerificationReaction } from "./reaction-verification.js";
+
+
+import { pruneGuardianRiskSignals, pruneGuardianReviews } from "./guardian-risk.js";
 import { handleVoiceV2State, reconcileTempVoices } from "./voice-v2.js";
-import { handleGamesMessage, startGamesScheduler } from "./games.js";
+import { startGamesScheduler } from "./games.js";
 import { panelLayoutFor } from "./command-panel.js";
 import { CONTEXT_MENUS, contextMenuBody, contextMenusFor } from "./context-menus.js";
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
-import { handleTicketsMessage, isTicketStaff } from "./tickets.js";
-import { noteTicketMessage, runTicketReminders } from "./features/ticket-followup.js";
+import { runTicketReminders } from "./features/ticket-followup.js";
 import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
 import { welcomeFor } from "./features/welcome-config.js";
 import { invocationOf, personalHelpPages, personalHelpPayload } from "./features/personal-help.js";
 import { purgeExpiredTranscripts } from "./ticket-records.js";
-import { getKnowledgePage, handleKnowledgeMessage } from "./pnd-knowledge.js";
+import { getKnowledgePage } from "./pnd-knowledge.js";
 import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
-import { handleAutomationJoin, handleAutomationMessage, startAutomationScheduler } from "./automation.js";
-import { handleRoleMessage } from "./role-commands.js";
+import { handleAutomationJoin, startAutomationScheduler } from "./automation.js";
 import { sweepVoiceAccessExpiries } from "./voice-access-extras.js";
-import { handleCustomRolesMessage } from "./systems/sysplus/custom-roles.js";
-import { handleCasinoMessage } from "./casino.js";
+
+
 import { runCascade, startCascade } from "./cascade.js";
-import { handleInvestPlusMessage, runInvestPlusJobs } from "./features/investplus-commands.js";
-import { handleCountingDelete, handleCountingMessage, handleStarboardReaction } from "./features/animation-commands.js";
+import { runInvestPlusJobs } from "./features/investplus-commands.js";
+import { handleCountingDelete, handleStarboardReaction } from "./features/animation-commands.js";
 import { runQotd } from "./features/qotd.js";
 
 
@@ -89,92 +84,82 @@ import { runQotd } from "./features/qotd.js";
 
 import { removeColourRole } from "./features/perks.js";
 import { pruneEvents } from "./event-bus.js";
-import { handleBusinessInvestmentMessage } from "./business-investments-commands.js";
 import { startInvestmentMaintenance } from "./business-investments-maintenance.js";
-import { handlePndIntelligenceMessage, expirePendingPndIntelligenceActions, recoverInterruptedPndIntelligenceActions } from "./pnd-intelligence.js";
-import { handleOrganizationMessage } from "./organization-commands.js";
+import { expirePendingPndIntelligenceActions, recoverInterruptedPndIntelligenceActions } from "./pnd-intelligence.js";
 import { startOrganizationMaintenance } from "./organization-maintenance.js";
 import { recordAnalyticsMetric, flushAnalyticsMetrics } from "./analytics-buffer.js";
 import { installProcessGuard } from "./process-guard.js";
 import { decideRemoteCommand } from "./remote-control.js";
 import { autoIncidentNotice, recordGuardIncident } from "./systems/sysplus/auto-incidents.js";
 import { setSysPlusAuditObserver } from "./systems/sysplus/audit.js";
-import { freezeRefusal, startFreezeRefresh } from "./staff-freeze-gate.js";
+import { startFreezeRefresh } from "./staff-freeze-gate.js";
 import { startFreezeExpiry } from "./systems/sysplus/freeze-commands.js";
 import { startStaffAbuseAlerts } from "./systems/sysplus/abuse-alerts.js";
 import { startNotesRetention } from "./systems/sysplus/staff-notes.js";
 import { recoverInterruptedAutomationRuns } from "./automation-rules.js";
-import { handleAutomationRulesMessage } from "./automation-rules-commands.js";
 import { previewGuildAutomationRules, previewScheduledAutomationRules, buildAutomationEventFromMember } from "./automation-rules-runtime.js";
-import { handleVoicePresenceMessage, reconcileActiveVoiceSessions, trackVoiceStateUpdate } from "./voice-audit.js";
-import { handleStaffMemberHistoryMessage } from "./staff-audit.js";
+import { reconcileActiveVoiceSessions, trackVoiceStateUpdate } from "./voice-audit.js";
 import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, staffCommandsHidden, PANEL_LAYOUTS, slashCommandNamesForProfile, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
-import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
-import { handleLiveMessage } from "./live-commands.js";
+import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, staffCommandsHidden, PANEL_LAYOUTS, slashCommandNamesForProfile, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
+
+
 import { SLASH_FOR_PREFIX, menuifyPayload, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
 import { enableLearnMore, installMessageReplyLayer, installReplyLayer } from "./reply-layer.js";
 import { installMonochromeTheme } from "./monochrome-theme.js";
 import { installBlrShield } from "./blr-shield.js";
-import { createErrorWatch, globalMaintenanceState, maintenanceState, stabilityRefusal } from "./stability.js";
+import { createErrorWatch, globalMaintenanceState, maintenanceState } from "./stability.js";
 
 
 import { expireTempbans } from "./guard/tempban.js";
-import { checkMfa, handleBotAdded, handleRoleDrift, handleTokenLeak, handleWebhookCreated, isRaidActive, raidAutoExit, recordJoinForRaid, springBlrTrap } from "./guard/raid-protection.js";
-import { handleRaidPrefix } from "./guard/raid-commands.js";
-import { handleMassMessage } from "./voice-mass.js";
+import { checkMfa, handleBotAdded, handleRoleDrift, handleWebhookCreated, isRaidActive, raidAutoExit, recordJoinForRaid } from "./guard/raid-protection.js";
+
+
 import { handlePrivateVoiceOwnerState, resetAbandonedPrivateVoices } from "./voice-private-reset.js";
-import { LEARN_MORE_PREFIX, handleGuideMessage, startGuideRefresh } from "./permission-guide.js";
-import { handleBlrMemberAdd, handleBlrMemberUpdate, handleBlrMessage, sweepBlr } from "./blr-commands.js";
-import { handleTipeuMessage } from "./tipeu.js";
+import { LEARN_MORE_PREFIX, startGuideRefresh } from "./permission-guide.js";
+import { handleBlrMemberAdd, handleBlrMemberUpdate, sweepBlr } from "./blr-commands.js";
 import { sweepServerTagRoles, syncServerTagRole } from "./server-tag-role.js";
-import { handleLogsMessage } from "./logs-commands.js";
 import { logEvent, startLogMaintenance } from "./log-events.js";
 import { activeSourceGuildIds } from "./logs-config.js";
-import { enforceBlacklistOnJoin, handleBlacklistMessage, isBlacklisted } from "./blacklist.js";
+import { enforceBlacklistOnJoin, isBlacklisted } from "./blacklist.js";
 import { enforceWetOnJoin, processPendingWetBans, processPendingWetUnbans } from "./wet.js";
-import { handleDmAllMessage, recoverInterruptedDmAllJobs } from "./dmall.js";
-import { handleResumeMessage, pruneResumeEvents, recordResumeEvent } from "./resume.js";
-import { handleGuardPrefixCommand } from "./guard-commands.js";
-import { checkAltOnJoin, handleAltMessage } from "./guard/alt-detect.js";
+import { recoverInterruptedDmAllJobs } from "./dmall.js";
+import { pruneResumeEvents, recordResumeEvent } from "./resume.js";
+import { checkAltOnJoin } from "./guard/alt-detect.js";
 import { handleGhostPing } from "./guard/ghost-ping.js";
 import { rememberDeleted } from "./features/snipe.js";
 import { runInviteRewards } from "./features/invite-rewards.js";
 import { expireBounties } from "./features/bounty.js";
-import { handleMediaOnlyMessage } from "./guard/media-only.js";
 import { runNightMode } from "./guard/night-mode.js";
 import { handleFlagReaction } from "./features/flag-translate.js";
 import { commandsByBot, helpAudienceAllows, helpPayload, lockHelpChannel, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
 import { REPORT_CONTEXT_COMMAND, reportButtons } from "./guard/report-message.js";
-import { handleVoiceMoveCommand } from "./voice-move.js";
 import { SHARED_DB_ALERTS, startSharedLayer } from "./shared/index.js";
 import { startUsageRetention } from "./shared/retention.js";
 import { logCommandUsage } from "./shared/audit.js";
 import { getVoiceConnections } from "@discordjs/voice";
-import { hasAiMemoryConsent, setAiMemoryConsent } from "./ai-memory-preferences.js";
-import { canUseAiMemory } from "./ai-memory-policy.js";
-import { describePndAiFailure } from "./ai-error-messages.js";
+import { setAiMemoryConsent } from "./ai-memory-preferences.js";
+
+
 import { checkLiveAlerts } from "./live-alerts.js";
 
 
-import { getPndPrivilegedIds, parsePndOwnerId } from "./pnd-owner-policy.js";
+import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { memberTier, TIER_LABELS } from "./shared/tiers.js";
 import { quotaStatusForUser, formatQuotaStatus } from "./shared/quotas.js";
 import { isSysPlus, isAdminPlus } from "./systems/sysplus/permissions.js";
-import { checkPrefixHierarchy, prefixTargetId } from "./hierarchy-guard.js";
+import { prefixTargetId } from "./hierarchy-guard.js";
 import { createAntiNuke, fwuBotIds, lockdownFor, registerBotIdentity } from "./guard/anti-nuke.js";
 /** Verrou GUARD du serveur (null si coupé) : qui n'a pas le droit d'ajouter bots, webhooks et permissions. */
 const guardLockdown = (guild) => { try { return lockdownFor(guild, { ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID), selfId: client.user?.id ?? null }); } catch { return null; } };
 import { createAutomod } from "./guard/automod.js";
-import { checkHoneypotMessage } from "./guard/shield-commands.js";
 import { runAutoconfig } from "./autoconfig.js";
-import { communityAutoconfig, handleLevelMessage, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
+import { communityAutoconfig, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
 import { resetWeeklyVoicePresence } from "./weekly-leaderboard.js";
 import { economyText, runLoanCollection, runWealthTax } from "./features/fisc.js";
 import { takeInflationAlerts } from "./features/economy-balance.js";
-import { handleBlindtestMessage } from "./features/blindtest.js";
-import { handleTtsMessage } from "./features/tts.js";
+
+
 import { runStatChannels } from "./features/stat-channels.js";
 import { runMemberOfMonth } from "./features/member-of-month.js";
 
@@ -186,8 +171,7 @@ import { runStaffRoutine } from "./systems/sysplus/staff-routine.js";
 import { handleWaitingVoiceState } from "./features/support-waiting.js";
 import { runCountdowns } from "./features/event-countdown.js";
 import { runSeniority } from "./features/seniority.js";
-import { noteActivity, runPndDrops } from "./features/pnd-drop.js";
-import { handleModmailDm, onStickyChannelMessage } from "./features/tools-commands.js";
+import { runPndDrops } from "./features/pnd-drop.js";
 import { runVersusExpiry } from "./features/versus.js";
 import { announceTournaments } from "./features/tournament.js";
 import { announceUpdateResult } from "./features/self-update.js";
@@ -195,7 +179,7 @@ import { ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, r
 
 
 import { STAFF_ONLY_MESSAGE, isServerStaff } from "./server-staff.js";
-import { installOwnerShield, runAsActor } from "./owner-shield.js";
+import { installOwnerShield } from "./owner-shield.js";
 import { assertOwnerConfig } from "./owner-config.js";
 import { db } from "./database.js";
 import { installDiscordCompat } from "./discord-compat.js";
@@ -212,9 +196,10 @@ import { helpPublishRefusal } from "./help-publish-policy.js";
 import { buildRuntimeReport } from "./runtime-report.js";
 import { registerServerAuditEvents } from "./routers/server-audit-events.js";
 import { registerInteractionRouter } from "./routers/interaction-router.js";
+import { registerMessageRouter } from "./routers/message-router.js";
 import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
 import { enforcePersonalRole, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
-import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
+import { LOGS_HUB_GUILD_ID, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
 
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
 installDiscordCompat();
@@ -914,327 +899,40 @@ client.on("guildIntegrationsUpdate", (guild) => {
   auditLog(guild, settings[guild.id], "🔌 Intégrations du serveur modifiées", "Une intégration (application, bot, webhook d'abonnement) a été ajoutée, modifiée ou retirée. Vérifie dans Paramètres du serveur → Intégrations que c'est voulu.", 0xf59e0b);
 });
 
-// A prefix command runs on behalf of its author, like a slash command: the OWNER shield's
-// rank rule (owner-shield.js) then applies to "+ban", "=rank"… exactly as to their slash form.
-client.on("messageCreate", (msg) => (
-  !msg.author?.bot && msg.guild && parsePrefixedMessage(msg.content, BOT_PREFIXES)
-    ? runAsActor(msg.author.id, () => handleMessageCreate(msg))
-    : handleMessageCreate(msg)
-));
-
-async function handleMessageCreate(msg) {
-  // Modmail: a private message to SUCK ME (or to FWU when it runs alone) goes to the staff.
-  if (!msg.guild && !msg.author.bot && (RUNTIME.profile === "suckme" || (IS_FWU && serves("suckme")))) {
-    void handleModmailDm(msg, { client, guildAllowed: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("modmail_error"));
-    return;
-  }
-  if (msg.author.bot || !msg.guild) return;
-  // Defense in depth: a guild outside the allowlist is ignored even while the
-  // leave request is still in flight.
-  if (!guildAllowed(msg.guild.id, ALLOWED_GUILDS) || isLogsHub(msg.guild.id)) return;
-  const s = settings[msg.guild.id];
-  // Suivi des tickets (dates seulement) : un seul processus, celui qui porte les tickets.
-  if (carriesDomain("dispatch")) {
-    try { noteTicketMessage({ guildId: msg.guild.id, channelId: msg.channelId, authorId: msg.author.id, isStaff: isTicketStaff(msg.member, s) }); } catch { record("ticket_followup_error"); }
-  }
-  // Command routing: a prefix command is answered only by the bot that owns it,
-  // read with that bot's own prefix ("+ban" on GUARD, ";mv" on FDPDLAVOC…).
-  // The handlers parse the canonical "=" form: the content is rewritten once here.
-  // Passive checks (anti-spam, Guardian…) still follow the domain leases.
-  const prefixed = parsePrefixedMessage(msg.content, BOT_PREFIXES);
-  // Monobot : le processus unique répond à tous les préfixes de domaine.
-  const commandDomain = prefixCommandDomain({ monobot: MONOBOT, profile: RUNTIME.profile, prefixedOwner: prefixed?.owner ?? null, hosted: hostedList() });
-  const ownCommand = Boolean(commandDomain);
-  // "=pv" alors que pv est sur FDPDLAVOC (";pv") : seul le bot propriétaire répond,
-  // avec la bonne forme, sans exécuter la commande (une commande n'existe que sur son bot).
-  if (!prefixed) {
-    const wrong = misprefixedCommand(msg.content, BOT_PREFIXES);
-    if (wrong && (MONOBOT || wrong.owner === RUNTIME.profile || HOSTED.has(wrong.owner)) && !resolvePrefixCommand(s?.prefixCommands ?? [], `=${String(msg.content).trim().slice(wrong.typedPrefix.length)}`)) {
-      const sent = await msg.reply({ content: misprefixHint(wrong, msg.content), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
-      if (sent?.delete) setTimeout(() => { sent.delete().catch(() => {}); }, 20_000).unref?.();
-      record("prefix_hint");
-      return;
-    }
-  }
-  if (ownCommand && prefixed.word === "waouf") {
-    // Orthographe alternative de =wouaf (même commande).
-    prefixed.canonical = `=wouaf${prefixed.canonical.slice("=waouf".length)}`;
-  }
-  if (ownCommand && SHARED_PREFIX_COMMANDS.includes(prefixed.word)) {
-    // "+aide", ";help", "-commandes" : la liste des commandes de CE bot (même rendu que /aide).
-    prefixed.canonical = `=aide${prefixed.canonical.slice(prefixed.word.length + 1)}`;
-  }
-  if (ownCommand) {
-    typedContent.set(msg, msg.content);
-    msg.content = prefixed.canonical;
-    prefixifyMessageReplies(msg, MONOBOT || HOSTED.has(prefixed.owner) ? (BOT_PREFIXES[prefixed.owner] ?? OWN_PREFIX) : OWN_PREFIX);
-  }
-  const runCmd = (...domains) => ownCommand && domains.includes(commandDomain);
-  if (ownCommand) {
-    const refusal = await freezeRefusal({ guildId: msg.guild.id, member: msg.member, prefixed: true, settings });
-    if (refusal) { await msg.reply({ content: refusal, allowedMentions: { parse: [] } }).catch(() => {}); return; }
-    const capabilityStop = capabilityRefusal({ guildId: msg.guild.id, member: msg.member, commandName: prefixed.word, ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) });
-    if (capabilityStop) { await msg.reply({ content: capabilityStop, allowedMentions: { parse: [] } }).catch(() => {}); return; }
-    const stop = stabilityRefusal({ profile: RUNTIME.profile, command: prefixed.word, userId: msg.author.id });
-    if (stop) { await msg.reply({ content: stop, allowedMentions: { parse: [] } }).catch(() => {}); return; }
-    // Same hierarchy rule as slash commands ("=dog @x", "=wakeup @x"…), fail closed.
-    const hierarchyRefusal = await checkPrefixHierarchy(msg, prefixed.canonical).catch(() => "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.");
-    if (hierarchyRefusal) {
-      record("hierarchy_refused");
-      await msg.reply({ content: hierarchyRefusal, allowedMentions: { parse: [] } }).catch(() => {});
-      return;
-    }
-  }
-  if (serves("fwu")) recordAnalyticsMetric(msg.guild.id, "messages");
-  // GUARD trap channel: anyone writing there is handled and the message is gone.
-  // V2 GUARD : token de bot posté → supprimé et signalé ; salon piège BLR.
-  if (serves("guard")) {
-    if (await handleTokenLeak(msg, { settings: s }).catch(() => false)) { record("guild_guard_log"); return; }
-    const trapped = await springBlrTrap(msg, s).catch(() => null);
-    if (trapped) { record("guild_guard_quarantine"); return; }
-  }
-  if (serves("guard")) {
-    const caught = await checkHoneypotMessage(msg, s).catch(() => null);
-    if (caught) {
-      void guardReport(msg.guild, { title: "🪤 Salon piège", description: caught }).catch(() => {});
-      record("guild_guard_quarantine");
-      return;
-    }
-  }
-  // GUARD automod: a removed message stops here (no XP, no other processing).
-  if (serves("guard") && await automod(msg, s).catch(() => null)) return;
-  if (serves("fwu")) void handleLevelMessage(msg, { isCommand: Boolean(prefixed) }).catch(() => record("levels_error"));
-  if (serves("guard")) {
-  const guardianNow = Date.now();
-  const mentionCount = (msg.mentions?.users?.size ?? 0) + (msg.mentions?.roles?.size ?? 0) + (msg.mentions?.everyone ? 1 : 0);
-  const linkCount = (String(msg.content ?? "").match(/\bhttps?:\/\/[^\s<>()]+/gi) ?? []).length;
-  const guardianRisk = recordGuardianMessageRisk({
-    guildId: msg.guild.id,
-    userId: msg.author.id,
-    messageId: msg.id,
-    mentionCount,
-    linkCount,
-    rapidCount: trackGuardianBurst(msg.guild.id, msg.author.id, guardianNow),
-    now: guardianNow,
-  });
-  if (guardianRisk.review?.created) {
-    const signals = guardianRisk.assessment.signals.map((signal) => `${signal.signal} ×${signal.occurrences}`).join(", ");
-    auditLog(msg.guild, s, "🛡️ Guardian — dossier à examiner", `Membre : <@${msg.author.id}>\nScore indicatif : **${guardianRisk.assessment.score}/100** (${guardianRisk.assessment.severity})\nSignaux : ${signals}\nDossier : **#${guardianRisk.review.id}**\nAucune sanction automatique n'a été appliquée. Utilise \`=guardian-review list\` pour examiner la file.` , 0xf59e0b);
-    record("guardian_review_opened");
-  }
-  }
-  if (runCmd("guard") && await handleGuardianReviewMessage(msg)) return;
-  // SUCK ME: keep the staff's sticky message at the bottom of its channel.
-  if (serves("suckme")) onStickyChannelMessage(msg, { botUserId: client.user?.id, onError: () => record("sticky_error") });
-  // GUARD : salon médias uniquement (texte seul supprimé, fil de commentaires sous chaque média).
-  if (serves("fisc")) noteActivity(msg);
-  if (serves("guard")) { try { if (await handleMediaOnlyMessage(msg)) return; } catch { record("media_only_error"); } }
-  // FDPDLAVOC blind test: an answer in the game channel scores and stops (no-op without a running game).
-  try { if (await handleBlindtestMessage(msg)) return; } catch { record("blindtest_error"); }
-  // FDPDLAVOC lecture vocale : un message du chat du vocal suivi est lu à voix haute (sans bloquer la suite).
-  try { handleTtsMessage(msg); } catch { record("tts_error"); }
-  // SUCK ME animation: a number in the counting channel is handled here and stops.
-  if (serves("suckme")) {
-    try { if (await handleCountingMessage(msg)) return; } catch { record("counting_error"); }
-  }
-  if (runCmd("suckme") && await handleStaffMemberHistoryMessage(msg, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "Historique staff"); return; }
-  if (serves("suckme")) void previewGuildAutomationRules(msg.guild, "message_created", msg.id, {
-    memberId: msg.author.id,
-    memberRoleIds: msg.member?.roles?.cache ? [...msg.member.roles.cache.keys()] : [],
-    accountAgeDays: msg.author.createdTimestamp ? Math.max(0, Math.floor((Date.now() - msg.author.createdTimestamp) / 86_400_000)) : null,
-    channelId: msg.channelId,
-  }, client, record);
-  try {
-    if (runCmd("guard") && await handleReactionVerificationCommand(msg)) return;
-    if (serves("suckme") && await handleWaoufMessage(msg, settings, record)) return;
-    if (IS_FWU && !msg.author.bot) { const finished = countChallengeMessage(msg.guild.id, msg.author.id); if (finished) void payChallenge(msg.guild, finished, grantPnd).catch(() => record("fwu_plus_error")); }
-    if (serves("suckme") && await handleRansomMessage(msg)) return;
-    if (serves("suckme")) void handleCibleMessage(msg).catch(() => record("malus_error"));
-    if (serves("suckme") && await handlePatateMessage(msg)) return;
-    if (serves("suckme") && await handleMalusMessage(msg, record)) return;
-  } catch {
-    record("waouf_error");
-    return;
-  }
-  if (serves("guard") && s?.spam?.enabled && shouldApplySpamLimit(msg.member, s.sysPlus?.whitelistRoleId)) {
-    if (await enforceMentionFlood(msg, s.spam, s.sysPlus?.whitelistRoleId, record)) return;
-    const now = Date.now();
-    pruneSpamState(now);
-    const key = `${msg.guild.id}:${msg.author.id}`;
-    const list = (recent.get(key) ?? []).filter((at) => now - at < s.spam.perSeconds * 1000);
-    list.push(now);
-    recent.set(key, list);
-    if (list.length > s.spam.maxMessages) {
-      recent.delete(key);
-      try {
-        await msg.member?.timeout(s.spam.timeoutMinutes * 60_000, "Anti-spam automatique");
-        await msg.channel.send({ content: `🔇 <@${msg.author.id}> mis en sourdine ${s.spam.timeoutMinutes} min pour spam.`, allowedMentions: noMentions });
-      } catch {
-        record("spam_timeout_error");
-      }
-      return;
-    }
-  }
-  if (runCmd("guard") && await handleRaidPrefix(msg, s)) { auditPrefixUsage(msg, "Anti-raid"); return; }
-  if (runCmd("fdpdlavoc") && await handleMassMessage(msg, s)) { auditPrefixUsage(msg, "Vocal de masse"); return; }
-  if (runCmd("guard") && await handleAltMessage(msg)) { auditPrefixUsage(msg, "Doubles comptes"); return; }
-  if (runCmd("guard") && await handleGuardPrefixCommand(msg, s, { bot: RUNTIME.profile, record, audit: (title, description, color) => auditLog(msg.guild, s, title, description, color) })) { auditPrefixUsage(msg, "Administration GUARD"); return; }
-  if (runCmd("fdpdlavoc") && await handleVoiceMoveCommand(msg, s, { bot: RUNTIME.profile, record, audit: (title, description, color) => auditLog(msg.guild, s, title, description, color) })) { auditPrefixUsage(msg, "Déplacement vocal"); return; }
-  try {
-    if (runCmd("suckme", "social") && await handleResumeMessage(msg, s)) { auditPrefixUsage(msg, "RESUME"); return; }
-    if (runCmd("guard") && await handleBlacklistMessage(msg, s)) { auditPrefixUsage(msg, "Blacklist"); return; }
-    if (runCmd("suckme", "event") && await handleLiveMessage(msg, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditPrefixUsage(msg, "Alertes LIVE"); return; }
-    if (runCmd("suckme") && await handleDmAllMessage(msg, s)) { auditPrefixUsage(msg, "DM ALL"); return; }
-    if (runCmd("suckme") && await handleLogsMessage(msg, s)) { auditPrefixUsage(msg, "Journaux"); return; }
-  if (runCmd("suckme") && await handleBlrMessage(msg, s)) { auditPrefixUsage(msg, "BLR"); return; }
-  if (runCmd("suckme") && await handleTipeuMessage(msg, s)) { auditPrefixUsage(msg, "TIPEU"); return; }
-  if (runCmd("suckme") && await handleGuideMessage(msg, s)) { auditPrefixUsage(msg, "Guide"); return; }
-  if (runCmd("suckme") && await handleDogCommand(msg, s)) { auditPrefixUsage(msg, "DOG"); return; }
-    if (runCmd("suckme") && await handleLocknameMessage(msg, s)) { auditPrefixUsage(msg, "LOCKNAME"); return; }
-    if (runCmd("suckme") && await handleKnowledgeMessage(msg)) { auditPrefixUsage(msg, "PND Knowledge"); return; }
-    if (runCmd("suckme", "dispatch") && await handleTicketsMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Tickets"); return; }
-    if (runCmd("suckme") && await handleCustomRolesMessage(msg, s)) { auditPrefixUsage(msg, "SYS+ rôles personnalisés"); return; }
-    if (runCmd("suckme") && await handleRoleMessage(msg, s)) return;
-    if (runCmd("fdpdlavoc") && await handleRadioMessage(msg)) { auditPrefixUsage(msg, "Radio"); return; }
-    if (runCmd("fdpdlavoc") && await handleMusicMessage(msg)) { auditPrefixUsage(msg, "Musique"); return; }
-    // voice-commands.js serves both FDPDLAVOC (=pv, =access…) and SUCK ME (=menotte, =wakeup…).
-    if (runCmd("fdpdlavoc", "suckme") && await handleVoiceMessage(msg, s)) { auditPrefixUsage(msg, "Commandes vocales"); return; }
-    if (runCmd("fisc") && await handleEconomyMessage(msg, s)) { auditPrefixUsage(msg, "Économie PND"); return; }
-    if (runCmd("fisc", "investplus") && await handleBusinessInvestmentMessage(msg)) { auditPrefixUsage(msg, "Entreprises et investissements"); return; }
-    if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: s?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "PND Intelligence"); return; }
-    if (runCmd("suckme") && await handleAutomationRulesMessage(msg)) { auditPrefixUsage(msg, "Règles d'automatisation"); return; }
-    if (runCmd("suckme", "event", "dispatch", "social") && await handleOrganizationMessage(msg, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "Communauté / PND"); return; }
-    if (runCmd("suckme", "social") && await handleSocialMessage(msg)) { auditPrefixUsage(msg, "Social"); return; }
-    if (runCmd("fisc") && await handleCardsMessage(msg)) { auditPrefixUsage(msg, "Cartes"); return; }
-    if (runCmd("suckme", "fisc", "event", "arcade") && await handleGamesMessage(msg, record)) { auditPrefixUsage(msg, "Jeux"); return; }
-    if (runCmd("fisc") && await handleCasinoMessage(msg)) { auditPrefixUsage(msg, "PND Casino"); return; }
-    if (runCmd("investplus") && await handleInvestPlusMessage(msg)) { auditPrefixUsage(msg, "Invest +"); return; }
-    if (runCmd("suckme") && await handleVoicePresenceMessage(msg)) { auditPrefixUsage(msg, "Historique vocal"); return; }
-    if (runCmd("suckme") && await handleAutomationMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Automatisation"); return; }
-  } catch { record("voice_error"); return; }
-  if (!s) return;
-  const text = msg.content.toLowerCase();
-  const isMod = msg.member?.permissions.has(PermissionFlagsBits.ManageMessages);
-
-  try {
-    // 1. Filtre anti-insultes
-    // GUARD acts on the insult; every bot then stops (no keyword reply to an insult).
-    if (s.filter.enabled && !isMod && s.filter.words.some((w) => hasWord(text, w))) {
-      if (!serves("guard")) return;
-      if (s.filter.deleteMessage) await msg.delete().catch(() => {});
-      if (s.filter.warn) await msg.channel.send({ content: fill(s.filter.warn, { user: `<@${msg.author.id}>` }), allowedMentions: noMentions });
-      return;
-    }
-    const aiMemoryCommand = runCmd("suckme") ? msg.content.trim().match(/^=ia\s+memoire\s+(on|off)$/i) : null;
-    if (aiMemoryCommand) {
-      const enabled = aiMemoryCommand[1].toLowerCase() === "on";
-      if (enabled && s.ai?.memoryEnabled !== true) {
-        await msg.reply({ content: "La mémoire IA est désactivée par la configuration du serveur. Demande à l'équipe de l'autoriser d'abord.", allowedMentions: noMentions });
-        return;
-      }
-      try {
-        setAiMemoryConsent(msg.guild.id, msg.author.id, enabled);
-        if (!enabled) await clearAiMemory(msg.guild.id, msg.author.id);
-        await msg.reply({ content: enabled ? "✅ Ton consentement mémoire est activé. 12 messages maximum, 30 jours de rétention." : "🛑 Mémoire désactivée pour toi et historique effacé.", allowedMentions: noMentions });
-        auditLog(msg.guild, s, enabled ? "🤖 IA — consentement mémoire activé" : "🤖 IA — consentement mémoire retiré", `Membre : <@${msg.author.id}>`);
-      } catch {
-        await msg.reply({ content: "❌ Impossible de modifier ta mémoire pour le moment.", allowedMentions: noMentions });
-      }
-      return;
-    }
-    if (runCmd("suckme") && /^=ia\s+oublier$/i.test(msg.content.trim())) {
-      try {
-        await clearAiMemory(msg.guild.id, msg.author.id);
-        await msg.reply({ content: "🧹 Ta mémoire de conversation IA a été effacée pour ce serveur. Ton consentement n'a pas été modifié.", allowedMentions: noMentions });
-        auditLog(msg.guild, s, "🧹 IA — mémoire effacée", `Membre : <@${msg.author.id}>`);
-      } catch {
-        await msg.reply({ content: "❌ Impossible d'effacer la mémoire pour le moment. Réessaie plus tard.", allowedMentions: noMentions });
-      }
-      return;
-    }
-    // SYS+ commands are evaluated before user-defined prefix commands.
-    if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: async (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
-    // Dashboard prefix commands: SUCK ME answers them, with its own prefix.
-    const customPrefix = MONOBOT ? BOT_PREFIXES.suckme : OWN_PREFIX;
-    if ((RUNTIME.profile === "suckme" || MONOBOT) && customPrefix && String(msg.content).trim().startsWith(customPrefix)) {
-      const canonical = `=${String(msg.content).trim().slice(customPrefix.length)}`;
-      const command = resolvePrefixCommand(s.prefixCommands ?? [], canonical, msg.member?.permissions.bitfield.toString() ?? "0");
-      if (command) {
-        await msg.reply({ content: command.content, allowedMentions: { parse: [], repliedUser: false } });
-        return;
-      }
-    }
-    // V2 : toute autre commande slash de ce bot fonctionne avec son préfixe (pont générique).
-    if (ownCommand && await runPrefixAsSlash(msg, {
-      catalogue: [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS],
-      ownsCommand: (name) => name === "aide" || (MONOBOT ? BOT_PROFILE_IDS.some((profile) => isBridgedPrefixCommand(profile, name)) : [RUNTIME.profile, ...HOSTED].some((profile) => isBridgedPrefixCommand(profile, name))),
-      dispatch: (fake) => { client.emit("interactionCreate", fake); },
-      prefix: (MONOBOT || HOSTED.has(prefixed.owner) ? BOT_PREFIXES[prefixed.owner] : OWN_PREFIX) ?? "=",
-    }).catch(() => false)) { auditPrefixUsage(msg, "Commande slash en préfixe"); return; }
-    // AI mentions and keywords: FWU answers alone, never to another bot's command.
-    if (!serves("fwu") || prefixed) return;
-    // 3. IA quand on mentionne le bot
-    if (s.ai.enabled && msg.mentions.users.has(client.user.id)) {
-      const prompt = msg.content.replace(/<@!?\d+>/g, "").trim().slice(0, 1500);
-      if (!prompt) return;
-      const aiKey = `${msg.guild.id}:${msg.author.id}`;
-      const now = Date.now();
-      const attempts = (aiRecent.get(aiKey) ?? []).filter((time) => now - time < 60_000);
-      if (attempts.length >= 5) {
-        await msg.reply({ content: "Tu as atteint la limite de 5 demandes IA par minute. Réessaie un peu plus tard.", allowedMentions: noMentions });
-        return;
-      }
-      attempts.push(now);
-      aiRecent.set(aiKey, attempts);
-      if (aiRecent.size > 5_000) {
-        for (const [key, values] of aiRecent) {
-          const active = values.filter((time) => now - time < 60_000);
-          if (active.length) aiRecent.set(key, active); else aiRecent.delete(key);
-        }
-      }
-      await msg.channel.sendTyping();
-      let reply;
-      try {
-        const res = await fetch(API, {
-          method: "POST",
-          headers: { ...AUTH, "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(30_000),
-          body: JSON.stringify({
-            action: "ai-reply",
-            prompt,
-            instructions: s.ai.instructions ?? "",
-            author: msg.member?.displayName ?? msg.author.username,
-            guildId: msg.guild.id,
-            userId: msg.author.id,
-            memoryEnabled: canUseAiMemory(s.ai.memoryEnabled === true, hasAiMemoryConsent(msg.guild.id, msg.author.id)),
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (typeof data.reply === "string" && data.reply.trim()) recordAiUsage("chat");
-        reply = typeof data.reply === "string" && data.reply.trim()
-          ? data.reply.trim()
-          : describePndAiFailure(res.status, data, "chat");
-      } catch (error) {
-        reply = error?.name === "TimeoutError" || error?.name === "AbortError"
-          ? "La réponse IA prend trop de temps. Réessaie dans un instant."
-          : "Le service IA est momentanément inaccessible. Réessaie plus tard.";
-      }
-      if (reply.length > 1900) reply = `${reply.slice(0, 1890)}…`;
-      await msg.reply({ content: reply, allowedMentions: { parse: [], repliedUser: true } });
-      auditLog(msg.guild, s, "🤖 IA — demande traitée", `Membre : <@${msg.author.id}>\nCanal : <#${msg.channel.id}>\nMémoire : ${canUseAiMemory(s.ai.memoryEnabled === true, hasAiMemoryConsent(msg.guild.id, msg.author.id)) ? "consentie" : "désactivée"}`);
-      return;
-    }
-    // 4. Mots-clés
-    for (const k of s.keywords) {
-      if (k.exact ? text.trim() === k.trigger : hasWord(text, k.trigger)) {
-        await msg.reply({ content: k.response, allowedMentions: { parse: [] } });
-        return;
-      }
-    }
-  } catch {
-    record("message_error");
-  }
-}
+registerMessageRouter(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get API() { return API; },
+  get AUTH() { return AUTH; },
+  get BOT_PREFIXES() { return BOT_PREFIXES; },
+  get BOT_SYNC_CREDENTIAL() { return BOT_SYNC_CREDENTIAL; },
+  get EXTRA_SLASH_COMMANDS() { return EXTRA_SLASH_COMMANDS; },
+  get HOSTED() { return HOSTED; },
+  get IS_FWU() { return IS_FWU; },
+  get MONOBOT() { return MONOBOT; },
+  get OWN_PREFIX() { return OWN_PREFIX; },
+  get RUNTIME() { return RUNTIME; },
+  get SLASH_COMMANDS() { return SLASH_COMMANDS; },
+  get aiRecent() { return aiRecent; },
+  get auditLog() { return auditLog; },
+  get auditPrefixUsage() { return auditPrefixUsage; },
+  get automod() { return automod; },
+  get carriesDomain() { return carriesDomain; },
+  get clearAiMemory() { return clearAiMemory; },
+  get fill() { return fill; },
+  get guardReport() { return guardReport; },
+  get hasWord() { return hasWord; },
+  get hostedList() { return hostedList; },
+  get misprefixHint() { return misprefixHint; },
+  get noMentions() { return noMentions; },
+  get prefixifyMessageReplies() { return prefixifyMessageReplies; },
+  get pruneSpamState() { return pruneSpamState; },
+  get recent() { return recent; },
+  get record() { return record; },
+  get serves() { return serves; },
+  get settings() { return settings; },
+  get trackGuardianBurst() { return trackGuardianBurst; },
+  get typedContent() { return typedContent; },
+});
 
 const ghostPing = (before, after = null) => {
   const guild = before?.guild;
