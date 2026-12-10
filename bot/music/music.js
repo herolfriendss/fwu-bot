@@ -19,7 +19,7 @@ import {
   scheduleConfiguredRadioRetry,
 } from "./music-engine.js";
 import { openAuthorizedAudioStream } from "./audio-source.js";
-import { autoplaySearch, classifyMusicLink, resolveMusicCollection, resolveMusicInput, searchMusic } from "./music-resolver.js";
+import { autoplaySearch, classifyMusicLink, isClearMusicMatch, musicPlayPickEnabled, resolveMusicCollection, resolveMusicInput, searchMusic } from "./music-resolver.js";
 import { randomUUID } from "node:crypto";
 import { normalizeAudioHost, validateAudioUrl } from "./audio-source-policy.js";
 import { brandEmbed } from "../theme.js";
@@ -557,8 +557,19 @@ export async function handleMusicMessage(message) {
       await message.channel.sendTyping?.();
       // Playlist YouTube ou lien Spotify : tous les titres d'un coup ; sinon un titre (lien ou recherche).
       const collection = await resolveMusicCollection(input);
+      // Recherche par titre : un résultat ambigu n'est jamais lancé tout seul, on propose le choix.
+      let chosen = null;
+      if (!collection && !/^https?:\/\//i.test(input) && musicPlayPickEnabled()) {
+        const results = await searchMusic(input).catch(() => null);
+        if (results?.length && !isClearMusicMatch(input, results)) {
+          await offerMusicPicks(message, input, results);
+          return true;
+        }
+        if (results?.length) chosen = results[0];
+      }
       // Titre connu (choix d'une recherche) : si YouTube bloque le serveur, même titre sur SoundCloud.
-      const tracks = collection ? collection.tracks : [await resolveMusicInput(input, message.musicFallbackTitle ? { fallbackTitle: message.musicFallbackTitle } : {})];
+      const fallbackTitle = message.musicFallbackTitle ?? chosen?.title ?? null;
+      const tracks = collection ? collection.tracks : [await resolveMusicInput(chosen?.url ?? input, fallbackTitle ? { fallbackTitle } : {})];
       state = await connectMember(message.member, message.channel);
       const room = MAX_TRACKS_PER_GUILD - state.queue.length - (state.current ? 1 : 0);
       if (room <= 0) throw new Error(`La file est pleine (${MAX_TRACKS_PER_GUILD} titres). Retire des titres ou vide la file.`);
@@ -584,15 +595,7 @@ export async function handleMusicMessage(message) {
       await message.channel.sendTyping?.();
       const results = await searchMusic(input);
       if (!results.length) throw new Error("Aucun résultat pour cette recherche.");
-      const token = randomUUID().slice(0, 8);
-      searchPicks.set(token, { results, userId: message.author.id, guildId: message.guild.id, channel: message.channel, expiresAt: Date.now() + 2 * 60_000 });
-      for (const [key, pick] of searchPicks) if (pick.expiresAt < Date.now()) searchPicks.delete(key);
-      const fmt = (s) => (s == null ? "" : ` (${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")})`);
-      await message.reply({
-        content: `🔎 **Résultats pour « ${input.slice(0, 80).replace(/[*_`~|]/g, "")} »** — choisis un numéro (2 min) :\n${results.map((r, i) => `**${i + 1}.** ${r.title.replace(/[*_`~|]/g, "")}${r.channel ? ` · ${r.channel.replace(/[*_`~|]/g, "")}` : ""}${fmt(r.duration)}`).join("\n")}`,
-        components: [{ type: 1, components: results.map((_, i) => ({ type: 2, style: 1, label: String(i + 1), custom_id: `musicpick:${token}:${i}` })) }],
-        allowedMentions: { parse: [] },
-      });
+      await offerMusicPicks(message, input, results);
       return true;
     }
 
@@ -691,6 +694,24 @@ export async function handleMusicMessage(message) {
 }
 
 const searchPicks = new Map(); // token -> { results, userId, guildId, channel, expiresAt }
+
+/** Pur : texte et boutons du choix parmi les résultats d'une recherche. */
+export function musicPicksPayload(input, results, token) {
+  const strip = (text) => String(text ?? "").replace(/[*_`~|]/g, "");
+  const fmt = (s) => (s == null ? "" : ` (${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")})`);
+  return {
+    content: `🔎 **Résultats pour « ${strip(input.slice(0, 80))} »** — choisis un numéro (2 min) :\n${results.map((r, i) => `**${i + 1}.** ${strip(r.title)}${r.channel ? ` · ${strip(r.channel)}` : ""}${fmt(r.duration)}`).join("\n")}`,
+    components: [{ type: 1, components: results.map((_, i) => ({ type: 2, style: 1, label: String(i + 1), custom_id: `musicpick:${token}:${i}` })) }],
+    allowedMentions: { parse: [] },
+  };
+}
+
+async function offerMusicPicks(message, input, results) {
+  const token = randomUUID().slice(0, 8);
+  searchPicks.set(token, { results, userId: message.author.id, guildId: message.guild.id, channel: message.channel, expiresAt: Date.now() + 2 * 60_000 });
+  for (const [key, pick] of searchPicks) if (pick.expiresAt < Date.now()) searchPicks.delete(key);
+  await message.reply(musicPicksPayload(input, results, token));
+}
 
 /** Button "1…5" under a search: queues the chosen result as if =play <url> was typed. */
 export async function handleMusicPick(interaction) {

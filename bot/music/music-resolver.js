@@ -396,3 +396,31 @@ export async function resolveMusicCollection(input, options = {}) {
   if (link.type === "youtube-playlist") return resolveYoutubePlaylist(link.url, options);
   return resolveSpotify(link, options);
 }
+
+// ─── /play sans lien : éviter de lancer un résultat ambigu (mission 06) ──────────
+const FILLER = new Set(["the", "a", "an", "le", "la", "les", "de", "des", "du", "et", "and", "feat", "ft", "official", "video", "clip", "audio", "lyrics", "paroles"]);
+function tokens(text) {
+  return String(text ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((word) => word.length >= 2 && !FILLER.has(word));
+}
+function coverage(queryTokens, result) {
+  const haystack = new Set(tokens(`${result?.title ?? ""} ${result?.channel ?? ""}`));
+  return queryTokens.filter((word) => haystack.has(word)).length / queryTokens.length;
+}
+
+/**
+ * Pur. Le premier résultat est-il un choix évident ? Oui s'il contient tous les mots utiles
+ * de la recherche et que le deuxième ne les contient pas tous. Une recherche d'un seul mot
+ * (« jul », « daft ») est toujours jugée ambiguë dès qu'il y a plusieurs résultats.
+ */
+export function isClearMusicMatch(query, results) {
+  if (!Array.isArray(results) || results.length === 0) return false;
+  if (results.length === 1) return true;
+  const words = [...new Set(tokens(query))];
+  if (words.length < 2) return false;
+  return coverage(words, results[0]) === 1 && coverage(words, results[1]) < 1;
+}
+
+export function musicPlayPickEnabled(env = process.env) {
+  return String(env.PND_MUSIC_PLAY_PICK ?? "on").trim().toLowerCase() !== "off";
+}

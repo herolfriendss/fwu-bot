@@ -9,7 +9,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | 03 | Dérogations | **Faite** (décision 132) — AUTHORITY conservé comme moteur |
 | 04 | CORE | — |
 | 05 | Commandes | — |
-| 06 | Musique et radio | — |
+| 06 | Musique et radio | Choix des résultats `/play` livré (décision 134) ; favoris/playlists perso restants |
 | 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` demande d'accès à faire |
 | 08 | Personal Role Studio | — |
 | 09 | Complétude des 11 bots | — |
