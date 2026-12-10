@@ -8,6 +8,8 @@ import { registerMessageRouter } from "./message-router.js";
 import { registerReadyTasks } from "./ready-tasks.js";
 import { registerServerAuditEvents } from "./server-audit-events.js";
 import { createSlashLayer } from "./slash-layer.js";
+import { registerGuardEvents } from "./guard-events.js";
+import { registerMemberEvents } from "./member-events.js";
 
 const listeners = (client) => Object.fromEntries(client.eventNames().map((name) => [name, client.listenerCount(name)]));
 
@@ -28,6 +30,19 @@ test("each router attaches exactly the listeners index.js attached before", () =
     register(single, {});
     assert.deepEqual(listeners(single), { [event]: 1 }, event);
   }
+  const guard = new EventEmitter();
+  assert.equal(typeof registerGuardEvents(guard, {}).guardWatch, "function");
+  assert.deepEqual(listeners(guard), {
+    autoModerationActionExecution: 1, channelDelete: 1, guildBanAdd: 1, guildIntegrationsUpdate: 1,
+    guildMemberAdd: 2, guildMemberRemove: 2, guildMemberUpdate: 2, roleDelete: 1, roleUpdate: 2,
+    userUpdate: 1, webhooksUpdate: 2,
+  });
+  const members = new EventEmitter();
+  assert.equal(typeof registerMemberEvents(members, {}).ghostPing, "function");
+  assert.deepEqual(listeners(members), {
+    guildMemberAdd: 1, guildMemberRemove: 1, guildMemberUpdate: 1, inviteCreate: 1, inviteDelete: 1,
+    messageDelete: 1, messageDeleteBulk: 1, messageReactionAdd: 1, messageReactionRemove: 1,
+  });
   const slash = new EventEmitter();
   const layer = createSlashLayer(slash, {});
   assert.deepEqual(listeners(slash), {}, "the slash layer only returns functions");

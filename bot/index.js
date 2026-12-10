@@ -24,9 +24,8 @@ import { handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, r
 import { handleAntiMoveVoiceState } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
-import { handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState } from "./tier0-shield.js";
-import { handleManualRoleUpdate } from "./manual-role-guard.js";
-import { handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
+import { handleTier0VoiceState } from "./tier0-shield.js";
+import { handleNativeVoiceModeration } from "./native-moderation-quota.js";
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
 import { buildHealthReport, registerHealthProvider } from "./health-report.js";
 
@@ -34,22 +33,19 @@ import { buildHealthReport, registerHealthProvider } from "./health-report.js";
 
 
 
-import { enforceProtectedNickname, reconcileProtectedNicknames } from "./systems/lockname/commands.js";
+import { reconcileProtectedNicknames } from "./systems/lockname/commands.js";
 import { expireWaoufActions } from "./systems/waouf/commands.js";
 import { handleExileVoiceState } from "./systems/malus/voice-games.js";
-import { cachedBans, createPermissionWatch, isPhishingExecution, matchBanEvader, missingPermissions, permissionLabel } from "./guard/extra-watch.js";
-import { quarantineMember } from "./guard/commands.js";
+import { createPermissionWatch, missingPermissions, permissionLabel } from "./guard/extra-watch.js";
 import { createHealthWatch, healthProblems, readVpsHealth } from "./vps-health.js";
-import { checkFlow, recordFlow } from "./guard/flow-watch.js";
 import { dirname as pathDirname } from "node:path";
-import { handleBoost } from "./features/fwu-plus.js";
 import { astreinteMembers } from "./systems/garde/commands.js";
-import { enforceLeashNickname, handleLeashVoiceState, reconcileLeashedMembers } from "./dog-commands.js";
-import { economySnapshot, grantPnd, recoverBlackjackGames } from "./economy.js";
+import { handleLeashVoiceState, reconcileLeashedMembers } from "./dog-commands.js";
+import { economySnapshot, recoverBlackjackGames } from "./economy.js";
 
 
-import { enforceGuildAllowlist, guildAllowed, handleGuildCreate, handleGuildGuardJoin, parseGuildAllowlist } from "./guild-guard.js";
-import { handleReactionVerificationReaction } from "./reaction-verification.js";
+import { enforceGuildAllowlist, guildAllowed, handleGuildCreate, parseGuildAllowlist } from "./guild-guard.js";
+
 
 
 
@@ -58,17 +54,16 @@ import { startGamesScheduler } from "./games.js";
 
 
 
-import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
-import { welcomeFor } from "./features/welcome-config.js";
+
+
 import { getKnowledgePage } from "./pnd-knowledge.js";
 import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
-import { handleAutomationJoin, startAutomationScheduler } from "./automation.js";
+import { startAutomationScheduler } from "./automation.js";
 import { sweepVoiceAccessExpiries } from "./voice-access-extras.js";
 
 
 
 
-import { handleCountingDelete, handleStarboardReaction } from "./features/animation-commands.js";
 
 
 
@@ -79,10 +74,10 @@ import { handleCountingDelete, handleStarboardReaction } from "./features/animat
 
 
 
-import { recordAnalyticsMetric } from "./analytics-buffer.js";
+
+
 import { installProcessGuard } from "./process-guard.js";
 import { decideRemoteCommand } from "./remote-control.js";
-import { autoIncidentNotice, recordGuardIncident } from "./systems/sysplus/auto-incidents.js";
 import { setSysPlusAuditObserver } from "./systems/sysplus/audit.js";
 import { startFreezeRefresh } from "./staff-freeze-gate.js";
 import { startFreezeExpiry } from "./systems/sysplus/freeze-commands.js";
@@ -90,7 +85,7 @@ import { startStaffAbuseAlerts } from "./systems/sysplus/abuse-alerts.js";
 import { startNotesRetention } from "./systems/sysplus/staff-notes.js";
 import { previewGuildAutomationRules, buildAutomationEventFromMember } from "./automation-rules-runtime.js";
 import { trackVoiceStateUpdate } from "./voice-audit.js";
-import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
+import { captureGuildInviteSnapshot } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
 import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, resolveBotRuntime, slashCommandOwner, currentHostedProfiles, FLEET_HOSTS, botSyncBase } from "./bot-runtime.js";
 
@@ -103,25 +98,25 @@ import { createErrorWatch } from "./stability.js";
 
 
 
-import { handleBotAdded, handleRoleDrift, handleWebhookCreated, recordJoinForRaid } from "./guard/raid-protection.js";
+
 
 
 import { handlePrivateVoiceOwnerState, resetAbandonedPrivateVoices } from "./voice-private-reset.js";
 import { LEARN_MORE_PREFIX } from "./permission-guide.js";
-import { handleBlrMemberAdd, handleBlrMemberUpdate } from "./blr-commands.js";
-import { syncServerTagRole } from "./server-tag-role.js";
+
+
 import { logEvent, startLogMaintenance } from "./log-events.js";
 import { activeSourceGuildIds } from "./logs-config.js";
-import { enforceBlacklistOnJoin, isBlacklisted } from "./blacklist.js";
-import { enforceWetOnJoin } from "./wet.js";
+
+
 import { recordResumeEvent } from "./resume.js";
-import { checkAltOnJoin } from "./guard/alt-detect.js";
-import { handleGhostPing } from "./guard/ghost-ping.js";
-import { rememberDeleted } from "./features/snipe.js";
 
 
 
-import { handleFlagReaction } from "./features/flag-translate.js";
+
+
+
+
 
 
 import { SHARED_DB_ALERTS, startSharedLayer } from "./shared/index.js";
@@ -138,7 +133,7 @@ import { parsePndOwnerId } from "./pnd-owner-policy.js";
 
 
 import { prefixTargetId } from "./hierarchy-guard.js";
-import { createAntiNuke, fwuBotIds, lockdownFor } from "./guard/anti-nuke.js";
+import { lockdownFor } from "./guard/anti-nuke.js";
 /** Verrou GUARD du serveur (null si coupé) : qui n'a pas le droit d'ajouter bots, webhooks et permissions. */
 const guardLockdown = (guild) => { try { return lockdownFor(guild, { ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID), selfId: client.user?.id ?? null }); } catch { return null; } };
 import { createAutomod } from "./guard/automod.js";
@@ -153,7 +148,7 @@ import { resetWeeklyVoicePresence } from "./weekly-leaderboard.js";
 
 
 
-import { maybeAutoFreeze } from "./systems/sysplus/auto-freeze.js";
+
 
 
 
@@ -187,8 +182,9 @@ import { registerInteractionRouter } from "./routers/interaction-router.js";
 import { registerMessageRouter } from "./routers/message-router.js";
 import { registerReadyTasks } from "./routers/ready-tasks.js";
 import { createSlashLayer } from "./routers/slash-layer.js";
+import { registerGuardEvents } from "./routers/guard-events.js";
+import { registerMemberEvents } from "./routers/member-events.js";
 import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
-import { enforcePersonalRole, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
 import { filterInactiveSourceGuilds, isLogsHub } from "./logs-hub.js";
 
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
@@ -802,91 +798,16 @@ function prefixifyMessageReplies(msg, prefix) {
   });
 }
 
-// GUARD anti-nuke: destructive actions in bulk are reverted and their author neutralised.
-const antiNuke = createAntiNuke({
-  client, report: guardReport, record: (code) => record(code),
-  // S5 : chaque attaque bloquée ouvre (ou complète) un incident SYS+.
-  onTriggered: async (guild, { executorId, action, outcome }) => {
-    // V2 : alerte typée (salon d'alertes + staff de garde) en plus du rapport GUARD.
-    void logEvent(guild, settings[guild.id], { category: "security", action: "antinuke", severity: "critical", actorId: executorId, details: `${action} — mesure : ${outcome}`, bot: RUNTIME.profile }).catch(() => record("central_log_error"));
-    const result = recordGuardIncident({ guildId: guild.id, botId: client.user.id, kind: "nuke", detail: `${action} par ${executorId}, mesure : ${outcome}` });
-    const notice = autoIncidentNotice(result);
-    if (notice) await guardReport(guild, { title: "📋 Incident SYS+", description: notice, color: 0xf59e0b });
-    // Gel automatique (opt-in) : un compte du staff est peut-être piraté, on suspend les commandes de pouvoir.
-    const frozen = await maybeAutoFreeze({ guildId: guild.id, botId: client.user.id, bot: RUNTIME.profile, reason: `${action} par ${executorId}` });
-    if (frozen.frozen) await guardReport(guild, { title: "🧊 Gel automatique du staff", description: `Attaque repoussée : le staff est gelé ${frozen.minutes} min (commandes de pouvoir suspendues, l'owner garde tout). \`/sysp degel\` pour lever.`, color: 0x3b82f6 });
-  },
-});
-const guardWatch = (guild) => guild && serves("guard") && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id);
-client.on("channelDelete", (channel) => { if (guardWatch(channel.guild)) void antiNuke.channelDelete(channel).catch(() => record("antinuke_error")); });
-client.on("roleDelete", (role) => { if (guardWatch(role.guild)) void antiNuke.roleDelete(role).catch(() => record("antinuke_error")); });
-client.on("guildBanAdd", (ban) => { if (guardWatch(ban.guild)) void antiNuke.ban(ban).catch(() => record("antinuke_error")); });
-client.on("guildMemberRemove", async (member) => { if (guardWatch(member.guild)) void antiNuke.memberRemove(member).catch(() => record("antinuke_error")); });
-client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void antiNuke.webhooksUpdate(channel).catch(() => record("antinuke_error")); });
-// V2 GUARD : webhook créé hors écosystème → signalé ; dérive de permissions d'un rôle → alerte typée.
-client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void handleWebhookCreated(channel, { settings: settings[channel.guild.id], trustedIds: new Set([client.user?.id, ...fwuBotIds()].filter(Boolean)), untrusted: guardLockdown(channel.guild) }).catch(() => record("antinuke_error")); });
-// Rôles perso (espace membres) : jamais de permission, état restauré si la protection est active.
-client.on("roleUpdate", (oldRole, newRole) => { if (serves("suckme") && guildAllowed(newRole.guild?.id, ALLOWED_GUILDS)) void enforcePersonalRole(newRole, { record }).catch(() => record("personal_role_restore_error")); });
-client.on("guildMemberUpdate", (oldMember, newMember) => { if (serves("suckme") && guildAllowed(newMember.guild?.id, ALLOWED_GUILDS)) void restoreOwnerRole(oldMember, newMember, { record }).catch(() => record("personal_role_restore_error")); });
-// Tag du serveur : Discord signale le changement de tag par une mise à jour du compte.
-client.on("userUpdate", (_oldUser, newUser) => {
-  if (!serves("suckme")) return;
-  for (const guild of client.guilds.cache.values()) {
-    if (!guildAllowed(guild.id, ALLOWED_GUILDS)) continue;
-    const member = guild.members.cache.get(newUser.id);
-    if (member) void syncServerTagRole(member, { settings: settings[guild.id] }).then((r) => { if (r) record(`server_tag_${r}`); }).catch(() => record("server_tag_error"));
-  }
-});
-client.on("guildMemberAdd", (member) => { if (serves("suckme") && guildAllowed(member.guild?.id, ALLOWED_GUILDS)) void syncServerTagRole(member, { settings: settings[member.guild.id] }).catch(() => record("server_tag_error")); });
-client.on("roleUpdate", (oldRole, newRole) => { if (guardWatch(newRole.guild)) void handleRoleDrift(oldRole, newRole, { settings: settings[newRole.guild.id], untrusted: guardLockdown(newRole.guild) }).catch(() => record("antinuke_error")); });
-client.on("guildMemberAdd", (member) => {
-  if (!guardWatch(member.guild)) return;
-  void recordJoinForRaid(member, { settings: settings[member.guild.id] }).catch(() => record("guild_guard_error"));
-  if (member.user?.bot && !fwuBotIds().has(member.id)) void handleBotAdded(member, { settings: settings[member.guild.id], untrusted: guardLockdown(member.guild) }).catch(() => record("guild_guard_error"));
-  if (guardWatch(member.guild)) { recordFlow(member.guild.id, "join"); reportFlow(member.guild); }
-  // Contournement de ban : compte récent avec le pseudo ou l'avatar d'un banni.
-  void cachedBans(member.guild).then((bans) => {
-    const hit = matchBanEvader(member, bans);
-    if (!hit) return;
-    record("ban_evader_suspected");
-    auditLog(member.guild, settings[member.guild.id], "🚩 Contournement de ban possible", `<@${member.id}> (compte créé <t:${Math.floor(member.user.createdTimestamp / 1000)}:R>) a ${hit.reason} que le banni **${String(hit.ban.username).replace(/[*_`~|]/g, "")}** (\`${hit.ban.id}\`).\nÀ vérifier : \`/garde enquete\`, puis \`/quarantaine\` si besoin.`, 0xef4444);
-  }).catch(() => {});
-});
-// AutoMod natif : un lien de phishing bloqué → l'auteur part en quarantaine (compte probablement piraté).
-client.on("autoModerationActionExecution", (execution) => {
-  if (!guardWatch(execution.guild) || execution.action?.type !== 1) return;
-  void (async () => {
-    const rule = execution.autoModerationRule ?? await execution.guild.autoModerationRules.fetch(execution.ruleId).catch(() => null);
-    if (!isPhishingExecution(execution, rule?.name)) return;
-    const member = execution.member ?? await execution.guild.members.fetch(execution.userId).catch(() => null);
-    if (!member || member.permissions.has(PermissionFlagsBits.ManageMessages)) return;
-    const result = await quarantineMember(execution.guild, member, { reason: "Lien de phishing bloqué par l'AutoMod (compte peut-être piraté)", actorId: client.user.id, settings: settings[execution.guild.id] });
-    record(result.ok ? "phishing_quarantine" : "guild_guard_error");
-    if (result.ok) auditLog(execution.guild, settings[execution.guild.id], "🎣 Phishing : auteur en quarantaine", `<@${member.id}> a tenté de poster un lien de phishing (bloqué par Discord). Il est en quarantaine : son compte est peut-être piraté.\n\`/quarantaine retirer\` quand c'est réglé.`, 0xef4444);
-  })().catch(() => record("guild_guard_error"));
-});
-client.on("guildMemberUpdate", (oldMember, newMember) => {
-  if (IS_FWU && guildAllowed(newMember.guild.id, ALLOWED_GUILDS) && !isLogsHub(newMember.guild.id)) void handleBoost(oldMember, newMember, { grant: grantPnd }).catch(() => record("fwu_plus_error"));
-});
-client.on("guildMemberRemove", (member) => {
-  if (!guardWatch(member.guild)) return;
-  recordFlow(member.guild.id, "leave");
-  reportFlow(member.guild);
-});
-// Arrivées / départs anormaux : alerte (jamais de sanction), une par heure et par type.
-function reportFlow(guild) {
-  try {
-    for (const alert of checkFlow(guild.id)) {
-      record("member_flow_abnormal");
-      auditLog(guild, settings[guild.id], alert.kind === "joins" ? "📈 Arrivées anormales" : "📉 Départs anormaux",
-        `${alert.count} ${alert.kind === "joins" ? "arrivées" : "départs"} cette heure-ci, contre ${alert.baseline} d'habitude à la même heure.${alert.kind === "joins" ? "\nSi c'est un raid : \`/raid on\` puis \`/raid purge\`." : "\nVérifie qu'il n'y a pas de purge ou de problème dans un salon."}`, 0xf59e0b);
-    }
-  } catch { record("guild_guard_error"); }
-}
-client.on("guildIntegrationsUpdate", (guild) => {
-  if (!guardWatch(guild)) return;
-  record("integration_changed");
-  auditLog(guild, settings[guild.id], "🔌 Intégrations du serveur modifiées", "Une intégration (application, bot, webhook d'abonnement) a été ajoutée, modifiée ou retirée. Vérifie dans Paramètres du serveur → Intégrations que c'est voulu.", 0xf59e0b);
+const { guardWatch } = registerGuardEvents(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get IS_FWU() { return IS_FWU; },
+  get RUNTIME() { return RUNTIME; },
+  get auditLog() { return auditLog; },
+  get guardLockdown() { return guardLockdown; },
+  get guardReport() { return guardReport; },
+  get record() { return record; },
+  get serves() { return serves; },
+  get settings() { return settings; },
 });
 
 registerMessageRouter(client, {
@@ -924,174 +845,16 @@ registerMessageRouter(client, {
   get typedContent() { return typedContent; },
 });
 
-const ghostPing = (before, after = null) => {
-  const guild = before?.guild;
-  if (!serves("guard") || !guild || !guildAllowed(guild.id, ALLOWED_GUILDS) || isLogsHub(guild.id)) return;
-  void handleGhostPing(before, after, { record, sendLog: async (text) => auditLog(guild, settings[guild.id], "👻 Mention fantôme", text, 0xf59e0b) }).catch(() => record("ghost_ping_error"));
-};
-client.on("messageDelete", (message) => {
-  const guild = message.guild;
-  ghostPing(message);
-  // Bot principal : /snipe (mémoire seulement, 10 min).
-  if (serves("fwu") && guild && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) { try { rememberDeleted(message); } catch { /* sans effet */ } }
-  if (serves("suckme") && guild && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) {
-    void handleCountingDelete(message).catch(() => record("counting_error"));
-  }
-  if (!serves("fwu") || !guild || !guildAllowed(guild.id, ALLOWED_GUILDS) || message.author?.bot) return;
-  auditLog(guild, settings[guild.id], "🗑️ Message supprimé", `Auteur : ${message.author ? `<@${message.author.id}>` : "inconnu"}\nSalon : <#${message.channelId}>\nContenu non enregistré pour préserver la confidentialité.` , 0xef4444);
-});
-client.on("messageDeleteBulk", (messages) => {
-  const first = messages.first();
-  const guild = first?.guild;
-  if (!serves("fwu") || !guild || !guildAllowed(guild.id, ALLOWED_GUILDS)) return;
-  auditLog(guild, settings[guild.id], "🧹 Suppression groupée de messages", `Salon : <#${first.channelId}>\nNombre de messages : **${messages.size}**\nAucun contenu n'est enregistré.`, 0xef4444);
-});
-
-client.on("messageReactionAdd", async (reaction, user) => {
-  try {
-    const guildId = reaction.message.guildId ?? reaction.message.guild?.id;
-    if (guildId && (!guildAllowed(guildId, ALLOWED_GUILDS) || isLogsHub(guildId))) return;
-    if (guildId && serves("suckme")) void handleStarboardReaction(reaction, user).catch(() => record("starboard_error"));
-    if (guildId && serves("suckme")) void handleFlagReaction(reaction, user, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL }).catch(() => record("flag_translate_error"));
-    if (!serves("guard")) return;
-    await handleReactionVerificationReaction(reaction, user);
-  } catch {
-    record("verification_reaction_error");
-  }
-});
-client.on("messageReactionRemove", (reaction, user) => {
-  const guildId = reaction.message?.guildId ?? reaction.message?.guild?.id;
-  if (!guildId || !guildAllowed(guildId, ALLOWED_GUILDS) || isLogsHub(guildId) || !serves("suckme")) return;
-  void handleStarboardReaction(reaction, user).catch(() => record("starboard_error"));
-});
-
-client.on("inviteCreate", (invite) => {
-  if (!serves("fwu") || !guildAllowed(invite.guild?.id, ALLOWED_GUILDS) || isLogsHub(invite.guild.id)) return;
-  recordInviteLifecycle(invite, "create");
-  auditLog(invite.guild, settings[invite.guild.id], "🔗 Invitation créée", `Code : \`${invite.code}\`\nCréateur : ${invite.inviter ? `<@${invite.inviter.id}>` : "inconnu"}\nSalon : ${invite.channel ? `<#${invite.channel.id}>` : "inconnu"}`);
-});
-client.on("inviteDelete", (invite) => {
-  if (!serves("fwu") || !guildAllowed(invite.guild?.id, ALLOWED_GUILDS) || isLogsHub(invite.guild.id)) return;
-  recordInviteLifecycle(invite, "delete");
-  auditLog(invite.guild, settings[invite.guild.id], "🗑️ Invitation supprimée", `Code : \`${invite.code}\``);
-});
-
-/** Split mode only: let GUARD act first, then check the newcomer is still welcome. */
-async function guildGuardCleared(member, guildSettings) {
-  if (!guildSettings?.guildGuard?.enabled || member.user?.bot) return true;
-  await new Promise((resolve) => setTimeout(resolve, 5_000));
-  const fresh = await member.guild.members.fetch({ user: member.id, force: true }).catch((error) => (error?.code === 10007 ? null : member));
-  if (!fresh) return false;
-  const quarantineRoleId = guildSettings.guildGuard.quarantineRoleId;
-  return !(quarantineRoleId && fresh.roles?.cache?.has?.(quarantineRoleId));
-}
-
-client.on("guildMemberAdd", async (member) => {
-  if (!guildAllowed(member.guild.id, ALLOWED_GUILDS)) return;
-  // Retour d'un membre BLR parti : état BLR remis depuis la base.
-  if (serves("suckme") && !isLogsHub(member.guild.id)) void handleBlrMemberAdd(member, { record }).catch(() => record("blr_error"));
-  const s = settings[member.guild.id];
-  const allDomains = gate.servesAll();
-  // WET is the network-level sanction registry; confirmed linked accounts are enforced first.
-  if (serves("guard") && await enforceWetOnJoin(member, record)) {
-    auditLog(member.guild, s, "⛔ WET — compte détecté à son arrivée (bannissement tenté)", `Compte : <@${member.id}>\nID : \`${member.id}\` · vérifier l'événement wet_reban_error en cas d'échec`, 0x991b1b);
-    return;
-  }
-  // Blacklisted accounts are banned again before anything else (GUARD owns ban and the blacklist;
-  // FWU takes this protection over while GUARD is offline).
-  if (serves("guard") && await enforceBlacklistOnJoin(member, record)) {
-    auditLog(member.guild, s, "⛔ Blacklist — compte rebanni à son arrivée", `Compte : <@${member.id}>\nID : \`${member.id}\``, 0xef4444);
-    return;
-  }
-  if (!allDomains && !serves("guard") && isBlacklisted(member.guild.id, member.id)) return;
-  if (serves("fwu")) recordAnalyticsMetric(member.guild.id, "joins");
-  if (serves("suckme")) {
-    void previewGuildAutomationRules(member.guild, "member_join", `${member.id}:${member.joinedTimestamp ?? Date.now()}`, buildAutomationEventFromMember(member), client, record);
-    void enforceProtectedNickname(member, s).catch(() => record("lockname_reconcile_error"));
-  }
-  if (serves("fwu")) {
-    const invite = await resolveMemberInvite(member.guild);
-    try { recordMemberInvite(member.guild.id, member.id, invite); } catch { /* la fiche membre affichera « inconnu » */ }
-    const inviteLabel = invite.source === "invite" ? `\nInvitation : ${invite.code} · créée par ${invite.inviterId ? `<@${invite.inviterId}>` : "créateur inconnu"}` : invite.source === "vanity" ? "\nInvitation : URL personnalisée du serveur" : "\nInvitation : attribution inconnue";
-    auditLog(member.guild, s, "👋 Arrivée d’un membre", `Membre : <@${member.id}>\nID : \`${member.id}\`${inviteLabel}`, 0x22c55e);
-  }
-  // GUARD : ressemblance avec un compte banni (alerte au staff, jamais de sanction automatique).
-  if (serves("guard") && !isLogsHub(member.guild.id)) void checkAltOnJoin(member, { record, sendLog: (embed) => sendCentralLog(member.guild, s, embed, [s?.moderation?.logChannelId], [], [], { category: "moderation" }) }).catch(() => record("alt_check_error"));
-  if (serves("guard") && await handleGuildGuardJoin(member, s?.guildGuard ? { ...s.guildGuard, logs: s.logs } : s?.guildGuard, record)) return;
-  // Split mode: GUARD decides in another process. Wait for it, then skip the
-  // welcome/automation if GuildGuard kicked or quarantined the newcomer.
-  if (!allDomains && !serves("guard") && !(await guildGuardCleared(member, s))) return;
-  if (serves("suckme")) await handleAutomationJoin(member, s, record).catch(() => record("automation_error"));
-  if (!serves("fwu")) return;
-  // Réglage Discord (/accueil) puis site ; envoyé dès l'arrivée, règlement accepté ou non.
-  const w = welcomeFor(member.guild.id, s);
-  if (!w?.enabled || !w.channelId) return;
-  const channel = await member.guild.channels.fetch(w.channelId).catch(() => null);
-  if (!channel?.isTextBased()) {
-    record("welcome_channel_unavailable");
-    return;
-  }
-  const payload = buildWelcomePayload(member, w);
-  if (payload) await channel.send(payload).catch(() => record("welcome_error"));
-});
-
-client.on("guildMemberRemove", async (member) => {
-  if (!guildAllowed(member.guild.id, ALLOWED_GUILDS)) return;
-  if (serves("suckme")) void previewGuildAutomationRules(member.guild, "member_leave", `${member.id}:${Date.now()}`, buildAutomationEventFromMember(member), client, record);
-  if (serves("suckme")) void handleTier0Kick(member, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("tier0_error"));
-  if (serves("suckme")) void handleNativeKick(member, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("native_quota_error"));
-  if (!serves("fwu")) return;
-  recordAnalyticsMetric(member.guild.id, "leaves");
-  const guildSettings = settings[member.guild.id];
-  auditLog(member.guild, guildSettings, "🚪 Départ d’un membre", `Membre : <@${member.id}>\nID : \`${member.id}\``, 0xef4444);
-  const departure = buildDeparturePayload(member, welcomeFor(member.guild.id, guildSettings));
-  if (!departure) return;
-  const channel = await member.guild.channels.fetch(departure.channelId).catch(() => null);
-  if (!channel?.isTextBased()) { record("departure_channel_unavailable"); return; }
-  await channel.send(departure.payload).catch(() => record("departure_message_error"));
-});
-
-client.on("guildMemberUpdate", (oldMember, newMember) => {
-  if (!guildAllowed(newMember.guild.id, ALLOWED_GUILDS)) return;
-  // BLR : un rôle donné par un autre bot ou à la main est retiré aussitôt (SUCK ME seul agit).
-  if (serves("suckme") && !isLogsHub(newMember.guild.id)) void handleBlrMemberUpdate(oldMember, newMember, { settings: settings[newMember.guild.id], record }).catch(() => record("blr_error"));
-  const logs = serves("fwu");
-  const suckme = serves("suckme");
-  const oldTimeout = oldMember.communicationDisabledUntilTimestamp ?? null;
-  const newTimeout = newMember.communicationDisabledUntilTimestamp ?? null;
-  if (logs && oldTimeout !== newTimeout) {
-    if (newTimeout && newTimeout > Date.now()) auditLog(newMember.guild, settings[newMember.guild.id], "⏳ Exclusion temporaire appliquée", `Membre : <@${newMember.id}>\nFin : <t:${Math.floor(newTimeout / 1000)}:R>`, 0xf59e0b);
-    else if (oldTimeout && oldTimeout > Date.now()) auditLog(newMember.guild, settings[newMember.guild.id], "⏳ Exclusion temporaire levée", `Membre : <@${newMember.id}>`, 0x22c55e);
-  }
-  if (serves("suckme")) {
-    void handleTier0MemberUpdate(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
-      .catch(() => record("tier0_error"));
-    // Rangs et dérangs : seul le bot décide ; un changement de rôle au clic droit du staff est annulé.
-    if (!isLogsHub(newMember.guild.id)) {
-      void handleManualRoleUpdate(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
-        .catch(() => record("manual_role_error"));
-      // Exclusion temporaire au clic droit : même quota que la commande du bot.
-      void handleNativeTimeout(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record, applyDeps: { staffRoleIds: nativeStaffRoleIds } })
-        .catch(() => record("native_quota_error"));
-    }
-  }
-  const nicknameChanged = oldMember.nickname !== newMember.nickname;
-  const rolesChanged = oldMember.roles.cache.size !== newMember.roles.cache.size
-    || oldMember.roles.cache.some((role) => !newMember.roles.cache.has(role.id));
-  if (!nicknameChanged && !rolesChanged) return;
-  if (logs && rolesChanged) {
-    const added = newMember.roles.cache.filter((role) => !oldMember.roles.cache.has(role.id)).map((role) => role.name);
-    const removed = oldMember.roles.cache.filter((role) => !newMember.roles.cache.has(role.id)).map((role) => role.name);
-    auditLog(newMember.guild, settings[newMember.guild.id], "🎭 Modification des rôles", `Membre : <@${newMember.id}>\nAjoutés : ${added.join(", ") || "Aucun"}\nRetirés : ${removed.join(", ") || "Aucun"}`);
-  }
-  if (nicknameChanged && logs) auditLog(newMember.guild, settings[newMember.guild.id], "✏️ Pseudonyme modifié", `Membre : <@${newMember.id}>\nAvant : ${oldMember.nickname || oldMember.user.username}\nAprès : ${newMember.nickname || newMember.user.username}`);
-  if (!suckme) return;
-  if (nicknameChanged) {
-    void enforceProtectedNickname(newMember, settings[newMember.guild.id]).then((restored) => { if (restored) record("lockname_restored"); }).catch(() => record("lockname_restore_error"));
-  }
-  enforceLeashNickname(newMember, { onConflict: () => record("dog_conflict_paused") })
-    .then((restored) => { if (restored) record("dog_nickname_restored"); })
-    .catch(() => record("dog_enforcement_error"));
+const { ghostPing } = registerMemberEvents(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get API() { return API; },
+  get BOT_SYNC_CREDENTIAL() { return BOT_SYNC_CREDENTIAL; },
+  get auditLog() { return auditLog; },
+  get gate() { return gate; },
+  get nativeStaffRoleIds() { return nativeStaffRoleIds; },
+  get record() { return record; },
+  get serves() { return serves; },
+  get settings() { return settings; },
 });
 
 db.exec("CREATE TABLE IF NOT EXISTS native_automod_installs (guild_id TEXT PRIMARY KEY, installed_at INTEGER NOT NULL)");
