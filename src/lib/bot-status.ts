@@ -28,7 +28,7 @@ export const runtimeEventCodes = [
   "core_job_dead", "core_job_error",
   "ticket_reminder_sent", "ticket_followup_error", "lease_tick_error", "permission_check_error", "voice_access_expiry_error", "vps_health_error", "automation_schedule_error", "update_announce_error",
   // Rôles perso (bot/systems/sysplus/personal-role-panel.js).
-  "personal_role_restored", "personal_role_restore_error",
+  "personal_role_restored", "personal_role_restore_error", "personal_role_expired", "personal_role_expiry_error",
 ] as const;
 
 const quotaCount = z.number().int().min(0).max(1_000_000);
@@ -393,6 +393,8 @@ export const EVENT_LABELS: Record<typeof runtimeEventCodes[number], string> = {
   update_announce_error: "Erreur de l’annonce du résultat de mise à jour",
   personal_role_restored: "Rôle perso : modification non autorisée annulée",
   personal_role_restore_error: "Rôle perso : restauration impossible",
+  personal_role_expired: "Rôle perso temporaire supprimé à l'échéance",
+  personal_role_expiry_error: "Rôle perso : suppression à l'échéance impossible",
   temp_voice_transferred: "Vocal temporaire : propriété transférée",
   webhook_created: "Webhook créé",
   webhook_deleted: "Webhook supprimé",

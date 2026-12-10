@@ -21,6 +21,7 @@ const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
 import { isMonobotEnabled } from "./monobot-runtime.js";
 import { handlePrivateVoiceJoin } from "./private-voice-access.js";
+import { sweepExpiredPersonalRoles } from "./systems/sysplus/personal-role-style.js";
 import { requestPrivateVoiceAccessFor } from "./voice-access-requests.js";
 import { handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState } from "./anti-move.js";
@@ -894,6 +895,9 @@ function checkOwnPermissions() {
 setInterval(guardedJob("permission_check_error", checkOwnPermissions, (code) => record(code)), 10 * 60_000).unref?.();
 // Accès vocaux temporaires (/access durée, décision 122) : retirés à l'échéance, chaque minute.
 setInterval(guardedJob("voice_access_expiry_error", () => (client?.isReady?.() ? sweepVoiceAccessExpiries(client) : undefined), (code) => record(code)), 60_000).unref?.();
+// Rôles perso temporaires (décision 156) : supprimés à l'échéance par SUCK ME, qui porte le panneau.
+setInterval(guardedJob("personal_role_expiry_error", () => (client?.isReady?.() && serves("suckme")
+  ? sweepExpiredPersonalRoles(client, { record, allowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }) : undefined), (code) => record(code)), 5 * 60_000).unref?.();
 // Santé du VPS (bot principal seulement, un seul message pour tout le VPS).
 const vpsHealthWatch = createHealthWatch();
 let lastVpsHealth = null;

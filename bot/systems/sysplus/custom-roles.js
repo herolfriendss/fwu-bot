@@ -1,3 +1,4 @@
+import { setPersonalRoleExpiry } from "./personal-role-style.js";
 import { respondInPlaceSafe } from "../../interaction-reply.js";
 import { colorName, colorPickerComponents, colorPreviewEmbed } from "./role-colors.js";
 import {
@@ -247,6 +248,13 @@ export async function handleCustomRolesInteraction(interaction, settings = {}) {
       const action = interaction.options.getSubcommand();
       if (action === "membre") {
         await interaction.reply({ ...(await memberRolePanel(interaction.guild, actor, interaction.options.getUser("membre", true).id)), ephemeral: true });
+        return true;
+      }
+      // Décision 156 : le staff (SYS+, vérifié par authorizeActor) rend un rôle perso permanent ou temporaire.
+      if (action === "duree") {
+        const target = interaction.options.getUser("membre", true);
+        const expiresAt = setPersonalRoleExpiry({ guildId: interaction.guild.id, memberId: target.id, actorId: actor.id, value: interaction.options.getString("duree", true), byStaff: true });
+        await interaction.reply({ content: expiresAt ? `✅ Le rôle perso de <@${target.id}> sera supprimé <t:${Math.floor(expiresAt / 1000)}:R>. Le membre ne peut plus la changer lui-même.` : `✅ Le rôle perso de <@${target.id}> est permanent.`, ephemeral: true, allowedMentions: { parse: [] } });
         return true;
       }
       if (action === "panel" || action === "list") {

@@ -1144,11 +1144,12 @@ Catégorie : SYS+ · Utilisation : `/removerole membre rôle`
 ### /rolepanel
 
 Panneau SYS+ de rôles personnalisés et gestion des rôles membres  
-Catégorie : SYS+ · Utilisation : `/rolepanel panel | espace | membre | create | rename | color | delete | list | manage`
+Catégorie : SYS+ · Utilisation : `/rolepanel panel | espace | membre | duree | create | rename | color | delete | list | manage`
 
 - `/rolepanel panel` — Ouvre le panneau interactif des rôles personnalisés · préfixe `=rolepanel panel`
 - `/rolepanel espace` — Publie ici le panneau « Rôles personnels — Espace membres » · préfixe `=rolepanel espace`<br>`eligible1` (rôle, facultatif) — Rôle autorisé à créer son rôle perso (vide = création par le staff seulement)<br>`eligible2` (rôle, facultatif) — Autre rôle autorisé<br>`eligible3` (rôle, facultatif) — Autre rôle autorisé
 - `/rolepanel membre` — Crée ou modifie le rôle perso d'un membre (nom, couleur) · préfixe `=rolepanel membre`<br>`membre` (membre, obligatoire) — Membre concerné
+- `/rolepanel duree` — Rend le rôle perso d'un membre permanent ou temporaire · préfixe `=rolepanel duree`<br>`membre` (membre, obligatoire) — Membre concerné<br>`duree` (texte, obligatoire, choix : Permanent, 7 jours, 30 jours, 90 jours) — Durée
 - `/rolepanel manage` — Ouvre l'ancien panneau d'attribution de rôles aux membres · préfixe `=rolepanel manage`
 - `/rolepanel create` — Crée un rôle sans permissions Discord · préfixe `=rolepanel create`<br>`nom` (texte, obligatoire, 32 caractères max) — Nom (2 à 32 caractères)<br>`couleur` (texte, obligatoire, 7 caractères max) — Couleur hexadécimale #RRGGBB
 - `/rolepanel rename` — Renomme un rôle personnalisé · préfixe `=rolepanel rename`<br>`role` (rôle, obligatoire) — Rôle personnalisé<br>`nom` (texte, obligatoire, 32 caractères max) — Nouveau nom (2 à 32 caractères)

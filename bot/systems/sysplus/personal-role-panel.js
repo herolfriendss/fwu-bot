@@ -5,8 +5,12 @@
 //   • Nom & couleur   — fenêtre de saisie (mêmes règles que /rolepanel : 2 à 32 caractères, pas de %,
 //                       pas de @everyone) ;
 //   • Émoji / icône   — un émoji Unicode comme icône du rôle (serveur niveau de boost 2 requis) ;
-//   • Image           — une image PNG/JPEG/WebP envoyée dans un formulaire, vérifiée sur ses octets
+//   • Image           — une image PNG/JPEG/WebP/GIF envoyée dans un formulaire, vérifiée sur ses octets
 //                       (type réel, 256 Ko, 64 à 2048 px : role-icon-image.js), avec aperçu ;
+//   • Couleurs        — palette de 25 couleurs avec aperçu, ou couleur libre #RRGGBB (décision 156) ;
+//   • Modèles         — styles prêts (couleur + émoji), aperçu puis « Appliquer » ;
+//   • Durée           — permanent ou temporaire (7, 30, 90 jours), supprimé à l'échéance ;
+//   • Supprimer       — le propriétaire supprime son rôle, après confirmation ;
 //   • Membres         — donner ou retirer son rôle à des amis (au plus MAX_HOLDERS personnes) ;
 //   • Protection      — si quelqu'un d'autre modifie le rôle ou le retire au membre, le bot
 //                       remet l'état enregistré.
@@ -18,13 +22,17 @@
 //   • il est placé au niveau du rôle le plus haut du membre : le membre ne gagne aucun rang ;
 //   • chaque attribution à un ami passe par bot/role-grant-guard.js (BLR, rôle protégé…) ;
 //   • seul le propriétaire du rôle (ou un SYS+ via /rolepanel) agit dessus ; chaque bouton revérifie.
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, FileUploadBuilder, LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, FileUploadBuilder, LabelBuilder, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder } from "discord.js";
 import { db } from "../../database.js";
 import { roleGrantRefusal } from "../../role-grant-guard.js";
 import { normalizeCustomRoleColor, normalizeCustomRoleName } from "./custom-roles-policy.js";
 import { MEMBER_ROLE_LIMIT, memberRolePosition } from "./member-roles.js";
 import { isSysPlus } from "./permissions.js";
 import { downloadRoleIcon } from "./role-icon-image.js";
+import { COLOR_PREVIEW_AUTHOR, colorName, colorPickerComponents, colorPreviewEmbed } from "./role-colors.js";
+import { DURATION_CHOICES, ROLE_TEMPLATES, forgetPersonalRole, personalRoleExpiry, setPersonalRoleExpiry, templateByKey, templateEdit } from "./personal-role-style.js";
+
+const CONFIRM_TTL_MS = 2 * 60_000;
 
 export const PANEL_PREFIX = "prole";
 export const MAX_HOLDERS = 10;
@@ -110,7 +118,9 @@ export function publicPanel() {
       "Clique sur le bouton ci-dessous pour ouvrir ton interface privée :",
       "• 🖋️ **Nom & couleur** : personnalise le nom et la teinte de ton rôle.",
       "• ✨ **Émoji / icône** : ajoute un émoji comme icône de ton rôle.",
-      "• 🖼️ **Image** : utilise ta propre image (PNG, JPEG ou WebP, 256 Ko max) comme icône.",
+      "• 🎨 **Couleurs** et 🧩 **Modèles** : palette avec aperçu et styles prêts.",
+      "• 🖼️ **Image** : utilise ta propre image (PNG, JPEG, WebP ou GIF, 256 Ko max) comme icône.",
+      "• ⏳ **Durée** : rôle permanent ou temporaire ; 🗑️ suppression quand tu veux.",
       "• 👤 **Membres** : donne ou retire ton rôle à tes amis.",
       "• 🛡️ **Protection** : restauration automatique si quelqu'un modifie ou retire ton rôle.",
     ].join("\n"))
@@ -121,7 +131,12 @@ export function publicPanel() {
   };
 }
 
-export function memberView(role, { holders = 0, protection = null, canCreate = null } = {}) {
+function expiryLine(expiry) {
+  if (!expiry?.expiresAt) return "Durée : permanent";
+  return `Durée : temporaire, supprimé <t:${Math.floor(expiry.expiresAt / 1000)}:R>`;
+}
+
+export function memberView(role, { holders = 0, protection = null, canCreate = null, expiry = null } = {}) {
   if (!role) {
     const rows = canCreate === null
       ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:create`).setLabel("Créer mon rôle perso").setEmoji("👑").setStyle(ButtonStyle.Primary))]
@@ -135,6 +150,7 @@ export function memberView(role, { holders = 0, protection = null, canCreate = n
       `Couleur : ${role.hexColor ?? "par défaut"}${role.unicodeEmoji ? ` · Icône : ${role.unicodeEmoji}` : role.icon ? " · Icône : image" : ""}`,
       `Membres qui l'ont : ${holders} (dont toi, ${MAX_HOLDERS} amis au plus)`,
       `Protection : ${protection?.enabled ? "🛡️ activée" : "désactivée"}`,
+      expiryLine(expiry),
       "Ton rôle n'a et n'aura jamais de permission Discord.",
     ].join("\n"))
     .setFooter({ text: "SUCK ME" });
@@ -144,12 +160,20 @@ export function memberView(role, { holders = 0, protection = null, canCreate = n
     components: [
       new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:style`).setLabel("Nom & couleur").setEmoji("🖋️").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:palette`).setLabel("Couleurs").setEmoji("🎨").setStyle(ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:icon`).setLabel("Émoji / icône").setEmoji("✨").setStyle(ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:image`).setLabel("Image").setEmoji("🖼️").setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:protect`).setLabel(protection?.enabled ? "Désactiver la protection" : "Activer la protection").setEmoji("🛡️").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:noicon`).setLabel("Retirer l'icône").setStyle(ButtonStyle.Secondary),
       ),
+      new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${PANEL_PREFIX}:tpl`).setPlaceholder("🧩 Choisir un modèle…")
+        .addOptions(ROLE_TEMPLATES.map((t) => ({ label: t.label, value: t.key, description: `${colorName(t.color)}${t.emoji ? ` · ${t.emoji}` : ""}` })))),
       new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(`${PANEL_PREFIX}:give`).setPlaceholder("👤 Donner mon rôle à…").setMinValues(1).setMaxValues(5)),
       new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(`${PANEL_PREFIX}:take`).setPlaceholder("Retirer mon rôle à…").setMinValues(1).setMaxValues(5)),
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:protect`).setLabel(protection?.enabled ? "Désactiver la protection" : "Activer la protection").setEmoji("🛡️").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:duration`).setLabel("Durée").setEmoji("⏳").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:delete`).setLabel("Supprimer mon rôle").setEmoji("🗑️").setStyle(ButtonStyle.Danger),
+      ),
     ],
   };
 }
@@ -168,7 +192,7 @@ function iconModal() {
 
 export function imageModal() {
   return new ModalBuilder().setCustomId(`${PANEL_PREFIX}:image-modal`).setTitle("Image du rôle").addLabelComponents(
-    new LabelBuilder().setLabel("Image PNG, JPEG ou WebP").setDescription("256 Ko maximum, de 64 à 2048 pixels de côté.")
+    new LabelBuilder().setLabel("Image PNG, JPEG, WebP ou GIF").setDescription("256 Ko maximum, de 64 à 2048 pixels de côté.")
       .setFileUploadComponent(new FileUploadBuilder().setCustomId("image").setMinValues(1).setMaxValues(1).setRequired(true)),
   );
 }
@@ -188,7 +212,7 @@ async function view(guild, member) {
     const refusal = selfCreateDecision({ hasRole: false, memberRoleIds: [...member.roles.cache.keys()], eligible: eligibleRoleIds(guild.id), guildCount: Number(db.prepare("SELECT COUNT(*) AS n FROM sysplus_member_roles WHERE guild_id=?").get(guild.id).n) });
     return memberView(null, { canCreate: refusal });
   }
-  return memberView(role, { holders: role.members?.size ?? 1, protection: protectionOf(guild.id, role.id) });
+  return memberView(role, { holders: role.members?.size ?? 1, protection: protectionOf(guild.id, role.id), expiry: personalRoleExpiry(guild.id, member.id) });
 }
 
 async function createOwnRole(guild, member, name, color) {
@@ -286,6 +310,72 @@ export async function handlePersonalRolePanel(interaction, settings = {}) {
       const embed = new EmbedBuilder().setTitle("Aperçu de l'icône").setDescription(`<@&${role.id}> · ${image.type.toUpperCase()} ${image.width}×${image.height}`).setFooter({ text: "SUCK ME" });
       if (preview) embed.setThumbnail(preview);
       await reply({ content: "✅ Image appliquée à ton rôle.", embeds: [embed], allowedMentions: { parse: [] } });
+      return true;
+    }
+    const roleIcons = Boolean(guild.features?.includes?.("ROLE_ICONS"));
+    if (action === "palette") {
+      const current = role.hexColor && role.hexColor !== "#000000" ? role.hexColor.toUpperCase() : null;
+      await reply({ embeds: [colorPreviewEmbed(current ?? "#9E9E9E", role.name)], components: colorPickerComponents(`${PANEL_PREFIX}:pal`, { selected: current }), allowedMentions: { parse: [] } });
+      return true;
+    }
+    if (action === "pal") {
+      const step = id.split(":")[2];
+      if (step === "free") { await interaction.showModal(styleModal(role)); return true; }
+      const hex = step === "pick" ? String(interaction.values?.[0] ?? "") : `#${id.split(":")[3] ?? ""}`;
+      if (!/^#[\dA-F]{6}$/i.test(hex)) throw new Error("Couleur illisible.");
+      if (step === "pick") {
+        await interaction.update({ embeds: [colorPreviewEmbed(hex.toUpperCase(), role.name)], components: colorPickerComponents(`${PANEL_PREFIX}:pal`, { selected: hex.toUpperCase() }), allowedMentions: { parse: [] } });
+        return true;
+      }
+      if (step !== "apply") return false;
+      await role.edit({ color: Number.parseInt(hex.slice(1), 16), permissions: [] }, `Couleur du rôle perso de ${member.id}`);
+      saveSnapshot(guild.id, role, member.id);
+      await interaction.update({ content: `✅ Couleur ${colorName(hex)} appliquée à <@&${role.id}>.`, embeds: [], components: [], allowedMentions: { parse: [] } });
+      return true;
+    }
+    if (action === "tpl" || action === "tplapply") {
+      const template = templateByKey(action === "tpl" ? String(interaction.values?.[0] ?? "") : id.split(":")[2]);
+      if (!template) throw new Error("Modèle inconnu.");
+      if (action === "tpl") {
+        const preview = new EmbedBuilder().setAuthor({ name: COLOR_PREVIEW_AUTHOR }).setColor(Number.parseInt(template.color.slice(1), 16))
+          .setTitle(`${template.emoji ? `${template.emoji} ` : ""}Modèle ${template.label}`)
+          .setDescription([`Rôle : **${role.name}** (le nom ne change pas)`, `Couleur : ${colorName(template.color)} (${template.color})`,
+            roleIcons ? `Icône : ${template.emoji ?? "aucune (l'icône actuelle est retirée)"}` : "Icône : inchangée (le serveur n'a pas les icônes de rôle, boost 2)"].join("\n"));
+        await reply({ embeds: [preview], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:tplapply:${template.key}`).setLabel("Appliquer").setStyle(ButtonStyle.Success))], allowedMentions: { parse: [] } });
+        return true;
+      }
+      await role.edit(templateEdit(template, { roleIcons }), `Modèle de rôle perso appliqué par ${member.id}`);
+      saveSnapshot(guild.id, role, member.id);
+      await interaction.update({ content: `✅ Modèle **${template.label}** appliqué à <@&${role.id}>.`, embeds: [], components: [], allowedMentions: { parse: [] } });
+      return true;
+    }
+    if (action === "noicon") {
+      await role.edit({ unicodeEmoji: null, icon: null, permissions: [] }, `Icône du rôle perso retirée par ${member.id}`);
+      saveSnapshot(guild.id, role, member.id);
+      await reply({ content: "✅ Icône retirée." });
+      return true;
+    }
+    if (action === "duration") {
+      await reply({ content: `${expiryLine(personalRoleExpiry(guild.id, member.id))}. Choisis la nouvelle durée :`, components: [new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder().setCustomId(`${PANEL_PREFIX}:dur`).setPlaceholder("⏳ Durée du rôle").addOptions(DURATION_CHOICES.map((c) => ({ label: c.label, value: c.value }))))] });
+      return true;
+    }
+    if (action === "dur") {
+      const expiresAt = setPersonalRoleExpiry({ guildId: guild.id, memberId: member.id, actorId: member.id, value: String(interaction.values?.[0] ?? "") });
+      await interaction.update({ content: expiresAt ? `✅ Rôle temporaire : il sera supprimé <t:${Math.floor(expiresAt / 1000)}:R>.` : "✅ Rôle permanent.", components: [] });
+      return true;
+    }
+    if (action === "delete") {
+      await reply({ content: `⚠️ Supprimer définitivement <@&${role.id}> ? Tes amis le perdent aussi. Confirme dans les 2 minutes.`, components: [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:delconfirm:${role.id}:${Date.now() + CONFIRM_TTL_MS}`).setLabel("Supprimer").setEmoji("🗑️").setStyle(ButtonStyle.Danger))], allowedMentions: { parse: [] } });
+      return true;
+    }
+    if (action === "delconfirm") {
+      const [, , roleId, until] = id.split(":");
+      if (roleId !== role.id || Date.now() > Number(until)) throw new Error("Confirmation expirée : rouvre le panneau.");
+      await role.delete(`Rôle perso supprimé par son propriétaire ${member.id}`);
+      forgetPersonalRole(guild.id, member.id, role.id);
+      await interaction.update({ content: "✅ Ton rôle perso est supprimé.", components: [] });
       return true;
     }
     if (action === "protect") {

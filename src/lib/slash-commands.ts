@@ -408,7 +408,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "rolepanel",
     description: "Panneau SYS+ de rôles personnalisés et gestion des rôles membres",
-    usage: "/rolepanel panel | espace | membre | create | rename | color | delete | list | manage",
+    usage: "/rolepanel panel | espace | membre | duree | create | rename | color | delete | list | manage",
     category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
@@ -421,6 +421,12 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       ]),
       sub("membre", "Crée ou modifie le rôle perso d'un membre (nom, couleur)", [
         opt(6, "membre", "Membre concerné", { required: true }),
+      ]),
+      sub("duree", "Rend le rôle perso d'un membre permanent ou temporaire", [
+        opt(6, "membre", "Membre concerné", { required: true }),
+        opt(3, "duree", "Durée", { required: true, choices: [
+          { name: "Permanent", value: "permanent" }, { name: "7 jours", value: "7j" }, { name: "30 jours", value: "30j" }, { name: "90 jours", value: "90j" },
+        ] }),
       ]),
       sub("manage", "Ouvre l'ancien panneau d'attribution de rôles aux membres"),
       sub("create", "Crée un rôle sans permissions Discord", [
