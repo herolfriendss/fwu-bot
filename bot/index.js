@@ -1,11 +1,11 @@
 // Bot Discord 24h/24 — à lancer sur ton VPS. Les réglages viennent du site (onglet « Bot 24h/24 »).
-import { unwrapSyntheticGroup } from "./synthetic-group.js";
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, Partials, PermissionFlagsBits, REST } from "discord.js";
-import { applyBotDescription, handlePresenceInteraction, startPresence } from "./presence.js";
-import { currentlyPlayingTitle } from "./music/music.js";
-import { jackpotAmount } from "./casino/store.js";
+
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, Partials, PermissionFlagsBits } from "discord.js";
+
+
+
 import { buildActivitySnapshot } from "./activity-snapshot.js";
-import { loadCommandUsage, usageEntry } from "./shared/usage-stats.js";
+import { loadCommandUsage } from "./shared/usage-stats.js";
 import { guardedJob } from "./shared/guarded-job.js";
 import { buildCoreSnapshot } from "./core-snapshot.js";
 import { existsSync } from "node:fs";
@@ -19,214 +19,174 @@ const { SLASH_COMMANDS, slashCommandsByCategory, toDiscordCommand, registeredMem
 const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
 const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
-import { isMonobotEnabled, monobotRegistrationPlan, monobotSlashPaths, prefixCommandDomain, routeMonobotInteraction } from "./monobot-runtime.js";
-import { resolvePrefixCommand } from "./prefix-commands.js";
-import { handleVoiceMessage, handleVoiceInteraction, handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, forgetVoicePanels, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
-import { handleAntiMoveVoiceState, primeAntiMoveAuditSnapshots } from "./anti-move.js";
+import { isMonobotEnabled } from "./monobot-runtime.js";
+import { handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
+import { handleAntiMoveVoiceState } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
 import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js";
-import { handleTier0Ban, handleTier0Kick, handleTier0MemberUpdate, handleTier0VoiceState, primeTier0Members } from "./tier0-shield.js";
-import { handleManualRoleUpdate } from "./manual-role-guard.js";
-import { handleNativeBan, handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
-import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
-import { reportInteractionFailure } from "./interaction-reply.js";
-import { labelPermissions, newlyGrantedDangerous, newlyRiskyOverwrites } from "./acl-risk.js";
+import { handleTier0VoiceState } from "./tier0-shield.js";
+import { handleNativeVoiceModeration } from "./native-moderation-quota.js";
+import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
 import { buildHealthReport, registerHealthProvider } from "./health-report.js";
-import { expireVoiceAccessRequests } from "./voice-access-store.js";
-import { handleSysPlusMessage, handleSysPlusInteraction } from "./systems/sysplus/commands.js";
-import { handlePackInteraction } from "./systems/entitlements/commands.js";
-import { handleMarketInteraction } from "./systems/marketplace/commands.js";
-import { createClientStudioSender, publishDueDrafts, recoverInterruptedStudioPublishes } from "./creator-studio.js";
-import { handleWhitelistInteraction } from "./systems/sysplus/whitelist-commands.js";
-import { enforceProtectedNickname, handleLocknameInteraction, handleLocknameMessage, reconcileProtectedNicknames } from "./systems/lockname/commands.js";
-import { expireWaoufActions, handleWaoufInteraction, handleWaoufMessage } from "./systems/waouf/commands.js";
-import { expireMalus, handleMalusInteraction, handleMalusMessage } from "./systems/malus/commands.js";
-import { handleExileVoiceState, handlePatateMessage } from "./systems/malus/voice-games.js";
-import { handleCibleMessage, handleRansomMessage } from "./systems/malus/economy-malus.js";
-import { cachedBans, createPermissionWatch, isPhishingExecution, matchBanEvader, missingPermissions, permissionLabel } from "./guard/extra-watch.js";
-import { quarantineMember } from "./guard/commands.js";
-import { recordAiUsage, sendMonthlyAiReport } from "./ai-usage.js";
-import { handleVoicePlusInteraction } from "./features/voice-plus.js";
+
+
+
+
+
+import { reconcileProtectedNicknames } from "./systems/lockname/commands.js";
+import { expireWaoufActions } from "./systems/waouf/commands.js";
+import { handleExileVoiceState } from "./systems/malus/voice-games.js";
+import { createPermissionWatch, missingPermissions, permissionLabel } from "./guard/extra-watch.js";
 import { createHealthWatch, healthProblems, readVpsHealth } from "./vps-health.js";
-import { checkFlow, recordFlow } from "./guard/flow-watch.js";
 import { dirname as pathDirname } from "node:path";
-import { awardRichestOfMonth } from "./features/richest-month.js";
-import { countChallengeMessage, expireTempChannels, handleBoost, handleFwuPlusInteraction, payChallenge, sendWeeklySummary } from "./features/fwu-plus.js";
-import { astreinteMembers, expireFrozenChannels, handleGardeInteraction, msUntilWeeklyReport, sendSanctionEndReminders, sendWeeklyStaffReports } from "./systems/garde/commands.js";
-import { enforceLeashNickname, handleDogCommand, handleLeashVoiceState, handleUndogAllInteraction, reconcileLeashedMembers } from "./dog-commands.js";
-import { handleMusicExtrasInteraction, handleMusicMessage, handleMusicInteraction, handleMusicPick, handleRadioMessage, startConfiguredRadios } from "./music/music.js";
-import { economySnapshot, grantPnd, handleEconomyMessage, handleEconomyInteraction, reconcilePendingEconomy, recoverBlackjackGames, settleExpiredEconomyAuctions, transferEconomyRole } from "./economy.js";
-import { handleV4SlashInteraction, runPrefixFromSlash } from "./v4-commands.js";
-import { handleSocialMessage } from "./social.js";
-import { handleCardsMessage } from "./cards.js";
-import { handleGuildGuardInteraction } from "./guild-guard-commands.js";
-import { enforceGuildAllowlist, guildAllowed, handleGuildCreate, handleGuildGuardJoin, parseGuildAllowlist } from "./guild-guard.js";
-import { handleModerationInteraction } from "./moderation.js";
-import { handleReactionVerificationCommand, handleReactionVerificationReaction } from "./reaction-verification.js";
-import { shouldApplySpamLimit } from "./spam-policy.js";
-import { enforceMentionFlood } from "./spam-runtime.js";
-import { handleGuardianReviewMessage, recordGuardianMessageRisk, pruneGuardianRiskSignals, pruneGuardianReviews } from "./guardian-risk.js";
-import { handleVoiceV2Interaction, handleVoiceV2State, forgetGuildTempVoices, forgetTempVoice, reconcileTempVoices } from "./voice-v2.js";
-import { handleGamesInteraction, handleGamesMessage, startGamesScheduler } from "./games.js";
-import { handleCommandPanelInteraction, openCommandPanel, openPanelAt, panelLayoutFor } from "./command-panel.js";
-import { CONTEXT_MENUS, contextMenuBody, contextMenuByName, contextMenusFor, contextMenuValue } from "./context-menus.js";
-import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "./command-panel-store.js";
-import { handleTicketChannelDelete, handleTicketsInteraction, handleTicketsMessage, isTicketStaff } from "./tickets.js";
-import { noteTicketMessage, runTicketReminders } from "./features/ticket-followup.js";
-import { buildWelcomePayload, buildDeparturePayload } from "./welcome.js";
-import { handleWelcomeConfigInteraction, welcomeFor } from "./features/welcome-config.js";
-import { invocationOf, parsePersonalHelpButton, personalHelpPages, personalHelpPayload } from "./features/personal-help.js";
-import { purgeExpiredTranscripts } from "./ticket-records.js";
-import { getKnowledgePage, handleKnowledgeInteraction, handleKnowledgeMessage } from "./pnd-knowledge.js";
+import { astreinteMembers } from "./systems/garde/commands.js";
+import { handleLeashVoiceState, reconcileLeashedMembers } from "./dog-commands.js";
+import { economySnapshot, recoverBlackjackGames } from "./economy.js";
+
+
+import { enforceGuildAllowlist, guildAllowed, handleGuildCreate, parseGuildAllowlist } from "./guild-guard.js";
+
+
+
+
+import { handleVoiceV2State } from "./voice-v2.js";
+import { startGamesScheduler } from "./games.js";
+
+
+
+
+
+import { getKnowledgePage } from "./pnd-knowledge.js";
 import { KNOWLEDGE_TOPICS } from "./pnd-knowledge-policy.js";
-import { HELP_ASK_PREFIX, handleHelpAskInteraction, handleHelpAssistantInteraction } from "./help-assistant.js";
-import { handleAutomationInteraction, handleAutomationJoin, handleAutomationMessage, startAutomationScheduler } from "./automation.js";
-import { handleRoleInteraction, handleRoleMessage } from "./role-commands.js";
+import { startAutomationScheduler } from "./automation.js";
 import { sweepVoiceAccessExpiries } from "./voice-access-extras.js";
-import { handleCustomRolesInteraction, handleCustomRolesMessage } from "./systems/sysplus/custom-roles.js";
-import { handleCasinoMessage } from "./casino.js";
-import { handleCasinoInteraction } from "./casino/commands.js";
-import { runCascade, startCascade } from "./cascade.js";
-import { handleConfessionInteraction } from "./features/confessions-commands.js";
-import { handleInvestPlusChannelDelete, handleInvestPlusInteraction, handleInvestPlusMessage, runInvestPlusJobs } from "./features/investplus-commands.js";
-import { handleAnimationInteraction, handleCountingDelete, handleCountingMessage, handleStarboardReaction } from "./features/animation-commands.js";
-import { runQotd } from "./features/qotd.js";
-import { handleOverviewInteraction } from "./features/overview.js";
-import { handleClanInteraction } from "./features/clans-commands.js";
-import { handleQuestInteraction } from "./features/quests-commands.js";
-import { handlePerkInteraction } from "./features/perks-commands.js";
-import { removeColourRole } from "./features/perks.js";
-import { pruneEvents } from "./event-bus.js";
-import { handleBusinessInvestmentMessage } from "./business-investments-commands.js";
-import { startInvestmentMaintenance } from "./business-investments-maintenance.js";
-import { handlePndIntelligenceMessage, handlePndIntelligenceInteraction, expirePendingPndIntelligenceActions, recoverInterruptedPndIntelligenceActions } from "./pnd-intelligence.js";
-import { handleOrganizationMessage } from "./organization-commands.js";
-import { startOrganizationMaintenance } from "./organization-maintenance.js";
-import { recordAnalyticsMetric, flushAnalyticsMetrics } from "./analytics-buffer.js";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { installProcessGuard } from "./process-guard.js";
 import { decideRemoteCommand } from "./remote-control.js";
-import { autoIncidentNotice, recordGuardIncident } from "./systems/sysplus/auto-incidents.js";
 import { setSysPlusAuditObserver } from "./systems/sysplus/audit.js";
-import { freezeRefusal, startFreezeRefresh } from "./staff-freeze-gate.js";
+import { startFreezeRefresh } from "./staff-freeze-gate.js";
 import { startFreezeExpiry } from "./systems/sysplus/freeze-commands.js";
 import { startStaffAbuseAlerts } from "./systems/sysplus/abuse-alerts.js";
 import { startNotesRetention } from "./systems/sysplus/staff-notes.js";
-import { recoverInterruptedAutomationRuns } from "./automation-rules.js";
-import { handleAutomationRulesMessage } from "./automation-rules-commands.js";
-import { previewGuildAutomationRules, previewScheduledAutomationRules, buildAutomationEventFromMember } from "./automation-rules-runtime.js";
-import { handleVoicePresenceMessage, reconcileActiveVoiceSessions, trackVoiceStateUpdate } from "./voice-audit.js";
-import { handleStaffMemberHistoryMessage } from "./staff-audit.js";
-import { captureGuildInviteSnapshot, resolveMemberInvite, recordMemberInvite, recordInviteLifecycle } from "./invite-attribution.js";
+import { previewGuildAutomationRules, buildAutomationEventFromMember } from "./automation-rules-runtime.js";
+import { trackVoiceStateUpdate } from "./voice-audit.js";
+import { captureGuildInviteSnapshot } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, BOT_PROFILE_IDS, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, parsePrefixedMessage, misprefixedCommand, SHARED_PREFIX_COMMANDS, resolveBotRuntime, slashCommandOwner, slashRegistrationPlan, currentHostedProfiles, FLEET_HOSTS, RETIRED_SLASH_COMMANDS, takeRelayedLogs, requeueRelayedLog, slashRegistrationBody, staffCommandsHidden, PANEL_LAYOUTS, slashCommandNamesForProfile, botSyncBase, countLostRelayedLogs, formatRelayLossLine, isBridgedPrefixCommand } from "./bot-runtime.js";
-import { runPrefixAsSlash } from "./prefix-slash-bridge.js";
-import { handleLiveInteraction, handleLiveMessage } from "./live-commands.js";
-import { SLASH_FOR_PREFIX, menuifyPayload, prefixifyPayload, slashifyPayload } from "./prefix-to-slash.js";
-import { enableLearnMore, handleDossierButton, installMessageReplyLayer, installReplyLayer } from "./reply-layer.js";
+import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, resolveBotRuntime, slashCommandOwner, currentHostedProfiles, FLEET_HOSTS, botSyncBase } from "./bot-runtime.js";
+
+
+import { SLASH_FOR_PREFIX, menuifyPayload, prefixifyPayload } from "./prefix-to-slash.js";
+import { enableLearnMore, installMessageReplyLayer } from "./reply-layer.js";
 import { installMonochromeTheme } from "./monochrome-theme.js";
 import { installBlrShield } from "./blr-shield.js";
-import { createErrorWatch, globalMaintenanceState, maintenanceState, parseGlobalMaintenanceButton, runToolCommand, stabilityRefusal } from "./stability.js";
-import { handleSmashInteraction } from "./features/smash.js";
-import { handleFamilyInteraction } from "./features/family.js";
-import { expireTempbans } from "./guard/tempban.js";
-import { checkMfa, handleBotAdded, handleRoleDrift, handleTokenLeak, handleTrapPardon, handleWebhookCreated, isGuardAdmin, isRaidActive, raidAutoExit, recordJoinForRaid, springBlrTrap } from "./guard/raid-protection.js";
-import { handleRaidInteraction, handleRaidPrefix } from "./guard/raid-commands.js";
-import { handleChannelAuditButton } from "./guard/channel-audit.js";
-import { handleMassButton, handleMassInteraction, handleMassMessage } from "./voice-mass.js";
+import { createErrorWatch } from "./stability.js";
+
+
+
+
+
+
 import { handlePrivateVoiceOwnerState, resetAbandonedPrivateVoices } from "./voice-private-reset.js";
-import { handleAccessAllInteraction } from "./voice-move.js";
-import { LEARN_MORE_PREFIX, handleGuideInteraction, handleGuideMessage, startGuideRefresh } from "./permission-guide.js";
-import { handleBlrInteraction, handleBlrMemberAdd, handleBlrMemberUpdate, handleBlrMessage, sweepBlr } from "./blr-commands.js";
-import { handleTipeuInteraction, handleTipeuMessage } from "./tipeu.js";
-import { handleServerTagInteraction, sweepServerTagRoles, syncServerTagRole } from "./server-tag-role.js";
-import { handleLogsInteraction, handleLogsMessage } from "./logs-commands.js";
+import { LEARN_MORE_PREFIX } from "./permission-guide.js";
+
+
 import { logEvent, startLogMaintenance } from "./log-events.js";
 import { activeSourceGuildIds } from "./logs-config.js";
-import { enforceBlacklistOnJoin, handleBlacklistInteraction, handleBlacklistMessage, isBlacklisted } from "./blacklist.js";
-import { enforceWetOnJoin, handleWetInteraction, processPendingWetBans, processPendingWetUnbans } from "./wet.js";
-import { handleDmAllInteraction, handleDmAllMessage, recoverInterruptedDmAllJobs } from "./dmall.js";
-import { handleResumeInteraction, handleResumeMessage, pruneResumeEvents, recordResumeEvent } from "./resume.js";
-import { handleStaffModerationInteraction, STAFF_COMMANDS } from "./staff-moderation.js";
-import { handleGuardPrefixCommand } from "./guard-commands.js";
-import { checkAltOnJoin, forgetBanList, handleAltInteraction, handleAltMessage } from "./guard/alt-detect.js";
-import { handleGhostPing } from "./guard/ghost-ping.js";
-import { handleSnipeInteraction, rememberDeleted, rememberEdited } from "./features/snipe.js";
-import { handleInviteRewardsInteraction, runInviteRewards } from "./features/invite-rewards.js";
-import { expireBounties, handleBountyInteraction } from "./features/bounty.js";
-import { handleMediaOnlyInteraction, handleMediaOnlyMessage, removeMediaChannel } from "./guard/media-only.js";
-import { handleNightInteraction, runNightMode } from "./guard/night-mode.js";
-import { handleFlagReaction } from "./features/flag-translate.js";
-import { commandsByBot, handleHelpComponent, helpAudienceAllows, helpPayload, lockHelpChannel, memberHelpContext, publishHelpPanel } from "./features/help-panel.js";
-import { REPORT_CONTEXT_COMMAND, handleReportInteraction, reportButtons } from "./guard/report-message.js";
-import { handleTicketRatingButton } from "./features/ticket-rating.js";
-import { handleVoiceMoveCommand } from "./voice-move.js";
-import { handleEmbedInteraction, EMBED_COMMANDS } from "./embeds.js";
+
+
+import { recordResumeEvent } from "./resume.js";
+
+
+
+
+
+
+
+
+
 import { SHARED_DB_ALERTS, startSharedLayer } from "./shared/index.js";
 import { startUsageRetention } from "./shared/retention.js";
 import { logCommandUsage } from "./shared/audit.js";
-import { getVoiceConnections } from "@discordjs/voice";
-import { hasAiMemoryConsent, setAiMemoryConsent } from "./ai-memory-preferences.js";
-import { canUseAiMemory } from "./ai-memory-policy.js";
-import { describePndAiFailure } from "./ai-error-messages.js";
-import { checkLiveAlerts } from "./live-alerts.js";
-import { handleWebhookInteraction } from "./webhooks.js";
-import { handlePanelSetupInteraction } from "./systems/setup/panel-setup.js";
-import { getPndPrivilegedIds, parsePndOwnerId } from "./pnd-owner-policy.js";
-import { memberTier, TIER_LABELS } from "./shared/tiers.js";
-import { quotaStatusForUser, formatQuotaStatus } from "./shared/quotas.js";
-import { isSysPlus, isAdminPlus } from "./systems/sysplus/permissions.js";
-import { checkInteractionHierarchy, checkPrefixHierarchy, prefixTargetId } from "./hierarchy-guard.js";
-import { createAntiNuke, fwuBotIds, lockdownFor, registerBotIdentity } from "./guard/anti-nuke.js";
+import { setAiMemoryConsent } from "./ai-memory-preferences.js";
+
+
+
+
+
+import { parsePndOwnerId } from "./pnd-owner-policy.js";
+
+
+
+import { prefixTargetId } from "./hierarchy-guard.js";
+import { lockdownFor } from "./guard/anti-nuke.js";
 /** Verrou GUARD du serveur (null si coupé) : qui n'a pas le droit d'ajouter bots, webhooks et permissions. */
 const guardLockdown = (guild) => { try { return lockdownFor(guild, { ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID), selfId: client.user?.id ?? null }); } catch { return null; } };
 import { createAutomod } from "./guard/automod.js";
-import { handleShieldInteraction, checkHoneypotMessage } from "./guard/shield-commands.js";
-import { runAutoconfig } from "./autoconfig.js";
-import { handleGuardInteraction } from "./guard/commands.js";
-import { communityAutoconfig, handleCommunityInteraction, handleLevelMessage, runBirthdays, runReminders, tickVoiceXp } from "./features/community.js";
+
+
 import { resetWeeklyVoicePresence } from "./weekly-leaderboard.js";
-import { economyText, handleFiscInteraction, runLoanCollection, runWealthTax } from "./features/fisc.js";
-import { takeInflationAlerts } from "./features/economy-balance.js";
-import { handleHeistInteraction } from "./features/heist.js";
-import { handleBlindtestInteraction, handleBlindtestMessage, isBlindTestRunning } from "./features/blindtest.js";
-import { handleTtsInteraction, handleTtsMessage } from "./features/tts.js";
-import { forgetStatChannel, handleStatChannelsInteraction, runStatChannels } from "./features/stat-channels.js";
-import { handleMemberOfMonthInteraction, runMemberOfMonth } from "./features/member-of-month.js";
-import { handleStaffLogInteraction } from "./systems/sysplus/staff-log.js";
-import { handleCharterInteraction } from "./systems/sysplus/charter.js";
-import { maybeAutoFreeze } from "./systems/sysplus/auto-freeze.js";
-import { handleDoubleValidationButton } from "./systems/sysplus/double-validation.js";
-import { handleTrialConfirm, runTemporarySysPlus } from "./systems/sysplus/temporary.js";
-import { runTemporaryWhitelist } from "./systems/sysplus/whitelist-temporary.js";
-import { handleStaffRoutineInteraction, runStaffRoutine } from "./systems/sysplus/staff-routine.js";
-import { handleWaitingButton, handleWaitingInteraction, handleWaitingVoiceState } from "./features/support-waiting.js";
-import { handleCountdownInteraction, runCountdowns } from "./features/event-countdown.js";
-import { handleSeniorityInteraction, runSeniority } from "./features/seniority.js";
-import { handleDropButton, handleDropInteraction, noteActivity, runPndDrops } from "./features/pnd-drop.js";
-import { handleModmailDm, handleToolsInteraction, onStickyChannelMessage } from "./features/tools-commands.js";
-import { handleVersusInteraction, runVersusExpiry } from "./features/versus.js";
-import { announceTournaments, handleTournamentInteraction } from "./features/tournament.js";
-import { announceUpdateResult, handleSelfUpdateInteraction } from "./features/self-update.js";
-import { handleSuckmeInteraction, ladderOf, runAnnouncements, runMeetingReminders, runStaffShiftExpiry, runTempRoles, saveLadder } from "./features/suckme.js";
-import { armSlowCommandWatchdog } from "./interaction-watchdog.js";
-import { gateInteraction, refuseGatedInteraction } from "./interaction-gate.js";
-import { STAFF_ONLY_MESSAGE, isServerStaff } from "./server-staff.js";
-import { installOwnerShield, runAsActor } from "./owner-shield.js";
+
+
+
+
+
+
+
+
+
+
+
+
+import { handleWaitingVoiceState } from "./features/support-waiting.js";
+
+
+
+
+
+
+
+
+
+
+import { installOwnerShield } from "./owner-shield.js";
 import { assertOwnerConfig } from "./owner-config.js";
 import { db } from "./database.js";
 import { installDiscordCompat } from "./discord-compat.js";
-import { clearConnectedMarker, clearGatewayFailures, createGatewayWatchdog, listGatewayFailures, parseSessionLimit, recordGatewayFailure, writeConnectedMarker } from "./gateway-watchdog.js";
+import { clearConnectedMarker, createGatewayWatchdog, listGatewayFailures, parseSessionLimit, recordGatewayFailure } from "./gateway-watchdog.js";
 import { clearGatewayWait, clearSessionWaitMarker, listGatewayWaits, planGatewayLogin, recentlyStartedProfiles, recordGatewayStart, recordGatewayWait, sessionReserveFromEnv, writeSessionWaitMarker } from "./session-budget.js";
 import { createFleetWatcher, describeFleetChange, installedProfiles, profileState, watchedProfiles } from "./fleet-watch.js";
 import { pruneJobs, runJobs } from "./core-queue.js";
 import { expireDue as expireAuthorityExceptions } from "./authority.js";
-import { handleAuthorityInteraction } from "./features/authority-commands.js";
-import { handleAgentsInteraction } from "./features/agents-commands.js";
+
+
 import { recoverAgentMissions } from "./core-agents.js";
 import { runAuthoritySync } from "./authority-sync.js";
-import { handleUserCardInteraction } from "./features/user-card.js";
-import { enforcePersonalRole, handlePersonalRolePanel, publishPanel as publishPersonalRolePanel, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
-import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
+import { buildRuntimeReport } from "./runtime-report.js";
+import { interactionActorProof } from "./actor-proof.js";
+import { registerServerAuditEvents } from "./routers/server-audit-events.js";
+import { registerInteractionRouter } from "./routers/interaction-router.js";
+import { registerMessageRouter } from "./routers/message-router.js";
+import { registerReadyTasks } from "./routers/ready-tasks.js";
+import { createSlashLayer } from "./routers/slash-layer.js";
+import { registerGuardEvents } from "./routers/guard-events.js";
+import { registerMemberEvents } from "./routers/member-events.js";
+import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
+import { filterInactiveSourceGuilds, isLogsHub } from "./logs-hub.js";
 
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
 installDiscordCompat();
@@ -505,28 +465,35 @@ function checkHealthAlerts() {
     } catch { record("health_check_error"); }
   }
 }
+const quotaReportGate = createQuotaReportGate();
 async function reportStatus() {
   // Every FWU bot reports its own status; dedicated bots are stored in their own row.
   if (reporting) return;
   reporting = true;
   try {
-    const res = await fetch(STATUS_API, {
+    const visibleGuilds = [...client.guilds.cache.filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)).values()];
+    // Console (mission 10) : comptes de quotas, bot principal seulement (une seule source).
+    const withQuotas = IS_FWU && quotaReportGate.include();
+    const summaries = withQuotas ? await Promise.all(visibleGuilds.map((guild) => quotaSummary(guild.id).catch(() => null))) : [];
+    const sanctionSummaries = withQuotas ? await Promise.all(visibleGuilds.map((guild) => sanctionSummary(guild.id).catch(() => null))) : [];
+    const send = (includeQuotas) => fetch(STATUS_API, {
       method: "POST", headers: { ...AUTH, "Content-Type": "application/json" }, signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        ...(IS_FWU ? {} : { profile: RUNTIME.profile }),
+      body: JSON.stringify(buildRuntimeReport({
+        isFwu: IS_FWU,
+        profile: RUNTIME.profile,
         connected: client.isReady(),
         startedAt,
         lastSync,
         events,
-        guilds: client.guilds.cache
-          .filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id))
-          .map((guild) => ({
-            id: guild.id,
-            name: guild.name,
-            icon: guild.icon,
-          })),
-      }),
+        guilds: visibleGuilds,
+        quotas: includeQuotas ? summaries : null,
+        sanctions: includeQuotas ? sanctionSummaries : null,
+      })),
     });
+    const included = withQuotas && (summaries.some(Boolean) || sanctionSummaries.some(Boolean));
+    let res = await send(included);
+    // Site pas encore à jour (schéma strict) : même rapport sans quotas, quotas en pause 1 h.
+    if (quotaReportGate.rejected(res.status, included)) res = await send(false);
     noteStatusDelivery(res.ok ? null : `HTTP ${res.status}`);
     // Console du site : la réponse peut contenir un ordre de redémarrage pour CE bot.
     if (res.ok) handleRemoteCommand(await res.json().catch(() => null));
@@ -565,6 +532,12 @@ record("started");
 if (serves("fisc")) recoverBlackjackGames();
 
 let settings = {}; // { [guildId]: BotSettings }
+// Rôles staff FWU (par ID) dont un mute au clic droit n'est pas annulé faute de palier (décision 128).
+function nativeStaffRoleIds(guild) {
+  let adminPlus = null;
+  try { adminPlus = getAdminPlusRoleId(guild.id); } catch { adminPlus = null; }
+  return [settings[guild.id]?.sysPlus?.roleId ?? null, adminPlus];
+}
 
 let syncEtag = null;
 async function sync() {
@@ -719,12 +692,14 @@ async function reportEconomy() {
   }
 }
 
-async function clearAiMemory(guildId, userId) {
+// actorProof : trace relue par le site auprès de Discord (obligatoire quand ce bot relaie SUCK ME,
+// décision 146) ; jamais journalisée ici.
+async function clearAiMemory(guildId, userId, actorProof = null) {
   const res = await fetch(API, {
     method: "POST",
     headers: { ...AUTH, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({ action: "ai-memory-clear", guildId, userId, actorId: userId }),
+    body: JSON.stringify({ action: "ai-memory-clear", guildId, userId, actorId: userId, ...(actorProof ? { actorProof } : {}) }),
   });
   if (!res.ok) throw new Error(`AI memory clear failed (${res.status})`);
   return true;
@@ -746,7 +721,7 @@ async function handleAiMemoryInteraction(interaction) {
         return true;
       }
       setAiMemoryConsent(interaction.guildId, interaction.user.id, enabled);
-      if (!enabled) await clearAiMemory(interaction.guildId, interaction.user.id);
+      if (!enabled) await clearAiMemory(interaction.guildId, interaction.user.id, interactionActorProof(interaction));
       await interaction.editReply(enabled
         ? "✅ Ton consentement est enregistré. Le bot pourra utiliser les 12 derniers messages de contexte, pendant 30 jours maximum. Tu peux désactiver ou effacer ta mémoire à tout moment avec `/ia memoire` ou `/ia oublier`."
         : "🛑 Mémoire désactivée pour toi et historique effacé pour ce serveur.");
@@ -754,7 +729,7 @@ async function handleAiMemoryInteraction(interaction) {
       return true;
     }
     if (subcommand !== "oublier") return false;
-    await clearAiMemory(interaction.guildId, interaction.user.id);
+    await clearAiMemory(interaction.guildId, interaction.user.id, interactionActorProof(interaction));
     await interaction.editReply("🧹 Ta mémoire de conversation IA a été effacée pour ce serveur. Ton choix de consentement n'a pas été modifié.");
     if (interaction.guild) auditLog(interaction.guild, settings[interaction.guildId], "🧹 IA — mémoire effacée", `Membre : <@${interaction.user.id}>`);
   } catch {
@@ -826,581 +801,63 @@ function prefixifyMessageReplies(msg, prefix) {
   });
 }
 
-// GUARD anti-nuke: destructive actions in bulk are reverted and their author neutralised.
-const antiNuke = createAntiNuke({
-  client, report: guardReport, record: (code) => record(code),
-  // S5 : chaque attaque bloquée ouvre (ou complète) un incident SYS+.
-  onTriggered: async (guild, { executorId, action, outcome }) => {
-    // V2 : alerte typée (salon d'alertes + staff de garde) en plus du rapport GUARD.
-    void logEvent(guild, settings[guild.id], { category: "security", action: "antinuke", severity: "critical", actorId: executorId, details: `${action} — mesure : ${outcome}`, bot: RUNTIME.profile }).catch(() => record("central_log_error"));
-    const result = recordGuardIncident({ guildId: guild.id, botId: client.user.id, kind: "nuke", detail: `${action} par ${executorId}, mesure : ${outcome}` });
-    const notice = autoIncidentNotice(result);
-    if (notice) await guardReport(guild, { title: "📋 Incident SYS+", description: notice, color: 0xf59e0b });
-    // Gel automatique (opt-in) : un compte du staff est peut-être piraté, on suspend les commandes de pouvoir.
-    const frozen = await maybeAutoFreeze({ guildId: guild.id, botId: client.user.id, bot: RUNTIME.profile, reason: `${action} par ${executorId}` });
-    if (frozen.frozen) await guardReport(guild, { title: "🧊 Gel automatique du staff", description: `Attaque repoussée : le staff est gelé ${frozen.minutes} min (commandes de pouvoir suspendues, l'owner garde tout). \`/sysp degel\` pour lever.`, color: 0x3b82f6 });
-  },
-});
-const guardWatch = (guild) => guild && serves("guard") && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id);
-client.on("channelDelete", (channel) => { if (guardWatch(channel.guild)) void antiNuke.channelDelete(channel).catch(() => record("antinuke_error")); });
-client.on("roleDelete", (role) => { if (guardWatch(role.guild)) void antiNuke.roleDelete(role).catch(() => record("antinuke_error")); });
-client.on("guildBanAdd", (ban) => { if (guardWatch(ban.guild)) void antiNuke.ban(ban).catch(() => record("antinuke_error")); });
-client.on("guildMemberRemove", async (member) => { if (guardWatch(member.guild)) void antiNuke.memberRemove(member).catch(() => record("antinuke_error")); });
-client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void antiNuke.webhooksUpdate(channel).catch(() => record("antinuke_error")); });
-// V2 GUARD : webhook créé hors écosystème → signalé ; dérive de permissions d'un rôle → alerte typée.
-client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void handleWebhookCreated(channel, { settings: settings[channel.guild.id], trustedIds: new Set([client.user?.id, ...fwuBotIds()].filter(Boolean)), untrusted: guardLockdown(channel.guild) }).catch(() => record("antinuke_error")); });
-// Rôles perso (espace membres) : jamais de permission, état restauré si la protection est active.
-client.on("roleUpdate", (oldRole, newRole) => { if (serves("suckme") && guildAllowed(newRole.guild?.id, ALLOWED_GUILDS)) void enforcePersonalRole(newRole, { record }).catch(() => record("personal_role_restore_error")); });
-client.on("guildMemberUpdate", (oldMember, newMember) => { if (serves("suckme") && guildAllowed(newMember.guild?.id, ALLOWED_GUILDS)) void restoreOwnerRole(oldMember, newMember, { record }).catch(() => record("personal_role_restore_error")); });
-// Tag du serveur : Discord signale le changement de tag par une mise à jour du compte.
-client.on("userUpdate", (_oldUser, newUser) => {
-  if (!serves("suckme")) return;
-  for (const guild of client.guilds.cache.values()) {
-    if (!guildAllowed(guild.id, ALLOWED_GUILDS)) continue;
-    const member = guild.members.cache.get(newUser.id);
-    if (member) void syncServerTagRole(member, { settings: settings[guild.id] }).then((r) => { if (r) record(`server_tag_${r}`); }).catch(() => record("server_tag_error"));
-  }
-});
-client.on("guildMemberAdd", (member) => { if (serves("suckme") && guildAllowed(member.guild?.id, ALLOWED_GUILDS)) void syncServerTagRole(member, { settings: settings[member.guild.id] }).catch(() => record("server_tag_error")); });
-client.on("roleUpdate", (oldRole, newRole) => { if (guardWatch(newRole.guild)) void handleRoleDrift(oldRole, newRole, { settings: settings[newRole.guild.id], untrusted: guardLockdown(newRole.guild) }).catch(() => record("antinuke_error")); });
-client.on("guildMemberAdd", (member) => {
-  if (!guardWatch(member.guild)) return;
-  void recordJoinForRaid(member, { settings: settings[member.guild.id] }).catch(() => record("guild_guard_error"));
-  if (member.user?.bot && !fwuBotIds().has(member.id)) void handleBotAdded(member, { settings: settings[member.guild.id], untrusted: guardLockdown(member.guild) }).catch(() => record("guild_guard_error"));
-  if (guardWatch(member.guild)) { recordFlow(member.guild.id, "join"); reportFlow(member.guild); }
-  // Contournement de ban : compte récent avec le pseudo ou l'avatar d'un banni.
-  void cachedBans(member.guild).then((bans) => {
-    const hit = matchBanEvader(member, bans);
-    if (!hit) return;
-    record("ban_evader_suspected");
-    auditLog(member.guild, settings[member.guild.id], "🚩 Contournement de ban possible", `<@${member.id}> (compte créé <t:${Math.floor(member.user.createdTimestamp / 1000)}:R>) a ${hit.reason} que le banni **${String(hit.ban.username).replace(/[*_`~|]/g, "")}** (\`${hit.ban.id}\`).\nÀ vérifier : \`/garde enquete\`, puis \`/quarantaine\` si besoin.`, 0xef4444);
-  }).catch(() => {});
-});
-// AutoMod natif : un lien de phishing bloqué → l'auteur part en quarantaine (compte probablement piraté).
-client.on("autoModerationActionExecution", (execution) => {
-  if (!guardWatch(execution.guild) || execution.action?.type !== 1) return;
-  void (async () => {
-    const rule = execution.autoModerationRule ?? await execution.guild.autoModerationRules.fetch(execution.ruleId).catch(() => null);
-    if (!isPhishingExecution(execution, rule?.name)) return;
-    const member = execution.member ?? await execution.guild.members.fetch(execution.userId).catch(() => null);
-    if (!member || member.permissions.has(PermissionFlagsBits.ManageMessages)) return;
-    const result = await quarantineMember(execution.guild, member, { reason: "Lien de phishing bloqué par l'AutoMod (compte peut-être piraté)", actorId: client.user.id, settings: settings[execution.guild.id] });
-    record(result.ok ? "phishing_quarantine" : "guild_guard_error");
-    if (result.ok) auditLog(execution.guild, settings[execution.guild.id], "🎣 Phishing : auteur en quarantaine", `<@${member.id}> a tenté de poster un lien de phishing (bloqué par Discord). Il est en quarantaine : son compte est peut-être piraté.\n\`/quarantaine retirer\` quand c'est réglé.`, 0xef4444);
-  })().catch(() => record("guild_guard_error"));
-});
-client.on("guildMemberUpdate", (oldMember, newMember) => {
-  if (IS_FWU && guildAllowed(newMember.guild.id, ALLOWED_GUILDS) && !isLogsHub(newMember.guild.id)) void handleBoost(oldMember, newMember, { grant: grantPnd }).catch(() => record("fwu_plus_error"));
-});
-client.on("guildMemberRemove", (member) => {
-  if (!guardWatch(member.guild)) return;
-  recordFlow(member.guild.id, "leave");
-  reportFlow(member.guild);
-});
-// Arrivées / départs anormaux : alerte (jamais de sanction), une par heure et par type.
-function reportFlow(guild) {
-  try {
-    for (const alert of checkFlow(guild.id)) {
-      record("member_flow_abnormal");
-      auditLog(guild, settings[guild.id], alert.kind === "joins" ? "📈 Arrivées anormales" : "📉 Départs anormaux",
-        `${alert.count} ${alert.kind === "joins" ? "arrivées" : "départs"} cette heure-ci, contre ${alert.baseline} d'habitude à la même heure.${alert.kind === "joins" ? "\nSi c'est un raid : \`/raid on\` puis \`/raid purge\`." : "\nVérifie qu'il n'y a pas de purge ou de problème dans un salon."}`, 0xf59e0b);
-    }
-  } catch { record("guild_guard_error"); }
-}
-client.on("guildIntegrationsUpdate", (guild) => {
-  if (!guardWatch(guild)) return;
-  record("integration_changed");
-  auditLog(guild, settings[guild.id], "🔌 Intégrations du serveur modifiées", "Une intégration (application, bot, webhook d'abonnement) a été ajoutée, modifiée ou retirée. Vérifie dans Paramètres du serveur → Intégrations que c'est voulu.", 0xf59e0b);
+const { guardWatch } = registerGuardEvents(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get IS_FWU() { return IS_FWU; },
+  get RUNTIME() { return RUNTIME; },
+  get auditLog() { return auditLog; },
+  get guardLockdown() { return guardLockdown; },
+  get guardReport() { return guardReport; },
+  get record() { return record; },
+  get serves() { return serves; },
+  get settings() { return settings; },
 });
 
-// A prefix command runs on behalf of its author, like a slash command: the OWNER shield's
-// rank rule (owner-shield.js) then applies to "+ban", "=rank"… exactly as to their slash form.
-client.on("messageCreate", (msg) => (
-  !msg.author?.bot && msg.guild && parsePrefixedMessage(msg.content, BOT_PREFIXES)
-    ? runAsActor(msg.author.id, () => handleMessageCreate(msg))
-    : handleMessageCreate(msg)
-));
-
-async function handleMessageCreate(msg) {
-  // Modmail: a private message to SUCK ME (or to FWU when it runs alone) goes to the staff.
-  if (!msg.guild && !msg.author.bot && (RUNTIME.profile === "suckme" || (IS_FWU && serves("suckme")))) {
-    void handleModmailDm(msg, { client, guildAllowed: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("modmail_error"));
-    return;
-  }
-  if (msg.author.bot || !msg.guild) return;
-  // Defense in depth: a guild outside the allowlist is ignored even while the
-  // leave request is still in flight.
-  if (!guildAllowed(msg.guild.id, ALLOWED_GUILDS) || isLogsHub(msg.guild.id)) return;
-  const s = settings[msg.guild.id];
-  // Suivi des tickets (dates seulement) : un seul processus, celui qui porte les tickets.
-  if (carriesDomain("dispatch")) {
-    try { noteTicketMessage({ guildId: msg.guild.id, channelId: msg.channelId, authorId: msg.author.id, isStaff: isTicketStaff(msg.member, s) }); } catch { record("ticket_followup_error"); }
-  }
-  // Command routing: a prefix command is answered only by the bot that owns it,
-  // read with that bot's own prefix ("+ban" on GUARD, ";mv" on FDPDLAVOC…).
-  // The handlers parse the canonical "=" form: the content is rewritten once here.
-  // Passive checks (anti-spam, Guardian…) still follow the domain leases.
-  const prefixed = parsePrefixedMessage(msg.content, BOT_PREFIXES);
-  // Monobot : le processus unique répond à tous les préfixes de domaine.
-  const commandDomain = prefixCommandDomain({ monobot: MONOBOT, profile: RUNTIME.profile, prefixedOwner: prefixed?.owner ?? null, hosted: hostedList() });
-  const ownCommand = Boolean(commandDomain);
-  // "=pv" alors que pv est sur FDPDLAVOC (";pv") : seul le bot propriétaire répond,
-  // avec la bonne forme, sans exécuter la commande (une commande n'existe que sur son bot).
-  if (!prefixed) {
-    const wrong = misprefixedCommand(msg.content, BOT_PREFIXES);
-    if (wrong && (MONOBOT || wrong.owner === RUNTIME.profile || HOSTED.has(wrong.owner)) && !resolvePrefixCommand(s?.prefixCommands ?? [], `=${String(msg.content).trim().slice(wrong.typedPrefix.length)}`)) {
-      const sent = await msg.reply({ content: misprefixHint(wrong, msg.content), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
-      if (sent?.delete) setTimeout(() => { sent.delete().catch(() => {}); }, 20_000).unref?.();
-      record("prefix_hint");
-      return;
-    }
-  }
-  if (ownCommand && prefixed.word === "waouf") {
-    // Orthographe alternative de =wouaf (même commande).
-    prefixed.canonical = `=wouaf${prefixed.canonical.slice("=waouf".length)}`;
-  }
-  if (ownCommand && SHARED_PREFIX_COMMANDS.includes(prefixed.word)) {
-    // "+aide", ";help", "-commandes" : la liste des commandes de CE bot (même rendu que /aide).
-    prefixed.canonical = `=aide${prefixed.canonical.slice(prefixed.word.length + 1)}`;
-  }
-  if (ownCommand) {
-    typedContent.set(msg, msg.content);
-    msg.content = prefixed.canonical;
-    prefixifyMessageReplies(msg, MONOBOT || HOSTED.has(prefixed.owner) ? (BOT_PREFIXES[prefixed.owner] ?? OWN_PREFIX) : OWN_PREFIX);
-  }
-  const runCmd = (...domains) => ownCommand && domains.includes(commandDomain);
-  if (ownCommand) {
-    const refusal = await freezeRefusal({ guildId: msg.guild.id, member: msg.member, prefixed: true, settings });
-    if (refusal) { await msg.reply({ content: refusal, allowedMentions: { parse: [] } }).catch(() => {}); return; }
-    const stop = stabilityRefusal({ profile: RUNTIME.profile, command: prefixed.word, userId: msg.author.id });
-    if (stop) { await msg.reply({ content: stop, allowedMentions: { parse: [] } }).catch(() => {}); return; }
-    // Same hierarchy rule as slash commands ("=dog @x", "=wakeup @x"…), fail closed.
-    const hierarchyRefusal = await checkPrefixHierarchy(msg, prefixed.canonical).catch(() => "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.");
-    if (hierarchyRefusal) {
-      record("hierarchy_refused");
-      await msg.reply({ content: hierarchyRefusal, allowedMentions: { parse: [] } }).catch(() => {});
-      return;
-    }
-  }
-  if (serves("fwu")) recordAnalyticsMetric(msg.guild.id, "messages");
-  // GUARD trap channel: anyone writing there is handled and the message is gone.
-  // V2 GUARD : token de bot posté → supprimé et signalé ; salon piège BLR.
-  if (serves("guard")) {
-    if (await handleTokenLeak(msg, { settings: s }).catch(() => false)) { record("guild_guard_log"); return; }
-    const trapped = await springBlrTrap(msg, s).catch(() => null);
-    if (trapped) { record("guild_guard_quarantine"); return; }
-  }
-  if (serves("guard")) {
-    const caught = await checkHoneypotMessage(msg, s).catch(() => null);
-    if (caught) {
-      void guardReport(msg.guild, { title: "🪤 Salon piège", description: caught }).catch(() => {});
-      record("guild_guard_quarantine");
-      return;
-    }
-  }
-  // GUARD automod: a removed message stops here (no XP, no other processing).
-  if (serves("guard") && await automod(msg, s).catch(() => null)) return;
-  if (serves("fwu")) void handleLevelMessage(msg, { isCommand: Boolean(prefixed) }).catch(() => record("levels_error"));
-  if (serves("guard")) {
-  const guardianNow = Date.now();
-  const mentionCount = (msg.mentions?.users?.size ?? 0) + (msg.mentions?.roles?.size ?? 0) + (msg.mentions?.everyone ? 1 : 0);
-  const linkCount = (String(msg.content ?? "").match(/\bhttps?:\/\/[^\s<>()]+/gi) ?? []).length;
-  const guardianRisk = recordGuardianMessageRisk({
-    guildId: msg.guild.id,
-    userId: msg.author.id,
-    messageId: msg.id,
-    mentionCount,
-    linkCount,
-    rapidCount: trackGuardianBurst(msg.guild.id, msg.author.id, guardianNow),
-    now: guardianNow,
-  });
-  if (guardianRisk.review?.created) {
-    const signals = guardianRisk.assessment.signals.map((signal) => `${signal.signal} ×${signal.occurrences}`).join(", ");
-    auditLog(msg.guild, s, "🛡️ Guardian — dossier à examiner", `Membre : <@${msg.author.id}>\nScore indicatif : **${guardianRisk.assessment.score}/100** (${guardianRisk.assessment.severity})\nSignaux : ${signals}\nDossier : **#${guardianRisk.review.id}**\nAucune sanction automatique n'a été appliquée. Utilise \`=guardian-review list\` pour examiner la file.` , 0xf59e0b);
-    record("guardian_review_opened");
-  }
-  }
-  if (runCmd("guard") && await handleGuardianReviewMessage(msg)) return;
-  // SUCK ME: keep the staff's sticky message at the bottom of its channel.
-  if (serves("suckme")) onStickyChannelMessage(msg, { botUserId: client.user?.id, onError: () => record("sticky_error") });
-  // GUARD : salon médias uniquement (texte seul supprimé, fil de commentaires sous chaque média).
-  if (serves("fisc")) noteActivity(msg);
-  if (serves("guard")) { try { if (await handleMediaOnlyMessage(msg)) return; } catch { record("media_only_error"); } }
-  // FDPDLAVOC blind test: an answer in the game channel scores and stops (no-op without a running game).
-  try { if (await handleBlindtestMessage(msg)) return; } catch { record("blindtest_error"); }
-  // FDPDLAVOC lecture vocale : un message du chat du vocal suivi est lu à voix haute (sans bloquer la suite).
-  try { handleTtsMessage(msg); } catch { record("tts_error"); }
-  // SUCK ME animation: a number in the counting channel is handled here and stops.
-  if (serves("suckme")) {
-    try { if (await handleCountingMessage(msg)) return; } catch { record("counting_error"); }
-  }
-  if (runCmd("suckme") && await handleStaffMemberHistoryMessage(msg, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "Historique staff"); return; }
-  if (serves("suckme")) void previewGuildAutomationRules(msg.guild, "message_created", msg.id, {
-    memberId: msg.author.id,
-    memberRoleIds: msg.member?.roles?.cache ? [...msg.member.roles.cache.keys()] : [],
-    accountAgeDays: msg.author.createdTimestamp ? Math.max(0, Math.floor((Date.now() - msg.author.createdTimestamp) / 86_400_000)) : null,
-    channelId: msg.channelId,
-  }, client, record);
-  try {
-    if (runCmd("guard") && await handleReactionVerificationCommand(msg)) return;
-    if (serves("suckme") && await handleWaoufMessage(msg, settings, record)) return;
-    if (IS_FWU && !msg.author.bot) { const finished = countChallengeMessage(msg.guild.id, msg.author.id); if (finished) void payChallenge(msg.guild, finished, grantPnd).catch(() => record("fwu_plus_error")); }
-    if (serves("suckme") && await handleRansomMessage(msg)) return;
-    if (serves("suckme")) void handleCibleMessage(msg).catch(() => record("malus_error"));
-    if (serves("suckme") && await handlePatateMessage(msg)) return;
-    if (serves("suckme") && await handleMalusMessage(msg, record)) return;
-  } catch {
-    record("waouf_error");
-    return;
-  }
-  if (serves("guard") && s?.spam?.enabled && shouldApplySpamLimit(msg.member, s.sysPlus?.whitelistRoleId)) {
-    if (await enforceMentionFlood(msg, s.spam, s.sysPlus?.whitelistRoleId, record)) return;
-    const now = Date.now();
-    pruneSpamState(now);
-    const key = `${msg.guild.id}:${msg.author.id}`;
-    const list = (recent.get(key) ?? []).filter((at) => now - at < s.spam.perSeconds * 1000);
-    list.push(now);
-    recent.set(key, list);
-    if (list.length > s.spam.maxMessages) {
-      recent.delete(key);
-      try {
-        await msg.member?.timeout(s.spam.timeoutMinutes * 60_000, "Anti-spam automatique");
-        await msg.channel.send({ content: `🔇 <@${msg.author.id}> mis en sourdine ${s.spam.timeoutMinutes} min pour spam.`, allowedMentions: noMentions });
-      } catch {
-        record("spam_timeout_error");
-      }
-      return;
-    }
-  }
-  if (runCmd("guard") && await handleRaidPrefix(msg, s)) { auditPrefixUsage(msg, "Anti-raid"); return; }
-  if (runCmd("fdpdlavoc") && await handleMassMessage(msg, s)) { auditPrefixUsage(msg, "Vocal de masse"); return; }
-  if (runCmd("guard") && await handleAltMessage(msg)) { auditPrefixUsage(msg, "Doubles comptes"); return; }
-  if (runCmd("guard") && await handleGuardPrefixCommand(msg, s, { bot: RUNTIME.profile, record, audit: (title, description, color) => auditLog(msg.guild, s, title, description, color) })) { auditPrefixUsage(msg, "Administration GUARD"); return; }
-  if (runCmd("fdpdlavoc") && await handleVoiceMoveCommand(msg, s, { bot: RUNTIME.profile, record, audit: (title, description, color) => auditLog(msg.guild, s, title, description, color) })) { auditPrefixUsage(msg, "Déplacement vocal"); return; }
-  try {
-    if (runCmd("suckme", "social") && await handleResumeMessage(msg, s)) { auditPrefixUsage(msg, "RESUME"); return; }
-    if (runCmd("guard") && await handleBlacklistMessage(msg, s)) { auditPrefixUsage(msg, "Blacklist"); return; }
-    if (runCmd("suckme", "event") && await handleLiveMessage(msg, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditPrefixUsage(msg, "Alertes LIVE"); return; }
-    if (runCmd("suckme") && await handleDmAllMessage(msg, s)) { auditPrefixUsage(msg, "DM ALL"); return; }
-    if (runCmd("suckme") && await handleLogsMessage(msg, s)) { auditPrefixUsage(msg, "Journaux"); return; }
-  if (runCmd("suckme") && await handleBlrMessage(msg, s)) { auditPrefixUsage(msg, "BLR"); return; }
-  if (runCmd("suckme") && await handleTipeuMessage(msg, s)) { auditPrefixUsage(msg, "TIPEU"); return; }
-  if (runCmd("suckme") && await handleGuideMessage(msg, s)) { auditPrefixUsage(msg, "Guide"); return; }
-  if (runCmd("suckme") && await handleDogCommand(msg, s)) { auditPrefixUsage(msg, "DOG"); return; }
-    if (runCmd("suckme") && await handleLocknameMessage(msg, s)) { auditPrefixUsage(msg, "LOCKNAME"); return; }
-    if (runCmd("suckme") && await handleKnowledgeMessage(msg)) { auditPrefixUsage(msg, "PND Knowledge"); return; }
-    if (runCmd("suckme", "dispatch") && await handleTicketsMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Tickets"); return; }
-    if (runCmd("suckme") && await handleCustomRolesMessage(msg, s)) { auditPrefixUsage(msg, "SYS+ rôles personnalisés"); return; }
-    if (runCmd("suckme") && await handleRoleMessage(msg, s)) return;
-    if (runCmd("fdpdlavoc") && await handleRadioMessage(msg)) { auditPrefixUsage(msg, "Radio"); return; }
-    if (runCmd("fdpdlavoc") && await handleMusicMessage(msg)) { auditPrefixUsage(msg, "Musique"); return; }
-    // voice-commands.js serves both FDPDLAVOC (=pv, =access…) and SUCK ME (=menotte, =wakeup…).
-    if (runCmd("fdpdlavoc", "suckme") && await handleVoiceMessage(msg, s)) { auditPrefixUsage(msg, "Commandes vocales"); return; }
-    if (runCmd("fisc") && await handleEconomyMessage(msg, s)) { auditPrefixUsage(msg, "Économie PND"); return; }
-    if (runCmd("fisc", "investplus") && await handleBusinessInvestmentMessage(msg)) { auditPrefixUsage(msg, "Entreprises et investissements"); return; }
-    if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: s?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "PND Intelligence"); return; }
-    if (runCmd("suckme") && await handleAutomationRulesMessage(msg)) { auditPrefixUsage(msg, "Règles d'automatisation"); return; }
-    if (runCmd("suckme", "event", "dispatch", "social") && await handleOrganizationMessage(msg, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditPrefixUsage(msg, "Communauté / PND"); return; }
-    if (runCmd("suckme", "social") && await handleSocialMessage(msg)) { auditPrefixUsage(msg, "Social"); return; }
-    if (runCmd("fisc") && await handleCardsMessage(msg)) { auditPrefixUsage(msg, "Cartes"); return; }
-    if (runCmd("suckme", "fisc", "event", "arcade") && await handleGamesMessage(msg, record)) { auditPrefixUsage(msg, "Jeux"); return; }
-    if (runCmd("fisc") && await handleCasinoMessage(msg)) { auditPrefixUsage(msg, "PND Casino"); return; }
-    if (runCmd("investplus") && await handleInvestPlusMessage(msg)) { auditPrefixUsage(msg, "Invest +"); return; }
-    if (runCmd("suckme") && await handleVoicePresenceMessage(msg)) { auditPrefixUsage(msg, "Historique vocal"); return; }
-    if (runCmd("suckme") && await handleAutomationMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record })) { auditPrefixUsage(msg, "Automatisation"); return; }
-  } catch { record("voice_error"); return; }
-  if (!s) return;
-  const text = msg.content.toLowerCase();
-  const isMod = msg.member?.permissions.has(PermissionFlagsBits.ManageMessages);
-
-  try {
-    // 1. Filtre anti-insultes
-    // GUARD acts on the insult; every bot then stops (no keyword reply to an insult).
-    if (s.filter.enabled && !isMod && s.filter.words.some((w) => hasWord(text, w))) {
-      if (!serves("guard")) return;
-      if (s.filter.deleteMessage) await msg.delete().catch(() => {});
-      if (s.filter.warn) await msg.channel.send({ content: fill(s.filter.warn, { user: `<@${msg.author.id}>` }), allowedMentions: noMentions });
-      return;
-    }
-    const aiMemoryCommand = runCmd("suckme") ? msg.content.trim().match(/^=ia\s+memoire\s+(on|off)$/i) : null;
-    if (aiMemoryCommand) {
-      const enabled = aiMemoryCommand[1].toLowerCase() === "on";
-      if (enabled && s.ai?.memoryEnabled !== true) {
-        await msg.reply({ content: "La mémoire IA est désactivée par la configuration du serveur. Demande à l'équipe de l'autoriser d'abord.", allowedMentions: noMentions });
-        return;
-      }
-      try {
-        setAiMemoryConsent(msg.guild.id, msg.author.id, enabled);
-        if (!enabled) await clearAiMemory(msg.guild.id, msg.author.id);
-        await msg.reply({ content: enabled ? "✅ Ton consentement mémoire est activé. 12 messages maximum, 30 jours de rétention." : "🛑 Mémoire désactivée pour toi et historique effacé.", allowedMentions: noMentions });
-        auditLog(msg.guild, s, enabled ? "🤖 IA — consentement mémoire activé" : "🤖 IA — consentement mémoire retiré", `Membre : <@${msg.author.id}>`);
-      } catch {
-        await msg.reply({ content: "❌ Impossible de modifier ta mémoire pour le moment.", allowedMentions: noMentions });
-      }
-      return;
-    }
-    if (runCmd("suckme") && /^=ia\s+oublier$/i.test(msg.content.trim())) {
-      try {
-        await clearAiMemory(msg.guild.id, msg.author.id);
-        await msg.reply({ content: "🧹 Ta mémoire de conversation IA a été effacée pour ce serveur. Ton consentement n'a pas été modifié.", allowedMentions: noMentions });
-        auditLog(msg.guild, s, "🧹 IA — mémoire effacée", `Membre : <@${msg.author.id}>`);
-      } catch {
-        await msg.reply({ content: "❌ Impossible d'effacer la mémoire pour le moment. Réessaie plus tard.", allowedMentions: noMentions });
-      }
-      return;
-    }
-    // SYS+ commands are evaluated before user-defined prefix commands.
-    if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, record, audit: async (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
-    // Dashboard prefix commands: SUCK ME answers them, with its own prefix.
-    const customPrefix = MONOBOT ? BOT_PREFIXES.suckme : OWN_PREFIX;
-    if ((RUNTIME.profile === "suckme" || MONOBOT) && customPrefix && String(msg.content).trim().startsWith(customPrefix)) {
-      const canonical = `=${String(msg.content).trim().slice(customPrefix.length)}`;
-      const command = resolvePrefixCommand(s.prefixCommands ?? [], canonical, msg.member?.permissions.bitfield.toString() ?? "0");
-      if (command) {
-        await msg.reply({ content: command.content, allowedMentions: { parse: [], repliedUser: false } });
-        return;
-      }
-    }
-    // V2 : toute autre commande slash de ce bot fonctionne avec son préfixe (pont générique).
-    if (ownCommand && await runPrefixAsSlash(msg, {
-      catalogue: [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS],
-      ownsCommand: (name) => name === "aide" || (MONOBOT ? BOT_PROFILE_IDS.some((profile) => isBridgedPrefixCommand(profile, name)) : [RUNTIME.profile, ...HOSTED].some((profile) => isBridgedPrefixCommand(profile, name))),
-      dispatch: (fake) => { client.emit("interactionCreate", fake); },
-      prefix: (MONOBOT || HOSTED.has(prefixed.owner) ? BOT_PREFIXES[prefixed.owner] : OWN_PREFIX) ?? "=",
-    }).catch(() => false)) { auditPrefixUsage(msg, "Commande slash en préfixe"); return; }
-    // AI mentions and keywords: FWU answers alone, never to another bot's command.
-    if (!serves("fwu") || prefixed) return;
-    // 3. IA quand on mentionne le bot
-    if (s.ai.enabled && msg.mentions.users.has(client.user.id)) {
-      const prompt = msg.content.replace(/<@!?\d+>/g, "").trim().slice(0, 1500);
-      if (!prompt) return;
-      const aiKey = `${msg.guild.id}:${msg.author.id}`;
-      const now = Date.now();
-      const attempts = (aiRecent.get(aiKey) ?? []).filter((time) => now - time < 60_000);
-      if (attempts.length >= 5) {
-        await msg.reply({ content: "Tu as atteint la limite de 5 demandes IA par minute. Réessaie un peu plus tard.", allowedMentions: noMentions });
-        return;
-      }
-      attempts.push(now);
-      aiRecent.set(aiKey, attempts);
-      if (aiRecent.size > 5_000) {
-        for (const [key, values] of aiRecent) {
-          const active = values.filter((time) => now - time < 60_000);
-          if (active.length) aiRecent.set(key, active); else aiRecent.delete(key);
-        }
-      }
-      await msg.channel.sendTyping();
-      let reply;
-      try {
-        const res = await fetch(API, {
-          method: "POST",
-          headers: { ...AUTH, "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(30_000),
-          body: JSON.stringify({
-            action: "ai-reply",
-            prompt,
-            instructions: s.ai.instructions ?? "",
-            author: msg.member?.displayName ?? msg.author.username,
-            guildId: msg.guild.id,
-            userId: msg.author.id,
-            memoryEnabled: canUseAiMemory(s.ai.memoryEnabled === true, hasAiMemoryConsent(msg.guild.id, msg.author.id)),
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (typeof data.reply === "string" && data.reply.trim()) recordAiUsage("chat");
-        reply = typeof data.reply === "string" && data.reply.trim()
-          ? data.reply.trim()
-          : describePndAiFailure(res.status, data, "chat");
-      } catch (error) {
-        reply = error?.name === "TimeoutError" || error?.name === "AbortError"
-          ? "La réponse IA prend trop de temps. Réessaie dans un instant."
-          : "Le service IA est momentanément inaccessible. Réessaie plus tard.";
-      }
-      if (reply.length > 1900) reply = `${reply.slice(0, 1890)}…`;
-      await msg.reply({ content: reply, allowedMentions: { parse: [], repliedUser: true } });
-      auditLog(msg.guild, s, "🤖 IA — demande traitée", `Membre : <@${msg.author.id}>\nCanal : <#${msg.channel.id}>\nMémoire : ${canUseAiMemory(s.ai.memoryEnabled === true, hasAiMemoryConsent(msg.guild.id, msg.author.id)) ? "consentie" : "désactivée"}`);
-      return;
-    }
-    // 4. Mots-clés
-    for (const k of s.keywords) {
-      if (k.exact ? text.trim() === k.trigger : hasWord(text, k.trigger)) {
-        await msg.reply({ content: k.response, allowedMentions: { parse: [] } });
-        return;
-      }
-    }
-  } catch {
-    record("message_error");
-  }
-}
-
-const ghostPing = (before, after = null) => {
-  const guild = before?.guild;
-  if (!serves("guard") || !guild || !guildAllowed(guild.id, ALLOWED_GUILDS) || isLogsHub(guild.id)) return;
-  void handleGhostPing(before, after, { record, sendLog: async (text) => auditLog(guild, settings[guild.id], "👻 Mention fantôme", text, 0xf59e0b) }).catch(() => record("ghost_ping_error"));
-};
-client.on("messageDelete", (message) => {
-  const guild = message.guild;
-  ghostPing(message);
-  // Bot principal : /snipe (mémoire seulement, 10 min).
-  if (serves("fwu") && guild && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) { try { rememberDeleted(message); } catch { /* sans effet */ } }
-  if (serves("suckme") && guild && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) {
-    void handleCountingDelete(message).catch(() => record("counting_error"));
-  }
-  if (!serves("fwu") || !guild || !guildAllowed(guild.id, ALLOWED_GUILDS) || message.author?.bot) return;
-  auditLog(guild, settings[guild.id], "🗑️ Message supprimé", `Auteur : ${message.author ? `<@${message.author.id}>` : "inconnu"}\nSalon : <#${message.channelId}>\nContenu non enregistré pour préserver la confidentialité.` , 0xef4444);
-});
-client.on("messageDeleteBulk", (messages) => {
-  const first = messages.first();
-  const guild = first?.guild;
-  if (!serves("fwu") || !guild || !guildAllowed(guild.id, ALLOWED_GUILDS)) return;
-  auditLog(guild, settings[guild.id], "🧹 Suppression groupée de messages", `Salon : <#${first.channelId}>\nNombre de messages : **${messages.size}**\nAucun contenu n'est enregistré.`, 0xef4444);
+registerMessageRouter(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get API() { return API; },
+  get AUTH() { return AUTH; },
+  get BOT_PREFIXES() { return BOT_PREFIXES; },
+  get BOT_SYNC_CREDENTIAL() { return BOT_SYNC_CREDENTIAL; },
+  get EXTRA_SLASH_COMMANDS() { return EXTRA_SLASH_COMMANDS; },
+  get HOSTED() { return HOSTED; },
+  get IS_FWU() { return IS_FWU; },
+  get MONOBOT() { return MONOBOT; },
+  get OWN_PREFIX() { return OWN_PREFIX; },
+  get RUNTIME() { return RUNTIME; },
+  get SLASH_COMMANDS() { return SLASH_COMMANDS; },
+  get aiRecent() { return aiRecent; },
+  get auditLog() { return auditLog; },
+  get auditPrefixUsage() { return auditPrefixUsage; },
+  get automod() { return automod; },
+  get carriesDomain() { return carriesDomain; },
+  get clearAiMemory() { return clearAiMemory; },
+  get fill() { return fill; },
+  get guardReport() { return guardReport; },
+  get hasWord() { return hasWord; },
+  get hostedList() { return hostedList; },
+  get misprefixHint() { return misprefixHint; },
+  get noMentions() { return noMentions; },
+  get prefixifyMessageReplies() { return prefixifyMessageReplies; },
+  get pruneSpamState() { return pruneSpamState; },
+  get recent() { return recent; },
+  get record() { return record; },
+  get serves() { return serves; },
+  get settings() { return settings; },
+  get trackGuardianBurst() { return trackGuardianBurst; },
+  get typedContent() { return typedContent; },
 });
 
-client.on("messageReactionAdd", async (reaction, user) => {
-  try {
-    const guildId = reaction.message.guildId ?? reaction.message.guild?.id;
-    if (guildId && (!guildAllowed(guildId, ALLOWED_GUILDS) || isLogsHub(guildId))) return;
-    if (guildId && serves("suckme")) void handleStarboardReaction(reaction, user).catch(() => record("starboard_error"));
-    if (guildId && serves("suckme")) void handleFlagReaction(reaction, user, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL }).catch(() => record("flag_translate_error"));
-    if (!serves("guard")) return;
-    await handleReactionVerificationReaction(reaction, user);
-  } catch {
-    record("verification_reaction_error");
-  }
-});
-client.on("messageReactionRemove", (reaction, user) => {
-  const guildId = reaction.message?.guildId ?? reaction.message?.guild?.id;
-  if (!guildId || !guildAllowed(guildId, ALLOWED_GUILDS) || isLogsHub(guildId) || !serves("suckme")) return;
-  void handleStarboardReaction(reaction, user).catch(() => record("starboard_error"));
-});
-
-client.on("inviteCreate", (invite) => {
-  if (!serves("fwu") || !guildAllowed(invite.guild?.id, ALLOWED_GUILDS) || isLogsHub(invite.guild.id)) return;
-  recordInviteLifecycle(invite, "create");
-  auditLog(invite.guild, settings[invite.guild.id], "🔗 Invitation créée", `Code : \`${invite.code}\`\nCréateur : ${invite.inviter ? `<@${invite.inviter.id}>` : "inconnu"}\nSalon : ${invite.channel ? `<#${invite.channel.id}>` : "inconnu"}`);
-});
-client.on("inviteDelete", (invite) => {
-  if (!serves("fwu") || !guildAllowed(invite.guild?.id, ALLOWED_GUILDS) || isLogsHub(invite.guild.id)) return;
-  recordInviteLifecycle(invite, "delete");
-  auditLog(invite.guild, settings[invite.guild.id], "🗑️ Invitation supprimée", `Code : \`${invite.code}\``);
-});
-
-/** Split mode only: let GUARD act first, then check the newcomer is still welcome. */
-async function guildGuardCleared(member, guildSettings) {
-  if (!guildSettings?.guildGuard?.enabled || member.user?.bot) return true;
-  await new Promise((resolve) => setTimeout(resolve, 5_000));
-  const fresh = await member.guild.members.fetch({ user: member.id, force: true }).catch((error) => (error?.code === 10007 ? null : member));
-  if (!fresh) return false;
-  const quarantineRoleId = guildSettings.guildGuard.quarantineRoleId;
-  return !(quarantineRoleId && fresh.roles?.cache?.has?.(quarantineRoleId));
-}
-
-client.on("guildMemberAdd", async (member) => {
-  if (!guildAllowed(member.guild.id, ALLOWED_GUILDS)) return;
-  // Retour d'un membre BLR parti : état BLR remis depuis la base.
-  if (serves("suckme") && !isLogsHub(member.guild.id)) void handleBlrMemberAdd(member, { record }).catch(() => record("blr_error"));
-  const s = settings[member.guild.id];
-  const allDomains = gate.servesAll();
-  // WET is the network-level sanction registry; confirmed linked accounts are enforced first.
-  if (serves("guard") && await enforceWetOnJoin(member, record)) {
-    auditLog(member.guild, s, "⛔ WET — compte détecté à son arrivée (bannissement tenté)", `Compte : <@${member.id}>\nID : \`${member.id}\` · vérifier l'événement wet_reban_error en cas d'échec`, 0x991b1b);
-    return;
-  }
-  // Blacklisted accounts are banned again before anything else (GUARD owns ban and the blacklist;
-  // FWU takes this protection over while GUARD is offline).
-  if (serves("guard") && await enforceBlacklistOnJoin(member, record)) {
-    auditLog(member.guild, s, "⛔ Blacklist — compte rebanni à son arrivée", `Compte : <@${member.id}>\nID : \`${member.id}\``, 0xef4444);
-    return;
-  }
-  if (!allDomains && !serves("guard") && isBlacklisted(member.guild.id, member.id)) return;
-  if (serves("fwu")) recordAnalyticsMetric(member.guild.id, "joins");
-  if (serves("suckme")) {
-    void previewGuildAutomationRules(member.guild, "member_join", `${member.id}:${member.joinedTimestamp ?? Date.now()}`, buildAutomationEventFromMember(member), client, record);
-    void enforceProtectedNickname(member, s).catch(() => record("lockname_reconcile_error"));
-  }
-  if (serves("fwu")) {
-    const invite = await resolveMemberInvite(member.guild);
-    try { recordMemberInvite(member.guild.id, member.id, invite); } catch { /* la fiche membre affichera « inconnu » */ }
-    const inviteLabel = invite.source === "invite" ? `\nInvitation : ${invite.code} · créée par ${invite.inviterId ? `<@${invite.inviterId}>` : "créateur inconnu"}` : invite.source === "vanity" ? "\nInvitation : URL personnalisée du serveur" : "\nInvitation : attribution inconnue";
-    auditLog(member.guild, s, "👋 Arrivée d’un membre", `Membre : <@${member.id}>\nID : \`${member.id}\`${inviteLabel}`, 0x22c55e);
-  }
-  // GUARD : ressemblance avec un compte banni (alerte au staff, jamais de sanction automatique).
-  if (serves("guard") && !isLogsHub(member.guild.id)) void checkAltOnJoin(member, { record, sendLog: (embed) => sendCentralLog(member.guild, s, embed, [s?.moderation?.logChannelId], [], [], { category: "moderation" }) }).catch(() => record("alt_check_error"));
-  if (serves("guard") && await handleGuildGuardJoin(member, s?.guildGuard ? { ...s.guildGuard, logs: s.logs } : s?.guildGuard, record)) return;
-  // Split mode: GUARD decides in another process. Wait for it, then skip the
-  // welcome/automation if GuildGuard kicked or quarantined the newcomer.
-  if (!allDomains && !serves("guard") && !(await guildGuardCleared(member, s))) return;
-  if (serves("suckme")) await handleAutomationJoin(member, s, record).catch(() => record("automation_error"));
-  if (!serves("fwu")) return;
-  // Réglage Discord (/accueil) puis site ; envoyé dès l'arrivée, règlement accepté ou non.
-  const w = welcomeFor(member.guild.id, s);
-  if (!w?.enabled || !w.channelId) return;
-  const channel = await member.guild.channels.fetch(w.channelId).catch(() => null);
-  if (!channel?.isTextBased()) {
-    record("welcome_channel_unavailable");
-    return;
-  }
-  const payload = buildWelcomePayload(member, w);
-  if (payload) await channel.send(payload).catch(() => record("welcome_error"));
-});
-
-client.on("guildMemberRemove", async (member) => {
-  if (!guildAllowed(member.guild.id, ALLOWED_GUILDS)) return;
-  if (serves("suckme")) void previewGuildAutomationRules(member.guild, "member_leave", `${member.id}:${Date.now()}`, buildAutomationEventFromMember(member), client, record);
-  if (serves("suckme")) void handleTier0Kick(member, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("tier0_error"));
-  if (serves("suckme")) void handleNativeKick(member, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("native_quota_error"));
-  if (!serves("fwu")) return;
-  recordAnalyticsMetric(member.guild.id, "leaves");
-  const guildSettings = settings[member.guild.id];
-  auditLog(member.guild, guildSettings, "🚪 Départ d’un membre", `Membre : <@${member.id}>\nID : \`${member.id}\``, 0xef4444);
-  const departure = buildDeparturePayload(member, welcomeFor(member.guild.id, guildSettings));
-  if (!departure) return;
-  const channel = await member.guild.channels.fetch(departure.channelId).catch(() => null);
-  if (!channel?.isTextBased()) { record("departure_channel_unavailable"); return; }
-  await channel.send(departure.payload).catch(() => record("departure_message_error"));
-});
-
-client.on("guildMemberUpdate", (oldMember, newMember) => {
-  if (!guildAllowed(newMember.guild.id, ALLOWED_GUILDS)) return;
-  // BLR : un rôle donné par un autre bot ou à la main est retiré aussitôt (SUCK ME seul agit).
-  if (serves("suckme") && !isLogsHub(newMember.guild.id)) void handleBlrMemberUpdate(oldMember, newMember, { settings: settings[newMember.guild.id], record }).catch(() => record("blr_error"));
-  const logs = serves("fwu");
-  const suckme = serves("suckme");
-  const oldTimeout = oldMember.communicationDisabledUntilTimestamp ?? null;
-  const newTimeout = newMember.communicationDisabledUntilTimestamp ?? null;
-  if (logs && oldTimeout !== newTimeout) {
-    if (newTimeout && newTimeout > Date.now()) auditLog(newMember.guild, settings[newMember.guild.id], "⏳ Exclusion temporaire appliquée", `Membre : <@${newMember.id}>\nFin : <t:${Math.floor(newTimeout / 1000)}:R>`, 0xf59e0b);
-    else if (oldTimeout && oldTimeout > Date.now()) auditLog(newMember.guild, settings[newMember.guild.id], "⏳ Exclusion temporaire levée", `Membre : <@${newMember.id}>`, 0x22c55e);
-  }
-  if (serves("suckme")) {
-    void handleTier0MemberUpdate(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
-      .catch(() => record("tier0_error"));
-    // Rangs et dérangs : seul le bot décide ; un changement de rôle au clic droit du staff est annulé.
-    if (!isLogsHub(newMember.guild.id)) {
-      void handleManualRoleUpdate(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
-        .catch(() => record("manual_role_error"));
-      // Exclusion temporaire au clic droit : même quota que la commande du bot.
-      void handleNativeTimeout(oldMember, newMember, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record })
-        .catch(() => record("native_quota_error"));
-    }
-  }
-  const nicknameChanged = oldMember.nickname !== newMember.nickname;
-  const rolesChanged = oldMember.roles.cache.size !== newMember.roles.cache.size
-    || oldMember.roles.cache.some((role) => !newMember.roles.cache.has(role.id));
-  if (!nicknameChanged && !rolesChanged) return;
-  if (logs && rolesChanged) {
-    const added = newMember.roles.cache.filter((role) => !oldMember.roles.cache.has(role.id)).map((role) => role.name);
-    const removed = oldMember.roles.cache.filter((role) => !newMember.roles.cache.has(role.id)).map((role) => role.name);
-    auditLog(newMember.guild, settings[newMember.guild.id], "🎭 Modification des rôles", `Membre : <@${newMember.id}>\nAjoutés : ${added.join(", ") || "Aucun"}\nRetirés : ${removed.join(", ") || "Aucun"}`);
-  }
-  if (nicknameChanged && logs) auditLog(newMember.guild, settings[newMember.guild.id], "✏️ Pseudonyme modifié", `Membre : <@${newMember.id}>\nAvant : ${oldMember.nickname || oldMember.user.username}\nAprès : ${newMember.nickname || newMember.user.username}`);
-  if (!suckme) return;
-  if (nicknameChanged) {
-    void enforceProtectedNickname(newMember, settings[newMember.guild.id]).then((restored) => { if (restored) record("lockname_restored"); }).catch(() => record("lockname_restore_error"));
-  }
-  enforceLeashNickname(newMember, { onConflict: () => record("dog_conflict_paused") })
-    .then((restored) => { if (restored) record("dog_nickname_restored"); })
-    .catch(() => record("dog_enforcement_error"));
+const { ghostPing } = registerMemberEvents(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get API() { return API; },
+  get BOT_SYNC_CREDENTIAL() { return BOT_SYNC_CREDENTIAL; },
+  get auditLog() { return auditLog; },
+  get gate() { return gate; },
+  get nativeStaffRoleIds() { return nativeStaffRoleIds; },
+  get record() { return record; },
+  get serves() { return serves; },
+  get settings() { return settings; },
 });
 
 db.exec("CREATE TABLE IF NOT EXISTS native_automod_installs (guild_id TEXT PRIMARY KEY, installed_at INTEGER NOT NULL)");
@@ -1540,7 +997,7 @@ client.on("voiceStateUpdate", (oldState, newState) => {
     .then((restored) => { if (restored) record("anti_move_restored"); })
     .catch(() => record("anti_move_error"));
   // Micro, casque, déconnexion et déplacement au clic droit : mêmes quotas que les commandes.
-  void handleNativeVoiceModeration(oldState, newState, { audit: tier0Audit, record })
+  void handleNativeVoiceModeration(oldState, newState, { audit: tier0Audit, record, applyDeps: { staffRoleIds: nativeStaffRoleIds } })
     .catch(() => record("native_quota_error"));
   if (!oldState.channelId && newState.channelId) {
     const details = buildAutomationEventFromMember(newState.member);
@@ -1580,104 +1037,10 @@ client.on("voiceStateUpdate", (oldState, newState) => {
     .catch(() => logTempVoice("temp_voice_error"));
 });
 
-client.on("channelCreate", (channel) => {
-  if (!serves("fwu") || !channel.guild || !guildAllowed(channel.guild.id, ALLOWED_GUILDS)) return;
-  auditLog(channel.guild, settings[channel.guild.id], "➕ Salon créé", `Salon : **${channel.name}**\nID : \`${channel.id}\`\nType : \`${channel.type}\``);
-});
-const serializeChannelOverwrites = (channel) => [...(channel.permissionOverwrites?.cache?.values?.() ?? [])]
-  .map((o) => ({ id: o.id, type: o.type, allow: o.allow?.bitfield ?? 0n, deny: o.deny?.bitfield ?? 0n }));
-client.on("channelUpdate", (oldChannel, newChannel) => {
-  if (!serves("fwu") || !newChannel.guild || !guildAllowed(newChannel.guild.id, ALLOWED_GUILDS) || isLogsHub(newChannel.guild.id)) return;
-  if (oldChannel.name !== newChannel.name) {
-    auditLog(newChannel.guild, settings[newChannel.guild.id], "✏️ Salon renommé", `Salon : <#${newChannel.id}>\nAvant : **${oldChannel.name}**\nAprès : **${newChannel.name}**`);
-  }
-  const before = serializeChannelOverwrites(oldChannel);
-  const after = serializeChannelOverwrites(newChannel);
-  const fingerprint = (list) => list.map((o) => `${o.id}:${o.allow}:${o.deny}`).sort().join("|");
-  if (fingerprint(before) === fingerprint(after)) return;
-  auditLog(newChannel.guild, settings[newChannel.guild.id], "🔐 Permissions d’un salon modifiées", `Salon : <#${newChannel.id}>\nOverwrites : **${before.length}** → **${after.length}**`);
-  for (const risk of newlyRiskyOverwrites(before, after, newChannel.guild.id)) {
-    record("acl_risk_detected");
-    auditLog(newChannel.guild, settings[newChannel.guild.id], "🚨 ACL risquée sur un salon", `Salon : <#${newChannel.id}>\nBénéficiaire : ${risk.everyone ? "@everyone" : `<@${risk.id}>`}\nNouvelles autorisations : **${labelPermissions(risk.added)}**\nAucune correction automatique : vérification humaine requise.`, 0xdc2626);
-  }
-});
-client.on("channelDelete", (channel) => {
-  if (channel.guild && !guildAllowed(channel.guild.id, ALLOWED_GUILDS)) return;
-  if (channel.guild && serves("fwu")) auditLog(channel.guild, settings[channel.guild.id], "➖ Salon supprimé", `Nom : **${channel.name ?? "inconnu"}**\nID : \`${channel.id}\``);
-  // Local memory cleanup is harmless in every process.
-  forgetTempVoice(channel.id);
-  forgetVoicePanels(channel.id);
-  if (serves("fwu")) handleTicketChannelDelete(channel, record);
-  if (channel.guild && serves("investplus")) { try { handleInvestPlusChannelDelete(channel); } catch { record("investplus_job_error"); } }
-  try { forgetStatChannel(channel.id); } catch { record("stat_channels_error"); }
-  try { removeMediaChannel(channel.id); } catch { record("media_only_error"); }
-});
-client.on("roleCreate", (role) => {
-  if (serves("fwu") && guildAllowed(role.guild.id, ALLOWED_GUILDS)) auditLog(role.guild, settings[role.guild.id], "🎭 Rôle créé", `Rôle : **${role.name}**\nID : \`${role.id}\``);
-});
-client.on("roleDelete", (role) => {
-  if (serves("fwu") && guildAllowed(role.guild.id, ALLOWED_GUILDS)) auditLog(role.guild, settings[role.guild.id], "🎭 Rôle supprimé", `Rôle : **${role.name}**\nID : \`${role.id}\``);
-});
-client.on("roleUpdate", (oldRole, newRole) => {
-  if (!serves("fwu") || !guildAllowed(newRole.guild.id, ALLOWED_GUILDS)) return;
-  const changed = oldRole.name !== newRole.name || oldRole.color !== newRole.color
-    || oldRole.hoist !== newRole.hoist || oldRole.mentionable !== newRole.mentionable
-    || oldRole.permissions.bitfield !== newRole.permissions.bitfield;
-  if (!changed) return;
-  const granted = newlyGrantedDangerous(oldRole.permissions.bitfield, newRole.permissions.bitfield);
-  if (granted.length) {
-    record("acl_risk_detected");
-    auditLog(newRole.guild, settings[newRole.guild.id], "🚨 Permission dangereuse accordée", `Rôle : ${newRole.id === newRole.guild.id ? "@everyone" : `<@&${newRole.id}>`}\nMembres concernés : **${newRole.id === newRole.guild.id ? newRole.guild.memberCount : newRole.members?.size ?? "?"}**\nNouvelles permissions : **${labelPermissions(granted)}**\nAucune correction automatique : vérification humaine requise.`, 0xdc2626);
-  }
-  auditLog(newRole.guild, settings[newRole.guild.id], "✏️ Rôle modifié", `Rôle : <@&${newRole.id}>\nNom : **${oldRole.name}** → **${newRole.name}**\nPermissions ou affichage modifiés : ${oldRole.permissions.bitfield !== newRole.permissions.bitfield || oldRole.hoist !== newRole.hoist || oldRole.mentionable !== newRole.mentionable ? "oui" : "non"}`);
-});
-client.on("guildBanAdd", (ban) => {
-  forgetBanList(ban.guild.id);
-  if (serves("suckme") && guildAllowed(ban.guild.id, ALLOWED_GUILDS)) {
-    void handleTier0Ban(ban, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("tier0_error"));
-    void handleNativeBan(ban, { audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color), record }).catch(() => record("native_quota_error"));
-  }
-  if (serves("fwu") && guildAllowed(ban.guild.id, ALLOWED_GUILDS)) auditLog(ban.guild, settings[ban.guild.id], "⛔ Membre banni", `Membre : <@${ban.user.id}>\nID : \`${ban.user.id}\`` , 0xef4444);
-});
-client.on("guildBanRemove", (ban) => {
-  forgetBanList(ban.guild.id);
-  if (!serves("fwu") || !guildAllowed(ban.guild.id, ALLOWED_GUILDS)) return;
-  const stillBlacklisted = isBlacklisted(ban.guild.id, ban.user.id);
-  auditLog(ban.guild, settings[ban.guild.id], "✅ Bannissement retiré", `Membre : <@${ban.user.id}>\nID : \`${ban.user.id}\`${stillBlacklisted ? "\n⚠️ Ce compte est toujours **blacklisté** : il sera rebanni s'il revient. Retire-le avec \`/blacklist remove\` si c'est voulu." : ""}` , 0x22c55e);
-});
-// Reconnected: renew the lease at once, so a backup bot stops relaying without waiting 20 s.
-client.on("shardReady", () => tickDomainLease());
-client.on("shardResume", () => tickDomainLease());
-client.on("guildDelete", (guild) => { forgetGuildTempVoices(guild.id); if (!IS_FWU) tickDomainLease(); });
-client.on("messageUpdate", (oldMessage, newMessage) => {
-  const guild = newMessage.guild;
-  ghostPing(oldMessage, newMessage);
-  if (serves("fwu") && guild && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) { try { rememberEdited(oldMessage, newMessage); } catch { /* sans effet */ } }
-  if (!serves("fwu") || !guild || !guildAllowed(guild.id, ALLOWED_GUILDS) || isLogsHub(guild.id) || newMessage.author?.bot) return;
-  // Embeds unfurling also emit messageUpdate: only log a real text edit. Content is never copied.
-  if (oldMessage.partial || oldMessage.content == null || oldMessage.content === newMessage.content) return;
-  auditLog(guild, settings[guild.id], "✏️ Message modifié", `Auteur : <@${newMessage.author?.id ?? "inconnu"}>\nSalon : <#${newMessage.channelId}>\nLien : ${newMessage.url ?? "indisponible"}\nContenu non enregistré pour préserver la confidentialité.`);
-});
-client.on("guildUpdate", (oldGuild, newGuild) => {
-  if (!serves("fwu") || !guildAllowed(newGuild.id, ALLOWED_GUILDS) || isLogsHub(newGuild.id)) return;
-  const changes = [];
-  if (oldGuild.name !== newGuild.name) changes.push(`Nom : **${oldGuild.name}** → **${newGuild.name}**`);
-  if (oldGuild.verificationLevel !== newGuild.verificationLevel) changes.push(`Niveau de vérification : ${oldGuild.verificationLevel} → ${newGuild.verificationLevel}`);
-  if (oldGuild.explicitContentFilter !== newGuild.explicitContentFilter) changes.push(`Filtre de contenu : ${oldGuild.explicitContentFilter} → ${newGuild.explicitContentFilter}`);
-  if (oldGuild.mfaLevel !== newGuild.mfaLevel) changes.push(`2FA modération : ${oldGuild.mfaLevel} → ${newGuild.mfaLevel}`);
-  if (oldGuild.vanityURLCode !== newGuild.vanityURLCode) changes.push("URL personnalisée modifiée");
-  if (oldGuild.ownerId !== newGuild.ownerId) changes.push(`Propriété transférée : <@${oldGuild.ownerId}> → <@${newGuild.ownerId}>`);
-  if (oldGuild.icon !== newGuild.icon) changes.push("Icône modifiée");
-  if (!changes.length) return;
-  auditLog(newGuild, settings[newGuild.id], "⚙️ Serveur modifié", changes.join("\n"), oldGuild.ownerId !== newGuild.ownerId ? 0xdc2626 : 0xe21d2f);
-});
-client.on("threadCreate", (thread, newlyCreated) => {
-  if (!serves("fwu") || !newlyCreated || !thread.guild || !guildAllowed(thread.guild.id, ALLOWED_GUILDS) || isLogsHub(thread.guild.id)) return;
-  auditLog(thread.guild, settings[thread.guild.id], "🧵 Fil créé", `Fil : <#${thread.id}>\nSalon parent : <#${thread.parentId}>\nCréateur : ${thread.ownerId ? `<@${thread.ownerId}>` : "inconnu"}`);
-});
-client.on("threadDelete", (thread) => {
-  if (!serves("fwu") || !thread.guild || !guildAllowed(thread.guild.id, ALLOWED_GUILDS) || isLogsHub(thread.guild.id)) return;
-  auditLog(thread.guild, settings[thread.guild.id], "🧵 Fil supprimé", `Nom : **${thread.name ?? "inconnu"}**\nSalon parent : <#${thread.parentId}>`);
+registerServerAuditEvents(client, {
+  serves, ALLOWED_GUILDS, IS_FWU, record, tickDomainLease, ghostPing,
+  settingsFor: (guildId) => settings[guildId],
+  auditLog,
 });
 
 async function reconcilePvLocks() {
@@ -1701,378 +1064,30 @@ async function reconcileDogLeashes() {
   }
 }
 
-client.once("clientReady", () => {
-  // BLR : vérification de tous les BLR au démarrage (rôles donnés pendant une panne), puis
-  // expiration automatique (contrôle chaque minute).
-  // GUARD : double authentification non exigée → alerte ; sortie automatique du mode raid.
-  if (serves("guard")) {
-    // Resume durable /unwet jobs after restarts and retry Discord permission/network failures.
-    void processPendingWetUnbans(client, { record }).catch(() => record("wet_unban_recovery_error"));
-    void processPendingWetBans(client, { record }).catch(() => record("wet_ban_recovery_error"));
-    setInterval(() => {
-      void processPendingWetUnbans(client, { record }).catch(() => record("wet_unban_recovery_error"));
-      void processPendingWetBans(client, { record }).catch(() => record("wet_ban_recovery_error"));
-    }, 60_000).unref?.();
-    for (const guild of client.guilds.cache.values()) if (guardWatch(guild)) void checkMfa(guild, { settings: settings[guild.id] }).catch(() => {});
-    setInterval(() => { void raidAutoExit(client, { getSettings: (guildId) => settings[guildId] }).catch(() => record("guild_guard_error")); }, 60_000).unref?.();
-    // AutoMod natif de Discord, posé une seule fois par serveur (jamais recréé si le staff le supprime).
-    // PND_NATIVE_AUTOMOD=off pour ne pas le poser.
-    if (String(process.env.PND_NATIVE_AUTOMOD ?? "").trim().toLowerCase() !== "off") setTimeout(() => void installNativeAutomodOnce(), 30_000).unref?.();
-  }
-  if (serves("suckme")) startGuideRefresh({ client, getSettings: (guildId) => settings[guildId], guildIds: () => ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), record });
-  if (serves("suckme")) {
-    const blrGuilds = () => ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId));
-    void sweepBlr(client, { guildIds: blrGuilds(), record }).catch(() => record("blr_error"));
-    setInterval(() => { void sweepBlr(client, { guildIds: blrGuilds(), record }).catch(() => record("blr_error")); }, 10 * 60_000).unref?.();
-  }
-  writeConnectedMarker();
-  try { clearGatewayFailures(db, RUNTIME.profile); } catch { /* diagnostic only */ }
-  if (!IS_FWU) tickDomainLease();
-  // Every FWU bot records its Discord id so GUARD's anti-nuke never targets its siblings.
-  try { registerBotIdentity(RUNTIME.profile, client.user.id); } catch { record("bot_identity_error"); }
-  // FWU community jobs: voice XP (1 min), reminders (30 s), birthdays (5 min).
-  const communityGuilds = () => [...client.guilds.cache.values()].filter((g) => guildAllowed(g.id, ALLOWED_GUILDS) && !isLogsHub(g.id));
-  // Statut riche : chaque bot affiche sa propre rotation (réglable dans bots.json).
-  startPresence(client, {
-    profile: RUNTIME.profile, label: BOT_LABEL, prefix: OWN_PREFIX, guilds: communityGuilds, onError: () => record("presence_error"),
-    // Statut qui réagit : mode raid (GUARD), musique en cours (FDPDLAVOC), cagnotte (LE FISC).
-    events: () => ({
-      maintenance: (globalMaintenanceState() ?? maintenanceState(RUNTIME.profile)) ? ((globalMaintenanceState() ?? maintenanceState(RUNTIME.profile)).message ?? true) : null,
-      raidActive: communityGuilds().some((guild) => isRaidActive(guild.id)),
-      nowPlaying: serves("fdpdlavoc") ? currentlyPlayingTitle() : null,
-      jackpot: serves("fisc") ? communityGuilds().reduce((max, guild) => Math.max(max, Number(jackpotAmount(guild.id) ?? 0)), 0) : null,
-    }),
-  });
-  const descriptionTimer = setInterval(() => { void applyBotDescription(client, RUNTIME.profile).catch(() => record("presence_error")); }, 60_000);
-  descriptionTimer.unref?.();
-  // One-time automatic configuration (channels, roles, staff ladder) once leases are settled.
-  setTimeout(() => {
-    void runAutoconfig(communityGuilds(), (domain) => serves(domain) && (IS_FWU ? domain === "fwu" : domain !== "fwu"), { ...communityAutoconfig, ladder: ladderOf, saveLadder }, (guild, line) => {
-      console.log(`[autoconfig] ${guild.name} : ${line}`);
-      auditLog(guild, settings[guild.id], "⚙️ Configuration automatique", line, 0xe21d2f);
-    }).catch(() => record("autoconfig_error"));
-  }, 45_000).unref?.();
-  setInterval(guardedJob("levels_error", () => (serves("fwu") ? tickVoiceXp(communityGuilds()) : undefined), (code) => record(code)), 60_000).unref?.();
-  setInterval(guardedJob("reminders_error", () => (serves("fwu") ? runReminders(client) : undefined), (code) => record(code)), 30_000).unref?.();
-  setInterval(() => { if (serves("fwu")) void runBirthdays(communityGuilds()).catch(() => record("birthdays_error")); }, 5 * 60_000).unref?.();
-  // SUCK ME: tell the OWNER how the last /maj ended (checked every 2 minutes).
-  setInterval(guardedJob("update_announce_error", () => (serves("suckme") ? announceUpdateResult(client) : undefined), (code) => record(code)), 2 * 60_000).unref?.();
-  // Politique OWNER (2026-11-30) : aucune mise à jour automatique à 08 h.
-  // La commande /maj reste disponible, manuelle et réservée à l'OWNER.
-  // SUCK ME animation: question of the day, checked every 5 minutes (Paris time).
-  setInterval(() => { if (serves("suckme")) void runQotd(communityGuilds()).catch(() => record("qotd_error")); }, 5 * 60_000).unref?.();
-  // LE FISC : récompenses d'invitation (invité resté 7 jours), vérifiées toutes les heures.
-  setInterval(() => { if (serves("fisc")) void runInviteRewards(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("invite_rewards_error")); }, 60 * 60_000).unref?.();
-  // LE FISC : primes sans preneur remboursées après 7 jours.
-  setInterval(() => { if (serves("fisc")) { try { expireBounties(); } catch { record("bounty_error"); } } }, 30 * 60_000).unref?.();
-  // GUARD : mode nuit planifié (mode lent, verrouillage, anti-raid renforcé), vérifié chaque minute.
-  setInterval(() => { if (serves("guard")) void runNightMode(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: async (guild, text) => auditLog(guild, settings[guild.id], "🌙 Mode nuit", text) }).catch(() => record("night_mode_error")); }, 60_000).unref?.();
-  // SUCK ME : salons compteurs (membres, en vocal, boosts), renommés au plus toutes les 10 minutes.
-  setInterval(() => { if (serves("fisc")) void runPndDrops(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("drop_error")); }, 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runSeniority(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), announce: motmAnnounce }).catch(() => record("seniority_error")); }, 60 * 60_000).unref?.();
-  setInterval(() => { if (carriesDomain("event")) void runCountdowns(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("countdown_error")); }, 60_000).unref?.();
-  // /wl temp (décision 109) : la WHITELIST échue est retirée par le bot qui porte /wl.
-  setInterval(() => { if (serves("fwu")) void runTemporaryWhitelist(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: (guild, title, description) => sendCentralLog(guild, settings[guild.id], systemLogEmbed({ category: "staff", title, description, color: 0xf59e0b })) }).catch(() => record("whitelist_temporary_error")); }, 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runTemporarySysPlus(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), notify: (guild, title, description, components = []) => sendCentralLog(guild, settings[guild.id], systemLogEmbed({ category: "staff", title, description, color: 0xf59e0b }), [], components) }).catch(() => record("sysplus_temporary_error")); }, 5 * 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runStaffRoutine(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), getSettings: (id) => settings[id] }).catch(() => record("staff_routine_error")); }, 60 * 60_000).unref?.();
-  // Membre du mois : clôture le 1er (heure de Paris), rôles expirés retirés ; contrôle toutes les heures.
-  const motmAnnounce = async (guild, channelId, content, winnerId) => {
-    const channel = guild.channels.cache.get(channelId) ?? await guild.channels.fetch(channelId).catch(() => null);
-    await channel?.send?.({ content, allowedMentions: { users: [winnerId] } });
-  };
-  setInterval(() => { if (serves("suckme")) void runMemberOfMonth(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), announce: motmAnnounce }).catch(() => record("motm_error")); }, 60 * 60_000).unref?.();
-  setInterval(() => { if (serves("suckme")) void runStatChannels(client, { isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => record("stat_channels_error")); }, 60_000).unref?.();
-  // SUCK ME jobs: expired temporary roles and scheduled announcements (every minute).
-  setInterval(() => {
-    if (!serves("suckme")) return;
-    void runTempRoles(client).catch(() => record("suckme_job_error"));
-    void runAnnouncements(client).catch(() => record("suckme_job_error"));
-    try { runStaffShiftExpiry(); } catch { record("suckme_job_error"); }
-    void runMeetingReminders(client).catch(() => record("suckme_job_error"));
-  }, 60_000).unref?.();
-  // LE FISC: /jeu invitations (2 min), idle players (3 min) and idle hangman games (10 min).
-  setInterval(guardedJob("ticket_followup_error", () => (carriesDomain("dispatch") ? runTicketReminders(client, { settingsFor: (id) => settings[id] ?? null, isAllowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id), record }) : undefined), (code) => record(code)), 15 * 60_000).unref?.();
-  setInterval(guardedJob("versus_error", () => (serves("fisc") ? runVersusExpiry(client).then(() => announceTournaments(client)) : undefined), (code) => record(code)), 60_000).unref?.();
-  // LE FISC jobs: weekly wealth tax and overdue loans (hourly checks).
-  setInterval(() => {
-    if (!serves("fisc")) return;
-    // Independent jobs: a failing wealth tax must not block overdue loan collection (and vice versa).
-    try { runWealthTax(communityGuilds().map((g) => g.id)); } catch { record("fisc_job_error"); }
-    try { runLoanCollection(); } catch { record("fisc_job_error"); }
-    // Équilibre de l'économie (décision 77) : alerte au staff, au plus une fois par jour et par serveur.
-    try {
-      for (const alert of takeInflationAlerts(communityGuilds().map((g) => g.id))) {
-        const guild = client.guilds.cache.get(alert.guildId);
-        if (guild) auditLog(guild, settings[guild.id], "📈 Économie — les PND grimpent vite", `${economyText(guild.id)}\n\n${alert.config.enabled ? "Le régulateur freine déjà les gains." : "Active le frein avec `/impots regulateur actif:true` (dans `/menu` de LE FISC)."}`);
-      }
-    } catch { record("fisc_job_error"); }
-  }, 60 * 60_000).unref?.();
-  // Invest + jobs: reminders before the due date, then expirations (every 5 minutes).
-  setInterval(() => {
-    if (!serves("investplus")) return;
-    void runInvestPlusJobs(client, { isAllowedGuild: (gid) => guildAllowed(gid, ALLOWED_GUILDS) && !isLogsHub(gid), settingsFor: (gid) => settings[gid] ?? null })
-      .catch(() => record("investplus_job_error"));
-  }, 5 * 60_000).unref?.();
-  // Creator Studio scheduler: publishes due drafts only on allowlisted guilds (MZ stays excluded).
-  const studioSender = createClientStudioSender(client, { isAllowedGuild: (gid) => guildAllowed(gid, ALLOWED_GUILDS) && !isLogsHub(gid) });
-  // Each scheduled job checks its domain at every tick: exactly one process runs it.
-  setInterval(() => {
-    if (!serves("suckme")) return;
-    try { recoverInterruptedStudioPublishes(); } catch { record("creator_studio_recovery_error"); }
-    publishDueDrafts({ sender: studioSender }).catch(() => {});
-  }, 60_000).unref?.();
-  for (const guild of client.guilds.cache.values()) {
-    if (serves("fwu") && guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) {
-      void captureGuildInviteSnapshot(guild).then((result) => { if (!result.captured) record("invite_snapshot_unavailable"); }).catch(() => record("invite_snapshot_error"));
-    }
-    // Rôle 0 % intouchable : repère les membres protégés (utile pour annuler un bannissement).
-    if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void primeTier0Members(guild).catch(() => record("tier0_error"));
-  }
-  record("connected");
-  if (serves("suckme")) {
-    try {
-      const recovered = recoverInterruptedAutomationRuns(Date.now());
-      if (recovered) record("automation_interrupted_runs_marked_for_review");
-    } catch { record("automation_recovery_error"); }
-    try {
-      const recovered = recoverInterruptedStudioPublishes();
-      if (recovered) record("creator_studio_interrupted_publications_marked_for_review");
-    } catch { record("creator_studio_recovery_error"); }
-  }
-  // Analytics counters are buffered in memory per process: every bot flushes its own.
-  flushAnalyticsMetrics();
-  const analyticsTimer = setInterval(() => flushAnalyticsMetrics(), 60_000);
-  analyticsTimer.unref?.();
-  if (serves("fwu")) try { if (recoverInterruptedPndIntelligenceActions()) record("pnd_intelligence_interrupted_actions_marked_unknown"); } catch { record("pnd_intelligence_recovery_error"); }
-  // Synchronous SQLite call inside a timer: an exception here would be uncaught and stop the process.
-  const intelligenceExpiryTimer = setInterval(() => {
-    if (!serves("fwu")) return;
-    try { expirePendingPndIntelligenceActions(); } catch { record("pnd_intelligence_recovery_error"); }
-  }, 60_000);
-  intelligenceExpiryTimer.unref?.();
-  const guardianRetentionTimer = setInterval(() => {
-    if (!serves("guard")) return;
-    try { pruneGuardianRiskSignals(); pruneGuardianReviews(); } catch { record("guardian_retention_error"); }
-  }, 6 * 60 * 60_000);
-  guardianRetentionTimer.unref?.();
-  if (serves("guard")) try { pruneGuardianRiskSignals(); pruneGuardianReviews(); } catch { record("guardian_retention_error"); }
-  const scheduledAutomationTimer = setInterval(guardedJob("automation_schedule_error", () => {
-    if (!serves("suckme")) return;
-    return previewScheduledAutomationRules(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), Date.now(), record);
-  }, (code) => record(code)), 60_000);
-  scheduledAutomationTimer.unref?.();
-  if (serves("suckme")) void previewScheduledAutomationRules(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), Date.now(), record);
-  if (serves("suckme")) try {
-    const approximateSessions = reconcileActiveVoiceSessions(client, Date.now(), (guildId) => guildAllowed(guildId, ALLOWED_GUILDS) && !isLogsHub(guildId));
-    if (approximateSessions) record("voice_sessions_reconciled");
-  } catch {
-    record("voice_sessions_reconcile_error");
-  }
-  if (IS_FWU) {
-    const logsGuild = client.guilds.cache.get(LOGS_HUB_GUILD_ID);
-    const report = logsGuild ? inspectLogsHub(logsGuild) : { ready: false };
-    record(report.ready ? "logs_hub_verified" : "logs_hub_incomplete");
-  }
-  if (serves("fdpdlavoc")) void reconcileTempVoices(client, record, settings).catch(() => record("temp_voice_reconcile_error"));
-  startOrganizationMaintenance(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), record, () => serves("fwu"));
-  startInvestmentMaintenance(client, ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), record, () => serves("fisc"));
-  void enforceGuildAllowlist(client, ALLOWED_GUILDS, record);
-  if (IS_FWU) {
-    // FWU posts the logs handed over by the dedicated bots (Logs Hub + RESUME).
-    let relaying = false;
-    let lastRelayWarning = 0;
-    const relayTimer = setInterval(() => {
-      if (relaying) return;
-      relaying = true;
-      void (async () => {
-        for (const item of takeRelayedLogs(25)) {
-          const guild = client.guilds.cache.get(item.guildId);
-          if (!guild) { countLostRelayedLogs("serveur_absent"); continue; }
-          // Un nouvel essai ne repasse pas par RESUME : il l'a déjà enregistré au premier.
-          const delivered = await sendCentralLog(guild, item.hubOnly ? null : settings[guild.id], item.embed, item.hubOnly ? [] : item.fallbackChannelIds, item.components, item.allowedUserIds, { skipObservers: item.attempts > 0 || item.hubOnly === true, archived: true, noQueue: true, category: item.category ?? null, mentionRoleIds: item.mentionRoleIds ?? [] }).catch(() => false);
-          if (!delivered) {
-            record("central_log_error"); requeueRelayedLog(item);
-            const why = lastLogsHubFailure();
-            if (why && Date.now() - lastRelayWarning > 60_000) { lastRelayWarning = Date.now(); console.error(`[relais de logs] non livré : ${why.reason}`); }
-          }
-        }
-      })().catch(() => record("log_relay_error")).finally(() => { relaying = false; });
-    }, 2_000);
-    relayTimer.unref?.();
-    const resumeRetentionTimer = setInterval(() => { try { pruneResumeEvents(); } catch { record("resume_retention_error"); } }, 60 * 60_000);
-    resumeRetentionTimer.unref?.();
-    // Hand-over to FDPDLAVOC: once it holds the voice domain, FWU leaves the voice channels it still occupies.
-    const voiceHandoverTimer = setInterval(() => {
-      if (serves("fdpdlavoc")) return;
-      for (const connection of getVoiceConnections().values()) {
-        try { connection.destroy(); record("voice_handed_over"); } catch { record("voice_handover_error"); }
-      }
-    }, 30_000);
-    voiceHandoverTimer.unref?.();
-  }
-
-  // Merge the V4 command surface one command at a time. A bulk PUT would wipe
-  // commands created from the dashboard (custom commands) or by other tools.
-  void registerSlashCommands();
-  setInterval(() => {
-    if (MONOBOT || !client?.isReady?.()) return;
-    const next = currentHostedProfiles(RUNTIME.profile);
-    if (!next) return; // base illisible : on garde l'état actuel
-    if (next.length === HOSTED.size && next.every((id) => HOSTED.has(id))) return;
-    HOSTED = new Set(next);
-    console.log(`[flotte] ${BOT_LABEL} héberge : ${next.length ? next.map((id) => BOT_PROFILES[id].label).join(", ") : "aucun bot"}.`);
-    void registerSlashCommands();
-  }, 5 * 60_000).unref?.();
-
-  void reportStatus();
-  if (serves("fisc")) void reportEconomy();
-  if (serves("fwu")) void checkLiveAlerts(client, settings, record).catch(() => record("live_alert_feed_error"));
-  const liveAlertsTimer = setInterval(() => { if (serves("fwu")) void checkLiveAlerts(client, settings, record).catch(() => record("live_alert_feed_error")); }, 60_000);
-  liveAlertsTimer.unref?.();
-  const economyTimer = setInterval(() => { if (serves("fisc")) void reportEconomy(); }, 5 * 60_000);
-  economyTimer.unref?.();
-  if (serves("fwu")) void reportActivity();
-  const activityTimer = setInterval(() => { if (serves("fwu")) void reportActivity(); }, 15 * 60_000);
-  activityTimer.unref?.();
-  const auctionSettlementTimer = setInterval(() => {
-    if (!client.isReady() || !serves("fisc")) return;
-    void settleExpiredEconomyAuctions(Date.now(), async (transfer) => {
-      const guild = await client.guilds.fetch(transfer.guildId);
-      return transferEconomyRole(guild, transfer);
-    }).then((result) => {
-      if (result.sold || result.expired) record("auction_settled");
-      if (result.failed) record("auction_settlement_error");
-    }).catch(() => record("auction_settlement_error"));
-  }, 60_000);
-  auctionSettlementTimer.unref?.();
-  // GUARD : fin des bans temporaires (reprise par le bot principal si GUARD est arrêté).
-  const tempbanTimer = setInterval(() => {
-    if (!client.isReady() || !serves("guard")) return;
-    void expireTempbans({
-      guildFor: (guildId) => (guildAllowed(guildId, ALLOWED_GUILDS) && !isLogsHub(guildId) ? client.guilds.cache.get(guildId) ?? null : null),
-      onLifted: (guild, row) => {
-        record("tempban_lifted");
-        void logEvent(guild, settings[guild.id], { category: "moderation", action: "unban", severity: "notice", targetId: row.user_id, details: `Fin du ban temporaire${row.case_id ? ` (dossier #${row.case_id})` : ""} : débanni automatiquement.`, bot: RUNTIME.profile }).catch(() => {});
-      },
-      onFailed: (guild, row) => {
-        record("tempban_error");
-        void logEvent(guild, settings[guild.id], { category: "moderation", action: "unban", severity: "warning", targetId: row.user_id, details: "Ban temporaire arrivé à échéance mais Discord refuse le débannissement après 5 essais : à faire à la main.", bot: RUNTIME.profile }).catch(() => {});
-      },
-    }).catch(() => record("tempban_error"));
-  }, 60_000);
-  tempbanTimer.unref?.();
-  const runEconomyReconciliation = (minAgeMs) => reconcilePendingEconomy({
-    minAgeMs,
-    inspectRoles: async (guildId, { sellerId, buyerId, roleId }) => {
-      if (!guildAllowed(guildId, ALLOWED_GUILDS)) return null;
-      const guild = client.guilds.cache.get(guildId);
-      if (!guild) return null;
-      const [seller, buyer] = await Promise.all([
-        guild.members.fetch({ user: sellerId, force: true }).catch((error) => (error?.code === 10007 ? false : null)),
-        guild.members.fetch({ user: buyerId, force: true }).catch((error) => (error?.code === 10007 ? false : null)),
-      ]);
-      if (seller === null || buyer === null) return null; // transient error: never decide
-      return { sellerHas: Boolean(seller && seller.roles.cache.has(roleId)), buyerHas: Boolean(buyer && buyer.roles.cache.has(roleId)) };
-    },
-    transferRole: async (transfer) => transferEconomyRole(await client.guilds.fetch(transfer.guildId), transfer),
-  }).then((result) => {
-    if (result.settled || result.reopened) record("economy_pending_reconciled");
-    if (result.review) record("economy_pending_review");
-  }).catch(() => record("economy_reconcile_error"));
-  // At startup nothing can be in flight in this process: reconcile immediately.
-  // (Split mode: another process may have been mid-purchase, so keep the 10 min margin.)
-  if (serves("fisc")) void runEconomyReconciliation(gate.servesAll() ? 0 : 10 * 60_000);
-  const economyReconcileTimer = setInterval(() => { if (serves("fisc")) void runEconomyReconciliation(10 * 60_000); }, 10 * 60_000);
-  economyReconcileTimer.unref?.();
-
-  // Inter-bot reactions: one process drains the shared bus so a bonus is never
-  // paid twice. The bot serving "fwu" owns it; if it is down the events wait.
-  if (serves("fwu")) {
-    startCascade();
-    const drain = () => void runCascade({
-      guildIds: ALLOWED_GUILDS,
-      onEffect: (event, line) => console.log(`[cascade] ${event.kind} → ${line}`),
-      onPerkExpired: async ({ guildId, userId, kind }) => {
-        if (kind !== "couleur") return;
-        const guild = client.guilds.cache.get(guildId);
-        if (guild) await removeColourRole(guild, userId).catch(() => {});
-      },
-    }).catch(() => record("cascade_error"));
-    drain();
-    const cascadeTimer = setInterval(drain, 20_000);
-    cascadeTimer.unref?.();
-    const pruneTimer = setInterval(() => { try { pruneEvents(); } catch { record("event_prune_error"); } }, 6 * 60 * 60_000);
-    pruneTimer.unref?.();
-  }
-  if (serves("suckme")) {
-    void reconcileDogLeashes();
-    void expireVoiceMenottes(client, settings).then((count) => { if (count) record("menotte_expired"); }).catch(() => record("menotte_expiration_error"));
-    void reconcileVoiceMenottes(client, settings).then((count) => { if (count) record("menottes_restored"); }).catch(() => record("menotte_reconcile_error"));
-  }
-  const menotteExpiryTimer = setInterval(guardedJob("menotte_expiration_error", () => {
-    if (!serves("suckme")) return;
-    return expireVoiceMenottes(client, settings).then((count) => { if (count) record("menotte_expired"); });
-  }, (code) => record(code)), 30_000);
-  menotteExpiryTimer.unref?.();
-  if (serves("fdpdlavoc")) void Promise.resolve().then(() => { const count = expireVoiceAccessRequests(); if (count) record("voice_access_requests_expired"); }).catch(() => record("voice_access_expiration_error"));
-  const voiceAccessExpiryTimer = setInterval(() => {
-    if (!serves("fdpdlavoc")) return;
-    try { const count = expireVoiceAccessRequests(); if (count) record("voice_access_requests_expired"); }
-    catch { record("voice_access_expiration_error"); }
-  }, 30_000);
-  voiceAccessExpiryTimer.unref?.();
-  if (serves("fdpdlavoc")) void reconcilePvLocks();
-  if (serves("suckme")) {
-    try { if (recoverInterruptedRankAllJobs()) record("rankall_interrupted_jobs_marked"); } catch { record("rankall_recovery_error"); }
-    try { if (recoverInterruptedDmAllJobs()) record("dmall_interrupted_jobs_marked"); } catch { record("dmall_recovery_error"); }
-    void primeAntiMoveAuditSnapshots(client).catch(() => record("anti_move_snapshot_error"));
-  }
-  const transcriptPurgeTimer = setInterval(() => {
-    if (!serves("fwu")) return;
-    try { if (purgeExpiredTranscripts()) record("ticket_transcripts_purged"); } catch { record("ticket_transcript_purge_error"); }
-  }, 60 * 60_000);
-  transcriptPurgeTimer.unref?.();
-  if (serves("fwu")) try { purgeExpiredTranscripts(); } catch { record("ticket_transcript_purge_error"); }
-  const healthTimer = setInterval(checkHealthAlerts, 5 * 60_000);
-  healthTimer.unref?.();
-  const antiMoveSnapshotTimer = setInterval(guardedJob("anti_move_snapshot_error", () => {
-    if (!serves("suckme")) return;
-    return primeAntiMoveAuditSnapshots(client);
-  }, (code) => record(code)), 30_000);
-  antiMoveSnapshotTimer.unref?.();
-  const sweepServerTags = () => {
-    if (!serves("suckme")) return;
-    for (const guild of client.guilds.cache.values()) {
-      if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void sweepServerTagRoles(guild, { settings: settings[guild.id] }).catch(() => record("server_tag_error"));
-    }
-  };
-  sweepServerTags();
-  setInterval(sweepServerTags, 30 * 60_000).unref?.();
-  if (serves("suckme")) {
-    void reconcileProtectedNicknames(client, settings).then((count) => { if (count) record("lockname_restored"); }).catch(() => record("lockname_reconcile_error"));
-    void expireWaoufActions(client, settings).then((count) => { if (count) record("waouf_expired"); }).catch(() => record("waouf_expiration_error"));
-  }
-  const waoufExpiryTimer = setInterval(() => {
-    if (!serves("suckme")) return;
-    void expireWaoufActions(client, settings).then((count) => { if (count) record("waouf_expired"); }).catch(() => record("waouf_expiration_error"));
-    void expireMalus(client, settings).then((count) => { if (count) record("malus_expired"); }).catch(() => record("malus_error"));
-    void expireFrozenChannels(client).catch(() => record("garde_error"));
-    if (IS_FWU) void sendSanctionEndReminders(client).catch(() => record("garde_error"));
-    if (IS_FWU) void expireTempChannels(client).catch(() => record("fwu_plus_error"));
-    if (IS_FWU) void sendMonthlyAiReport(client, parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID)).catch(() => {});
-    if (serves("fisc")) for (const guild of client.guilds.cache.values()) if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void awardRichestOfMonth(guild, { settings: settings[guild.id] }).catch(() => record("fwu_plus_error"));
-  }, 30_000);
-  // Bilan SYS+ du dimanche soir, en message privé (une fois par semaine et par serveur).
-  const scheduleWeeklyStaffReport = () => setTimeout(() => {
-    if (serves("suckme")) void sendWeeklyStaffReports(client, settings, { guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)) }).catch(() => record("garde_error"));
-    if (IS_FWU) for (const guild of client.guilds.cache.values()) if (guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)) void sendWeeklySummary(guild, { grant: grantPnd }).catch(() => record("fwu_plus_error"));
-    scheduleWeeklyStaffReport();
-  }, Math.max(60_000, msUntilWeeklyReport())).unref?.();
-  scheduleWeeklyStaffReport();
-  waoufExpiryTimer.unref?.();
-  if (serves("fdpdlavoc")) void startConfiguredRadios(client).then((started) => {
-    if (started) record("radio_autostarted");
-  }).catch(() => record("radio_autostart_error"));
+registerReadyTasks(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get BOT_LABEL() { return BOT_LABEL; },
+  get HOSTED() { return HOSTED; }, set HOSTED(value) { HOSTED = value; },
+  get IS_FWU() { return IS_FWU; },
+  get MONOBOT() { return MONOBOT; },
+  get OWN_PREFIX() { return OWN_PREFIX; },
+  get RUNTIME() { return RUNTIME; },
+  get auditLog() { return auditLog; },
+  get carriesDomain() { return carriesDomain; },
+  get checkHealthAlerts() { return checkHealthAlerts; },
+  get gate() { return gate; },
+  get guardWatch() { return guardWatch; },
+  get installNativeAutomodOnce() { return installNativeAutomodOnce; },
+  get reconcileDogLeashes() { return reconcileDogLeashes; },
+  get reconcilePvLocks() { return reconcilePvLocks; },
+  get record() { return record; },
+  get registerSlashCommands() { return registerSlashCommands; },
+  get reportActivity() { return reportActivity; },
+  get reportEconomy() { return reportEconomy; },
+  get reportStatus() { return reportStatus; },
+  get serves() { return serves; },
+  get settings() { return settings; },
+  get tickDomainLease() { return tickDomainLease; },
 });
 client.on("shardDisconnect", () => { record("disconnected"); void reportStatus(); });
 client.on("shardReconnecting", () => { record("reconnecting"); void reportStatus(); });
@@ -2099,885 +1114,60 @@ client.on("guildCreate", (guild) => {
 client.on("error", (error) => { console.error(`[discord] ${String(error?.message ?? error).slice(0, 200)}`); record("gateway_error"); });
 client.on("shardError", (error) => { console.error(`[discord shard] ${String(error?.message ?? error).slice(0, 200)}`); record("gateway_error"); });
 
-// Fusionne les commandes de ce bot une par une (jamais de PUT global : les commandes créées
-// depuis le tableau de bord ou par d'autres outils sont conservées).
-function registerSlashCommands() {
-  const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
-  const commandRoute = `/applications/${client.application.id}/commands`;
-  return (async () => {
-    const existing = await rest.get(commandRoute);
-    const byName = new Map(
-      (Array.isArray(existing) ? existing : [])
-        .filter((command) => typeof command?.name === "string" && typeof command?.id === "string")
-        .map((command) => [command.name, command]),
-    );
-    // Validate the full plan before deleting or changing existing commands. A
-    // catalogue over Discord's root limit must keep the last known-good surface
-    // intact instead of silently publishing a partial set.
-    const plan = MONOBOT
-      ? monobotRegistrationPlan({ monobotCommands: monobotModule.MONOBOT_SLASH_COMMANDS, legacyCommands: [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS], retired: RETIRED_SLASH_COMMANDS })
-      : slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, hostedList());
-    if (plan.skipped.length) {
-      record("slash_commands_over_limit");
-      console.error(`❌ ${BOT_LABEL} : enregistrement slash annulé ; ${plan.skipped.length} commande(s) dépassent la limite Discord de 100 : ${plan.skipped.join(", ")}`);
-      return;
-    }
-    // /vocal-panel was folded into /voc vocal-panel to make room for the new
-    // /anti-moove root command without exceeding Discord's 100-root limit.
-    // Retire only this known first-party duplicate; preserve dashboard commands.
-    const retiredRootCommands = ["vocal-panel"];
-    for (const name of retiredRootCommands) {
-      const legacy = byName.get(name);
-      if (!legacy) continue;
-      await rest.delete(`${commandRoute}/${legacy.id}`);
-      byName.delete(name);
-    }
-    // Each application registers only its own commands (FWU: every domain not
-    // delegated yet). Commands moved to a dedicated bot are retired one by one.
-    const failed = [];
-    for (const name of plan.retire) {
-      const moved = byName.get(name);
-      if (!moved) continue;
-      try {
-        await rest.delete(`${commandRoute}/${moved.id}`);
-        byName.delete(name);
-      } catch { failed.push(`-${name}`); }
-    }
-    // One refused command (invalid definition, rate limit…) no longer stops the
-    // registration of all the commands after it (cause of a missing /tempmute).
-    for (const command of plan.register) {
-      const current = byName.get(command.name);
-      try {
-        const body = slashRegistrationBody(command, toDiscordCommand, STAFF_COMMAND_VISIBILITY);
-        if (current) await rest.patch(`${commandRoute}/${current.id}`, { body });
-        else await rest.post(commandRoute, { body });
-      } catch (error) {
-        failed.push(command.name);
-        console.error(`❌ ${BOT_LABEL} : /${command.name} refusée par Discord (${error?.code ?? error?.status ?? error?.name ?? "erreur"}).`);
-      }
-    }
-    // GUARD : menu clic droit « Signaler au staff » (commande de message, hors catalogue slash).
-    if (RUNTIME.profile === "guard" || MONOBOT) {
-      const menu = byName.get(REPORT_CONTEXT_COMMAND.name);
-      try {
-        if (menu) await rest.patch(`${commandRoute}/${menu.id}`, { body: REPORT_CONTEXT_COMMAND });
-        else await rest.post(commandRoute, { body: REPORT_CONTEXT_COMMAND });
-      } catch { failed.push(REPORT_CONTEXT_COMMAND.name); }
-    }
-    // Menus clic droit de ce bot (et des bots hébergés) ; ceux des autres bots sont retirés.
-    if (!MONOBOT) {
-      const carried = contextMenusFor(RUNTIME.profile, hostedList());
-      const catalogue = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
-      for (const menu of carried) {
-        const definition = catalogue.find((entry) => entry.name === menu.command);
-        if (!definition) continue;
-        const body = contextMenuBody(menu, registeredMemberPermissions(definition, { hideStaff: staffCommandsHidden(process.env) }));
-        const current = (Array.isArray(existing) ? existing : []).find((entry) => entry.name === menu.name && entry.type === menu.type);
-        try {
-          if (current) await rest.patch(`${commandRoute}/${current.id}`, { body });
-          else await rest.post(commandRoute, { body });
-        } catch { failed.push(menu.name); }
-      }
-      for (const menu of CONTEXT_MENUS) {
-        if (carried.some((entry) => entry.name === menu.name && entry.type === menu.type)) continue;
-        const stale = (Array.isArray(existing) ? existing : []).find((entry) => entry.name === menu.name && entry.type === menu.type);
-        if (stale) await rest.delete(`${commandRoute}/${stale.id}`).catch(() => failed.push(`-${menu.name}`));
-      }
-    }
-    lastSlashRegistration = { at: Date.now(), registered: plan.register.length - failed.filter((name) => !name.startsWith("-")).length, failed };
-    if (failed.length) throw new Error("partial");
-    console.log(`✅ ${BOT_LABEL} : ${plan.register.length} commandes slash enregistrées.`);
-  })()
-    .then(() => record("slash_commands_registered"))
-    .catch(() => record("slash_commands_registration_error"));
-}
+const { registerSlashCommands, commandGroupsForThisBot, reportToStaff, helpContextFor, personalHelpFor, handleCoreSlashInteraction, handleSavedSlashCommand, slashifyInteractionReplies, panelCanSee, commandPanelContext } = createSlashLayer(client, {
+  get API() { return API; },
+  get AUTH() { return AUTH; },
+  get BOT_LABEL() { return BOT_LABEL; },
+  get BOT_PREFIXES() { return BOT_PREFIXES; },
+  get DISCORD_TOKEN() { return DISCORD_TOKEN; },
+  get EXTRA_SLASH_COMMANDS() { return EXTRA_SLASH_COMMANDS; },
+  get IS_FWU() { return IS_FWU; },
+  get MENU_ONLY_COMMANDS() { return MENU_ONLY_COMMANDS; },
+  get MONOBOT() { return MONOBOT; },
+  get OWN_PREFIX() { return OWN_PREFIX; },
+  get RUNTIME() { return RUNTIME; },
+  get SLASH_COMMANDS() { return SLASH_COMMANDS; },
+  get STAFF_COMMAND_VISIBILITY() { return STAFF_COMMAND_VISIBILITY; },
+  get hostedList() { return hostedList; },
+  get lastSlashRegistration() { return lastSlashRegistration; }, set lastSlashRegistration(value) { lastSlashRegistration = value; },
+  get lastSync() { return lastSync; },
+  get monobotModule() { return monobotModule; },
+  get record() { return record; },
+  get registeredMemberPermissions() { return registeredMemberPermissions; },
+  get settings() { return settings; },
+  get slashCommandsByCategory() { return slashCommandsByCategory; },
+  get startedAt() { return startedAt; },
+  get toDiscordCommand() { return toDiscordCommand; },
+});
 
-/** Help groups limited to the commands this application registers. */
-function commandGroupsForThisBot() {
-  const registered = RUNTIME.profile === "fwu"
-    ? new Set([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((command) => command.name))
-    : new Set(slashRegistrationPlan(RUNTIME, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS, 100, hostedList()).register.map((command) => command.name));
-  const groups = new Map();
-  for (const group of slashCommandsByCategory()) groups.set(group.category, group.commands.filter((command) => registered.has(command.name)));
-  for (const command of EXTRA_SLASH_COMMANDS) {
-    if (!registered.has(command.name)) continue;
-    groups.set(command.category, [...(groups.get(command.category) ?? []), command]);
-  }
-  return [...groups.entries()].filter(([, commands]) => commands.length).map(([category, commands]) => ({ category, commands }));
-}
-
-/** Signalement d'un membre → logs de modération, avec les boutons Supprimer / Mute / Ignorer. */
-async function reportToStaff(guild, report) {
-  await logEvent(guild, settings[guild.id], {
-    category: "moderation", action: "message_report", severity: "warning", actorId: report.reporter_id, targetId: report.author_id,
-    title: `🚩 Signalement #${report.id}`, link: report.url,
-    details: `Auteur : <@${report.author_id}>\nSignalé par : <@${report.reporter_id}>\nSalon : <#${report.channel_id}>${report.reason ? `\nRaison : ${report.reason}` : ""}\n\n> ${String(report.excerpt ?? "").replace(/\n/g, "\n> ")}`,
-  }, { components: reportButtons(guild.id, report.id) });
-}
-
-let helpCommands = null;
-/** Données du panneau d'aide : profils, préfixes réels, commandes de chaque bot. */
-function helpContext() {
-  if (!helpCommands) {
-    const paths = MONOBOT ? monobotSlashPaths(monobotModule.MONOBOT_SLASH_ROUTES) : null;
-    helpCommands = commandsByBot([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS], slashCommandOwner, { slashPathOf: paths ? (name) => paths.get(name) ?? null : null });
-  }
-  // Jamais « FWU » dans Discord : le bot principal s'affiche « Bot principal ».
-  const profiles = Object.fromEntries(Object.entries(BOT_PROFILES).map(([id, profile]) => [id, id === "fwu" ? { ...profile, label: "Bot principal", summary: String(profile.summary ?? "").replace(/FWU\s*/g, "") } : profile]));
-  return { profiles, prefixes: BOT_PREFIXES, commands: helpCommands };
-}
-
-/** Accès d'un membre (OWNER, SYS+, ADMIN+…) et filtre « peut-il voir cette commande ? ». */
-function memberHelpAccess(interaction) {
-  const member = interaction?.member;
-  const userId = interaction?.user?.id;
-  if (!interaction?.guild || !member?.roles?.cache || !member?.permissions?.has) return null;
-  const guildSettings = settings[interaction.guildId] ?? {};
-  const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-  const has = (flag) => { try { return Boolean(member.permissions.has(flag)); } catch { return false; } };
-  const access = {
-    owner: Boolean(ownerId && userId === ownerId),
-    guildOwner: userId === interaction.guild.ownerId,
-    sysPlus: isSysPlus(member, guildSettings.sysPlus?.roleId ?? null),
-    adminPlus: isAdminPlus(member, guildSettings.sysPlus?.roleId ?? null, guildSettings.adminPlus?.roleId ?? null),
-    whitelist: Boolean(guildSettings.sysPlus?.whitelistRoleId && member.roles.cache.has(guildSettings.sysPlus.whitelistRoleId)),
-    admin: has(PermissionFlagsBits.Administrator) || has(PermissionFlagsBits.ManageGuild),
-    staff: isServerStaff(member, guildSettings),
-  };
-  const definitions = new Map([...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS].map((definition) => [definition.name, definition]));
-  const canSee = (name, description) => {
-    const definition = definitions.get(name);
-    return (!definition || panelCanSee(definition, member, userId)) && helpAudienceAllows(description ?? definition?.description, access);
-  };
-  return { member, userId, access, canSee };
-}
-
-/** « =help » et « /aide » : seulement les commandes que ce membre peut utiliser (filtre d'affichage). */
-function helpContextFor(interaction) {
-  const base = helpContext();
-  const scope = memberHelpAccess(interaction);
-  if (!scope) return base;
-  return memberHelpContext(base, (name, command) => scope.canSee(name, command.description));
-}
-
-const BOT_HELP_EMOJI = Object.freeze({ fwu: "🛡️", guard: "🚨", fdpdlavoc: "🎧", suckme: "✨", fisc: "💰", investplus: "📈", social: "💬", event: "🎉", dispatch: "📨", arcade: "🎮", authority: "📜" });
-
-/** Fiche =help d'un membre : identité, rôle, quotas, puis ses commandes bot par bot. */
-async function personalHelpFor(interaction) {
-  const scope = memberHelpAccess(interaction);
-  if (!scope) return null;
-  const { member, access } = scope;
-  let tier = null;
-  let quotaText = "⏳ Quotas indisponibles pour le moment.";
-  try {
-    tier = await memberTier(member);
-    quotaText = formatQuotaStatus(await quotaStatusForUser({ guildId: interaction.guildId, userId: interaction.user.id, tier }), tier == null ? "" : (TIER_LABELS[tier] ?? `palier ${tier}`));
-  } catch {
-    // Jamais de quotas inventés si la base centrale est indisponible.
-  }
-  const identities = [
-    access.owner ? "👑 OWNER" : null,
-    access.guildOwner ? "🏠 Propriétaire du serveur" : null,
-    access.sysPlus ? "⭐ SYS+" : null,
-    access.adminPlus && !access.sysPlus ? "🛠️ ADMIN+" : null,
-    access.whitelist ? "📃 WHITELIST" : null,
-    access.staff && !access.sysPlus && !access.adminPlus ? "👮 Staff" : null,
-  ].filter(Boolean);
-  const highest = member.roles?.highest && member.roles.highest.id !== interaction.guildId ? `<@&${member.roles.highest.id}>` : "Aucun rôle";
-  const roleCount = Math.max(0, (member.roles?.cache?.size ?? 1) - 1);
-  // Le bot qui répond d'abord, puis les autres.
-  const profiles = [...ACTIVE_BOT_PROFILE_IDS].filter((id) => BOT_PROFILES[id]).sort((a, b) => (b === RUNTIME.profile) - (a === RUNTIME.profile));
-  const sections = profiles.map((profile) => {
-    const owned = slashCommandNamesForProfile(profile).filter((name) => !["aide", "status", "menu"].includes(name));
-    const visible = owned.filter((name) => scope.canSee(name));
-    const shortcuts = new Set(owned);
-    const prefix = BOT_PREFIXES[profile] ?? null;
-    const form = (name) => invocationOf(name, {
-      registered: !MONOBOT && shortcuts.has(name),
-      prefix: profile === "fwu" ? (name === "sysp" ? prefix : null) : (isBridgedPrefixCommand(profile, name) ? prefix : null),
-    });
-    const layout = PANEL_LAYOUTS[profile];
-    const placed = new Set();
-    const categories = (layout?.categories ?? []).map((category) => {
-      const commands = category.commands.filter((name) => visible.includes(name) && !placed.has(name));
-      commands.forEach((name) => placed.add(name));
-      return { label: category.label, emoji: category.emoji, commands: commands.map(form) };
-    });
-    const rest = visible.filter((name) => !placed.has(name));
-    if (rest.length) categories.push({ label: layout ? "Autres" : "Commandes", emoji: "📋", commands: rest.map(form) });
-    // Jamais « FWU » dans Discord : le bot principal s'appelle « Bot principal ».
-    return { label: profile === "fwu" ? "Bot principal" : BOT_PROFILES[profile].label, emoji: BOT_HELP_EMOJI[profile], categories };
-  }).filter((section) => section.categories.some((category) => category.commands.length));
-  return personalHelpPages({
-    name: member.displayName ?? interaction.user.username,
-    avatarUrl: member.displayAvatarURL?.({ size: 128 }) ?? interaction.user.displayAvatarURL?.({ size: 128 }) ?? null,
-    roleText: `${highest}${roleCount > 1 ? ` · ${roleCount} rôles au total` : ""}`,
-    accessText: identities.length ? identities.join(" · ") : "Membre",
-    tierText: tier == null ? "Aucun palier de modération" : `Palier : **${TIER_LABELS[tier] ?? tier}**`,
-    quotaText,
-  }, sections);
-}
-
-async function handleCoreSlashInteraction(interaction) {
-  if (!interaction.isChatInputCommand()) return false;
-
-  const command = interaction.commandName;
-
-  if (command === "status") {
-    const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(startedAt)) / 1000));
-    const uptime = `${Math.floor(seconds / 86400)}j ${Math.floor(seconds / 3600) % 24}h ${Math.floor(seconds / 60) % 60}min`;
-    await interaction.reply({
-      content: `🟢 **${BOT_LABEL} est en ligne**\nConnexion Discord : ${client.isReady() ? "Connecté" : "Déconnecté"}\nSynchronisation : ${lastSync ? "Opérationnelle" : "En attente"}\nTemps de fonctionnement : ${uptime}\n${formatRelayLossLine()}`,
-      ephemeral: true,
-    });
-    return true;
-  }
-
-  if (command === "aide-publier") {
-    if (!IS_FWU) {
-      await interaction.reply({ content: "⛔ La publication du panneau central est réservée au bot principal.", ephemeral: true, allowedMentions: { parse: [] } });
-      return true;
-    }
-    const guild = interaction.guild;
-    if (!guild) {
-      await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true });
-      return true;
-    }
-    const configuredOwner = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-    const isConfiguredOwner = Boolean(configuredOwner && interaction.user.id === configuredOwner);
-    const hasGuildAdmin = Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
-      || interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
-      || interaction.user.id === guild.ownerId);
-    if (!isConfiguredOwner && !hasGuildAdmin) {
-      await interaction.reply({ content: "⛔ Il faut être l'OWNER technique, propriétaire du serveur ou disposer de « Gérer le serveur » pour publier l'aide.", ephemeral: true, allowedMentions: { parse: [] } });
-      return true;
-    }
-    const channel = interaction.options.getChannel("salon", true);
-    if (!channel?.isTextBased?.() || typeof channel.send !== "function" || !channel.permissionsFor) {
-      await interaction.reply({ content: "Choisis un salon textuel classique ou d'annonces.", ephemeral: true });
-      return true;
-    }
-    const botPermissions = channel.permissionsFor(client.user);
-    if (!botPermissions?.has(PermissionFlagsBits.ViewChannel)
-      || !botPermissions.has(PermissionFlagsBits.SendMessages)
-      || !botPermissions.has(PermissionFlagsBits.EmbedLinks)) {
-      await interaction.reply({ content: "Je dois avoir Voir le salon, Envoyer des messages et Intégrer des liens dans ce salon.", ephemeral: true });
-      return true;
-    }
-    await interaction.deferReply({ ephemeral: true });
-    try {
-      const result = await publishHelpPanel(guild, channel, helpContext());
-      const url = `https://discord.com/channels/${guild.id}/${channel.id}/${result.messageId}`;
-      // Centre d'aide en lecture seule (option) : les membres lisent et cliquent, sans écrire.
-      let lockLine = "";
-      if (interaction.options.getBoolean("lecture_seule", false) === true) {
-        const locked = await lockHelpChannel(channel, guild, client.user.id).then(() => true).catch(() => false);
-        lockLine = locked ? "\n🔒 Salon en lecture seule : les membres lisent et utilisent les boutons, sans écrire." : "\n⚠️ Lecture seule non appliquée : il me faut « Gérer les salons » et « Gérer les permissions » sur ce salon.";
-      }
-      await interaction.editReply({ content: `✅ Panneau d'aide ${result.updated ? "actualisé" : "publié"} dans <#${channel.id}>. [Ouvrir le panneau](${url})${lockLine}` });
-    } catch (error) {
-      console.error("[help-panel] publication failed:", error instanceof Error ? error.message : "unknown error");
-      await interaction.editReply({ content: "❌ Publication impossible. Vérifie les permissions du salon et réessaie." });
-    }
-    return true;
-  }
-
-  if (command === "aide-perm") {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true });
-      return true;
-    }
-    let member = interaction.member;
-    if (!member?.roles?.cache || !member?.permissions?.has) {
-      member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
-    }
-    if (!member) {
-      await interaction.reply({ content: "Impossible de lire tes rôles et permissions actuels. Réessaie dans un instant.", ephemeral: true });
-      return true;
-    }
-    const guildSettings = settings[interaction.guildId] ?? {};
-    const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-    const isConfiguredOwner = Boolean(ownerId && interaction.user.id === ownerId);
-    const isGuildOwner = interaction.user.id === interaction.guild.ownerId;
-    const sysPlus = isSysPlus(member, guildSettings.sysPlus?.roleId ?? null);
-    const adminPlus = isAdminPlus(member, guildSettings.sysPlus?.roleId ?? null, guildSettings.adminPlus?.roleId ?? null);
-    const whitelist = Boolean(guildSettings.sysPlus?.whitelistRoleId && member.roles.cache.has(guildSettings.sysPlus.whitelistRoleId));
-    let tier = null;
-    let quotaText = "⏳ Quotas indisponibles pour le moment. Les commandes à quota restent protégées si la base est inaccessible.";
-    try {
-      tier = await memberTier(member);
-      quotaText = formatQuotaStatus(await quotaStatusForUser({ guildId: interaction.guildId, userId: interaction.user.id, tier }), tier == null ? "" : (TIER_LABELS[tier] ?? `palier ${tier}`));
-    } catch {
-      // Ne jamais inventer de quotas si la base centrale est indisponible.
-    }
-    const nativePermissions = [
-      [PermissionFlagsBits.Administrator, "Administrateur"],
-      [PermissionFlagsBits.ManageGuild, "Gérer le serveur"],
-      [PermissionFlagsBits.ManageChannels, "Gérer les salons"],
-      [PermissionFlagsBits.ManageMessages, "Gérer les messages"],
-      [PermissionFlagsBits.ModerateMembers, "Modérer les membres"],
-      [PermissionFlagsBits.KickMembers, "Expulser"],
-      [PermissionFlagsBits.BanMembers, "Bannir"],
-    ].filter(([permission]) => member.permissions.has(permission)).map(([, label]) => label);
-    const heldRoles = [...member.roles.cache.values()].filter((role) => role.id !== interaction.guildId).slice(0, 12).map((role) => `<@&${role.id}>`);
-    const identities = [
-      isConfiguredOwner ? "OWNER technique" : null,
-      isGuildOwner ? "Propriétaire du serveur" : null,
-      sysPlus ? "SYS+" : null,
-      adminPlus ? "ADMIN+" : null,
-      whitelist ? "WHITELIST" : null,
-    ].filter(Boolean);
-    const tierLabel = tier == null ? "Aucun palier de modération attribué" : (TIER_LABELS[tier] ?? `Palier ${tier}`);
-    const embed = {
-      title: "🔐 Tes rôles et permissions",
-      description: `Cette fiche ne concerne que ton compte et reflète les droits actuellement détectés sur ce serveur.\n\n**Accès applicatifs** : ${identities.length ? identities.join(" · ") : "Membre"}\n**Palier de modération** : ${tierLabel}\n**Permissions Discord natives** : ${nativePermissions.length ? nativePermissions.join(", ") : "Aucune permission spéciale détectée"}\n**Rôles détenus** : ${heldRoles.length ? heldRoles.join(" ") : "Aucun rôle supplémentaire"}`,
-      fields: [
-        { name: "Tes quotas", value: quotaText.slice(0, 1024) },
-        { name: "À savoir", value: "Les rôles de classement et les rangs temporaires ne donnent pas de droits de modération. SYS+ et ADMIN+ restent soumis à leurs périmètres propres. Pour demander un accès, contacte le staff." },
-      ],
-      footer: { text: "Les droits sensibles ne sont jamais accordés par le classement d'activité." },
-    };
-    await interaction.reply({ embeds: [embed], ephemeral: true, allowedMentions: { parse: [] } });
-    return true;
-  }
-
-  if (command === "aide") {
-    // Décision OWNER du 05/12 : fiche personnelle (rôle, quotas, commandes accessibles par bot).
-    const pages = interaction.guild ? await personalHelpFor(interaction).catch(() => null) : null;
-    if (pages) {
-      await interaction.reply({ content: `${IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`} · ta fiche personnelle`, ...personalHelpPayload(pages, 0, interaction.user.id), ephemeral: true });
-      return true;
-    }
-    // Hors serveur ou rôles illisibles : ancien panneau, commandes de CE bot.
-    await interaction.reply({ content: `${IS_FWU ? "🤖 **Commandes du bot principal**" : `🤖 **Commandes de ${BOT_LABEL}**`}\n📋 \`/menu\` : toutes les commandes de ce bot, rangées par catégorie, avec un formulaire guidé.`, ...helpPayload({ section: RUNTIME.profile }, helpContextFor(interaction)), ephemeral: true });
-    return true;
-  }
-
-  if (command === "salut") {
-    await interaction.reply({ content: `👋 Salut ${interaction.user} ! Ravi de te voir !` });
-    return true;
-  }
-
-  if (command === "sondage") {
-    if (!isServerStaff(interaction.member, settings[interaction.guildId])) {
-      await interaction.reply({ content: STAFF_ONLY_MESSAGE, ephemeral: true });
-      return true;
-    }
-    const question = interaction.options.getString("question", true);
-    const options = [1, 2, 3, 4, 5]
-      .map((n) => interaction.options.getString(`option_${n}`))
-      .filter(Boolean);
-    const emojis = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"];
-
-    const content = `📊 **${question}**\n\n${options.map((option, i) => `${emojis[i]} ${option}`).join("\n")}\n\nVote avec les réactions ci-dessus !`;
-    await interaction.reply({ content, allowedMentions: { parse: [] } });
-
-    try {
-      const message = await interaction.fetchReply();
-      for (let i = 0; i < options.length; i++) {
-        await message.react(emojis[i]);
-      }
-    } catch {
-      // Enrich the poll message itself rather than posting a separate notice under it.
-      await interaction.editReply({
-        content: "⚠️ Sondage publié sans réactions : vérifie ma permission « Ajouter des réactions ».",
-      }).catch(() => {});
-    }
-    return true;
-  }
-
-  if (command === "info-serveur") {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true });
-      return true;
-    }
-
-    const guild = interaction.guild;
-    const owner = await guild.fetchOwner().catch(() => null);
-
-    await interaction.reply({
-      content: `📊 **Informations du serveur : ${guild.name}**\n👑 Propriétaire : ${owner?.user.tag ?? "Inconnu"}\n👥 Membres : ${guild.memberCount}\n💬 Salons : ${guild.channels.cache.size}\n🎭 Rôles : ${guild.roles.cache.size}\n📅 Créé le : ${guild.createdAt.toLocaleDateString("fr-FR")}`,
-      allowedMentions: { parse: [] },
-    });
-    return true;
-  }
-
-  if (command === "clear") {
-    if (!interaction.guild || !interaction.channel || typeof interaction.channel.bulkDelete !== "function") {
-      await interaction.reply({ content: "Cette commande doit être utilisée dans un salon textuel d'un serveur.", ephemeral: true });
-      return true;
-    }
-
-    if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
-      await interaction.reply({ content: "🔒 Tu dois avoir la permission Gérer les messages.", ephemeral: true });
-      return true;
-    }
-
-    const botMember = interaction.guild.members.me;
-    if (!botMember?.permissionsIn(interaction.channel).has(PermissionFlagsBits.ManageMessages)) {
-      await interaction.reply({ content: "Je n'ai pas la permission Gérer les messages dans ce salon.", ephemeral: true });
-      return true;
-    }
-
-    const amount = interaction.options.getInteger("nombre", true);
-    await interaction.deferReply({ ephemeral: true });
-
-    try {
-      let deletedCount = 0;
-
-      if (amount === 1) {
-        const messages = await interaction.channel.messages.fetch({ limit: 1 });
-        const latest = messages.first();
-        if (latest) {
-          await latest.delete();
-          deletedCount = 1;
-        }
-      } else {
-        const deleted = await interaction.channel.bulkDelete(amount, true);
-        deletedCount = deleted.size;
-      }
-
-      await interaction.editReply(`🧹 ${deletedCount} message(s) supprimé(s). Les messages datant de plus de 14 jours ne peuvent pas être supprimés en masse.`);
-    } catch {
-      await interaction.editReply("Impossible de supprimer les messages. Vérifie mes permissions et réessaie.");
-    }
-    return true;
-  }
-
-  return false;
-}
-
-/** Dashboard-created slash commands are answered from the shared server table. */
-async function handleSavedSlashCommand(interaction) {
-  if (!interaction.isChatInputCommand() || interaction.replied || interaction.deferred) return false;
-  if (!interaction.guildId) {
-    await interaction.reply({
-      content: "Les commandes personnalisées sont disponibles uniquement dans un serveur autorisé.",
-      ephemeral: true,
-      allowedMentions: { parse: [] },
-    }).catch(() => {});
-    return true;
-  }
-  let data;
-  try {
-    const res = await fetch(API, {
-      method: "POST",
-      headers: { ...AUTH, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        action: "custom-command",
-        guildId: interaction.guildId,
-        applicationId: client.application.id,
-        name: interaction.commandName,
-        permissions: interaction.memberPermissions?.bitfield.toString() ?? "0",
-      }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    data = await res.json();
-  } catch {
-    record("interaction_error");
-    return false;
-  }
-  if (!data?.found) {
-    await interaction.reply({
-      content: "Commande inconnue. Mets à jour les commandes depuis le panneau de configuration.",
-      ephemeral: true,
-    }).catch(() => {});
-    return true;
-  }
-  if (!data.allowed) {
-    await interaction.reply({ content: "Tu n’as pas la permission d’utiliser cette commande.", ephemeral: true }).catch(() => {});
-    return true;
-  }
-  await interaction.reply({
-    content: String(data.content ?? "").slice(0, 2000),
-    allowedMentions: { parse: [] },
-    ephemeral: !!data.ephemeral,
-  }).catch(() => {});
-  return true;
-}
-
-/** Every answer to a slash command points to slash commands, never to the former "=" ones. */
-// Couche de réponses centrale (reply-layer.js) : visibilité, embed, suppression des refus.
-function slashifyInteractionReplies(interaction) {
-  installReplyLayer(interaction, { bot: RUNTIME.profile, transform: (payload) => menuifyPayload(slashifyPayload(payload), MENU_ONLY_COMMANDS) });
-}
-
-/** Permissions par défaut qu'aurait appliquées Discord : l'OWNER voit tout. */
-function panelCanSee(definition, member, userId) {
-  const bits = registeredMemberPermissions(definition, { hideStaff: staffCommandsHidden(process.env) });
-  if (!bits || BigInt(bits) === 0n) return true;
-  if (userId && userId === parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID)) return true;
-  try { return Boolean(member?.permissions?.has?.(BigInt(bits))); } catch { return false; }
-}
-
-function commandPanelContext(interaction) {
-  const catalogue = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
-  const profiles = MONOBOT ? [...ACTIVE_BOT_PROFILE_IDS] : [RUNTIME.profile, ...hostedList().filter((id) => id !== RUNTIME.profile)];
-  const ownedBy = (profile) => slashCommandNamesForProfile(profile).filter((name) => !["aide", "status", "menu"].includes(name));
-  const carried = new Set(profiles.flatMap(ownedBy));
-  return {
-    label: IS_FWU ? "Bot principal" : BOT_LABEL,
-    prefix: OWN_PREFIX ?? "=",
-    catalogue,
-    carried,
-    layout: panelLayoutFor(profiles, { layouts: PANEL_LAYOUTS, ownedBy, catalogue }),
-    canSee: (definition) => panelCanSee(definition, interaction.member, interaction.user?.id),
-    // Récents et favoris propres à ce membre, ce serveur et ce bot.
-    shortcuts: interaction.guildId ? {
-      list: () => listShortcuts(interaction.guildId, interaction.user.id, RUNTIME.profile),
-      record: (path) => recordRecent(interaction.guildId, interaction.user.id, RUNTIME.profile, path),
-      toggle: (path) => toggleFavorite(interaction.guildId, interaction.user.id, RUNTIME.profile, path),
-      isFavorite: (path) => isPanelFavorite(interaction.guildId, interaction.user.id, RUNTIME.profile, path),
-    } : null,
-  };
-}
-
-client.on("interactionCreate", (rawInteraction) => {
-  // Monobot : chemin enregistré → forme historique, avant tout autre traitement.
-  let interaction = rawInteraction;
-  let monobotRefusal = null;
-  if (MONOBOT && (rawInteraction.isChatInputCommand?.() || rawInteraction.isAutocomplete?.())) {
-    ({ interaction, refusal: monobotRefusal } = routeMonobotInteraction(rawInteraction, MONOBOT_DEPS));
-  }
-  unwrapSyntheticGroup(interaction);
-  // Désarmé par settle() à la fin du traitement : jamais de deferReply après un refus ou une sortie anticipée.
-  const watchdog = armSlowCommandWatchdog(interaction);
-  slashifyInteractionReplies(interaction);
-  runAsActor(interaction.user?.id, async () => {
-    if (monobotRefusal) {
-      record("monobot_route_refused");
-      if (interaction.isAutocomplete?.()) await interaction.respond([]).catch(() => {});
-      else await interaction.reply({ content: monobotRefusal, ephemeral: true }).catch(() => {});
-      return;
-    }
-    // Serveur non autorisé ou serveur de logs : refus privé explicite (plus de sortie silencieuse).
-    const logsOwner = slashCommandOwner("logs");
-    const gate = gateInteraction(interaction, {
-      allowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS),
-      isLogsHub,
-      carriesLogsCommand: MONOBOT || logsOwner === RUNTIME.profile || HOSTED.has(logsOwner),
-    });
-    if (!gate.pass) {
-      record(gate.reason);
-      await refuseGatedInteraction(interaction, gate.message);
-      return;
-    }
-    // Boutons de maintenance globale : visibles uniquement dans la session éphémère de l'OWNER.
-    if (interaction.isButton?.() && String(interaction.customId).startsWith("stability:global:")) {
-      const action = parseGlobalMaintenanceButton(interaction.customId, interaction.user?.id, process.env);
-      const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-      if (!action || !ownerId) {
-        await interaction.reply({ content: "⛔ Seul l'OWNER configuré peut piloter la maintenance globale.", ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
-        return;
-      }
-      const wasActive = Boolean(globalMaintenanceState());
-      if ((action === "on" && wasActive) || (action === "off" && !wasActive)) {
-        const current = runToolCommand({ member: interaction.member, sub: "etat", profile: RUNTIME.profile });
-        await interaction.update({ content: current, components: [globalMaintenanceActionRow(ownerId, wasActive)], allowedMentions: { parse: [] } }).catch(() => {});
-        return;
-      }
-      const sub = action === "on" ? "maintenance-global-on" : "maintenance-global-off";
-      const actionResult = runToolCommand({ member: interaction.member, sub, reason: "Maintenance globale", profile: RUNTIME.profile });
-      const succeeded = action === "on"
-        ? actionResult.startsWith("🛠️ Maintenance globale activée")
-        : actionResult.startsWith("✅ Maintenance globale terminée");
-      if (!succeeded) {
-        await interaction.update({ content: actionResult, components: [globalMaintenanceActionRow(ownerId, wasActive)], allowedMentions: { parse: [] } }).catch(() => {});
-        return;
-      }
-      const active = Boolean(globalMaintenanceState());
-      const changed = action === "on" ? active : !active;
-      let announcementError = false;
-      // Accusé immédiat : l'annonce publique peut dépasser les 3 s accordées par Discord (limite de débit).
-      const deferred = await interaction.deferUpdate().then(() => true).catch(() => false);
-      if (changed) {
-        const channel = interaction.channel;
-        const announcement = action === "on"
-          ? "🛠️ **Maintenance globale activée.** Les commandes sont temporairement suspendues sur tous les bots."
-          : "✅ **La maintenance globale est terminée.** Les commandes sont de nouveau disponibles.";
-        if (channel?.isTextBased?.() && typeof channel.send === "function") {
-          await channel.send({ content: announcement, allowedMentions: { parse: [] } }).catch(() => { announcementError = true; });
-        } else announcementError = true;
-      }
-      const status = runToolCommand({ member: interaction.member, sub: "etat", profile: RUNTIME.profile });
-      const reply = announcementError ? `${status}\n⚠️ L'annonce publique n'a pas pu être envoyée dans ce salon.` : status;
-      const panel = { content: reply, components: [globalMaintenanceActionRow(ownerId, active)], allowedMentions: { parse: [] } };
-      await (deferred ? interaction.editReply(panel) : interaction.update(panel)).catch(() => {});
-      return;
-    }
-    // Note de ticket (bouton reçu en MP, sans serveur).
-    if (await handleTicketRatingButton(interaction).catch(() => true)) return;
-    // Menu du bot (/menu) : navigation privée liée à l'auteur ; l'action choisie repasse
-    // par ce même chemin (gel, maintenance, hiérarchie, permissions, handlers).
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "menu") {
-      await openCommandPanel(interaction, commandPanelContext(interaction)).catch(() => record("menu_error"));
-      auditSlashUsage(interaction, "Menu");
-      return;
-    }
-    if (interaction.isUserContextMenuCommand?.() || interaction.isMessageContextMenuCommand?.()) {
-      const menu = contextMenuByName(interaction.commandName, interaction.isUserContextMenuCommand() ? 2 : 3, RUNTIME.profile, hostedList());
-      if (menu) {
-        await openPanelAt(interaction, commandPanelContext(interaction), { command: menu.command, group: menu.group ?? null, sub: menu.sub ?? null, preset: { [menu.option]: contextMenuValue(menu, interaction) } })
-          .catch(() => record("menu_error"));
-        auditSlashUsage(interaction, "Menu clic droit");
-        return;
-      }
-    }
-    if (String(interaction.customId ?? "").startsWith("cp:")) {
-      await handleCommandPanelInteraction(interaction, {
-        dispatch: (fake) => { client.emit("interactionCreate", fake); },
-        canRun: (definition, member) => panelCanSee(definition, member, interaction.user?.id),
-      }).catch(() => record("menu_error"));
-      return;
-    }
-    // A slash command is handled only by the bot that owns its domain. Buttons
-    // and menus always come back to the bot that posted them: no filter needed.
-    // Gel d'urgence du staff : commandes du staff refusées (sauf owner), sur les 5 bots.
-    // V2 : mode maintenance du bot et commandes coupées par le staff (l'OWNER passe toujours).
-    if (interaction.isChatInputCommand?.() && interaction.commandName !== "stabilite") {
-      const stop = stabilityRefusal({ profile: RUNTIME.profile, command: interaction.commandName, userId: interaction.user?.id });
-      if (stop) { await interaction.reply({ content: stop, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {}); return; }
-    }
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "stabilite") {
-      const o = interaction.options;
-      const sub = o.getSubcommand();
-      const reason = o.getString("raison", false);
-      const content = runToolCommand({ member: interaction.member, sub, command: o.getString("commande", false), reason, profile: o.getString("bot", false) ?? RUNTIME.profile });
-      let announcementError = false;
-      if (sub === "maintenance-global-on" || sub === "maintenance-global-off") {
-        const channel = o.getChannel("salon", false) ?? interaction.channel;
-        const started = sub === "maintenance-global-on" && content.startsWith("🛠️ Maintenance globale activée");
-        const ended = sub === "maintenance-global-off" && content.startsWith("✅ Maintenance globale terminée");
-        if ((started || ended) && channel?.isTextBased?.() && typeof channel.send === "function") {
-          const announcement = started
-            ? `🛠️ **Le serveur passe en maintenance globale.** Les commandes sont temporairement suspendues sur tous les bots.${reason ? `\nMotif : ${reason}` : ""}`
-            : "✅ **La maintenance globale est terminée.** Les commandes sont de nouveau disponibles.";
-          await channel.send({ content: announcement, allowedMentions: { parse: [] } }).catch(() => { announcementError = true; });
-        } else if (started || ended) announcementError = true;
-      }
-      const reply = announcementError ? `${content}\n⚠️ L'annonce publique n'a pas pu être envoyée dans le salon choisi.` : content;
-      const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-      const controls = sub === "etat" && ownerId && interaction.user?.id === ownerId
-        ? [globalMaintenanceActionRow(ownerId, Boolean(globalMaintenanceState()))]
-        : [];
-      await interaction.reply({ content: reply, components: controls, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
-      return;
-    }
-    if (interaction.isChatInputCommand?.() && interaction.guildId) {
-      const definition = SLASH_COMMANDS.find((c) => c.name === interaction.commandName);
-      const refusal = await freezeRefusal({ guildId: interaction.guildId, member: interaction.member, commandName: interaction.commandName, category: definition?.category ?? "", settings });
-      if (refusal) { await interaction.reply({ content: refusal, ephemeral: true }).catch(() => {}); return; }
-    }
-    if (interaction.isChatInputCommand?.() || interaction.isAutocomplete?.()) {
-      const owner = slashCommandOwner(interaction.commandName);
-      if (owner && owner !== RUNTIME.profile && !HOSTED.has(owner) && !MONOBOT) {
-        if (interaction.isChatInputCommand()) {
-          await interaction.reply({ content: `Cette commande est désormais gérée par **${BOT_PROFILES[owner].label}**.`, ephemeral: true }).catch(() => {});
-        }
-        return;
-      }
-    }
-    // Statistiques d'usage : chaque commande lancée, sans contenu (décision 76).
-    if (interaction.isChatInputCommand?.() && interaction.guildId) void logCommandUsage(usageEntry(interaction, RUNTIME.profile));
-    // Autocomplete (sanction types, embeds) answers before the hierarchy check: no target is acted upon.
-    if (interaction.isAutocomplete?.()) {
-      if (STAFF_COMMANDS.has(interaction.commandName)) await handleStaffModerationInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile });
-      else if (EMBED_COMMANDS.has(interaction.commandName)) await handleEmbedInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: auditLog });
-      return;
-    }
-    // Hierarchy: a member can only be targeted by someone ranked above them (OWNER: full access).
-    const hierarchyRefusal = await checkInteractionHierarchy(interaction).catch(() => "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.");
-    if (hierarchyRefusal) {
-      record("hierarchy_refused");
-      await interaction.reply({ content: hierarchyRefusal, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
-      return;
-    }
-    // Centre d'aide : « Poser une question » (bouton du panneau public puis modale).
-    if (String(interaction.customId ?? "").startsWith(HELP_ASK_PREFIX)
-      && await handleHelpAskInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, ...buildAiHelpContext(interaction.guildId) })) return;
-    if ((interaction.isButton?.() || interaction.isStringSelectMenu?.()) && await handleHelpComponent(interaction, helpContextFor(interaction))) return;
-    const helpPage = interaction.isButton?.() ? parsePersonalHelpButton(interaction.customId) : null;
-    if (helpPage) {
-      if (helpPage.userId !== interaction.user.id) {
-        await interaction.reply({ content: "Cette aide appartient à un autre membre : tape `=help` ou `/aide` pour la tienne.", ephemeral: true }).catch(() => {});
-        return;
-      }
-      // Droits relus à chaque page.
-      const pages = await personalHelpFor(interaction).catch(() => null);
-      if (pages) await interaction.update(personalHelpPayload(pages, helpPage.page, interaction.user.id)).catch(() => {});
-      else await interaction.reply({ content: "Aide indisponible pour le moment.", ephemeral: true }).catch(() => {});
-      return;
-    }
-    if (await handleReportInteraction(interaction, { client, logReport: reportToStaff }).catch(() => { record("report_error"); return true; })) { record("report"); return; }
-    if (await handleDossierButton(interaction, { settings: settings[interaction.guildId] })) return;
-    if (await handleLogsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Journaux"); return; }
-    if (await handleBlrInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "BLR"); return; }
-    if (await handleTipeuInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "TIPEU"); return; }
-    if (await handleServerTagInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Tag du serveur"); return; }
-    if (await handleGuideInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Guide"); return; }
-    if (await handlePresenceInteraction(interaction)) { auditSlashUsage(interaction, "Statut"); return; }
-    if (await handleSmashInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Smash or pass"); return; }
-    if (await handleFamilyInteraction(interaction)) { auditSlashUsage(interaction, "Famille"); return; }
-    if (await handleTrapPardon(interaction, { client, getSettings: (guildId) => settings[guildId] })) return;
-    if (await handleRaidInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Anti-raid"); return; }
-    if (await handleChannelAuditButton(interaction, { isAdmin: (member) => isGuardAdmin(member), audit: async (guild, title, description) => auditLog(guild, settings[guild.id], title, description) })) return;
-    if (await handleMassButton(interaction, { settings: settings[interaction.guildId] })) return;
-    if (await handleMassInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Vocal de masse"); return; }
-    if (await handleAccessAllInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: (title, description) => auditLog(interaction.guild, settings[interaction.guildId], title, description) })) { auditSlashUsage(interaction, "Vocal"); return; }
-    if (await handleToolsInteraction(interaction, { client, guildAllowed: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) })) { auditSlashUsage(interaction, "Outils staff"); return; }
-    if (await handleResumeInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "RESUME"); return; }
-    if (await handleDmAllInteraction(interaction, settings[interaction.guildId])) return;
-    if (await handleUndogAllInteraction(interaction, settings[interaction.guildId])) return;
-    if (await handleWetInteraction(interaction, settings[interaction.guildId], [...client.guilds.cache.values()].filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)))) { auditSlashUsage(interaction, "WET"); return; }
-    if (await handleBlacklistInteraction(interaction, settings[interaction.guildId])) return;
-    if (await handleWelcomeConfigInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Accueil"); return; }
-    if (await handleAltInteraction(interaction)) { auditSlashUsage(interaction, "Doubles comptes"); return; }
-    if (await handleGuardInteraction(interaction, settings[interaction.guildId], { report: guardReport })) { auditSlashUsage(interaction, "GUARD"); return; }
-    if (await handleCommunityInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Communauté"); return; }
-    if (await handleFiscInteraction(interaction)) { auditSlashUsage(interaction, "LE FISC"); return; }
-    if (await handleHeistInteraction(interaction)) { auditSlashUsage(interaction, "LE FISC"); return; }
-    if (await handleBlindtestInteraction(interaction)) { auditSlashUsage(interaction, "Blind test"); return; }
-    if (await handleTtsInteraction(interaction, { busy: isBlindTestRunning })) { auditSlashUsage(interaction, "Lecture vocale"); return; }
-    if (await handleStatChannelsInteraction(interaction)) { auditSlashUsage(interaction, "Salons compteurs"); return; }
-    if (await handleStaffLogInteraction(interaction, { getSettings: (id) => settings[id] }).catch(() => { record("staff_log_error"); return true; })) return;
-    if (await handleDoubleValidationButton(interaction, { client, roleIdOf: (id) => settings[id]?.sysPlus?.roleId ?? null }).catch(() => { record("sysplus_temporary_error"); return true; })) return;
-    if (await handleTrialConfirm(interaction, { client }).catch(() => { record("sysplus_temporary_error"); return true; })) return;
-    if (await handleCharterInteraction(interaction, { getSettings: (id) => settings[id] }).catch(() => { record("charter_error"); return true; })) return;
-    if (await handleStaffRoutineInteraction(interaction)) { auditSlashUsage(interaction, "Rapport du staff"); return; }
-    if (await handleWaitingButton(interaction)) return;
-    if (await handleWaitingInteraction(interaction)) { auditSlashUsage(interaction, "Salle d'attente"); return; }
-    if (await handleCountdownInteraction(interaction)) { auditSlashUsage(interaction, "Compte à rebours"); return; }
-    if (await handleSeniorityInteraction(interaction)) { auditSlashUsage(interaction, "Ancienneté"); return; }
-    if (await handleDropButton(interaction)) return;
-    if (await handleDropInteraction(interaction)) { auditSlashUsage(interaction, "Largage PND"); return; }
-    if (await handleMemberOfMonthInteraction(interaction)) { auditSlashUsage(interaction, "Membre du mois"); return; }
-    if (await handleSnipeInteraction(interaction)) { auditSlashUsage(interaction, "Snipe"); return; }
-    if (await handleInviteRewardsInteraction(interaction)) { auditSlashUsage(interaction, "Invitations"); return; }
-    if (await handleBountyInteraction(interaction)) { auditSlashUsage(interaction, "LE FISC"); return; }
-    if (await handleMediaOnlyInteraction(interaction)) { auditSlashUsage(interaction, "Salons médias"); return; }
-    if (await handleNightInteraction(interaction)) { auditSlashUsage(interaction, "Mode nuit"); return; }
-    if (await handleVersusInteraction(interaction)) { auditSlashUsage(interaction, "Jeux entre membres"); void announceTournaments(client).catch(() => record("versus_error")); return; }
-    if (await handleTournamentInteraction(interaction)) { auditSlashUsage(interaction, "Tournois"); return; }
-    if (await handleSelfUpdateInteraction(interaction)) { auditSlashUsage(interaction, "SUCK ME"); return; }
-    if (await handleAuthorityInteraction(interaction)) { auditSlashUsage(interaction, "AUTHORITY"); return; }
-    if (await handleAgentsInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Agents"); return; }
-    if (await handleUserCardInteraction(interaction)) { auditSlashUsage(interaction, "Fiche membre"); return; }
-    if (await handleSuckmeInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "SUCK ME"); return; }
-    if (await handleMusicExtrasInteraction(interaction)) { auditSlashUsage(interaction, "Musique & radio"); return; }
-    if (await handleLiveInteraction(interaction, settings, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL })) { auditSlashUsage(interaction, "Alertes LIVE"); return; }
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && ["demande", "historique"].includes(interaction.options.getSubcommand(false))) {
-      // PND Intelligence (former =pndia): same engine, preview then confirmation button.
-      const sub = interaction.options.getSubcommand();
-      await runPrefixFromSlash(interaction, sub === "historique" ? "=pndia history" : `=pndia ${interaction.options.getString("texte", true)}`,
-        (message) => handlePndIntelligenceMessage(message, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, instructions: settings[interaction.guildId]?.ai?.instructions ?? "", settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) }),
-        { ephemeral: false });
-      auditSlashUsage(interaction, "PND Intelligence");
-      return;
-    }
-    if (await handleAiMemoryInteraction(interaction)) return;
-    if (await handlePndIntelligenceInteraction(interaction, { settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { auditSlashUsage(interaction, "PND Intelligence"); return; }
-    if (await handlePackInteraction(interaction, { configuredOwners: process.env.PND_OWNER_DISCORD_ID })) return;
-    if (await handleMarketInteraction(interaction, { roleId: settings[interaction.guildId]?.sysPlus?.roleId ?? null, configuredOwners: process.env.PND_OWNER_DISCORD_ID })) return;
-    if (await handleWhitelistInteraction(interaction, settings, { audit: (guild, title, description) => auditLog(guild, settings[guild?.id], title, description) })) return;
-    if (await handleLocknameInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "LOCKNAME"); return; }
-    if (await handleWaoufInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "WAOUF"); return; }
-    if (await handleMalusInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "MALUS"); return; }
-    if (await handleGardeInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "GARDE"); return; }
-    if (await handleFwuPlusInteraction(interaction, settings[interaction.guildId], { grant: grantPnd, record, ai: { apiUrl: API, secret: BOT_SYNC_CREDENTIAL } })) { auditSlashUsage(interaction, "Communauté"); return; }
-    if (await handleVoicePlusInteraction(interaction, record)) { auditSlashUsage(interaction, "Vocal"); return; }
-    if (await handleSysPlusInteraction(interaction, settings, {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-      // Les handlers SYS+ appellent audit(guild, titre, description) : on ajoute les réglages du serveur.
-      audit: (guild, title, description) => auditLog(guild, settings[guild?.id], title, description),
-    })) return;
-    if (await handlePersonalRolePanel(interaction, settings[interaction.guildId])) return;
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "rolepanel" && interaction.options.getSubcommand(false) === "espace") {
-      await interaction.deferReply({ ephemeral: true });
-      const content = await publishPersonalRolePanel(interaction, settings[interaction.guildId]).catch((error) => `❌ ${error instanceof Error ? error.message : "Publication impossible."}`);
-      await interaction.editReply({ content, allowedMentions: { parse: [] } }).catch(() => {});
-      return;
-    }
-    if (await handleCustomRolesInteraction(interaction, settings[interaction.guildId])) return;
-    if (await handleRoleInteraction(interaction, settings[interaction.guildId])) return;
-
-    if (await handlePanelSetupInteraction(interaction, settings, {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-      audit: auditLog,
-      commandGroups: commandGroupsForThisBot(),
-    })) {
-      if (interaction.isChatInputCommand?.() || interaction.isButton?.() || interaction.isStringSelectMenu?.()) {
-        auditSlashUsage(interaction, "Centre de contrôle");
-      }
-      return;
-    }
-
-    if (await handleCoreSlashInteraction(interaction)) return;
-    if (await handleGuildGuardInteraction(interaction, settings[interaction.guildId], {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-    })) return;
-    if (await handleStaffModerationInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile })) { auditSlashUsage(interaction, "Modération staff"); return; }
-    if (await handleEmbedInteraction(interaction, settings[interaction.guildId], { bot: RUNTIME.profile, audit: auditLog, ai: { apiUrl: API, secret: BOT_SYNC_CREDENTIAL } })) return;
-    if (await handleModerationInteraction(interaction, settings[interaction.guildId], { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, bot: RUNTIME.profile })) return;
-    if (await handleVoiceV2Interaction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "Vocal temporaire"); return; }
-    // Commandes et boutons : une commande slash n'arrive qu'à son bot propriétaire (filtre en tête),
-    // un bouton revient toujours au bot qui l'a publié. Aucune condition de domaine ici.
-    if (await handleShieldInteraction(interaction)) { auditSlashUsage(interaction, "Bouclier"); return; }
-    if (await handleQuestInteraction(interaction)) { auditSlashUsage(interaction, "Quêtes"); return; }
-    if (await handleClanInteraction(interaction)) { auditSlashUsage(interaction, "Clans & saisons"); return; }
-    if (await handleOverviewInteraction(interaction)) { auditSlashUsage(interaction, "Profil membre"); return; }
-    if (await handleConfessionInteraction(interaction)) { auditSlashUsage(interaction, "Confessions"); return; }
-    if (await handleInvestPlusInteraction(interaction, settings[interaction.guildId])) { auditSlashUsage(interaction, "Invest +"); return; }
-    if (await handleAnimationInteraction(interaction)) { auditSlashUsage(interaction, "Animation"); return; }
-    if (await handleCasinoInteraction(interaction)) { auditSlashUsage(interaction, "PND Casino"); return; }
-    if (await handlePerkInteraction(interaction)) { auditSlashUsage(interaction, "Avantages"); return; }
-    if (await handleGamesInteraction(interaction, settings[interaction.guildId], record)) { auditSlashUsage(interaction, "Jeux & événements"); return; }
-    if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && interaction.options.getSubcommand(false) === "question") {
-      if (await handleHelpAssistantInteraction(interaction, { apiUrl: API, secret: BOT_SYNC_CREDENTIAL, ...buildAiHelpContext(interaction.guildId) })) {
-        auditSlashUsage(interaction, "Assistant d'aide");
-        return;
-      }
-    }
-    if (await handleKnowledgeInteraction(interaction)) return;
-    if (await handleTicketsInteraction(interaction, settings[interaction.guildId], {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-    })) return;
-    if (await handleWebhookInteraction(interaction, settings[interaction.guildId], record)) return;
-    if (await handleAutomationInteraction(interaction, settings[interaction.guildId], {
-      apiUrl: API,
-      secret: BOT_SYNC_CREDENTIAL,
-      record,
-    })) { auditSlashUsage(interaction, "Automatisation"); return; }
-    if (await handleV4SlashInteraction(interaction, settings[interaction.guildId])) {
-      const category = ECONOMY_V4_COMMANDS.has(interaction.commandName)
-        ? "Économie PND"
-        : "Commande V4";
-      auditSlashUsage(interaction, category);
-      return;
-    }
-    if (await handleEconomyInteraction(interaction)) { auditSlashUsage(interaction, "Économie PND"); return; }
-    if (await handleMusicPick(interaction)) return;
-    if (await handleMusicInteraction(interaction)) { auditSlashUsage(interaction, "Musique & radio"); return; }
-    await handleVoiceInteraction(interaction, settings[interaction.guildId]);
-    await handleSavedSlashCommand(interaction);
-  }).catch(async (error) => {
-    if (error?.code === "OWNER_PROTECTED" || error?.code === "BLR_PROTECTED") {
-      const payload = { content: error.message, ephemeral: true, allowedMentions: { parse: [] } };
-      await (interaction.deferred || interaction.replied ? interaction.followUp(payload) : interaction.reply(payload)).catch(() => {});
-      return;
-    }
-    console.error("[bot] interaction_error:", error?.message ?? "Unknown error");
-    record("interaction_error");
-    await reportInteractionFailure(interaction);
-  }).finally(() => watchdog.settle());
+registerInteractionRouter(client, {
+  get ALLOWED_GUILDS() { return ALLOWED_GUILDS; },
+  get API() { return API; },
+  get BOT_SYNC_CREDENTIAL() { return BOT_SYNC_CREDENTIAL; },
+  get ECONOMY_V4_COMMANDS() { return ECONOMY_V4_COMMANDS; },
+  get HOSTED() { return HOSTED; },
+  get MONOBOT() { return MONOBOT; },
+  get MONOBOT_DEPS() { return MONOBOT_DEPS; },
+  get RUNTIME() { return RUNTIME; },
+  get SLASH_COMMANDS() { return SLASH_COMMANDS; },
+  get auditLog() { return auditLog; },
+  get auditSlashUsage() { return auditSlashUsage; },
+  get buildAiHelpContext() { return buildAiHelpContext; },
+  get commandGroupsForThisBot() { return commandGroupsForThisBot; },
+  get commandPanelContext() { return commandPanelContext; },
+  get globalMaintenanceActionRow() { return globalMaintenanceActionRow; },
+  get guardReport() { return guardReport; },
+  get handleAiMemoryInteraction() { return handleAiMemoryInteraction; },
+  get handleCoreSlashInteraction() { return handleCoreSlashInteraction; },
+  get handleSavedSlashCommand() { return handleSavedSlashCommand; },
+  get helpContextFor() { return helpContextFor; },
+  get hostedList() { return hostedList; },
+  get panelCanSee() { return panelCanSee; },
+  get personalHelpFor() { return personalHelpFor; },
+  get record() { return record; },
+  get reportToStaff() { return reportToStaff; },
+  get settings() { return settings; },
+  get slashifyInteractionReplies() { return slashifyInteractionReplies; },
 });
 
 // Base centrale (quotas, sanctions, journaux) : jamais bloquante au démarrage.

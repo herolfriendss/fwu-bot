@@ -216,7 +216,9 @@ test("choix d'une recherche : le titre choisi sert au repli SoundCloud", async (
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("./music.js", import.meta.url), "utf8");
   assert.match(source, /musicFallbackTitle: String\(result\.title/);
-  assert.match(source, /resolveMusicInput\(input, message\.musicFallbackTitle \? \{ fallbackTitle: message\.musicFallbackTitle \}/);
+  // Mission 06 : le titre choisi (bouton) ou le premier résultat évident d'une recherche sert au repli.
+  assert.match(source, /const fallbackTitle = message\.musicFallbackTitle \?\? chosen\?\.title \?\? null;/);
+  assert.match(source, /resolveMusicInput\(chosen\?\.url \?\? input, fallbackTitle \? \{ fallbackTitle \} : \{\}\)/);
 });
 
 test("cookies YouTube facultatifs : seulement un chemin absolu existant", async () => {

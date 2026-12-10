@@ -8,10 +8,14 @@ import {
 } from "./whitelist-policy.js";
 import { isAdminPlus, isSysPlus } from "./permissions.js";
 
-test("only the Discord server owner can administer the whitelist", () => {
-  assert.equal(canManageWhitelist("owner", "owner", "guild-a"), true);
-  assert.equal(canManageWhitelist("sysplus", "owner", "guild-a"), false);
-  assert.equal(canManageWhitelist("admin", "owner", "guild-a"), false);
+test("only the configured OWNER (PND_OWNER_DISCORD_ID) can administer the whitelist", () => {
+  const pndOwnerId = "100000000000000001";
+  assert.equal(canManageWhitelist(pndOwnerId, "200000000000000002", "guild-a", { pndOwnerId }), true);
+  // Owning the Discord guild is not enough (MZ may have another guild owner).
+  assert.equal(canManageWhitelist("200000000000000002", "200000000000000002", "guild-a", { pndOwnerId }), false);
+  assert.equal(canManageWhitelist("sysplus", "200000000000000002", "guild-a", { pndOwnerId }), false);
+  // No configured OWNER: nobody manages the whitelist.
+  assert.equal(canManageWhitelist("200000000000000002", "200000000000000002", "guild-a", { pndOwnerId: null }), false);
 });
 
 test("whitelist membership checks only the configured role", () => {

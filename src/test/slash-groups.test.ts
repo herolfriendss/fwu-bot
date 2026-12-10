@@ -30,6 +30,8 @@ const EXISTING_SYSP_LEAVES = [
 const DIAGNOSTIC_LEAVES = ["acl", "sante", "logs-couverture", "matrice", "economie", "bots", "installation"];
 const URGENCE_LEAVES = ["gel", "degel", "alerte-abus", "double-validation", "auto-gel"];
 const SUIVI_LEAVES = ["fiche", "stats", "notes", "note-ajouter", "note-retirer", "vote"];
+// Décision 131 : capacités SYS+ (OWNER).
+const CAPABILITY_LEAVES = ["capacites"];
 const MARKET_LEAVES = ["catalog", "installed", "publish", "withdraw", "submit", "validate", "reject", "install", "uninstall", "rollback"];
 
 describe("subcommand groups preserve every existing /sysp command", () => {
@@ -43,7 +45,7 @@ describe("subcommand groups preserve every existing /sysp command", () => {
   it("places every subcommand exactly once and nothing is orphaned", () => {
     const leaves = leafPaths(sysp().options as Node[]);
     expect(new Set(leaves).size).toBe(leaves.length);
-    expect(leaves.length).toBe(EXISTING_SYSP_LEAVES.length + MARKET_LEAVES.length + DIAGNOSTIC_LEAVES.length + URGENCE_LEAVES.length + SUIVI_LEAVES.length);
+    expect(leaves.length).toBe(EXISTING_SYSP_LEAVES.length + CAPABILITY_LEAVES.length + MARKET_LEAVES.length + DIAGNOSTIC_LEAVES.length + URGENCE_LEAVES.length + SUIVI_LEAVES.length);
   });
 
   it("keeps the most used commands at the top level", () => {
@@ -51,7 +53,7 @@ describe("subcommand groups preserve every existing /sysp command", () => {
     expect(options.every((option) => option.type === 2)).toBe(true);
     const groups = new Map(options.map((option) => [option.name, option.options?.map((leaf) => leaf.name) ?? []]));
     expect(groups.get("staff")).toEqual(expect.arrayContaining(["panel", "audit", "add", "remove", "incident"]));
-    expect(groups.get("config")).toEqual(expect.arrayContaining(["permissions", "permissions-edit"]));
+    expect(groups.get("config")).toEqual(expect.arrayContaining(["permissions", "permissions-edit", "capacites"]));
   });
 });
 

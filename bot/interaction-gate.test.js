@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { GUILD_NOT_ALLOWED_REFUSAL, LOGS_HUB_REFUSAL, gateInteraction, isLogsConfigureCommand, refuseGatedInteraction } from "./interaction-gate.js";
+import { runtimeSource } from "./runtime-source.js";
 
 const HUB = "300000000000000001";
 const SOURCE = "200000000000000001";
@@ -96,7 +97,7 @@ test("refus sur une interaction déjà différée : édition (commande) ou suite
 });
 
 test("le dispatcher n'a plus de sortie silencieuse pour le serveur de logs", () => {
-  const source = readFileSync(new URL("./index.js", import.meta.url), "utf8");
+  const source = runtimeSource();
   assert.doesNotMatch(source, /isLogsHub\(interaction\.guildId\) && !interaction\.customId\?\.startsWith/);
-  assert.match(source, /if \(!gate\.pass\) \{\n      record\(gate\.reason\);\n      await refuseGatedInteraction\(interaction, gate\.message\);\n      return;\n    \}/);
+  assert.match(source, /if \(!gate\.pass\) \{\n      (?:ctx\.)?record\(gate\.reason\);\n      await refuseGatedInteraction\(interaction, gate\.message\);\n      return;\n    \}/);
 });

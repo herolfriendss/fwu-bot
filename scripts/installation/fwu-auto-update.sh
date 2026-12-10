@@ -201,18 +201,35 @@ mkdir "$WORK/src" && unzip -q "$WORK/src.zip" -d "$WORK/src" || fail "Archive Gi
 REPO="$(find "$WORK/src" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 [[ -f "$REPO/bot/index.js" && -f "$REPO/scripts/update-1942.sh" ]] || fail "Archive incomplète."
 
-# Migrations Supabase : le script de déploiement exige qu'elles soient appliquées avant le nouveau code.
-# Une nouvelle migration n'est jamais confirmée en mode automatique : la mise à jour s'arrête avant tout
-# changement, et l'OWNER l'applique dans Supabase puis lance /maj lancer (confirmation manuelle).
+# Migrations Supabase (décision 147) : appliquées ici, avant tout changement de code, par
+# bot/supabase-migrate.js. Registre supabase_migrations.schema_migrations (aucune migration rejouée),
+# une transaction par migration (un échec n'applique rien), migrations destructives refusées.
+# Sans identifiant de base ($DATA/.supabase-db-url, mode 600), une migration en attente arrête la
+# mise à jour avant tout changement. Le code est ensuite installé seulement si la base est prête.
+# Sauvegarde avant tout changement (décision 152) : bases SQLite et base centrale, vérifiées par une
+# restauration d'essai, copie chiffrée hors du VPS si elle est configurée. Sans sauvegarde réussie,
+# rien n'est modifié. Ignorée en essai à blanc.
+if [[ "${FWU_UPDATE_DRY_RUN:-}" != "1" ]]; then
+  status running "Sauvegarde avant mise à jour"
+  echo "==> Sauvegarde"
+  bash "$REPO/scripts/installation/fwu-sauvegarde.sh" </dev/null 9>&- \
+    || fail "Sauvegarde avant mise à jour impossible : rien n'a été modifié (détails : sauvegarde.log)."
+fi
 INSTALLED_MIGRATIONS="$H/her-v5-production/supabase/migrations"
-NEW_MIGRATIONS=""
-if [[ -d "$INSTALLED_MIGRATIONS" && -d "$REPO/supabase/migrations" ]]; then
-  NEW_MIGRATIONS="$(comm -13 <(find "$INSTALLED_MIGRATIONS" -maxdepth 1 -name '*.sql' -printf '%f\n' | sort) \
-    <(find "$REPO/supabase/migrations" -maxdepth 1 -name '*.sql' -printf '%f\n' | sort) | paste -sd ' ' -)"
-fi
-if [[ -n "$NEW_MIGRATIONS" ]]; then
-  echo "⚠️ Nouvelles migrations Supabase dans cette version : $NEW_MIGRATIONS (mise à jour manuelle : elles doivent déjà être appliquées)."
-fi
+status running "Migrations Supabase"
+echo "==> Migrations Supabase"
+MIGRATE_RC=0
+CHECK_ONLY=()
+[[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]] && CHECK_ONLY=(--check)
+node "$REPO/bot/supabase-migrate.js" --dir "$REPO/supabase/migrations" --baseline "$INSTALLED_MIGRATIONS" \
+  --db-url-file "$DATA/.supabase-db-url" --ca "$DATA/supabase-ca.crt" --pg-from "$H/her-v5-production/bot" "${CHECK_ONLY[@]}" </dev/null 9>&- \
+  || MIGRATE_RC=$?
+case "$MIGRATE_RC" in
+  0) ;;
+  3) fail "Migrations Supabase en attente et identifiant de base absent ($DATA/.supabase-db-url) : rien n'a été modifié." ;;
+  4) fail "Migration destructive refusée en automatique : rien n'a été modifié (procédure manuelle avec sauvegarde)." ;;
+  *) fail "Migrations Supabase en échec (annulées) : rien d'autre n'a été modifié." ;;
+esac
 echo "Version : $(basename "$REPO")"
 
 status running "Préparation des paquets"
@@ -237,12 +254,27 @@ cp "$WORK/FWU-maj.zip" "$REPO/scripts/update-1942.sh" "$H/FWU-installation/"
 cp "$WORK"/bots/FWU-*.zip "$H/FWU-installation/"
 # Keep this updater itself current for the next run.
 install -m 700 "$REPO/scripts/installation/fwu-auto-update.sh" "$H/fwu-auto-update.sh.new" && mv "$H/fwu-auto-update.sh.new" "$H/fwu-auto-update.sh"
-# Sauvegarde et surveillance : fichiers posés à jour ; ils ne tournent que si Ryan a ajouté leur ligne cron (docs/SAUVEGARDES.md, docs/SURVEILLANCE.md).
+# Sauvegarde et surveillance : fichiers posés à jour ; leurs tâches planifiées sont ajoutées plus bas (décision 153).
 for extra in fwu-sauvegarde.sh fwu-surveillance.mjs; do
   [[ -f "$REPO/scripts/installation/$extra" ]] && install -m 700 "$REPO/scripts/installation/$extra" "$H/$extra.new" && mv "$H/$extra.new" "$H/$extra"
 done
 
 if [[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]]; then echo "Essai à blanc : paquets prêts."; status "done" "Essai à blanc"; exit 0; fi
+
+# Tâches planifiées (décision 153) : ajoutées une seule fois à la crontab de l'utilisateur, jamais en
+# double, jamais remplacées si l'OWNER les a modifiées (repérées par le nom du script). Sauvegarde
+# quotidienne à 4 h 17 ; surveillance chaque minute seulement si son webhook d'alerte existe.
+cron_once() {
+  command -v crontab >/dev/null 2>&1 || { echo "⚠️ crontab absent : $1 non planifié."; return 0; }
+  crontab -l 2>/dev/null | grep -qF "$1" && return 0
+  { crontab -l 2>/dev/null; printf '%s\n' "$2"; } | crontab - && echo "Tâche planifiée ajoutée : $1"
+}
+cron_once "fwu-sauvegarde.sh" "17 4 * * * bash $H/fwu-sauvegarde.sh"
+if [[ -s "$DATA/.alerte-webhook" ]]; then
+  cron_once "fwu-surveillance.mjs" "* * * * * $(command -v node) $H/fwu-surveillance.mjs >/dev/null 2>&1"
+else
+  echo "Surveillance non planifiée : webhook d'alerte absent ($DATA/.alerte-webhook, docs/SURVEILLANCE.md)."
+fi
 
 # Synchronisation locale (04/12) : les bots parlent au site du VPS plutôt qu'à l'adresse publique,
 # qui peut servir une ancienne version. Ajouté une seule fois, jamais remplacé s'il existe déjà ;
@@ -329,14 +361,14 @@ fi
 status running "Mise à jour des bots"
 echo "==> Bots"
 cd "$H/fwu-bots" || fail "Dossier des bots introuvable."
-broken=""; rolled=""
+broken=""; rolled=""; expect="her-v5-bot her-v5-web"
 # Chaque bot : copie de l'ancienne version, mise à jour, et retour arrière si son installateur échoue.
 for pair in GUARD:guard FDPDLAVOC:fdpdlavoc SUCK-ME:suckme LE-FISC:fisc INVEST-PLUS:investplus SOCIAL:social EVENT:event DISPATCH:dispatch ARCADE:arcade AUTHORITY:authority; do
   z="${pair%%:*}"; b="${pair##*:}"
   echo "--- $b"
   bash "$REPO/scripts/installation/fwu-maj-un-bot.sh" "$H/FWU-installation/FWU-$z.zip" "$H/fwu-bots" "$b" 9>&-
   case $? in
-    0) ;;
+    0) expect="$expect fwu-$b" ;;
     2) case "$b" in
          investplus) echo "Invest + passé (pas de token, facultatif)." ;;
          social|event|dispatch|arcade|authority) echo "$b passé (pas encore de token : ses commandes restent sur SUCK ME / LE FISC). Pour l'activer : bash $H/fwu-bots/fwu-$b/installer.sh" ;;
@@ -350,7 +382,29 @@ pm2 save >/dev/null 2>&1 9>&- || true
 pm2 ls --no-color 9>&- || true
 [[ -z "$rolled" ]] || fail "Ancienne version remise pour :$rolled${broken:+ · en erreur :$broken} (détails : /maj etat)"
 [[ -z "$broken" ]] || fail "Bots en erreur :$broken"
+# Santé d'ensemble (décision 148) : chaque processus mis à jour doit rester en ligne sans redémarrer
+# pendant 60 s, et le site local (synchronisation et relais entre bots) doit répondre. Sinon la
+# version n'est pas inscrite comme installée : la prochaine /maj lancer la reprend, et l'échec est signalé.
+status running "Contrôle de santé de la flotte"
+echo "==> Santé de la flotte"
+HEALTH="$(node "$REPO/bot/fleet-health.js" --expect "$expect" --window "${FWU_HEALTH_WINDOW:-60}" --site http://127.0.0.1:3000/ </dev/null 9>&-)"
+HEALTH_RC=$?
+echo "$HEALTH"
+[[ "$HEALTH_RC" == 0 ]] || fail "Santé après mise à jour : ${HEALTH#❌ Santé de la flotte : }"
+# Render (décision 149) : le site public se déploie seul depuis main, indépendamment du VPS. On
+# compare seulement son commit publié à celui installé ici, pour le dire honnêtement dans le rapport.
+RENDER_URL="${FWU_RENDER_URL:-https://her-v3-dashboard.onrender.com}"
+RENDER_COMMIT="$(curl -fsS --max-time 10 "$RENDER_URL/api/public/version" 2>/dev/null </dev/null 9>&- | python3 -I -c 'import json,sys,re
+try: c=json.load(sys.stdin).get("commit") or ""
+except Exception: c=""
+print(c if re.fullmatch(r"[0-9a-f]{40}", c) else "")' || true)"
+if [[ -z "$RENDER_COMMIT" ]]; then RENDER_NOTE="Render : version non lisible, non vérifié"
+elif [[ -z "$TARGET_COMMIT" ]]; then RENDER_NOTE="Render : commit visé inconnu, non comparé"
+elif [[ "$RENDER_COMMIT" == "$TARGET_COMMIT" ]]; then RENDER_NOTE="Render : même version"
+else RENDER_NOTE="Render : autre version (${RENDER_COMMIT:0:7}), il se déploie seul depuis main"
+fi
+echo "$RENDER_NOTE"
 printf '%s\n' "$REF" > "$INSTALLED_FILE"
 [[ -n "$TARGET_COMMIT" ]] && printf '%s\n' "$TARGET_COMMIT" > "$COMMIT_FILE"
 echo "✅ Mise à jour terminée."
-status "done" "Terminée ($REF · $(basename "$REPO"))"
+status "done" "Terminée ($REF · $(basename "$REPO")) · ${HEALTH#✅ Santé de la flotte : } · VPS à jour · $RENDER_NOTE"

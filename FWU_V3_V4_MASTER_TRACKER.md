@@ -1,5 +1,7 @@
 # FWU V3/V4 UNIFIED — suivi central
 
+> **Document historique (10/12/2026).** Ne sert plus à ordonnancer le travail : références actuelles `docs/FWU_BACKLOG.md`, `docs/FWU_EXECUTION_ROADMAP.md`, `FWU_SESSION_HANDOFF.md` et `DECISIONS.md` (prioritaire en cas de contradiction). Conservé tel quel pour l'historique.
+
 Mission OWNER du 05/12/2026 (unification V3/V4, industrialisation, GROWTH SCOUT, LOGS V2).
 Dernière synchronisation documentaire : après la fusion de la PR #224 sur `main` (`d0a7628`).
 Ce fichier remplace les suivis comme point d'entrée ; les détails historiques restent dans

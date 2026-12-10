@@ -1,5 +1,68 @@
 # FWU — passation de session
 
+## Finalisation (10/12/2026, suite) : suivi unique `docs/FWU_FINALIZATION_TRACKER.md`
+
+`/maj lancer` est complet : sauvegarde vérifiée, migrations Supabase sûres (147), santé de la flotte (148), rapport VPS/Render (149), tâches planifiées (153). Sécurité commune aux six bots et `/wl` réservé à l'OWNER (150), contrôle d'accès du site (151), RLS (152). CI 8/8 verte. Avant le premier `/maj lancer`, deux interventions : fusionner la PR #268 dans `main` (accord OWNER), et déposer la chaîne de connexion Supabase dans `/home/opc/fwu-data/.supabase-db-url` (mode 600).
+
+## Session du 10/12/2026 — mission 01 (audit), branche `claude/zealous-knuth-i0c39p`
+
+**Reprendre ici.** `main` = `6fa1091` (inchangé depuis le 07/12). Aucun code applicatif modifié, aucune action en production.
+
+- Rapport : `docs/FWU_AUDIT_2026-12-10.md` (complète l'audit statique de la PR #267).
+- Livrables du programme : `docs/FWU_BACKLOG.md`, `docs/FWU_EXECUTION_ROADMAP.md` (mission 02 détaillée), `docs/FWU_BOT_FLEET_MATRIX.md`, `docs/FWU_PERMISSIONS_MATRIX.md`, `docs/FWU_COMMANDS_CATALOG.md`, `docs/FWU_TEST_STRATEGY.md`, `docs/FWU_OPERATIONS_RUNBOOK.md` ; repris de #243 : `docs/FWU_MASTER_PLAN.md`, `docs/FWU_SECURITY_TARGET.md`, `docs/FWU_AGENT_ARCHITECTURE.md`, `docs/FWU_SAAS_ARCHITECTURE.md`.
+- Tests exécutés sur `main` (Node 24.24, PostgreSQL 16 local) : bot 1823/1823, 0 ignoré ; smoke 0 anomalie ; Vitest 372/372 ; tsc et ESLint sans erreur.
+- CI de #263 et #264 rouge : cause réelle = `loadRoleTiersStrict` ignore un pool initialisé hors variables d'environnement (correctif d'une ligne vérifié en essai, non poussé).
+- P0 confirmés dans le code : annulation automatique d'un mute légitime au clic droit (`no_access`), pas de hiérarchie auteur ↔ cible au clic droit, Tier 0 non protégé si PostgreSQL est indisponible au démarrage.
+- `/access all` est déjà correct dans `main` (accès individuels) : si la production se comporte autrement, vérifier la version déployée.
+
+**Questions ouvertes à l'OWNER**
+
+1. SYS+ : retirer la config GUARD, les webhooks et l'approbation des déplacements de masse, et passer à des capacités individuelles (rétrocompatible par défaut) ? Cela revient sur la décision du 03/12 qui place SYS+ au-dessus d'ADMIN+.
+2. Dérogations : faire évoluer AUTHORITY (qui les porte déjà) plutôt que de les déplacer vers DISPATCH ?
+3. Fermer la PR #243 (ses documents utiles sont repris ici) et la PR #242 (intégrée à #264) ?
+
+**Mission 02 (même jour, consigne OWNER : tout le programme en autonomie, sans production ni fusion).**
+- #264 (qui contient #242 et #263) fusionnée dans la branche de travail (merge, sans réécriture).
+- Décision 130 : CI de #264 réparée (`loadRoleTiersStrict` reconnaît un pool ouvert). Décision 128 : SYS+/ADMIN+ configurés sans palier ne sont plus démutés au clic droit. Décision 129 : instantané SQLite du palier 0 utilisé si PostgreSQL est injoignable au démarrage.
+- Nouveaux tests : `bot/native-staff-unmapped.test.js`, `bot/tier0-snapshot.test.js`. Vérifié : bot 1858/1858 (PostgreSQL 16), Vitest 372, tsc, ESLint, smoke, audits ; archive `bot-oracle.zip` régénérée et inspectée.
+- Recette staging à faire (non exécutée) : SYS+ sans palier mute un membre → conservé ; membre avec permission native seule → démuté ; démarrage du bot PostgreSQL coupé → palier 0 toujours protégé.
+
+- Décision 131 : capacités SYS+ retirables par l'OWNER (`/sysp config capacites`), rien de retiré par défaut ; refus appliqué aux commandes slash et préfixées. Test `bot/sysplus-capabilities.test.js`. Bot 1866/1866.
+- Reste ouvert (question OWNER 1) : retirer à SYS+ la configuration GUARD et l'approbation des déplacements de masse.
+
+- Mission 03 faite (décision 132) : `/authority demander urgence:` et signaux d'anomalie dans les fiches OWNER ; test `bot/authority-signals.test.js`. Bot 1871/1871.
+
+- Mission 04 : préflight de #244 intégré (refus vérifiés). Mission 07 : `=accessall annuler` ciblé (décision 133). Correction d'audit : `/pv` a déjà une demande d'accès en mode salle d'attente.
+- Mission 06 (partie 1) : `/play <texte>` propose les résultats en boutons quand le premier n'est pas évident (décision 134, `PND_MUSIC_PLAY_PICK=off` pour revenir).
+- Mission 06 (partie 2) : favoris via `/playlist ajouter [nom]`, `voir`, `retirer` (décision 135). Correction d'audit : playlists perso et erreurs explicites existaient déjà. Mission 06 close côté code ; radio inchangée.
+- Mission 08 : bouton « Image » du panneau rôle perso (fichier vérifié sur ses octets, 256 Ko, 64–2048 px, CDN Discord seulement, aperçu ; décision 136).
+- Mission 10 : écran « Quotas de modération » sur `/statut` (comptes par serveur, sans identifiant ; décision 137). Ordre de déploiement conseillé : site puis bot (le bot se replie seul sinon).
+- Mission 05 : écart 205/202 expliqué (3 commandes communes), `/aide-publier` (accès extrait dans `help-publish-policy.js`) et `/tagserveur` testés → 202/202 commandes testées ; matrice régénérée.
+- Mission 04 : #245 (registre d'état 6 niveaux) fusionnée et affichée sur `/statut` (décision 138). #246 (score de sécurité dans `/sysp diagnostic acl`) intégrée (décision 139).
+- Dépendances : 7 mises à jour Dependabot appliquées (dont plugin-react 6) ; vite 8.4.1 écartée (build cassé), recharts 3 et TypeScript 7 à traiter à part.
+- Contrat du rapport de statut bot → site testé côté site (décision 140) ; anciens suivis marqués historiques (B-29).
+- Console : écran « Sanctions » sur `/statut` (comptes par action, décision 141). Correction d'audit : AUTHORITY avait déjà son écran dans `/console/` (miroir + décisions OWNER).
+- Mission 09 : simulateur de permissions `/quota simuler` (décision 142 ; staging : réenregistrer `/quota`, simuler un staff à quota épuisé et une cible au-dessus).
+- Mission 04, B-12 : `bot/index.js` découpé sans changement de comportement, 3078 → 1249 lignes, en 7 modules `bot/routers/` (décision 143). Même ordre des 66 écouteurs Discord qu'avant, démarrage hors ligne identique à chaque étape. Staging : démarrer le bot de test, vérifier `/aide`, une commande préfixée, un bouton du panneau et le message de démarrage.
+- Correctif B-12 : 35 clés courtes mal réécrites par l'outil d'extraction (`ctx.recordcord`, `ctx.settingsings`) rétablies ; test qui refuse tout `ctx.X` non fourni.
+- Mission 04, B-13 : contrat bot-sync testé (décision 144). Réparé côté site : `/guildguard`, `/verify`, `/automation` et `/live` ne pouvaient pas enregistrer leurs réglages depuis leur bot dédié (403). Déployer le site suffit ; à relire avant fusion.
+- B-13 : relais vers le Logs Hub testé de bout en bout (décision 145). Mission 04 close, sauf la question 9.
+- Question 9 (décision 146) : FWU PRIME relaie les quatre actions IA de SUCK ME quand celui-ci n'est pas en service, GUARD quand ni SUCK ME ni FWU PRIME ne le sont ; état lu par le site, retour automatique, effacement de mémoire avec preuve et journal obligatoires en relais. Staging : couper SUCK ME, traduire par drapeau et `/ia oublier` depuis FWU PRIME ; le relancer et vérifier le refus du relais ; vérifier les lignes de `bot_ai_memory_audit`.
+- Bot 1918/1918, Vitest 403/403, tsc, ESLint, build et smoke propres sur le dernier commit.
+
+**Questions ouvertes à l'OWNER (mises à jour)**
+1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
+2. ~~Dérogations~~ : tranché de façon réversible, AUTHORITY garde le moteur (décision 132).
+3. ~~Fermer les PR intégrées~~ : fait (#242, #243, #244, #263, #264 fermées, renvoi vers #268).
+4. `/pv` : ajouter le mode « on entre, on est déconnecté, la demande part » (vocale laissée ouverte, moins confidentiel) en plus de la salle d'attente actuelle ?
+5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
+6. Rôles perso : faut-il des modèles (styles prêts) et une expiration automatique (rôle retiré ou supprimé après X jours d'inactivité) ? Rien n'est fait sans accord.
+7. Commandes : regrouper les familles (ex. `/dog add · remove · all · info` au lieu de 5 commandes, `bl`/`blacklist`) ? Change ce que voient les membres et demande de réenregistrer les commandes sur Discord.
+8. LE FISC et EVENT : préciser les règles avant tout code — factures (qui émet, échéance, pénalité), faillite (seuil, effet sur le solde et les entreprises), journal comptable (qui le voit) ; EVENT : équipes, résultats, calendrier, réservations.
+9. ~~Relais IA de SUCK ME~~ : accordé par l'OWNER sous conditions strictes, fait (décision 146). Avant mise en service : appliquer la migration `202612100001_bot_ai_memory_audit.sql` (accord OWNER), puis déployer le site, puis le bot.
+
+**Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; 10 entamée (écran quotas) ; staging : bot principal avec base partagée → section remplie sur `/statut` en moins de 30 s.
+
 Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`
 Dernier HEAD vérifié : `d0a7628efe27236abb86a684dc02496e6aecd0cc`

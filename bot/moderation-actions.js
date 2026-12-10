@@ -12,7 +12,7 @@ import { evaluateTargetHierarchy } from "./target-hierarchy-policy.js";
 import { getStaffSupervisorId } from "./staff-hierarchy.js";
 import { openModerationGate } from "./shared/moderation-gate.js";
 import { recordSanction } from "./shared/audit.js";
-import { memberTier, TIER_LABELS } from "./shared/tiers.js";
+import { memberTierStrict, TIER_LABELS } from "./shared/tiers.js";
 import { formatDurationFr } from "./shared/quotas.js";
 
 const ACTION_LABELS = Object.freeze({
@@ -54,18 +54,22 @@ export function describeDiscordError(error) {
  * Hierarchy for an action on a member (or on an ID only, for ban/unban).
  * Throws ModerationRefusal. `actorTier` comes from shared/tiers.js.
  */
-export async function assertCanTarget({ guild, actor, actorTier, targetId, targetMember, command }) {
-  const pndOwnerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
+export async function assertCanTarget({ guild, actor, actorTier, targetId, targetMember, command, pndOwnerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) }) {
   if (targetId === actor.id) throw new ModerationRefusal("Tu ne peux pas t'appliquer cette action.");
   if (targetId === guild.ownerId || (pndOwnerId && targetId === pndOwnerId)) throw new ModerationRefusal("Cette personne est protégée (propriétaire) : action refusée.");
   if (targetId === guild.client?.user?.id) throw new ModerationRefusal("Je ne peux pas me sanctionner moi-même.");
   if (!targetMember) return;
   const bot = guild.members.me ?? await guild.members.fetchMe();
-  const fullAccess = actorTier === 0 || actor.id === guild.ownerId;
+  const fullAccess = actor.id === guild.ownerId || actor.id === pndOwnerId;
   const decision = evaluateTargetHierarchy({ actor, target: targetMember, bot, guildOwnerId: guild.ownerId, pndOwnerId, enforceActorRank: !fullAccess });
   if (!decision.allowed) throw new ModerationRefusal(decision.reason);
   if (!fullAccess) {
-    const targetTier = await memberTier(targetMember);
+    let targetTier;
+    try {
+      targetTier = await memberTierStrict(targetMember);
+    } catch {
+      throw new ModerationRefusal("Paliers illisibles (base centrale indisponible) : modération refusée par sécurité.");
+    }
     if (targetTier != null && actorTier != null && targetTier <= actorTier) {
       throw new ModerationRefusal(`Ce membre a un palier égal ou supérieur au tien (${TIER_LABELS[targetTier]}).`);
     }
@@ -119,7 +123,12 @@ export async function runModerationAction({
   durationSeconds = null, sanctionTypeId = null, sanctionLabel = null, settings = null,
   execute, notify = NOTIFY.has(command), recordCase = null, appealButton = null, discardCase = null,
 }) {
-  const actorTier = await memberTier(actor);
+  let actorTier;
+  try {
+    actorTier = await memberTierStrict(actor);
+  } catch {
+    throw new ModerationRefusal("Paliers illisibles (base centrale indisponible) : modération refusée par sécurité.");
+  }
   await assertCanTarget({ guild, actor, actorTier, targetId, targetMember, command });
 
   const gate = await openModerationGate({ member: actor, command, bot, targetId });

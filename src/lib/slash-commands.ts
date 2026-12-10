@@ -87,7 +87,7 @@ export type SubcommandLayoutEntry = string | { group: string; description: strin
  * same root, so every path belongs to exactly one group.
  */
 export const SYSP_LAYOUT: SubcommandLayoutEntry[] = [
-  { group: "config", description: "Rôles, permissions ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle", "permissions", "permissions-edit"] },
+  { group: "config", description: "Rôles, permissions ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "capacites", "intelligence-channel", "intelligence-toggle", "permissions", "permissions-edit"] },
   { group: "staff", description: "Centre SYS+, gestion du staff et incidents", members: ["panel", "audit", "add", "annuler", "remove", "incident", "supervisor-set", "supervisor-remove", "supervisor-list"] },
   { group: "outils", description: "Ghost, composer, recherche, blueprints, clone, studio, packs", members: ["ghost", "composer", "search", "blueprint", "clone", "studio", "pack"] },
   { group: "diagnostic", description: "Audit ACL, santé du bot et couverture des logs (lecture seule)", members: ["acl", "sante", "logs-couverture", "matrice", "economie", "bots", "installation"] },
@@ -479,7 +479,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "sysp",
     description: "Gestion du système SYS+",
-    usage: "/sysp staff panel|audit|add|remove|incident · /sysp config role|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation",
+    usage: "/sysp staff panel|audit|add|remove|incident · /sysp config role|capacites|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation",
     category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
@@ -489,6 +489,12 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("role", "Configure le rôle Perm SYS+", [opt(8, "role", "Rôle à attribuer comme Perm SYS+", { required: true })]),
       sub("admin-role", "Configure le rôle ADMIN+ (permissions administratives limitées)", [opt(8, "role", "Rôle à attribuer comme ADMIN+", { required: true })]),
       sub("whitelist-role", "Configure le rôle exact WHITELIST (propriétaire uniquement)", [opt(8, "role", "Rôle nommé WHITELIST", { required: true })]),
+      sub("capacites", "OWNER : retire ou rend une capacité SYS+ à un membre ou un rôle", [
+        opt(3, "action", "Opération", { required: true, choices: [{ name: "Retirer", value: "deny" }, { name: "Rendre", value: "restore" }, { name: "Lister", value: "list" }] }),
+        opt(3, "capacite", "Capacité concernée", { choices: [{ name: "DOG (laisse)", value: "dog" }, { name: "WOUAF", value: "wouaf" }, { name: "MENOTTE", value: "menotte" }, { name: "WAKEUP", value: "wakeup" }, { name: "LOCKNAME", value: "lockname" }, { name: "Anti-Move", value: "antimove" }, { name: "GARDE", value: "garde" }, { name: "TIPEU", value: "tipeu" }, { name: "Malus", value: "malus" }, { name: "Webhooks", value: "webhooks" }] }),
+        opt(6, "membre", "Membre visé"),
+        opt(8, "role", "Rôle visé"),
+      ]),
       sub("intelligence-channel", "Configure le salon réservé à PND Intelligence", [opt(7, "salon", "Salon texte réservé à PND Intelligence", { required: true, channel_types: [0] })]),
       sub("intelligence-toggle", "Active ou désactive PND Intelligence", [opt(5, "etat", "Vrai = actif, faux = désactivé", { required: true })]),
       sub("supervisor-set", "Assigne un responsable direct à un membre du staff", [
@@ -3278,6 +3284,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(3, "justification", "Pourquoi ? (obligatoire)", { required: true, max_length: 500 }),
         opt(3, "duree", "Durée : 12h, 3j (1 h à 30 j, 24 h par défaut)", { max_length: 20 }),
         opt(6, "beneficiaire", "Pour qui (vide = toi)"),
+        opt(5, "urgence", "Demande urgente (signalée en priorité à l'OWNER)"),
       ]),
       sub("mes-demandes", "Tes demandes et celles qui te concernent"),
       sub("statut", "État d'une demande", [opt(4, "numero", "Numéro", { required: true, min_value: 1 })]),
@@ -3357,13 +3364,16 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "playlist",
     description: "FDPDLAVOC : tes playlists enregistrées",
-    usage: "/playlist sauver nom · charger nom · liste · supprimer nom",
+    usage: "/playlist sauver nom · ajouter [nom] · voir nom · retirer nom numero · charger nom · liste · supprimer nom",
     category: "Musique & radio",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
       sub("sauver", "Enregistre la musique en cours et la file", [opt(3, "nom", "Nom", { required: true, max_length: 40 })]),
       sub("charger", "Lance une de tes playlists", [opt(3, "nom", "Nom", { required: true, max_length: 40 })]),
+      sub("ajouter", "Ajoute le titre en cours à une playlist (« favoris » par défaut)", [opt(3, "nom", "Nom (favoris si vide)", { max_length: 40 })]),
+      sub("voir", "Affiche les titres numérotés d'une playlist", [opt(3, "nom", "Nom", { required: true, max_length: 40 })]),
+      sub("retirer", "Retire un titre d'une playlist par son numéro", [opt(3, "nom", "Nom", { required: true, max_length: 40 }), opt(4, "numero", "Numéro du titre (voir /playlist voir)", { required: true, min_value: 1, max_value: 100 })]),
       sub("liste", "Tes playlists"),
       sub("supprimer", "Supprime une playlist", [opt(3, "nom", "Nom", { required: true, max_length: 40 })]),
     ],
@@ -3430,7 +3440,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "quota",
     description: "Owner : quotas de modération partagés entre tous les bots",
-    usage: "/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal",
+    usage: "/quota moi · voir · simuler · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal",
     category: "Modération",
     dmPermission: false,
     requiresBotProcess: true,
@@ -3454,6 +3464,11 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(4, "palier", "Palier (−1 = retirer l'association)", { required: true, choices: [...ALL_TIER_CHOICES, { name: "Retirer l'association", value: -1 }] }),
       ]),
       sub("paliers", "Affiche les rôles associés à chaque palier (staff)"),
+      sub("simuler", "Simule une commande pour un membre : palier, gel, quota, hiérarchie (lecture seule)", [
+        opt(6, "membre", "Membre à simuler", { required: true }),
+        opt(3, "commande", "Commande à quota", { required: true, choices: ["tempmute", "unmute", "warn", "kick", "ban", "unban", "blacklist", "mv"].map((value) => ({ name: value, value })) }),
+        opt(6, "cible", "Cible éventuelle (vérifie la hiérarchie)"),
+      ]),
       sub("publier", "Publie le tableau des quotas par rôle dans un salon (mis à jour automatiquement)", [
         opt(7, "salon", "Salon où publier le tableau", { required: true, channel_types: [0, 5] }),
       ]),

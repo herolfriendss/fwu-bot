@@ -18,7 +18,8 @@
 // Désactivable : PND_TIER0_PROTECTION=off.
 import { AuditLogEvent } from "discord.js";
 import { runAsActor, ownerId } from "./owner-shield.js";
-import { loadRoleTiers } from "./shared/tiers.js";
+import { db as defaultDb } from "./database.js";
+import { loadRoleTiersDetailed } from "./shared/tiers.js";
 
 const REVERT_MAX = 8;
 const REVERT_WINDOW_MS = 60_000;
@@ -42,10 +43,80 @@ export function isTier0Role(role, explicit = new Map()) {
   return explicit.get(role.id) === 0;
 }
 
+// Instantané durable (SQLite) des rôles associés au palier 0 : la protection ne doit pas
+// disparaître si PostgreSQL est injoignable au démarrage, avant que le cache soit rempli.
+// Il ne sert QUE quand la base ne répond pas et qu'aucun cache n'existe ; il est réécrit à
+// chaque lecture réussie (un palier 0 retiré par l'OWNER disparaît donc aussi d'ici).
+let snapshotDb = null;
+function tier0SnapshotDb() {
+  if (snapshotDb) return snapshotDb;
+  defaultDb.exec(`CREATE TABLE IF NOT EXISTS tier0_role_snapshot (
+    guild_id TEXT NOT NULL, role_id TEXT NOT NULL, updated_at INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, role_id))`);
+  snapshotDb = defaultDb;
+  return snapshotDb;
+}
+
+/** Tests : base SQLite de l'instantané (null = base du bot). */
+export function setTier0SnapshotDbForTests(database) {
+  snapshotDb = database;
+  if (database) database.exec(`CREATE TABLE IF NOT EXISTS tier0_role_snapshot (
+    guild_id TEXT NOT NULL, role_id TEXT NOT NULL, updated_at INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, role_id))`);
+}
+
+export function saveTier0Snapshot(guildId, explicit, now = Date.now()) {
+  const database = tier0SnapshotDb();
+  const roleIds = [...explicit].filter(([, tier]) => tier === 0).map(([roleId]) => String(roleId));
+  const current = database.prepare("SELECT role_id FROM tier0_role_snapshot WHERE guild_id = ? ORDER BY role_id").all(String(guildId)).map((row) => row.role_id);
+  const wanted = [...roleIds].sort();
+  if (current.length === wanted.length && current.every((id, i) => id === wanted[i])) return false;
+  database.exec("BEGIN IMMEDIATE");
+  try {
+    database.prepare("DELETE FROM tier0_role_snapshot WHERE guild_id = ?").run(String(guildId));
+    const insert = database.prepare("INSERT INTO tier0_role_snapshot(guild_id, role_id, updated_at) VALUES (?, ?, ?)");
+    for (const roleId of wanted) insert.run(String(guildId), roleId, now);
+    database.exec("COMMIT");
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
+  }
+  return true;
+}
+
+export function readTier0Snapshot(guildId) {
+  const rows = tier0SnapshotDb().prepare("SELECT role_id FROM tier0_role_snapshot WHERE guild_id = ?").all(String(guildId));
+  return new Map(rows.map((row) => [row.role_id, 0]));
+}
+
+let degradedNotice = () => {};
+/** index.js : signalement (code fixe) quand l'instantané remplace la base. */
+export function onTier0Degraded(callback) {
+  degradedNotice = typeof callback === "function" ? callback : () => {};
+}
+
+/**
+ * Associations rôle → palier pour le bouclier : base ou cache, sinon instantané durable.
+ * `load` est injectable pour les tests.
+ */
+export async function tier0Explicit(guildId, { load = loadRoleTiersDetailed } = {}) {
+  let result;
+  try { result = await load(guildId); } catch { result = { map: new Map(), source: "none" }; }
+  if (result.source === "db") {
+    try { saveTier0Snapshot(guildId, result.map); } catch { /* l'instantané ne bloque jamais */ }
+    return result.map;
+  }
+  if (result.source === "cache") return result.map;
+  let snapshot = new Map();
+  try { snapshot = readTier0Snapshot(guildId); } catch { snapshot = new Map(); }
+  if (snapshot.size) { try { degradedNotice(guildId); } catch { /* ignore */ } }
+  return snapshot;
+}
+
 /** Rôles 0 % portés par un membre (liste vide si aucun). */
 export async function tier0RolesOf(member) {
   if (!member?.guild || !member.roles?.cache) return [];
-  const explicit = await loadRoleTiers(member.guild.id).catch(() => new Map());
+  const explicit = await tier0Explicit(member.guild.id);
   return [...member.roles.cache.values()].filter((role) => isTier0Role(role, explicit));
 }
 
@@ -233,7 +304,7 @@ export async function handleTier0Kick(member, { audit = () => {}, record = () =>
 export async function primeTier0Members(guild) {
   if (!guild?.roles?.cache || !tier0ProtectionEnabled()) return 0;
   await guild.members?.fetch?.().catch(() => null); // remplit role.members (intent Server Members)
-  const explicit = await loadRoleTiers(guild.id).catch(() => new Map());
+  const explicit = await tier0Explicit(guild.id);
   const set = knownProtected.get(guild.id) ?? new Set();
   const owner = ownerId();
   if (owner) set.add(owner);

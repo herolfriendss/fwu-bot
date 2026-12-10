@@ -19,7 +19,7 @@ export const runtimeEventCodes = [
   "automation_updated", "automation_autorole_applied", "automation_autorole_protected", "automation_welcome_dm", "automation_message_sent", "automation_schedule_created", "automation_schedule_removed", "automation_error",
   "acl_critical_found", "adminplus_permission_updated", "adminplus_role_updated", "discord_setup_applied", "discord_setup_apply_error", "staff_supervisor_removed", "staff_supervisor_set", "sysplus_blueprint_created", "sysplus_clone_applied", "sysplus_intelligence_configured", "sysplus_intelligence_save_failed", "whitelist_role_updated",
   // Codes emitted by the modules added after V4 (a test checks every record() code is listed).
-  "health_critical", "health_check_error", "central_log_error", "guardian_review_opened", "verification_reaction_error", "voice_audit_error", "anti_move_restored", "anti_move_error", "menotte_voice_returned", "menotte_voice_error", "acl_risk_detected", "pv_locks_pruned", "pv_locks_restored", "pv_reconcile_error", "creator_studio_recovery_error", "invite_snapshot_unavailable", "invite_snapshot_error", "automation_interrupted_runs_marked_for_review", "automation_recovery_error", "creator_studio_interrupted_publications_marked_for_review", "pnd_intelligence_interrupted_actions_marked_unknown", "pnd_intelligence_recovery_error", "guardian_retention_error", "voice_sessions_reconciled", "voice_sessions_reconcile_error", "logs_hub_verified", "logs_hub_incomplete", "logs_hub_provisioned", "logs_hub_provision_error", "temp_voice_reconcile_error", "log_relay_error", "resume_retention_error", "voice_handed_over", "voice_handover_error", "slash_commands_over_limit", "monobot_route_refused", "agents_missions_recovered", "agents_recovery_error", "shared_db_not_configured", "shared_db_migrated", "shared_db_migration_error", "shared_db_migration_skipped_non_owner", "shared_db_up", "shared_db_down", "unhandled_rejection", "unhandled_rejection_restart", "shared_db_purged", "shared_db_purge_error", "tier0_reverted", "tier0_revert_error", "tier0_loop_stopped", "tier0_kick_detected", "tier0_error", "manual_role_reverted", "manual_role_revert_error", "manual_role_loop_stopped", "manual_role_error", "native_quota_counted", "native_quota_reverted", "native_quota_unenforced", "native_quota_revert_error", "native_quota_error", "economy_pending_reconciled", "economy_pending_review", "economy_reconcile_error", "menottes_restored", "menotte_reconcile_error", "voice_access_requests_expired", "voice_access_expiration_error", "rankall_interrupted_jobs_marked", "rankall_recovery_error", "dmall_interrupted_jobs_marked", "dmall_recovery_error", "anti_move_snapshot_error", "ticket_transcripts_purged", "ticket_transcript_purge_error", "automation_approval_channel_unavailable", "automation_approval_channel_forbidden", "automation_preview_error", "blacklist_rebanned", "blacklist_reban_error", "wet_rebanned", "wet_reban_error", "wet_unban_recovery_error", "wet_unban_retry_failed", "wet_ban_retry_failed", "wet_ban_recovery_error", "wet_reban_compensated", "wet_reban_compensation_deferred", "investment_daily_tick_error", "investment_daily_tick_complete", "giveaway_rerolled", "live_alert_sent", "live_alert_feed_error", "organization_story_cleanup_error", "organization_recruitment_cleanup_error", "organization_award_close_error", "organization_event_reminder_error", "organization_interview_reminder_error", "organization_maintenance_complete", "organization_maintenance_error", "ticket_transcript_saved", "ticket_transcript_error", "ticket_assigned", "ticket_template_sent", "temp_voice_orphans_cleaned", "temp_voice_transferred", "webhook_created", "webhook_deleted", "webhook_message_published", "webhook_message_edited", "staff_freeze_expiry_error", "staff_abuse_alert", "staff_abuse_check_error", "staff_notes_purged", "staff_notes_purge_error",
+  "health_critical", "health_check_error", "central_log_error", "guardian_review_opened", "verification_reaction_error", "voice_audit_error", "anti_move_restored", "anti_move_error", "menotte_voice_returned", "menotte_voice_error", "acl_risk_detected", "pv_locks_pruned", "pv_locks_restored", "pv_reconcile_error", "creator_studio_recovery_error", "invite_snapshot_unavailable", "invite_snapshot_error", "automation_interrupted_runs_marked_for_review", "automation_recovery_error", "creator_studio_interrupted_publications_marked_for_review", "pnd_intelligence_interrupted_actions_marked_unknown", "pnd_intelligence_recovery_error", "guardian_retention_error", "voice_sessions_reconciled", "voice_sessions_reconcile_error", "logs_hub_verified", "logs_hub_incomplete", "logs_hub_provisioned", "logs_hub_provision_error", "temp_voice_reconcile_error", "log_relay_error", "resume_retention_error", "voice_handed_over", "voice_handover_error", "slash_commands_over_limit", "monobot_route_refused", "agents_missions_recovered", "agents_recovery_error", "shared_db_not_configured", "shared_db_migrated", "shared_db_migration_error", "shared_db_migration_skipped_non_owner", "shared_db_up", "shared_db_down", "unhandled_rejection", "unhandled_rejection_restart", "shared_db_purged", "shared_db_purge_error", "tier0_reverted", "tier0_revert_error", "tier0_loop_stopped", "tier0_kick_detected", "tier0_error", "manual_role_reverted", "manual_role_revert_error", "manual_role_loop_stopped", "manual_role_error", "native_quota_counted", "native_quota_reverted", "native_quota_unenforced", "native_quota_revert_error", "native_quota_error", "native_quota_staff_unmapped", "tier0_degraded_snapshot", "economy_pending_reconciled", "economy_pending_review", "economy_reconcile_error", "menottes_restored", "menotte_reconcile_error", "voice_access_requests_expired", "voice_access_expiration_error", "rankall_interrupted_jobs_marked", "rankall_recovery_error", "dmall_interrupted_jobs_marked", "dmall_recovery_error", "anti_move_snapshot_error", "ticket_transcripts_purged", "ticket_transcript_purge_error", "automation_approval_channel_unavailable", "automation_approval_channel_forbidden", "automation_preview_error", "blacklist_rebanned", "blacklist_reban_error", "wet_rebanned", "wet_reban_error", "wet_unban_recovery_error", "wet_unban_retry_failed", "wet_ban_retry_failed", "wet_ban_recovery_error", "wet_reban_compensated", "wet_reban_compensation_deferred", "investment_daily_tick_error", "investment_daily_tick_complete", "giveaway_rerolled", "live_alert_sent", "live_alert_feed_error", "organization_story_cleanup_error", "organization_recruitment_cleanup_error", "organization_award_close_error", "organization_event_reminder_error", "organization_interview_reminder_error", "organization_maintenance_complete", "organization_maintenance_error", "ticket_transcript_saved", "ticket_transcript_error", "ticket_assigned", "ticket_template_sent", "temp_voice_orphans_cleaned", "temp_voice_transferred", "webhook_created", "webhook_deleted", "webhook_message_published", "webhook_message_edited", "staff_freeze_expiry_error", "staff_abuse_alert", "staff_abuse_check_error", "staff_notes_purged", "staff_notes_purge_error",
   // Console du site : redémarrage individuel demandé par l'OWNER.
   "remote_restart", "remote_command_ignored", "voice_drop_guard", "voice_drop_guard_error", "relay_takeover", "relay_released", "degraded_mode_on", "degraded_mode_off", "degraded_mode_error", "native_automod_installed", "native_automod_error", "malus_applied", "malus_expired", "malus_error", "malus_permission_error", "garde_error", "ban_evader_suspected", "phishing_quarantine", "integration_changed", "bot_permission_lost", "fwu_plus_error", "voice_plus_error", "vps_health_warning", "vps_health_ok", "member_flow_abnormal",
   // Surveillance de la flotte (bot/fleet-watch.js).
@@ -31,10 +31,34 @@ export const runtimeEventCodes = [
   "personal_role_restored", "personal_role_restore_error",
 ] as const;
 
+const quotaCount = z.number().int().min(0).max(1_000_000);
+/** Console (mission 10) : comptes de quotas du serveur, sans identifiant de membre ni de rôle. */
+export const runtimeQuotaSummarySchema = z.object({
+  mappedRoles: quotaCount,
+  rules: quotaCount,
+  exemptions: quotaCount,
+  actions24h: quotaCount,
+  refunded24h: quotaCount,
+  staff24h: quotaCount,
+  frozenUntil: z.string().datetime().nullable(),
+}).strict();
+export type RuntimeQuotaSummary = z.infer<typeof runtimeQuotaSummarySchema>;
+
+/** Console, deuxième écran : sanctions par action sur 7 jours, sans cible, modérateur ni raison. */
+export const SANCTION_ACTIONS = ["warn", "tempmute", "unmute", "kick", "ban", "unban", "blacklist"] as const;
+export const runtimeSanctionSummarySchema = z.object({
+  total24h: quotaCount,
+  total7d: quotaCount,
+  byAction7d: z.object(Object.fromEntries(SANCTION_ACTIONS.map((action) => [action, quotaCount])) as Record<(typeof SANCTION_ACTIONS)[number], typeof quotaCount>).strict(),
+}).strict();
+export type RuntimeSanctionSummary = z.infer<typeof runtimeSanctionSummarySchema>;
+
 const runtimeGuildSchema = z.object({
   id: z.string().regex(/^\d{5,25}$/),
   name: z.string().min(1).max(100),
   icon: z.string().nullable(),
+  quotas: runtimeQuotaSummarySchema.optional(),
+  sanctions: runtimeSanctionSummarySchema.optional(),
 }).strict();
 
 export const runtimeReportSchema = z.object({
@@ -270,6 +294,8 @@ export const EVENT_LABELS: Record<typeof runtimeEventCodes[number], string> = {
   native_quota_unenforced: "Clic droit : quota non appliqué (déconnexion, base injoignable ou quota non configuré)",
   native_quota_revert_error: "Clic droit : annulation impossible (permissions ou hiérarchie du bot)",
   native_quota_error: "Clic droit : erreur du contrôle des quotas",
+  native_quota_staff_unmapped: "Clic droit : action d'un SYS+/ADMIN+ sans palier conservée",
+  tier0_degraded_snapshot: "Palier 0 : base injoignable, protection assurée par l'instantané local",
   economy_pending_reconciled: "Opérations marché/enchères réglées",
   economy_pending_review: "Opération marché/enchère à vérifier",
   economy_reconcile_error: "Échec de réconciliation de l’économie",

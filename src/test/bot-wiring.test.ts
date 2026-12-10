@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { EXTRA_SLASH_COMMANDS, SLASH_COMMANDS, slashCommandsByCategory } from "@/lib/slash-commands";
 
 const root = fileURLToPath(String(import.meta.url)).replace(/\/src\/test\/[^/]+$/, "/");
 const read = (path: string) => readFileSync(root + path, "utf8");
 
-const indexSrc = read("bot/index.js");
+// bot/index.js and the routers split out of it (mission 04, B-12), read as one entry point:
+// in a router, `ctx.X` is index.js's X read through an accessor and "../" is index.js's "./".
+const routerSrc = readdirSync(root + "bot/routers")
+  .filter((name) => name.endsWith(".js") && !name.endsWith(".test.js"))
+  .sort()
+  .map((name) => read(`bot/routers/${name}`).replace(/\bctx\./g, "").replace(/from "\.\.\//g, 'from "./'));
+const indexSrc = [read("bot/index.js"), ...routerSrc].join("\n");
 const v4Src = read("bot/v4-commands.js");
 const moderationSrc = read("bot/moderation.js");
 const gamesSrc = read("bot/games.js");

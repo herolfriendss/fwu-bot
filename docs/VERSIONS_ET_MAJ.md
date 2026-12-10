@@ -53,9 +53,45 @@ Aucune branche ne peut être choisie par une variable.
   `FWU_KEEP_PREVIOUS=0` garde tout (avertissement dans `maj.log` au-delà de 3). Les sauvegardes de
   `docs/SAUVEGARDES.md` restent la vraie copie de sécurité des données.
 
-## Migrations Supabase et mise à jour automatique (28/11/2026)
+## Ordre de `/maj lancer` (décisions 147 à 152)
 
-- Si la version à installer ajoute un fichier dans `supabase/migrations/`, la mise à jour automatique s'arrête avant
-  tout changement (« Nouvelles migrations Supabase à appliquer d'abord : … »). Applique-les dans Supabase, dans
-  l'ordre des noms, puis `/maj lancer` : une mise à jour lancée à la main les considère comme appliquées et le note
-  dans `maj.log`.
+1. OWNER vérifié, aucune autre mise à jour en cours, version valide.
+2. Téléchargement et contrôle de l'archive.
+3. Sauvegarde vérifiée (`fwu-sauvegarde.sh`). Si elle échoue, rien n'est modifié.
+4. Migrations Supabase sûres.
+5. Installation, build et redémarrage de FWU et du site local, avec retour arrière automatique.
+6. Mise à jour de chaque bot, avec retour arrière par bot.
+7. Contrôle de santé de la flotte et du site local.
+8. Comparaison avec Render, puis rapport en MP.
+
+## Migrations Supabase pendant `/maj lancer` (décision 147, 10/12/2026)
+
+- `/maj lancer` applique lui-même les nouvelles migrations de `supabase/migrations/`, **avant** d'installer le
+  nouveau code (`bot/supabase-migrate.js`, appelé par `fwu-auto-update.sh`).
+- Registre : `supabase_migrations.schema_migrations`, le même que celui du connecteur et de la CLI Supabase.
+  Une migration inscrite n'est jamais rejouée ; celles qui précèdent la dernière inscrite sont considérées comme
+  appliquées.
+- Une transaction par migration, inscription au registre comprise : un échec n'applique rien, la mise à jour
+  s'arrête et l'ancien code reste en place.
+- Migrations destructives (DROP TABLE/COLUMN/SCHEMA, TRUNCATE, DELETE, UPDATE, changement de type,
+  CONCURRENTLY) : toujours refusées en automatique, rien n'est modifié. Elles demandent une procédure manuelle
+  avec sauvegarde.
+- Prérequis, une seule fois : la chaîne de connexion PostgreSQL du projet Supabase dans
+  `/home/opc/fwu-data/.supabase-db-url` (mode 600, propriétaire `opc`). Elle n'est jamais affichée ni
+  journalisée. Facultatif : le certificat Supabase dans `/home/opc/fwu-data/supabase-ca.crt` pour vérifier
+  l'autorité TLS. Sans ce fichier, une version qui apporte une migration s'arrête avant tout changement et le
+  message de résultat le dit.
+- Essai à blanc (`FWU_UPDATE_DRY_RUN=1`) : liste les migrations à appliquer, n'en applique aucune.
+
+## Contrôle de santé final (décision 148)
+
+Une fois tous les bots mis à jour, `/maj lancer` vérifie pendant 60 s que chaque processus mis à jour reste en
+ligne sans redémarrer, et que le site local répond. Sinon, la version n'est pas inscrite comme installée et le
+MP de résultat nomme les processus en cause. Sinon, il donne « n/n en ligne et stables ».
+
+## VPS et Render (décision 149)
+
+`/maj lancer` met à jour **le VPS** : les bots et le site local. Le site public sur Render se déploie seul à
+chaque push sur `main`, indépendamment de `/maj`. Le rapport compare le commit publié par Render
+(`/api/public/version`) à celui installé sur le VPS : « même version », « autre version » ou « non lisible,
+non vérifié ». Il ne l'affirme jamais sans l'avoir lu.

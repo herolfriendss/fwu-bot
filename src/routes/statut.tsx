@@ -3,12 +3,14 @@ import { SiteNav } from "@/components/SiteNav";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Activity, ArrowLeft, RefreshCw } from "lucide-react";
-import { getDedicatedBotStatuses, getRuntimeStatus } from "@/lib/bot-status.functions";
+import { getDedicatedBotStatuses, getFleetRegistry, getRuntimeStatus } from "@/lib/bot-status.functions";
+import { REGISTRY_LEVELS, type RegistryEntry, type RegistryLevel } from "@/lib/fleet-registry";
 import { BOT_PROFILES } from "@/lib/bot-profiles";
-import { connectionState, EVENT_LABELS } from "@/lib/bot-status";
+import { connectionState, EVENT_LABELS, SANCTION_ACTIONS, type RuntimeStatus } from "@/lib/bot-status";
 import { Button } from "@/components/ui/button";
 
 const statusQuery = queryOptions({ queryKey: ["bot-runtime-status"], queryFn: () => getRuntimeStatus(), refetchInterval: 5_000, staleTime: 0 });
+const registryQuery = queryOptions({ queryKey: ["fwu-fleet-registry"], queryFn: () => getFleetRegistry(), refetchInterval: 30_000, staleTime: 0 });
 const botsQuery = queryOptions({ queryKey: ["fwu-dedicated-bots"], queryFn: () => getDedicatedBotStatuses(), refetchInterval: 15_000, staleTime: 0 });
 export const Route = createFileRoute("/statut")({
   ssr: false,
@@ -24,6 +26,7 @@ function StatusPage() {
   const [now, setNow] = useState(0);
   const q = useSuspenseQuery({ ...statusQuery, refetchOnMount: false, refetchInterval: now ? 5_000 : false });
   const bots = useQuery(botsQuery);
+  const registry = useQuery(registryQuery);
   useEffect(() => { setNow(Date.now()); const id = setInterval(() => setNow(Date.now()), 5_000); return () => clearInterval(id); }, []);
   const state = now ? connectionState(q.data, now) : "unknown";
   const label = !now ? "Vérification…" : state === "online" ? "Connecté" : state === "offline" ? "Déconnecté" : "Aucun signal reçu";
@@ -68,9 +71,79 @@ function StatusPage() {
           })}
         </ul>
       </section>
+      <RegistrySection entries={registry.data ?? null} failed={registry.isError} />
+      <QuotaSection guilds={q.data?.guilds ?? []} />
+      <SanctionSection guilds={q.data?.guilds ?? []} />
       <section><h2 className="mb-4 text-lg font-semibold">Journal du processus</h2><p className="mb-4 text-xs text-muted-foreground">50 derniers événements transmis · sans messages Discord ni données sensibles</p>
         {q.data?.events.length ? <ul className="divide-y divide-border">{[...q.data.events].reverse().map((e, i) => <li key={`${e.at}-${i}`} className="flex flex-wrap gap-x-6 gap-y-2 py-3 text-sm"><time className="font-mono text-xs text-muted-foreground">{date(e.at)}</time><span className={e.code.endsWith("error") ? "text-destructive" : "text-foreground"}>{EVENT_LABELS[e.code]}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">Aucun événement reçu.</p>}
       </section>
     </main>
   </div>;
+}
+
+/** Console (mission 10) : quotas par serveur, transmis par le bot principal (comptes seulement). */
+function QuotaSection({ guilds }: { guilds: RuntimeStatus["guilds"] }) {
+  const withQuotas = guilds.filter((g) => g.quotas);
+  return <section className="border-b border-border pb-8">
+    <h2 className="mb-1 text-lg font-semibold">Quotas de modération</h2>
+    <p className="mb-4 text-xs text-muted-foreground">Comptes seulement, recalculés toutes les 5 minutes par le bot principal · détail par membre avec <code className="font-mono">/quota</code> sur Discord</p>
+    {withQuotas.length ? <ul className="grid gap-3 md:grid-cols-2">{withQuotas.map((g) => {
+      const s = g.quotas!;
+      const frozen = s.frozenUntil ? new Date(s.frozenUntil) : null;
+      return <li key={g.id} className="rounded-md border border-border p-4">
+        <p className="flex items-center justify-between gap-2 font-medium"><span>{g.name}</span>{frozen && <span className="rounded bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Staff gelé jusqu’au {date(frozen.toISOString())}</span>}</p>
+        <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+          <QuotaStat label="Actions 24 h" value={s.actions24h} />
+          <QuotaStat label="Staff actif 24 h" value={s.staff24h} />
+          <QuotaStat label="Remboursées 24 h" value={s.refunded24h} />
+          <QuotaStat label="Rôles à palier" value={s.mappedRoles} warn={s.mappedRoles === 0} />
+          <QuotaStat label="Règles de quota" value={s.rules} warn={s.rules === 0} />
+          <QuotaStat label="Exemptions" value={s.exemptions} />
+        </dl>
+        {(s.mappedRoles === 0 || s.rules === 0) && <p className="mt-3 text-xs text-muted-foreground">{s.mappedRoles === 0 ? "Aucun rôle n’a de palier : `/quota palier` sur Discord. " : ""}{s.rules === 0 ? "Aucune règle propre au serveur : les valeurs par défaut s’appliquent." : ""}</p>}
+      </li>;
+    })}</ul> : <p className="text-sm text-muted-foreground">Aucun résumé reçu : le bot principal doit tourner avec la base partagée et une version à jour.</p>}
+  </section>;
+}
+
+function QuotaStat({ label, value, warn = false }: { label: string; value: number; warn?: boolean }) {
+  return <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className={`mt-1 font-mono text-lg ${warn ? "text-destructive" : ""}`}>{value.toLocaleString("fr-FR")}</dd></div>;
+}
+
+const LEVEL_LABELS: Record<RegistryLevel, string> = {
+  declared: "Déclaré", process: "Processus", gateway: "Discord", installed: "Installé", configured: "Configuré", verified: "Vérifié",
+};
+
+/** Registre d'état (#245) : six niveaux par bot ; « ? » = inconnu, jamais compté comme faux. */
+function RegistrySection({ entries, failed }: { entries: RegistryEntry[] | null; failed: boolean }) {
+  const mark = (value: boolean | null) => value === true ? <span className="text-signal">✓</span> : value === false ? <span className="text-destructive">✗</span> : <span className="text-muted-foreground">?</span>;
+  return <section className="border-b border-border pb-8">
+    <h2 className="mb-1 text-lg font-semibold">Registre d’état</h2>
+    <p className="mb-4 text-xs text-muted-foreground">✓ établi · ✗ en défaut · ? inconnu (aucun rapport). « Vérifié » n’est jamais calculé : il vient d’une recette.</p>
+    {failed ? <p className="text-sm text-destructive">Registre indisponible pour le moment.</p> : !entries ? <p className="text-sm text-muted-foreground">Chargement…</p> :
+      <div className="overflow-x-auto"><table className="w-full text-sm">
+        <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-2 pr-4 font-normal">Bot</th>{REGISTRY_LEVELS.map((level) => <th key={level} className="px-2 py-2 text-center font-normal">{LEVEL_LABELS[level]}</th>)}</tr></thead>
+        <tbody className="divide-y divide-border">{entries.map((entry) => <tr key={entry.profile}><td className="py-2 pr-4">{entry.label}</td>{REGISTRY_LEVELS.map((level) => <td key={level} className="px-2 py-2 text-center font-mono">{mark(entry[level])}</td>)}</tr>)}</tbody>
+      </table></div>}
+  </section>;
+}
+
+const SANCTION_LABELS: Record<(typeof SANCTION_ACTIONS)[number], string> = {
+  warn: "Avertissements", tempmute: "Mutes", unmute: "Démutes", kick: "Expulsions", ban: "Bans", unban: "Débans", blacklist: "Blacklists",
+};
+
+/** Console, deuxième écran : sanctions par serveur (comptes seulement, tous bots confondus). */
+function SanctionSection({ guilds }: { guilds: RuntimeStatus["guilds"] }) {
+  const withSanctions = guilds.filter((g) => g.sanctions);
+  return <section className="border-b border-border pb-8">
+    <h2 className="mb-1 text-lg font-semibold">Sanctions</h2>
+    <p className="mb-4 text-xs text-muted-foreground">Comptes sur 7 jours, tous bots confondus · ni cible, ni modérateur, ni raison · détail avec <code className="font-mono">/casier</code> sur Discord</p>
+    {withSanctions.length ? <ul className="grid gap-3 md:grid-cols-2">{withSanctions.map((g) => {
+      const s = g.sanctions!;
+      return <li key={g.id} className="rounded-md border border-border p-4">
+        <p className="flex items-center justify-between gap-2 font-medium"><span>{g.name}</span><span className="text-xs text-muted-foreground">{s.total24h.toLocaleString("fr-FR")} sur 24 h · {s.total7d.toLocaleString("fr-FR")} sur 7 j</span></p>
+        <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">{SANCTION_ACTIONS.map((action) => <div key={action}><dt className="text-xs text-muted-foreground">{SANCTION_LABELS[action]}</dt><dd className="mt-1 font-mono text-lg">{s.byAction7d[action].toLocaleString("fr-FR")}</dd></div>)}</dl>
+      </li>;
+    })}</ul> : <p className="text-sm text-muted-foreground">Aucun résumé reçu : le bot principal doit tourner avec la base partagée et une version à jour.</p>}
+  </section>;
 }

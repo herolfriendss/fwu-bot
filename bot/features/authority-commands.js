@@ -9,7 +9,7 @@
 // un double clic ou un bouton recopié est refusé par le registre (bot/authority.js). L'identité de
 // l'OWNER est revérifiée à chaque clic, par l'ID configuré uniquement.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "discord.js";
-import { createRequest, decideRequest, EXCEPTIONABLE, getRequest, listRequests, requestHistory, STATUS_LABELS, effectiveStatus } from "../authority.js";
+import { createRequest, decideRequest, EXCEPTIONABLE, getRequest, listRequests, requestHistory, requestSignals, STATUS_LABELS, effectiveStatus } from "../authority.js";
 import { parsePndOwnerId } from "../pnd-owner-policy.js";
 import { parseDuration } from "./community.js";
 
@@ -25,11 +25,12 @@ const label = (permission) => AUTHORITY_LABELS[permission] ?? permission;
 const ts = (ms, style = "f") => `<t:${Math.floor(Number(ms) / 1000)}:${style}>`;
 const ownerIdOf = (env) => parsePndOwnerId(env.PND_OWNER_DISCORD_ID);
 
-export function requestEmbed(row, now = Date.now()) {
+export function requestEmbed(row, now = Date.now(), { signals = [] } = {}) {
   const status = effectiveStatus(row, now);
+  const urgent = Number(row.urgent) === 1 && status === "pending";
   return new EmbedBuilder()
-    .setColor(status === "active" ? 0x22c55e : status === "pending" ? 0xf59e0b : 0x6b7280)
-    .setTitle(`Dérogation n°${row.number} — ${STATUS_LABELS[status] ?? status}`)
+    .setColor(urgent ? 0xdc2626 : status === "active" ? 0x22c55e : status === "pending" ? 0xf59e0b : 0x6b7280)
+    .setTitle(`${urgent ? "🚨 URGENT — " : ""}Dérogation n°${row.number} — ${STATUS_LABELS[status] ?? status}`)
     .setDescription(String(row.justification).slice(0, 1000))
     .addFields(
       { name: "Autorisation", value: label(row.permission), inline: true },
@@ -37,6 +38,7 @@ export function requestEmbed(row, now = Date.now()) {
       { name: "Demandeur", value: `<@${row.requester_id}>`, inline: true },
       { name: "Durée demandée", value: `${Math.round(Number(row.duration_ms) / 3_600_000)} h`, inline: true },
       ...(row.expires_at ? [{ name: "Fin", value: ts(row.expires_at), inline: true }] : []),
+      ...(signals.length ? [{ name: "⚠️ À vérifier", value: signals.map((signal) => `• ${signal}`).join("\n").slice(0, 1000) }] : []),
     )
     .setFooter({ text: "AUTHORITY" });
 }
@@ -56,7 +58,8 @@ async function notifyOwner(client, row, env) {
   if (!ownerId || !client?.users?.fetch) return false;
   const owner = await client.users.fetch(ownerId).catch(() => null);
   if (!owner) return false;
-  await owner.send({ content: "Nouvelle demande de dérogation.", embeds: [requestEmbed(row)], components: [decisionButtons(row)], allowedMentions: { parse: [] } }).catch(() => null);
+  const urgent = Number(row.urgent) === 1;
+  await owner.send({ content: urgent ? "🚨 Demande de dérogation URGENTE." : "Nouvelle demande de dérogation.", embeds: [requestEmbed(row, Date.now(), { signals: requestSignals(row) })], components: [decisionButtons(row)], allowedMentions: { parse: [] } }).catch(() => null);
   return true;
 }
 
@@ -70,7 +73,7 @@ async function slash(interaction, { env, client }) {
     const raw = interaction.options.getString("duree");
     const durationMs = raw ? parseDuration(raw) : undefined;
     if (raw && !durationMs) return { content: "❌ Durée illisible (ex. 12h, 3j)." };
-    const created = createRequest({ guildId, requesterId: userId, beneficiaryId: beneficiary.id, permission: interaction.options.getString("type"), service: "discord", justification: interaction.options.getString("justification"), durationMs }, { env });
+    const created = createRequest({ guildId, requesterId: userId, beneficiaryId: beneficiary.id, permission: interaction.options.getString("type"), service: "discord", justification: interaction.options.getString("justification"), durationMs, urgent: Boolean(interaction.options.getBoolean?.("urgence")) }, { env });
     if (created.error) return { content: `❌ ${created.error}` };
     const row = getRequest(guildId, created.number);
     const told = await notifyOwner(client, row, env);
@@ -90,10 +93,13 @@ async function slash(interaction, { env, client }) {
   }
   if (!ownerId || userId !== ownerId) return { content: "⛔ Réservé à l'OWNER." };
   if (sub === "panneau") {
-    const pending = listRequests(guildId, { status: "pending", limit: 5 });
+    // Urgences d'abord, puis les plus anciennes.
+    const pending = listRequests(guildId, { status: "pending", limit: 25 })
+      .sort((a, b) => Number(b.urgent ?? 0) - Number(a.urgent ?? 0) || Number(a.created_at) - Number(b.created_at))
+      .slice(0, 5);
     const active = listRequests(guildId, { status: "active", limit: 10 });
     const text = [`⏳ **En attente** : ${pending.length || "aucune"}`, `🟢 **Actives** : ${active.map((r) => `n°${r.number} ${label(r.permission)} → <@${r.beneficiary_id}> (fin ${ts(r.expires_at, "R")})`).join(" · ") || "aucune"}`].join("\n");
-    return { content: text, embeds: pending.map((r) => requestEmbed(r)), components: pending.map((r) => decisionButtons(r)) };
+    return { content: text, embeds: pending.map((r) => requestEmbed(r, Date.now(), { signals: requestSignals(r) })), components: pending.map((r) => decisionButtons(r)) };
   }
   if (sub === "decider") {
     const map = { suspendre: "suspend", reactiver: "resume", revoquer: "revoke", prolonger: "extend" };

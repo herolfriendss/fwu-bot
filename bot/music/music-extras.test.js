@@ -71,3 +71,23 @@ test("autoplay search seeds on the artist and skips excluded tracks", async () =
   const track = await resolveMusicInput("ytsearch6:x mix", { rawSearch: true, exclude: new Set(["https://www.youtube.com/watch?v=a"]), spawn: fake });
   assert.equal(track.title, "New");
 });
+
+test("favoris : ajouter le titre en cours, doublon ignoré, retirer par numéro, isolé par serveur et membre", () => {
+  assert.throws(() => x.addToPlaylist("g", "fav", null, null), /Aucune musique en cours/);
+  const first = x.addToPlaylist("g", "fav", null, { title: "A", url: "https://rr1.googlevideo.com/a?sig=1", webpageUrl: "https://www.youtube.com/watch?v=aaa" });
+  assert.deepEqual(first, { name: "favoris", count: 1, added: true });
+  assert.equal(x.addToPlaylist("g", "fav", "", { title: "A bis", url: "https://x", webpageUrl: "https://www.youtube.com/watch?v=aaa" }).added, false, "même page = doublon");
+  assert.equal(x.addToPlaylist("g", "fav", "favoris", { title: "B", url: "https://b" }).count, 2);
+  assert.equal(x.loadPlaylist("g", "fav", "favoris")[0].url, "https://www.youtube.com/watch?v=aaa", "lien de page gardé, pas le flux signé");
+  assert.throws(() => x.loadPlaylist("h", "fav", "favoris"), /introuvable/, "autre serveur");
+  assert.throws(() => x.loadPlaylist("g", "autre", "favoris"), /introuvable/, "autre membre");
+  assert.throws(() => x.removeFromPlaylist("g", "fav", "favoris", 3), /entre 1 et 2/);
+  assert.deepEqual(x.removeFromPlaylist("g", "fav", "favoris", 1), { title: "A", count: 1 });
+  assert.deepEqual(x.removeFromPlaylist("g", "fav", "favoris", 1), { title: "B", count: 0 });
+  assert.throws(() => x.loadPlaylist("g", "fav", "favoris"), /introuvable/, "playlist vidée = supprimée");
+});
+
+test("favoris : 100 titres au plus par playlist", () => {
+  for (let i = 0; i < 100; i += 1) x.addToPlaylist("g", "full", "max", { title: `T${i}`, url: `https://t/${i}` });
+  assert.throws(() => x.addToPlaylist("g", "full", "max", { title: "trop", url: "https://t/x" }), /pleine/);
+});

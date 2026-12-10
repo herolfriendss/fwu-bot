@@ -19,6 +19,8 @@ Le résultat s'affiche dans `/sysp diagnostic bots`, et la surveillance prévien
 Tout autre stockage géré par rclone marche aussi (Backblaze B2, Google Drive…). Garde le chiffrement `crypt` : les sauvegardes contiennent des données de membres.
 
 ### 2. L'heure de la sauvegarde (chaque nuit à 4 h 17)
+
+Depuis la décision 153, `/maj lancer` ajoute cette ligne tout seul si elle manque. Il ne la remplace jamais si tu l'as modifiée. Pour l'ajouter à la main :
 ```
 (crontab -l 2>/dev/null; echo "17 4 * * * bash $HOME/fwu-sauvegarde.sh") | crontab -
 ```

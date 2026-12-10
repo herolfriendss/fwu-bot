@@ -93,6 +93,29 @@ export function listPlaylists(guildId, userId) {
   return db.prepare("SELECT name, tracks_json FROM music_playlists WHERE guild_id=? AND user_id=? ORDER BY name").all(guildId, userId)
     .map((r) => ({ name: r.name, count: JSON.parse(r.tracks_json).length }));
 }
+export const FAVORITES_PLAYLIST = "favoris";
+/** Ajoute un titre à une playlist (créée au besoin, « favoris » par défaut) ; refuse les doublons (même lien). */
+export function addToPlaylist(guildId, userId, name, track) {
+  const clean = cleanName(name || FAVORITES_PLAYLIST);
+  if (!track?.url) throw new Error("Aucune musique en cours à ajouter.");
+  const row = db.prepare("SELECT tracks_json FROM music_playlists WHERE guild_id=? AND user_id=? AND name=?").get(guildId, userId, clean);
+  const list = row ? JSON.parse(row.tracks_json) : [];
+  const entry = storable(track);
+  if (list.some((t) => t.url === entry.url)) return { name: clean, count: list.length, added: false };
+  if (list.length >= 100) throw new Error("Cette playlist est pleine (100 titres).");
+  const saved = savePlaylist(guildId, userId, clean, [...list, entry]);
+  return { ...saved, added: true };
+}
+/** Retire le titre n° `position` (1 = premier) d'une playlist ; la playlist vidée est supprimée. */
+export function removeFromPlaylist(guildId, userId, name, position) {
+  const list = loadPlaylist(guildId, userId, name);
+  const index = Number(position) - 1;
+  if (!Number.isInteger(index) || index < 0 || index >= list.length) throw new Error(`Numéro invalide : choisis entre 1 et ${list.length}.`);
+  const [removed] = list.splice(index, 1);
+  if (!list.length) { deletePlaylist(guildId, userId, name); return { title: removed.title, count: 0 }; }
+  const saved = savePlaylist(guildId, userId, name, list);
+  return { title: removed.title, count: saved.count };
+}
 export function deletePlaylist(guildId, userId, name) {
   return Number(db.prepare("DELETE FROM music_playlists WHERE guild_id=? AND user_id=? AND name=?").run(guildId, userId, cleanName(name)).changes) > 0;
 }

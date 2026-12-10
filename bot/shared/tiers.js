@@ -8,7 +8,7 @@
 //     son rôle perso comme il veut, ce serait une faille de droits).
 // Le membre prend le palier le plus fort (le plus petit) parmi ses rôles.
 import { parsePndOwnerId } from "../pnd-owner-policy.js";
-import { sharedDbConfigured, sharedQuery, sharedTransaction } from "./db.js";
+import { sharedDbConfigured, sharedDbInitialized, sharedQuery, sharedTransaction } from "./db.js";
 
 export const TIERS = Object.freeze([0, 1, 5, 10, 50, 70, 80, 100]);
 export const MODERATION_TIERS = Object.freeze([1, 5, 10, 50]);
@@ -28,7 +28,7 @@ export function isTier(value) {
 }
 
 export function ownerId(env = process.env) {
-  return parsePndOwnerId(env.PND_OWNER_DISCORD_ID);
+  return parsePndOwnerId(env.PND_OWNER_DISCORD_ID) ?? parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
 }
 
 /**
@@ -60,42 +60,52 @@ export function forgetTierCache(guildId = null) {
 
 /** Tests : associations rôle → palier sans PostgreSQL (valables jusqu'au prochain forgetTierCache). */
 export function setRoleTiersForTests(guildId, entries) {
-  cache.set(guildId, { at: Number.MAX_SAFE_INTEGER / 2, map: new Map(entries) });
+  cache.set(guildId, { at: Number.MAX_SAFE_INTEGER / 2, map: new Map(entries), testOnly: true });
 }
 
 /** Explicit role → tier mapping for a guild (cached 30 s; stale cache kept if the DB is down). */
 export async function loadRoleTiers(guildId) {
+  return (await loadRoleTiersDetailed(guildId)).map;
+}
+
+/**
+ * Comme loadRoleTiers, en disant d'où vient la carte : "db" (lue à l'instant), "cache"
+ * (cache récent, ou cache périmé gardé pendant une panne) ou "none" (base injoignable ou
+ * non configurée et aucun cache). Le bouclier du palier 0 s'en sert pour savoir quand
+ * se rabattre sur son instantané durable.
+ */
+export async function loadRoleTiersDetailed(guildId) {
   const cached = cache.get(guildId);
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.map;
+  if (cached && Date.now() - cached.at < CACHE_MS) return { map: cached.map, source: "cache" };
   try {
     const { rows } = await sharedQuery("SELECT role_id, tier FROM role_tiers WHERE guild_id = $1", [guildId]);
     const map = new Map(rows.map((row) => [row.role_id, Number(row.tier)]));
     cache.set(guildId, { at: Date.now(), map });
-    return map;
+    return { map, source: "db" };
   } catch {
-    return cached?.map ?? new Map();
+    return cached ? { map: cached.map, source: "cache" } : { map: new Map(), source: "none" };
   }
 }
 
 /**
- * Comme loadRoleTiers, mais pour une décision de SÉCURITÉ (donner un rôle) : si la base
- * centrale est configurée mais injoignable et qu'aucun cache n'existe, on lève une erreur
- * au lieu de répondre « aucun palier » (sinon un rôle 10 % passerait pour un rôle normal).
- * Sans base configurée, aucune association ne peut exister : carte vide.
+ * Pour une décision de SÉCURITÉ, ne jamais faire confiance au cache local :
+ * un autre processus peut avoir modifié les paliers depuis son remplissage.
+ * Une panne de la base configurée lève une erreur plutôt que d'autoriser sur
+ * une association périmée. Sans base configurée, aucune association n'existe.
+ * « Configurée » = URL présente dans l'environnement OU pool déjà ouvert : un pool
+ * initialisé avec une URL explicite (tests, profil) fait foi même sans variable.
  */
 export async function loadRoleTiersStrict(guildId, env = process.env) {
-  const cached = cache.get(guildId);
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.map;
-  try {
-    const { rows } = await sharedQuery("SELECT role_id, tier FROM role_tiers WHERE guild_id = $1", [guildId]);
-    const map = new Map(rows.map((row) => [row.role_id, Number(row.tier)]));
-    cache.set(guildId, { at: Date.now(), map });
-    return map;
-  } catch (error) {
-    if (cached) return cached.map;
-    if (!sharedDbConfigured(env)) return new Map();
-    throw error;
+  if (!sharedDbConfigured(env)) {
+    // Associations posées par setRoleTiersForTests (tests uniquement, jamais en production).
+    const testCache = cache.get(guildId);
+    if (testCache?.testOnly) return testCache.map;
+    if (!sharedDbInitialized()) return new Map();
   }
+  const { rows } = await sharedQuery("SELECT role_id, tier FROM role_tiers WHERE guild_id = $1", [guildId]);
+  const map = new Map(rows.map((row) => [row.role_id, Number(row.tier)]));
+  cache.set(guildId, { at: Date.now(), map });
+  return map;
 }
 
 function memberRoles(member) {
@@ -109,6 +119,18 @@ export async function memberTier(member, env = process.env) {
   if (!member?.guild) return null;
   const explicit = await loadRoleTiers(member.guild.id);
   return resolveTier({ userId: member.id, roles: memberRoles(member), explicit, owner: ownerId(env) });
+}
+
+/**
+ * Comme memberTier, pour une décision de sécurité : aucune confiance dans un cache périmé.
+ * Si la base configurée est illisible, l'appelant doit refuser au lieu d'inférer « aucun palier ».
+ */
+export async function memberTierStrict(member, env = process.env) {
+  if (!member?.guild) return null;
+  const owner = ownerId(env);
+  if (owner && member.id === owner) return 0; // OWNER : palier 0 même base injoignable
+  const explicit = await loadRoleTiersStrict(member.guild.id, env);
+  return resolveTier({ userId: member.id, roles: memberRoles(member), explicit, owner });
 }
 
 export async function listRoleTiers(guildId) {

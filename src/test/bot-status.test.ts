@@ -64,4 +64,16 @@ describe("FWU multi-bot status", () => {
     expect(runtimeReportSchema.safeParse({ ...report, profile: "fisc" }).success).toBe(true);
     expect(runtimeReportSchema.safeParse({ ...report, profile: "core" }).success).toBe(false);
   });
+  it("accepts a bounded per-guild quota summary and refuses identifiers or extra data", () => {
+    const report = { connected: true, startedAt: "2026-10-30T10:00:00Z", lastSync: null, events: [] };
+    const quotas = { mappedRoles: 3, rules: 8, exemptions: 1, actions24h: 42, refunded24h: 2, staff24h: 6, frozenUntil: null };
+    const guild = { id: "123456789012345678", name: "Serveur", icon: null };
+    expect(runtimeReportSchema.safeParse({ ...report, guilds: [guild] }).success).toBe(true);
+    expect(runtimeReportSchema.safeParse({ ...report, guilds: [{ ...guild, quotas }] }).success).toBe(true);
+    expect(runtimeReportSchema.safeParse({ ...report, guilds: [{ ...guild, quotas: { ...quotas, frozenUntil: "2026-12-10T08:00:00.000Z" } }] }).success).toBe(true);
+    expect(runtimeReportSchema.safeParse({ ...report, guilds: [{ ...guild, quotas: { ...quotas, topStaff: ["111111111111111111"] } }] }).success).toBe(false);
+    expect(runtimeReportSchema.safeParse({ ...report, guilds: [{ ...guild, quotas: { ...quotas, actions24h: -1 } }] }).success).toBe(false);
+    expect(runtimeReportSchema.safeParse({ ...report, guilds: [{ ...guild, quotas: { ...quotas, actions24h: 1.5 } }] }).success).toBe(false);
+    expect(runtimeReportSchema.safeParse({ ...report, guilds: [{ ...guild, quotas: { ...quotas, frozenUntil: "demain" } }] }).success).toBe(false);
+  });
 });

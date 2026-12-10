@@ -105,7 +105,7 @@ Catégorie : Général · Utilisation : `/heure voir [membre] | regler fuseau`
 ### /quota
 
 Owner : quotas de modération partagés entre tous les bots  
-Catégorie : Modération · Utilisation : `/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal`
+Catégorie : Modération · Utilisation : `/quota moi · voir · simuler · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal`
 
 - `/quota exemption ajouter` — Exempte un utilisateur de tous les quotas<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID<br>`raison` (texte, facultatif, 200 caractères max) — Raison
 - `/quota exemption retirer` — Retire une exemption<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID
@@ -122,6 +122,7 @@ Catégorie : Modération · Utilisation : `/quota moi · voir · definir · rein
 - `/quota commandes reinitialiser` — Revient à la valeur par défaut pour ce serveur<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande de modération<br>`palier` (nombre entier, obligatoire, choix : 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test) — Palier de rôle
 - `/quota commandes palier` — Associe un rôle à un palier (0 %, 1 %, 5 %, 10 %, 50 %, 70 %, 80 %, 100 %)<br>`role` (rôle, obligatoire) — Rôle Discord<br>`palier` (nombre entier, obligatoire, choix : 0 % · Owner, 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test, 70 %, 80 %, 100 %, Retirer l'association) — Palier (−1 = retirer l'association)
 - `/quota commandes paliers` — Affiche les rôles associés à chaque palier (staff)
+- `/quota commandes simuler` — Simule une commande pour un membre : palier, gel, quota, hiérarchie (lecture seule)<br>`membre` (membre, obligatoire) — Membre à simuler<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande à quota<br>`cible` (membre, facultatif) — Cible éventuelle (vérifie la hiérarchie)
 - `/quota commandes publier` — Publie le tableau des quotas par rôle dans un salon (mis à jour automatiquement)<br>`salon` (salon, obligatoire) — Salon où publier le tableau
 - `/quota commandes journal` — Dernières modifications de configuration (qui, quoi, avant, après)
 
@@ -199,11 +200,12 @@ Catégorie : Modération · Utilisation : `/snipe [type] [salon]`
 ### /sysp
 
 Gestion du système SYS+  
-Catégorie : SYS+ · Utilisation : `/sysp staff panel|audit|add|remove|incident · /sysp config role|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation`
+Catégorie : SYS+ · Utilisation : `/sysp staff panel|audit|add|remove|incident · /sysp config role|capacites|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation`
 
 - `/sysp config role` — Configure le rôle Perm SYS+<br>`role` (rôle, obligatoire) — Rôle à attribuer comme Perm SYS+
 - `/sysp config admin-role` — Configure le rôle ADMIN+ (permissions administratives limitées)<br>`role` (rôle, obligatoire) — Rôle à attribuer comme ADMIN+
 - `/sysp config whitelist-role` — Configure le rôle exact WHITELIST (propriétaire uniquement)<br>`role` (rôle, obligatoire) — Rôle nommé WHITELIST
+- `/sysp config capacites` — OWNER : retire ou rend une capacité SYS+ à un membre ou un rôle<br>`action` (texte, obligatoire, choix : Retirer, Rendre, Lister) — Opération<br>`capacite` (texte, facultatif, choix : DOG (laisse), WOUAF, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, GARDE, TIPEU, Malus, Webhooks) — Capacité concernée<br>`membre` (membre, facultatif) — Membre visé<br>`role` (rôle, facultatif) — Rôle visé
 - `/sysp config intelligence-channel` — Configure le salon réservé à PND Intelligence<br>`salon` (salon, obligatoire) — Salon texte réservé à PND Intelligence
 - `/sysp config intelligence-toggle` — Active ou désactive PND Intelligence<br>`etat` (oui/non, obligatoire) — Vrai = actif, faux = désactivé
 - `/sysp config permissions` — Consulte les scopes ADMIN+
@@ -680,10 +682,13 @@ Catégorie : Vocal & DOG · Utilisation : `/mvrole role cible`
 ### /playlist
 
 FDPDLAVOC : tes playlists enregistrées  
-Catégorie : Musique & radio · Utilisation : `/playlist sauver nom · charger nom · liste · supprimer nom`
+Catégorie : Musique & radio · Utilisation : `/playlist sauver nom · ajouter [nom] · voir nom · retirer nom numero · charger nom · liste · supprimer nom`
 
 - `/playlist sauver` — Enregistre la musique en cours et la file · préfixe `;playlist sauver`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom
 - `/playlist charger` — Lance une de tes playlists · préfixe `;playlist charger`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom
+- `/playlist ajouter` — Ajoute le titre en cours à une playlist (« favoris » par défaut) · préfixe `;playlist ajouter`<br>`nom` (texte, facultatif, 40 caractères max) — Nom (favoris si vide)
+- `/playlist voir` — Affiche les titres numérotés d'une playlist · préfixe `;playlist voir`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom
+- `/playlist retirer` — Retire un titre d'une playlist par son numéro · préfixe `;playlist retirer`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom<br>`numero` (nombre entier, obligatoire) — Numéro du titre (voir /playlist voir)
 - `/playlist liste` — Tes playlists · préfixe `;playlist liste`
 - `/playlist supprimer` — Supprime une playlist · préfixe `;playlist supprimer`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom
 
@@ -2071,7 +2076,7 @@ Acheminement des demandes de dérogation vers l'OWNER
 Demandes d'autorisation exceptionnelle, décidées par l'OWNER  
 Catégorie : Général · Utilisation : `/authority demander · mes-demandes · statut · historique · panneau · decider`
 
-- `/authority demander` — Demande une autorisation exceptionnelle (décision de l'OWNER) · préfixe `^authority demander`<br>`type` (texte, obligatoire, choix : Salon vocal supplémentaire, Quota de modération doublé (staff), Quota économique supplémentaire, Accès à un module en test, Créer des missions du staff, Planifier des réunions du staff) — Autorisation<br>`justification` (texte, obligatoire, 500 caractères max) — Pourquoi ? (obligatoire)<br>`duree` (texte, facultatif, 20 caractères max) — Durée : 12h, 3j (1 h à 30 j, 24 h par défaut)<br>`beneficiaire` (membre, facultatif) — Pour qui (vide = toi)
+- `/authority demander` — Demande une autorisation exceptionnelle (décision de l'OWNER) · préfixe `^authority demander`<br>`type` (texte, obligatoire, choix : Salon vocal supplémentaire, Quota de modération doublé (staff), Quota économique supplémentaire, Accès à un module en test, Créer des missions du staff, Planifier des réunions du staff) — Autorisation<br>`justification` (texte, obligatoire, 500 caractères max) — Pourquoi ? (obligatoire)<br>`duree` (texte, facultatif, 20 caractères max) — Durée : 12h, 3j (1 h à 30 j, 24 h par défaut)<br>`beneficiaire` (membre, facultatif) — Pour qui (vide = toi)<br>`urgence` (oui/non, facultatif) — Demande urgente (signalée en priorité à l'OWNER)
 - `/authority mes-demandes` — Tes demandes et celles qui te concernent · préfixe `^authority mes-demandes`
 - `/authority statut` — État d'une demande · préfixe `^authority statut`<br>`numero` (nombre entier, obligatoire) — Numéro
 - `/authority historique` — Historique d'une demande · préfixe `^authority historique`<br>`numero` (nombre entier, obligatoire) — Numéro

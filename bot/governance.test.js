@@ -56,7 +56,8 @@ test("matrix is computed from the real policies", () => {
     "SYS+ alone has no voice scope (decision §6.2)",
   );
   assert.equal(cell(matrix, "Rôles", "adminplus"), true);
-  assert.equal(cell(matrix, "Gérer WHITELIST", "guildOwner"), true);
+  assert.equal(cell(matrix, "Gérer WHITELIST", "guildOwner"), false, "owning the guild is not enough (décision 150)");
+  assert.equal(cell(matrix, "Gérer WHITELIST", "owner"), true);
   assert.equal(cell(matrix, "Exemption", "whitelist"), true);
   assert.equal(cell(matrix, "Exemption", "owner"), false);
   assert.match(formatPermissionMatrix(matrix), /Matrice de permissions/);
