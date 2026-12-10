@@ -232,15 +232,57 @@ test("facture annulée ou refusée : impossible à payer, rien n'est débité", 
   assert.equal(wallet(ALICE).balance, 0);
 });
 
-test("facture en attente jamais acceptée : aucune échéance, aucun recouvrement ni pénalité", () => {
+test("expiration à 7 jours : sans débit ni pénalité, conservée, ni acceptable ni payable, rejouable sans effet", () => {
   reset();
   setWallet(BOB, 5000);
   const f = issue();
+  const money = totalMoney();
+  assert.equal(inv.expirePendingInvoices(T0 + 7 * DAY - 1), 0, "pas avant 7 jours");
   inv.runInvoiceCollection(T0 + 60 * DAY);
-  const after = inv.invoiceById(G, f.id);
-  assert.equal(after.status, "pending", "aucune règle d'expiration n'a été décidée : la facture reste en attente");
-  assert.equal(after.due_at, null);
-  assert.equal(wallet(BOB).balance, 5000);
+  assert.equal(inv.invoiceById(G, f.id).status, "pending", "le recouvrement ne touche jamais une facture non acceptée");
+  assert.ok(inv.expirePendingInvoices(T0 + 7 * DAY) >= 1);
+  const expired = inv.invoiceById(G, f.id);
+  assert.equal(expired.status, "expired", "conservée dans l'historique, pas supprimée");
+  assert.equal(expired.closed_at, T0 + 7 * DAY);
+  inv.expirePendingInvoices(T0 + 8 * DAY); // redémarrage : la tâche horaire repasse
+  assert.deepEqual({ ...inv.invoiceById(G, f.id) }, { ...expired }, "redémarrage : rien n'est rejoué");
+  assert.throws(() => inv.answerInvoice({ guildId: G, id: f.id, actorId: BOB.id, answer: "accept", now: T0 + 8 * DAY }), /expiré/);
+  assert.throws(() => inv.payInvoice({ guildId: G, id: f.id, actorId: BOB.id, now: T0 + 8 * DAY }), /pas à payer/);
+  assert.throws(() => inv.cancelInvoice({ guildId: G, id: f.id, actorId: ALICE.id, now: T0 + 8 * DAY }), /en attente/);
+  assert.equal(totalMoney(), money);
+  assert.deepEqual(wallet(BOB), { balance: 5000, bank: 0 });
+  assert.equal(issue({ now: T0 + 8 * DAY }).status, "pending", "une facture expirée ne compte plus dans la limite de 3");
+});
+
+test("expiration sans passage horaire : une réponse après 7 jours expire la facture au lieu de l'accepter", () => {
+  reset();
+  const f = issue();
+  assert.throws(() => inv.answerInvoice({ guildId: G, id: f.id, actorId: BOB.id, answer: "accept", now: T0 + 7 * DAY }), /expiré/);
+  assert.equal(inv.invoiceById(G, f.id).status, "expired");
+});
+
+test("avis d'expiration : émetteur et destinataire prévenus une seule fois, même après un redémarrage", async () => {
+  reset();
+  const f = issue();
+  inv.expirePendingInvoices(T0 + 7 * DAY);
+  const dms = [];
+  const failing = new Set();
+  const client = {
+    guilds: { cache: new Map([[G, { name: "Serveur test" }]]) },
+    users: { fetch: async (id) => ({ send: async (p) => { if (failing.has(id)) throw new Error("MP fermés"); dms.push([id, p]); } }) },
+  };
+  const errors = [];
+  const only = { isAllowedGuild: (id) => id === G, record: (code) => errors.push(code), now: T0 + 7 * DAY };
+  failing.add(BOB.id);
+  await inv.sendExpiryNotices(client, only);
+  assert.deepEqual(dms.map(([id]) => id), [ALICE.id], "l'émetteur est prévenu");
+  assert.match(dms[0][1].content, new RegExp(`#${f.id}.*expiré.*Rien n'a été débité`));
+  assert.deepEqual(dms[0][1].allowedMentions, { parse: [] }, "aucune mention");
+  assert.deepEqual(errors, ["fisc_job_error"], "MP fermé : signalé, l'expiration reste acquise");
+  failing.clear();
+  await inv.sendExpiryNotices(client, only);
+  assert.equal(dms.length, 1, "pas de second envoi");
+  assert.ok(inv.invoiceById(G, f.id).expiry_notified_at);
 });
 
 test("échec en cours de transaction : le débit du débiteur est annulé avec le reste", () => {

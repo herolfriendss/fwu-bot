@@ -285,17 +285,48 @@ export function closeSeason({ guildId, now = Date.now() }) {
           .filter((row) => Number(row.net) > 0)
           .map((row) => ({ subjectId: row.user_id, label: null, score: Number(row.net) }))
         : [],
+      // Classement EVENT (décision 166) : catégorie à part, ses points ne se mêlent à aucun autre tableau.
+      evenements: tableExists("event_season_points")
+        ? db.prepare(`SELECT user_id, SUM(points) AS points, SUM(place=1) AS wins FROM event_season_points WHERE guild_id=? AND season_id=?
+            GROUP BY user_id ORDER BY points DESC, wins DESC, user_id LIMIT 3`).all(guildId, season.id)
+          .map((row) => ({ subjectId: row.user_id, label: null, score: Number(row.points), wins: Number(row.wins) }))
+        : [],
     };
+    // Vainqueurs des événements de la saison (résultats confirmés), équipe ou membre : présentation du bilan.
+    const eventWinners = seasonEventWinners(guildId, season.id);
     const insert = db.prepare(`INSERT INTO fwu_season_results(guild_id,season_id,board,rank,subject_id,label,score,recorded_at)
       VALUES(?,?,?,?,?,?,?,?)`);
     for (const [board, rows] of Object.entries(boards)) {
       rows.forEach((row, index) => insert.run(guildId, season.id, board, index + 1, row.subjectId, row.label, row.score, now));
     }
+    eventWinners.forEach((row, index) => insert.run(guildId, season.id, "evenements_vainqueurs", index + 1, row.subjectId, row.label, row.score, now));
     db.prepare("UPDATE fwu_seasons SET status='closed', closed_at=? WHERE id=?").run(now, season.id);
     db.prepare("UPDATE fwu_clans SET season_points=0 WHERE guild_id=?").run(guildId);
     publishEventSafe({ guildId, kind: "season.ended", source: "fwu", payload: { number: season.number } });
-    return { season, boards };
+    return { season, boards, eventWinners };
   });
+}
+
+/**
+ * Vainqueur (1re place) de chaque événement confirmé de la saison, du plus ancien au plus récent (25 au plus).
+ * `label` = « titre : vainqueur » ; une équipe est nommée, un membre reste un identifiant affiché en mention.
+ */
+export function seasonEventWinners(guildId, seasonId, limit = 25) {
+  if (!tableExists("event_results") || !tableExists("event_result_places")) return [];
+  const teams = tableExists("event_teams");
+  return db.prepare(`SELECT r.event_id, e.title, p.subject_type, p.subject_id, ${teams ? "t.name" : "NULL"} AS team_name
+      FROM event_results r JOIN events e ON e.guild_id=r.guild_id AND e.id=r.event_id
+      JOIN event_result_places p ON p.result_id=r.id AND p.place=1
+      ${teams ? "LEFT JOIN event_teams t ON p.subject_type='team' AND t.id=CAST(p.subject_id AS INTEGER)" : ""}
+      WHERE r.guild_id=? AND r.season_id=? AND r.status='confirmed' ORDER BY r.confirmed_at, r.event_id LIMIT ?`)
+    .all(guildId, seasonId, limit)
+    .map((row) => ({
+      subjectId: String(row.subject_id),
+      eventId: Number(row.event_id),
+      team: row.subject_type === "team",
+      label: `${row.title} : ${row.subject_type === "team" ? `équipe ${row.team_name ?? `#${row.subject_id}`}` : `<@${row.subject_id}>`}`,
+      score: 0, // un vainqueur n'a pas de score cumulé : les points sont dans le tableau « evenements »
+    }));
 }
 
 export const hallOfFame = (guildId, { board = null, limit = 30 } = {}) => {

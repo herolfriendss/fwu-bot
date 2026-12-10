@@ -21,7 +21,8 @@ import { communityAutoconfig, runBirthdays, runReminders, tickVoiceXp } from "..
 import { takeInflationAlerts } from "../features/economy-balance.js";
 import { runCountdowns } from "../features/event-countdown.js";
 import { economyText, runLoanCollection, runWealthTax } from "../features/fisc.js";
-import { runInvoiceCollection } from "../features/fisc-invoices.js";
+import { aliasReportText, claimDueAliasReports, markEventLive } from "../features/pndevent-retirement.js";
+import { expirePendingInvoices, runInvoiceCollection, sendExpiryNotices } from "../features/fisc-invoices.js";
 import { runAutoBankruptcies, sendBankruptcyNotices } from "../features/fisc-bankruptcy.js";
 import { expireTempChannels, sendWeeklySummary } from "../features/fwu-plus.js";
 import { runInvestPlusJobs } from "../features/investplus-commands.js";
@@ -148,6 +149,20 @@ client.once("clientReady", () => {
   // SUCK ME : salons compteurs (membres, en vocal, boosts), renommés au plus toutes les 10 minutes.
   setInterval(() => { if (ctx.serves("fisc")) void runPndDrops(client, { isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => ctx.record("drop_error")); }, 60_000).unref?.();
   setInterval(() => { if (ctx.serves("suckme")) void runSeniority(client, { isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id), announce: motmAnnounce }).catch(() => ctx.record("seniority_error")); }, 60 * 60_000).unref?.();
+  // Alias /pndevent (décision 166) : date de mise en service de /event par serveur, puis bilan au staff après 30 jours.
+  const eventAliasJob = () => {
+    if (!ctx.carriesDomain("event")) return;
+    try {
+      const allowed = (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id) && client.guilds.cache.has(id);
+      for (const guild of client.guilds.cache.values()) if (allowed(guild.id)) markEventLive(guild.id);
+      for (const report of claimDueAliasReports(Date.now(), { isAllowedGuild: allowed })) {
+        const guild = client.guilds.cache.get(report.guildId);
+        if (guild) ctx.auditLog(guild, ctx.settings[guild.id], "📅 Ancien nom /pndevent", aliasReportText(report));
+      }
+    } catch { ctx.record("event_error"); }
+  };
+  eventAliasJob();
+  setInterval(eventAliasJob, 60 * 60_000).unref?.();
   setInterval(() => { if (ctx.carriesDomain("event")) void runCountdowns(client, { isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id) }).catch(() => ctx.record("countdown_error")); }, 60_000).unref?.();
   // /wl temp (décision 109) : la WHITELIST échue est retirée par le bot qui porte /wl.
   setInterval(() => { if (ctx.serves("fwu")) void runTemporaryWhitelist(client, { isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id), notify: (guild, title, description) => sendCentralLog(guild, ctx.settings[guild.id], systemLogEmbed({ category: "staff", title, description, color: 0xf59e0b })) }).catch(() => ctx.record("whitelist_temporary_error")); }, 60_000).unref?.();
@@ -178,6 +193,9 @@ client.once("clientReady", () => {
     try { runWealthTax(communityGuilds().map((g) => g.id)); } catch { ctx.record("fisc_job_error"); }
     try { runLoanCollection(); } catch { ctx.record("fisc_job_error"); }
     try { runInvoiceCollection(); } catch { ctx.record("fisc_job_error"); }
+    // Factures non acceptées depuis 7 jours (décision 166) : expirées sans débit, puis émetteur et destinataire prévenus.
+    try { expirePendingInvoices(); } catch { ctx.record("fisc_job_error"); }
+    void sendExpiryNotices(client, { isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id), record: ctx.record }).catch(() => ctx.record("fisc_job_error"));
     // Faillites automatiques (décision 159), après le recouvrement : créanciers et membre prévenus en privé.
     try {
       for (const done of runAutoBankruptcies(Date.now(), { isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id) && client.guilds.cache.has(id) })) {

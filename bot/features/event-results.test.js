@@ -258,3 +258,24 @@ test("double paiement de récompense : un second passage ne verse rien", () => {
   assert.deepEqual([wallet(U(1)), wallet(U(2)), wallet(U(3)), cfg.treasury(G)], after);
   assert.deepEqual(after, [500, 300, 200, 0]);
 });
+
+test("palmarès de saison : catégorie EVENT distincte (points et vainqueurs, équipe nommée), autres tableaux inchangés", () => {
+  reset({ signups: 0 });
+  clans.startSeason({ guildId: G, name: "Hiver", now: T0 - 2 * HOUR });
+  tm.configureTeams({ guildId: G, eventId: E, mode: "libres", size: 2, actorId: HOST, now: T0 });
+  const a = tm.createTeam({ guildId: G, eventId: E, name: "Alpha", captainId: U(1), now: T0 });
+  const b = tm.createTeam({ guildId: G, eventId: E, name: "Bravo", captainId: U(3), now: T0 });
+  record({ places: [{ place: 1, id: a.id }, { place: 2, id: b.id }] });
+  const solo = org.createCommunityEvent(G, HOST, { title: "Quiz", description: "", startsAt: START, channelId: null }, T0 - HOUR);
+  org.signUpCommunityEvent(G, solo, U(5), T0);
+  rs.recordResults({ guildId: G, eventId: solo, actorId: HOST, places: [{ place: 1, id: U(5) }], now: AFTER });
+  rs.confirmDueResults(AFTER + 24 * HOUR);
+  const { boards, eventWinners } = clans.closeSeason({ guildId: G, now: AFTER + 25 * HOUR });
+  assert.deepEqual(boards.evenements.map((r) => [r.subjectId, r.score]), [[U(1), 10], [U(5), 10], [U(3), 6]]);
+  assert.deepEqual(eventWinners.map((w) => w.label), ["Tournoi : équipe Alpha", `Quiz : <@${U(5)}>`]);
+  assert.deepEqual(boards.casino, [], "aucun point EVENT dans les statistiques économiques");
+  assert.deepEqual(boards.clans, []);
+  const fame = clans.hallOfFame(G).map((r) => r.board);
+  assert.ok(fame.includes("evenements") && fame.includes("evenements_vainqueurs"));
+  assert.deepEqual(clans.hallOfFame(G, { board: "membres" }).filter((r) => r.board !== "membres"), []);
+});

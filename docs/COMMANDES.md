@@ -1968,7 +1968,7 @@ Saison en cours, classements et palmarès
 Catégorie : Communauté · Utilisation : `/saison etat | palmares | demarrer | cloturer`
 
 - `/saison etat` — Saison en cours et classement des clans · préfixe `!saison etat`
-- `/saison palmares` — Palmarès des saisons passées · préfixe `!saison palmares`<br>`tableau` (texte, facultatif, choix : Clans, Membres, Casino) — Tableau à consulter
+- `/saison palmares` — Palmarès des saisons passées · préfixe `!saison palmares`<br>`tableau` (texte, facultatif, choix : Clans, Membres, Casino, Événements (points), Vainqueurs des événements) — Tableau à consulter
 - `/saison demarrer` — Lance une saison (staff) · préfixe `!saison demarrer`<br>`nom` (texte, facultatif, 40 caractères max) — Nom de la saison<br>`semaines` (nombre entier, facultatif) — Durée en semaines (13 par défaut)
 - `/saison cloturer` — Clôture la saison et inscrit les podiums (staff) · préfixe `!saison cloturer`
 

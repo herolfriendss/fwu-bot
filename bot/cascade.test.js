@@ -94,7 +94,7 @@ test("a cascade pass drains the bus and reports its effects", async () => {
 
 test("an expired sanction is announced on the bus and lifted", async () => {
   const guild = "100000000000000007";
-  applySanction({ guildId: guild, userId: USER, scope: "dj", durationMs: 1000, now: Date.now() - 10_000 });
+  applySanction({ guildId: guild, userId: USER, scope: "dj", durationMs: 1000, reason: "Décision staff documentée", now: Date.now() - 10_000 });
   await runCascade();
   assert.equal(sanctionUntil(guild, USER, "dj"), null);
   assert.ok(recentEvents(guild, { kinds: ["sanction.expired"] }).length >= 1);

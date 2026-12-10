@@ -43,15 +43,17 @@ Catégories : terminé · développé non testé staging · testé staging · en
 | Q4 `/pv` détection, co-hôtes (155) | Développé non testé staging · attend OWNER | `docs/recettes/vocal-prive-roles-perso-familles.md` |
 | Q6 rôles perso (156) | Développé non testé staging · attend OWNER | idem |
 | Q7 familles `/dog`, `/menotte` (157) | Développé non testé staging · attend OWNER | idem |
-| LE FISC factures et faillite (159, 161) | Développé non testé staging · attend OWNER | `docs/recettes/fisc-event.md` ; 28 tests |
-| EVENT `/event`, équipes, résultats (162 à 164) | Développé non testé staging · attend OWNER | idem ; 31 tests ; nécessite les permissions « Gérer les événements » et « Gérer les rôles » au-dessus du rôle de vainqueur |
+| LE FISC factures et faillite (159, 161, 166 : expiration à 7 jours, pas d'acceptation en faillite) | Développé non testé staging · attend OWNER | `docs/recettes/fisc-event.md` ; 33 tests + migration |
+| EVENT `/event`, équipes, résultats (162 à 164), palmarès de saison (166) | Développé non testé staging · attend OWNER | idem ; 32 tests ; nécessite les permissions « Gérer les événements » et « Gérer les rôles » au-dessus du rôle de vainqueur |
 | Migrations SQLite de #269 | Nécessite migration (automatique, additive, au démarrage du bot) | Aucune migration Supabase |
 | Migration Supabase `202612100001_bot_ai_memory_audit.sql` | Nécessite migration · attend OWNER | Appliquée par `/maj lancer` si l'identifiant de base est posé |
 | Identifiant Supabase sur le VPS | Nécessite intervention VPS | Intervention externe n° 2 ci-dessous |
 | vite 8.4.1 (#270) | Terminé, attend OWNER (fusion) | CI 8/8 |
 | `bun.lock` (#271) | Terminé, attend OWNER (fusion), à régénérer après #270 | `scripts/check-bun-lock.py` |
 | Invest + (B-22) | Bloqué (décision produit) | — |
-| Branche `agents-superviseur-observateur` | Attend OWNER (abandon probable) | Doublon des agents CORE |
+| Branche `agents-superviseur-observateur` | Abandonné (décision 166), suppression après étiquette d'archive, sur validation | Rapport §12 |
+| Alias `/pndevent` (166) | Développé non testé staging ; les 30 jours démarrent à la mise en service réelle | `bot/features/pndevent-retirement.js` |
+| Nettoyage des branches (166) | Préparé, attend validation finale | `docs/BRANCHES_NETTOYAGE_2026-12-10.md` |
 | Dependabot #256 (recharts 3), #159 (TypeScript 7) | Bloqué (migration dédiée, `typescript-eslint`) | — |
 
 ## Procédure `/maj lancer` (une fois les interventions faites)

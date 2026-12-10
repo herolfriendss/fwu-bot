@@ -1,3 +1,4 @@
+import { aliasNotice, recordAliasUse } from "./features/pndevent-retirement.js";
 import {
   createCommunityEvent, signUpCommunityEvent, leaveCommunityEvent, cancelCommunityEvent,
   listUpcomingCommunityEvents, submitRecruitmentApplication,
@@ -53,58 +54,61 @@ export async function handleOrganizationMessage(message, context = {}) {
   const raw = String(message.content ?? "").trim();
   const eventMatch = raw.match(/^=pndevent(?:\s+([a-z]+))?(?:\s+([\s\S]*))?$/i);
   if (eventMatch) {
+    // Alias de /event (décision 166) : chaque usage est compté et la réponse annonce /event et la date de retrait.
+    recordAliasUse(message.guild.id);
+    const aliasReply = (payload) => message.reply({ ...payload, content: `${payload.content}\n${aliasNotice(message.guild.id)}` });
     const sub = (eventMatch[1] ?? "list").toLowerCase();
     const args = (eventMatch[2] ?? "").trim();
     try {
       if (sub === "list") {
         const events = listUpcomingCommunityEvents(message.guild.id);
-        await message.reply({ content: events.length ? `📅 **Événements PND**\n\n${events.map(formatEvent).join("\n\n")}` : "Aucun événement à venir.", allowedMentions: noMentions });
+        await aliasReply({ content: events.length ? `📅 **Événements PND**\n\n${events.map(formatEvent).join("\n\n")}` : "Aucun événement à venir.", allowedMentions: noMentions });
         return true;
       }
       if (sub === "create") {
         if (!canManageCommunity(message, context) && !message.member?.permissions?.has?.("ManageEvents")) {
-          await message.reply({ content: "⛔ Créer un événement est réservé au staff autorisé.", allowedMentions: noMentions });
+          await aliasReply({ content: "⛔ Créer un événement est réservé au staff autorisé.", allowedMentions: noMentions });
           return true;
         }
         const [date, title, ...descriptionParts] = args.split("|").map((part) => part.trim());
         const startsAt = parseDate(date);
         const description = descriptionParts.join(" | ");
         if (!Number.isFinite(startsAt) || !title) {
-          await message.reply({ content: "Utilisation : `=pndevent create 2026-11-20T20:00:00+01:00 | Titre | Description` (date avec fuseau horaire explicite).", allowedMentions: noMentions });
+          await aliasReply({ content: "Utilisation : `=pndevent create 2026-11-20T20:00:00+01:00 | Titre | Description` (date avec fuseau horaire explicite).", allowedMentions: noMentions });
           return true;
         }
         const id = createCommunityEvent(message.guild.id, message.author.id, { title, description, startsAt, channelId: message.channel.id });
-        await message.reply({ content: `✅ Événement **#${id}** créé : **${title}** · <t:${Math.floor(startsAt / 1000)}:F>\nLes membres peuvent utiliser \`=pndevent join ${id}\` pour s'inscrire.`, allowedMentions: noMentions });
+        await aliasReply({ content: `✅ Événement **#${id}** créé : **${title}** · <t:${Math.floor(startsAt / 1000)}:F>\nLes membres peuvent utiliser \`=pndevent join ${id}\` pour s'inscrire.`, allowedMentions: noMentions });
         return true;
       }
       const id = Number(args.split(/\s+/, 1)[0]);
       if (!Number.isSafeInteger(id) || id < 1) {
-        await message.reply({ content: "Utilisation : `=pndevent list`, `=pndevent join <id>` ou `=pndevent leave <id>` ou `=pndevent cancel <id>`.", allowedMentions: noMentions });
+        await aliasReply({ content: "Utilisation : `=pndevent list`, `=pndevent join <id>` ou `=pndevent leave <id>` ou `=pndevent cancel <id>`.", allowedMentions: noMentions });
         return true;
       }
       if (sub === "join") {
         const result = signUpCommunityEvent(message.guild.id, id, message.author.id);
         if (result.signedUp) incrementDailyMetric(message.guild.id, "events_joined", 1);
-        await message.reply({ content: result.signedUp ? `✅ Tu es inscrit(e) à l'événement **#${id}**.` : `Tu es déjà inscrit(e) à l'événement **#${id}**.`, allowedMentions: noMentions });
+        await aliasReply({ content: result.signedUp ? `✅ Tu es inscrit(e) à l'événement **#${id}**.` : `Tu es déjà inscrit(e) à l'événement **#${id}**.`, allowedMentions: noMentions });
         return true;
       }
       if (sub === "leave") {
         const result = leaveCommunityEvent(message.guild.id, id, message.author.id);
-        await message.reply({ content: result.left ? `Tu as quitté l'événement **#${id}**.` : "Tu n'étais pas inscrit(e) à cet événement.", allowedMentions: noMentions });
+        await aliasReply({ content: result.left ? `Tu as quitté l'événement **#${id}**.` : "Tu n'étais pas inscrit(e) à cet événement.", allowedMentions: noMentions });
         return true;
       }
       if (sub === "cancel") {
         const result = cancelCommunityEvent(message.guild.id, id, message.author.id, {
           authorizeActor: ({ guildId, actorId }) => guildId === message.guild.id && actorId === message.author.id && canManageCommunity(message, context),
         });
-        await message.reply({ content: `🛑 Événement #${result.eventId} annulé.`, allowedMentions: noMentions });
+        await aliasReply({ content: `🛑 Événement #${result.eventId} annulé.`, allowedMentions: noMentions });
         return true;
       }
     } catch (error) {
-      await message.reply({ content: `❌ ${error instanceof Error ? error.message : "Impossible de traiter l'événement."}`, allowedMentions: noMentions });
+      await aliasReply({ content: `❌ ${error instanceof Error ? error.message : "Impossible de traiter l'événement."}`, allowedMentions: noMentions });
       return true;
     }
-    await message.reply({ content: "Commande événement inconnue. Utilise `=pndevent list`, `=pndevent create`, `=pndevent join <id>` ou `=pndevent leave <id>` ou `=pndevent cancel <id>`.", allowedMentions: noMentions });
+    await aliasReply({ content: "Commande événement inconnue. Utilise `=pndevent list`, `=pndevent create`, `=pndevent join <id>` ou `=pndevent leave <id>` ou `=pndevent cancel <id>`.", allowedMentions: noMentions });
     return true;
   }
 

@@ -2695,7 +2695,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     requiresBotProcess: true,
     options: [
       sub("etat", "Saison en cours et classement des clans"),
-      sub("palmares", "Palmarès des saisons passées", [opt(3, "tableau", "Tableau à consulter", { choices: [{ name: "Clans", value: "clans" }, { name: "Membres", value: "membres" }, { name: "Casino", value: "casino" }] })]),
+      sub("palmares", "Palmarès des saisons passées", [opt(3, "tableau", "Tableau à consulter", { choices: [{ name: "Clans", value: "clans" }, { name: "Membres", value: "membres" }, { name: "Casino", value: "casino" }, { name: "Événements (points)", value: "evenements" }, { name: "Vainqueurs des événements", value: "evenements_vainqueurs" }] })]),
       sub("demarrer", "Lance une saison (staff)", [
         opt(3, "nom", "Nom de la saison", { max_length: 40 }),
         opt(4, "semaines", "Durée en semaines (13 par défaut)", { min_value: 1, max_value: 52 }),

@@ -186,3 +186,55 @@ Aucun PND n'est créé : les récompenses viennent uniquement de la caisse.
 4. **Retrait de l'alias `/pndevent`** : date à fixer.
 5. **Branche `agents-superviseur-observateur`** : abandon (doublon des agents CORE) ou reprise.
 6. **Suppression des branches déjà intégrées** (§2.3) : uniquement sur accord.
+
+---
+
+# Suite : reprise après les réponses de l'OWNER (décision 166)
+
+## 11. Audit de reprise (§38, vérifié en direct sur GitHub)
+
+| Élément | État constaté |
+|---|---|
+| `main` | `b87a2de`, inchangé, CI verte (16 contrôles) |
+| #270 (vite 8.4.1, rolldown 1.3.4) | Ouverte, 1 commit, 2 fichiers, propre, CI 8/8 |
+| #271 (`bun.lock`) | Brouillon, 1 commit, 2 fichiers, propre, CI 8/8 |
+| #269 | Brouillon, propre, CI 8/8 au commit `9e051aa` ; le titre de la PR est resté celui d'un ancien lot (à mettre à jour) |
+| Dependabot #256, #159 | Toujours ouvertes, inchangées |
+
+**Simulation de fusion progressive** (copie jetable, rien n'est poussé) :
+1. `main` + #270 : sans conflit.
+2. `bun.lock` régénéré par la méthode de #271 (`rm bun.lock && bun install --lockfile-only`) : 0 écart sur 81 dépendances directes.
+3. #269 : sans conflit. Son commit vite devient sans effet. Le résultat ne diffère de #269 que par `bun.lock`, donc la CI de #269 couvre l'état final.
+
+**Stratégie recommandée** (aucune fusion sans accord) :
+1. Fusionner #270.
+2. Mettre à jour #271 avec la commande ci-dessus, vérifier avec `scripts/check-bun-lock.py`, puis fusionner.
+3. Mettre #269 à jour depuis `main`, attendre la CI 8/8, puis fusionner.
+4. Faire la recette staging.
+5. Seulement ensuite, `/maj lancer` sur accord explicite.
+
+Si une étape échoue, on s'arrête : chaque PR se défait seule (`git revert` du commit de fusion).
+
+## 12. Branche `agents-superviseur-observateur` comparée aux agents CORE (décision 5)
+
+| Élément de la branche | Agents CORE (`bot/core-agents.js`) | Verdict |
+|---|---|---|
+| Programme séparé, « sur sa propre machine », hors des bots | Agents dans le processus FWU, sans token ni service de plus (AGENTS.md) | Refusé : contraire à l'architecture |
+| Observateur : lit les messages des salons et garde des extraits anonymisés 7 jours | Agrégats seulement, aucun contenu de message | Refusé sans décision OWNER sur la vie privée |
+| Superviseur : publie dans `#agents`, boutons Valider/Refuser/Plus tard pour l'OWNER | Missions à la demande (`/agents`), rapports contrôlés par `reviewDeliverable` | **Idée à reprendre** (§22 : validation humaine) |
+| Avocat du diable : relecture critique par IA de chaque proposition | Contrôle déterministe des livrables, sans IA | **Idée à reprendre** (§22 : supervision) |
+| Budget de coût IA en dollars, pause à 90 % | Limite de fréquence côté site (`bot-ai-rate-limit.server.ts`), sans budget en jetons | **Idée à reprendre** (§22 : budget de jetons) |
+| Ticket GitHub créé à la validation (`AGENTS_GITHUB_TOKEN`) | Aucune action sortante | Refusé : action externe avec secret |
+| `privacy.js` (empreinte HMAC, masquage des mentions, liens et secrets) | Les livrables refusent identifiants, liens et secrets au lieu de les masquer | À reprendre seulement si une fonction traite du texte de membres |
+
+Aucun code n'a été repris : sans fonction qui l'utilise, ce serait du code mort. Les trois idées sont inscrites pour la mission « Agents IA et supervision ». La branche passe en liste C du nettoyage, avec une étiquette d'archive avant suppression.
+
+## 13. Branches (décision 6)
+
+Liste exacte : `docs/BRANCHES_NETTOYAGE_2026-12-10.md`.
+- A : 78 branches entièrement contenues dans `main`.
+- B : 24 branches dont la PR a été fusionnée par « squash ».
+- C : 18 branches avec des commits propres remplacés autrement, à archiver par étiquette avant suppression.
+- Conservées : `main`, `pnd-v5` et 5 branches de PR ouvertes.
+
+Aucune suppression n'est faite.

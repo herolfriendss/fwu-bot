@@ -7,6 +7,9 @@
 //  • pas de facture à soi-même, à un bot, ni à un compte qui ressemble fortement à l'émetteur (double compte) ;
 //  • impayée à l'échéance : pénalité unique de 5 %, puis prélèvement automatique de ce qui est disponible,
 //    comme les prêts ; jamais de solde négatif ;
+//  • une facture non acceptée expire au bout de 7 jours, sans débit ni pénalité ; émetteur et destinataire
+//    sont prévenus ; elle reste dans l'historique (décision OWNER 166) ;
+//  • un membre en faillite ne peut pas accepter de facture ; elle reste en attente (décision OWNER 166) ;
 //  • chaque mouvement passe par economy_ledger (journal) dans une transaction SQLite (BEGIN IMMEDIATE).
 //
 // Paiement : le créancier reçoit le montant moins l'impôt sur les transferts éventuel (comme /pay) ; la
@@ -20,7 +23,8 @@ import { move, seize } from "./fisc.js";
 import { ALT, scoreAgainst } from "../guard/alt-detect.js";
 import { bankruptcyRefusal } from "./fisc-bankruptcy-state.js";
 
-export const INVOICE_RULES = Object.freeze({ min: 1, max: 50_000, minDays: 1, maxDays: 14, maxPendingPerPair: 3, penalty: 5, reasonMax: 200 });
+export const INVOICE_RULES = Object.freeze({ min: 1, max: 50_000, minDays: 1, maxDays: 14, maxPendingPerPair: 3, penalty: 5, reasonMax: 200, pendingDays: 7 });
+const PENDING_MS = INVOICE_RULES.pendingDays * 86_400_000;
 export const INVOICE_PREFIX = "facture";
 export const INVOICE_COMMANDS = new Set(["facture"]);
 const fmt = (n) => `${Number(n).toLocaleString("fr-FR")} PND`;
@@ -30,9 +34,10 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, issuer_id TEXT NOT NULL, debtor_id TEXT NOT NULL,
     amount INTEGER NOT NULL CHECK(amount > 0), owed INTEGER NOT NULL CHECK(owed >= 0), reason TEXT NOT NULL,
     days INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending'
-      CHECK(status IN ('pending','accepted','defaulted','paid','refused','cancelled','written_off')),
+      CHECK(status IN ('pending','accepted','defaulted','paid','refused','cancelled','written_off','expired')),
     penalized INTEGER NOT NULL DEFAULT 0, penalty_owed INTEGER NOT NULL DEFAULT 0 CHECK(penalty_owed >= 0),
-    created_at INTEGER NOT NULL, accepted_at INTEGER, due_at INTEGER, closed_at INTEGER, updated_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL, accepted_at INTEGER, due_at INTEGER, closed_at INTEGER, updated_at INTEGER NOT NULL,
+    expiry_notified_at INTEGER
   );
   CREATE INDEX IF NOT EXISTS fisc_invoices_debtor_idx ON fisc_invoices(guild_id, debtor_id, status);
   CREATE INDEX IF NOT EXISTS fisc_invoices_issuer_idx ON fisc_invoices(guild_id, issuer_id, status);
@@ -42,6 +47,24 @@ db.exec(`
     PRIMARY KEY (guild_id, debtor_id, issuer_id)
   );
 `);
+
+// Migration (décision 166) : une base créée avant l'expiration n'accepte pas le statut 'expired' (contrainte
+// CHECK, non modifiable en SQLite). La table est recopiée telle quelle, sans perte, dans une transaction.
+const invoiceTableSql = String(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='fisc_invoices'").get()?.sql ?? "");
+if (!invoiceTableSql.includes("'expired'")) {
+  transaction(() => {
+    const columns = db.prepare("PRAGMA table_info(fisc_invoices)").all().map((c) => c.name).join(",");
+    db.exec("ALTER TABLE fisc_invoices RENAME TO fisc_invoices_before_expiry");
+    db.exec(invoiceTableSql.replace(/CREATE TABLE "?fisc_invoices"?/, "CREATE TABLE fisc_invoices")
+      .replace("'written_off')", "'written_off','expired')")
+      .replace(/\)\s*$/, ", expiry_notified_at INTEGER)"));
+    db.exec(`INSERT INTO fisc_invoices(${columns}) SELECT ${columns} FROM fisc_invoices_before_expiry`);
+    db.exec("DROP TABLE fisc_invoices_before_expiry");
+    db.exec(`CREATE INDEX IF NOT EXISTS fisc_invoices_debtor_idx ON fisc_invoices(guild_id, debtor_id, status);
+      CREATE INDEX IF NOT EXISTS fisc_invoices_issuer_idx ON fisc_invoices(guild_id, issuer_id, status);
+      CREATE INDEX IF NOT EXISTS fisc_invoices_due_idx ON fisc_invoices(status, due_at);`);
+  });
+}
 
 const plain = (user) => ({ id: user.id, username: user.username ?? "", globalName: user.globalName ?? null, avatar: user.avatar ?? null, createdTimestamp: user.createdTimestamp ?? null });
 
@@ -93,11 +116,20 @@ export function issueInvoice({ guildId, issuer, debtor, amount, reason, days, no
 /** Réponse du destinataire : accepter (l'échéance démarre), refuser, ou refuser et bloquer l'émetteur. */
 export function answerInvoice({ guildId, id, actorId, answer, now = Date.now() }) {
   const gid = String(guildId);
-  return transaction(() => {
+  const result = transaction(() => {
     const invoice = invoiceById(gid, id);
     if (!invoice) throw new Error("Facture introuvable.");
     if (invoice.debtor_id !== String(actorId)) throw new Error("Seul le destinataire répond à cette facture.");
-    if (invoice.status !== "pending") throw new Error("Cette facture n'est plus en attente.");
+    if (invoice.status !== "pending") throw new Error(invoice.status === "expired" ? "Cette facture a expiré." : "Cette facture n'est plus en attente.");
+    if (now >= invoice.created_at + PENDING_MS) {
+      // Le passage horaire ne l'a pas encore marquée : elle est expirée quand même, quelle que soit la réponse.
+      expireOne(invoice, now);
+      return EXPIRED; // l'expiration est enregistrée, le refus est levé hors de la transaction
+    }
+    if (answer === "accept") {
+      const refusal = bankruptcyRefusal(gid, invoice.debtor_id, "accepter une facture", now);
+      if (refusal) throw new Error(`${refusal} La facture reste en attente jusqu'à son expiration.`);
+    }
     const status = answer === "accept" ? "accepted" : "refused";
     const changed = db.prepare(`UPDATE fisc_invoices SET status=?, accepted_at=?, due_at=?, closed_at=?, updated_at=? WHERE id=? AND status='pending'`)
       .run(status, status === "accepted" ? now : null, status === "accepted" ? now + invoice.days * 86_400_000 : null, status === "refused" ? now : null, now, invoice.id);
@@ -105,6 +137,45 @@ export function answerInvoice({ guildId, id, actorId, answer, now = Date.now() }
     if (answer === "block") setBlock(gid, invoice.debtor_id, invoice.issuer_id, true, now);
     return invoiceById(gid, invoice.id);
   });
+  if (result === EXPIRED) throw new Error("Cette facture a expiré.");
+  return result;
+}
+const EXPIRED = Symbol("expired");
+
+const expireOne = (invoice, now) => db.prepare("UPDATE fisc_invoices SET status='expired', closed_at=?, updated_at=? WHERE id=? AND status='pending'").run(now, now, invoice.id);
+
+/**
+ * Toutes les heures : les factures en attente depuis 7 jours expirent, sans débit ni pénalité.
+ * Ne dépend que de la base : un redémarrage ne fait ni perdre ni répéter une expiration.
+ */
+export function expirePendingInvoices(now = Date.now()) {
+  return transaction(() => Number(db.prepare("UPDATE fisc_invoices SET status='expired', closed_at=?, updated_at=? WHERE status='pending' AND created_at<=?").run(now, now, now - PENDING_MS).changes));
+}
+
+/** Factures expirées dont l'émetteur et le destinataire n'ont pas encore été prévenus. */
+export function expiredToNotify(limit = 50) {
+  return db.prepare("SELECT * FROM fisc_invoices WHERE status='expired' AND expiry_notified_at IS NULL ORDER BY id LIMIT ?").all(limit);
+}
+
+/**
+ * Prévient l'émetteur et le destinataire par message privé, une seule fois par facture (marquée avant l'envoi :
+ * un redémarrage ne renvoie rien). Un message privé fermé n'empêche pas l'expiration.
+ */
+export async function sendExpiryNotices(client, { now = Date.now(), isAllowedGuild = () => true, record = () => {} } = {}) {
+  let sent = 0;
+  for (const invoice of expiredToNotify()) {
+    if (!isAllowedGuild(invoice.guild_id)) continue;
+    const claimed = db.prepare("UPDATE fisc_invoices SET expiry_notified_at=? WHERE id=? AND expiry_notified_at IS NULL").run(now, invoice.id);
+    if (!Number(claimed.changes)) continue;
+    const guildName = client.guilds?.cache?.get(invoice.guild_id)?.name ?? "le serveur";
+    const text = (who) => `🧾 La facture **#${invoice.id}** de **${fmt(invoice.amount)}** (${invoice.reason}) ${who} sur **${guildName}** a expiré : elle n'a pas été acceptée en ${INVOICE_RULES.pendingDays} jours. Rien n'a été débité ; elle reste dans l'historique.`;
+    for (const [userId, who] of [[invoice.issuer_id, `envoyée à <@${invoice.debtor_id}>`], [invoice.debtor_id, `reçue de <@${invoice.issuer_id}>`]]) {
+      const user = await client.users.fetch(userId).catch(() => null);
+      const ok = user ? await user.send({ content: text(who), allowedMentions: { parse: [] } }).then(() => true, () => false) : false;
+      if (ok) sent += 1; else record("fisc_job_error");
+    }
+  }
+  return sent;
 }
 
 /** L'émetteur annule une facture encore en attente. */
@@ -213,7 +284,7 @@ export function publicDailyTotals(guildId, days = 7, now = Date.now()) {
 }
 
 // ------------------------------------------------------------------ Discord
-const STATUS = { pending: "en attente", accepted: "acceptée", defaulted: "en retard", paid: "payée", refused: "refusée", cancelled: "annulée", written_off: "effacée" };
+const STATUS = { pending: "en attente", accepted: "acceptée", defaulted: "en retard", paid: "payée", refused: "refusée", cancelled: "annulée", written_off: "effacée", expired: "expirée" };
 
 export function invoiceButtons(id, disabled = false) {
   return [new ActionRowBuilder().addComponents(
@@ -238,7 +309,7 @@ export async function handleInvoiceCommand(interaction, { isStaff = () => false,
   if (sub === "emettre") {
     const debtor = interaction.options.getUser("membre", true);
     const invoice = issueInvoice({ guildId: gid, issuer: me, debtor, amount: interaction.options.getInteger("montant", true), reason: interaction.options.getString("motif", true), days: interaction.options.getInteger("jours") ?? 7, canIssue });
-    return { public: true, mentions: [debtor.id], content: `🧾 <@${debtor.id}>, <@${me.id}> t'envoie la facture **#${invoice.id}** de **${fmt(invoice.amount)}** : ${invoice.reason}\nÉchéance : ${invoice.days} jour(s) après acceptation. Tant que tu n'acceptes pas, elle ne te coûte rien.`, components: invoiceButtons(invoice.id) };
+    return { public: true, mentions: [debtor.id], content: `🧾 <@${debtor.id}>, <@${me.id}> t'envoie la facture **#${invoice.id}** de **${fmt(invoice.amount)}** : ${invoice.reason}\nÉchéance : ${invoice.days} jour(s) après acceptation. Tant que tu n'acceptes pas, elle ne te coûte rien ; sans réponse, elle expire dans ${INVOICE_RULES.pendingDays} jours.`, components: invoiceButtons(invoice.id) };
   }
   if (sub === "accepter" || sub === "refuser") {
     const invoice = answerInvoice({ guildId: gid, id: interaction.options.getInteger("id", true), actorId: me.id, answer: sub === "accepter" ? "accept" : "refuse" });

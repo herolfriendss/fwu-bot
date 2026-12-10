@@ -229,3 +229,17 @@ test("déclenchements simultanés : faillite volontaire et automatique au même 
   assert.equal(totalMoney(), before, "aucun PND créé");
   assert.equal(negatives(), 0);
 });
+
+test("en faillite, accepter une facture est refusé ; elle reste en attente et peut être acceptée après la faillite", () => {
+  reset();
+  db.prepare("INSERT INTO fisc_bankruptcies(guild_id,user_id,kind,started_at,ends_at) VALUES(?,?,'voluntary',?,?)").run(G, BOB.id, T0 - DAY, T0 + 2 * DAY);
+  const f = inv.issueInvoice({ guildId: G, issuer: ALICE, debtor: BOB, amount: 500, reason: "Travaux", days: 3, now: T0 });
+  assert.throws(() => inv.answerInvoice({ guildId: G, id: f.id, actorId: BOB.id, answer: "accept", now: T0 + DAY }), /faillite.*reste en attente/);
+  assert.equal(inv.invoiceById(G, f.id).status, "pending", "rien n'est supprimé");
+  const accepted = inv.answerInvoice({ guildId: G, id: f.id, actorId: BOB.id, answer: "accept", now: T0 + 3 * DAY });
+  assert.equal(accepted.status, "accepted", "faillite terminée avant l'expiration : acceptation possible");
+
+  const g = inv.issueInvoice({ guildId: G, issuer: CARL, debtor: BOB, amount: 500, reason: "Travaux", days: 3, now: T0 });
+  db.prepare("INSERT INTO fisc_bankruptcies(guild_id,user_id,kind,started_at,ends_at) VALUES(?,?,'voluntary',?,?)").run(G, BOB.id, T0 + 4 * DAY, T0 + 11 * DAY);
+  assert.equal(inv.answerInvoice({ guildId: G, id: g.id, actorId: BOB.id, answer: "refuse", now: T0 + 5 * DAY }).status, "refused", "refuser reste possible en faillite");
+});
