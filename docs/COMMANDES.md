@@ -681,10 +681,13 @@ Catégorie : Vocal & DOG · Utilisation : `/mvrole role cible`
 ### /playlist
 
 FDPDLAVOC : tes playlists enregistrées  
-Catégorie : Musique & radio · Utilisation : `/playlist sauver nom · charger nom · liste · supprimer nom`
+Catégorie : Musique & radio · Utilisation : `/playlist sauver nom · ajouter [nom] · voir nom · retirer nom numero · charger nom · liste · supprimer nom`
 
 - `/playlist sauver` — Enregistre la musique en cours et la file · préfixe `;playlist sauver`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom
 - `/playlist charger` — Lance une de tes playlists · préfixe `;playlist charger`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom
+- `/playlist ajouter` — Ajoute le titre en cours à une playlist (« favoris » par défaut) · préfixe `;playlist ajouter`<br>`nom` (texte, facultatif, 40 caractères max) — Nom (favoris si vide)
+- `/playlist voir` — Affiche les titres numérotés d'une playlist · préfixe `;playlist voir`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom
+- `/playlist retirer` — Retire un titre d'une playlist par son numéro · préfixe `;playlist retirer`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom<br>`numero` (nombre entier, obligatoire) — Numéro du titre (voir /playlist voir)
 - `/playlist liste` — Tes playlists · préfixe `;playlist liste`
 - `/playlist supprimer` — Supprime une playlist · préfixe `;playlist supprimer`<br>`nom` (texte, obligatoire, 40 caractères max) — Nom
 

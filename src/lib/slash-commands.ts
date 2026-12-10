@@ -3364,13 +3364,16 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "playlist",
     description: "FDPDLAVOC : tes playlists enregistrées",
-    usage: "/playlist sauver nom · charger nom · liste · supprimer nom",
+    usage: "/playlist sauver nom · ajouter [nom] · voir nom · retirer nom numero · charger nom · liste · supprimer nom",
     category: "Musique & radio",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
       sub("sauver", "Enregistre la musique en cours et la file", [opt(3, "nom", "Nom", { required: true, max_length: 40 })]),
       sub("charger", "Lance une de tes playlists", [opt(3, "nom", "Nom", { required: true, max_length: 40 })]),
+      sub("ajouter", "Ajoute le titre en cours à une playlist (« favoris » par défaut)", [opt(3, "nom", "Nom (favoris si vide)", { max_length: 40 })]),
+      sub("voir", "Affiche les titres numérotés d'une playlist", [opt(3, "nom", "Nom", { required: true, max_length: 40 })]),
+      sub("retirer", "Retire un titre d'une playlist par son numéro", [opt(3, "nom", "Nom", { required: true, max_length: 40 }), opt(4, "numero", "Numéro du titre (voir /playlist voir)", { required: true, min_value: 1, max_value: 100 })]),
       sub("liste", "Tes playlists"),
       sub("supprimer", "Supprime une playlist", [opt(3, "nom", "Nom", { required: true, max_length: 40 })]),
     ],

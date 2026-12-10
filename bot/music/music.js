@@ -25,7 +25,7 @@ import { normalizeAudioHost, validateAudioUrl } from "./audio-source-policy.js";
 import { brandEmbed } from "../theme.js";
 import { isBlindTestRunning } from "../features/blindtest.js";
 import { isTtsRunning } from "../features/tts.js";
-import { AUDIO_FILTERS, DJ_COMMANDS, FILTER_LABELS, createVoteSkip, deletePlaylist, djRoleId, isDj, listPlaylists, loadPlaylist, savePlaylist, setDjRole } from "./music-extras.js";
+import { AUDIO_FILTERS, DJ_COMMANDS, FILTER_LABELS, addToPlaylist, createVoteSkip, deletePlaylist, djRoleId, isDj, listPlaylists, loadPlaylist, savePlaylist, removeFromPlaylist, setDjRole } from "./music-extras.js";
 
 const voteSkip = createVoteSkip();
 
@@ -838,9 +838,20 @@ export async function handleMusicExtrasInteraction(interaction) {
       const sub = interaction.options.getSubcommand();
       if (sub === "liste") {
         const lists = listPlaylists(guild.id, member.id);
-        text = `🎶 **Tes playlists**\n${lists.map((l) => `• **${l.name}** — ${l.count} titre(s)`).join("\n") || "Aucune. Enregistre la musique en cours avec `/playlist sauver`."}`;
+        text = `🎶 **Tes playlists**\n${lists.map((l) => `• **${l.name}** — ${l.count} titre(s)`).join("\n") || "Aucune. Enregistre la file avec `/playlist sauver` ou un titre avec `/playlist ajouter`."}`;
       } else if (sub === "supprimer") {
         text = deletePlaylist(guild.id, member.id, interaction.options.getString("nom", true)) ? "🗑️ Playlist supprimée." : "❌ Playlist introuvable.";
+      } else if (sub === "ajouter") {
+        const added = addToPlaylist(guild.id, member.id, interaction.options.getString("nom"), state.current);
+        text = added.added ? `⭐ **${state.current.title}** ajouté à **${added.name}** (${added.count} titre(s)).` : `Déjà dans **${added.name}**.`;
+      } else if (sub === "retirer") {
+        const removed = removeFromPlaylist(guild.id, member.id, interaction.options.getString("nom", true), interaction.options.getInteger("numero", true));
+        text = `➖ **${removed.title}** retiré${removed.count ? ` (${removed.count} titre(s) restant(s))` : " : playlist vide, supprimée"}.`;
+      } else if (sub === "voir") {
+        const name = interaction.options.getString("nom", true);
+        const tracks = loadPlaylist(guild.id, member.id, name);
+        const lines = tracks.slice(0, 25).map((t, i) => `${i + 1}. ${String(t.title).slice(0, 60)}`);
+        text = `🎶 **${name}** — ${tracks.length} titre(s)\n${lines.join("\n")}${tracks.length > 25 ? `\n… et ${tracks.length - 25} autre(s).` : ""}`;
       } else if (sub === "sauver") {
         const saved = savePlaylist(guild.id, member.id, interaction.options.getString("nom", true), [state.current, ...state.queue].filter(Boolean));
         text = `💾 Playlist **${saved.name}** enregistrée (${saved.count} titre(s)).`;
