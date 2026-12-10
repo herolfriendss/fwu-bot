@@ -4,12 +4,12 @@
 
 ## Sources de vérité
 
-- Définitions slash : `src/lib/slash-commands.ts` — **212 commandes racines définies**.
-- Matrice générée par profil : `docs/V2_COMPLETUDE.md` (`node bot/scripts/completeness-matrix.mjs`) — **202 commandes racines cataloguées**, 200 repérées en test, 59 avec logs typés, 6 avec réglage `/setup`.
+- Définitions slash : `src/lib/slash-commands.ts` — **205 commandes racines définies** (107 de base + 98 supplémentaires, aucun doublon de nom).
+- Matrice générée par profil : `docs/V2_COMPLETUDE.md` (`node bot/scripts/completeness-matrix.mjs`) — **202 commandes racines cataloguées**, 202/202 citées dans un test depuis la mission 05 (`/aide-publier` et `/tagserveur` couvertes le 10/12), 59 avec logs typés, 6 avec réglage `/setup`.
 - Documentation membre : `docs/COMMANDES.md`.
 - Audit de surface : `npm --prefix bot run audit:commands`.
 
-L'écart 212/202 (commandes définies mais rattachées à aucun profil, ou alias) doit être expliqué en mission 05 avant toute suppression. Ce catalogue n'en recopie pas la liste : la matrice générée reste la référence, pour éviter un second document à maintenir à la main.
+**Écart expliqué (mission 05, B-17).** 205 définies = 202 rattachées à un bot (`SLASH_COMMAND_OWNERS`) + 3 communes à tous les bots (`SHARED_SLASH_COMMANDS` : `aide`, `status`, `menu`), que la matrice ne compte pas car elles n'appartiennent à aucun profil. Aucune commande orpheline, aucune commande rattachée à deux bots. Le « 212 » de l'audit du 10/12 était une erreur de comptage. Vérification : script de comparaison entre `SLASH_COMMANDS + EXTRA_SLASH_COMMANDS` et `SLASH_COMMAND_OWNERS`.
 
 ## Limites Discord à respecter
 
@@ -17,7 +17,7 @@ L'écart 212/202 (commandes définies mais rattachées à aucun profil, ou alias
 
 ## Familles à simplifier (mission 05)
 
-Proposition, rien n'est supprimé sans analyse d'usage ni alias de transition.
+Proposition, rien n'est supprimé sans analyse d'usage ni alias de transition. **🔒 Décision OWNER requise** : regrouper des racines change les commandes visibles des membres et impose de réenregistrer les commandes sur Discord (production). Rien n'a été fusionné.
 
 | Famille actuelle (racines) | Proposition | Motif |
 |---|---|---|

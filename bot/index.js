@@ -227,6 +227,7 @@ import { handleAgentsInteraction } from "./features/agents-commands.js";
 import { recoverAgentMissions } from "./core-agents.js";
 import { runAuthoritySync } from "./authority-sync.js";
 import { handleUserCardInteraction } from "./features/user-card.js";
+import { helpPublishRefusal } from "./help-publish-policy.js";
 import { createQuotaReportGate, quotaSummary } from "./shared/quota-summary.js";
 import { enforcePersonalRole, handlePersonalRolePanel, publishPanel as publishPersonalRolePanel, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
 import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
@@ -2361,34 +2362,19 @@ async function handleCoreSlashInteraction(interaction) {
   }
 
   if (command === "aide-publier") {
-    if (!IS_FWU) {
-      await interaction.reply({ content: "⛔ La publication du panneau central est réservée au bot principal.", ephemeral: true, allowedMentions: { parse: [] } });
-      return true;
-    }
     const guild = interaction.guild;
-    if (!guild) {
-      await interaction.reply({ content: "Cette commande doit être utilisée sur un serveur.", ephemeral: true });
-      return true;
-    }
-    const configuredOwner = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-    const isConfiguredOwner = Boolean(configuredOwner && interaction.user.id === configuredOwner);
-    const hasGuildAdmin = Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
-      || interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
-      || interaction.user.id === guild.ownerId);
-    if (!isConfiguredOwner && !hasGuildAdmin) {
-      await interaction.reply({ content: "⛔ Il faut être l'OWNER technique, propriétaire du serveur ou disposer de « Gérer le serveur » pour publier l'aide.", ephemeral: true, allowedMentions: { parse: [] } });
-      return true;
-    }
-    const channel = interaction.options.getChannel("salon", true);
-    if (!channel?.isTextBased?.() || typeof channel.send !== "function" || !channel.permissionsFor) {
-      await interaction.reply({ content: "Choisis un salon textuel classique ou d'annonces.", ephemeral: true });
-      return true;
-    }
-    const botPermissions = channel.permissionsFor(client.user);
-    if (!botPermissions?.has(PermissionFlagsBits.ViewChannel)
-      || !botPermissions.has(PermissionFlagsBits.SendMessages)
-      || !botPermissions.has(PermissionFlagsBits.EmbedLinks)) {
-      await interaction.reply({ content: "Je dois avoir Voir le salon, Envoyer des messages et Intégrer des liens dans ce salon.", ephemeral: true });
+    const channel = guild ? interaction.options.getChannel("salon", true) : null;
+    const refusal = helpPublishRefusal({
+      isFwu: IS_FWU,
+      guild,
+      userId: interaction.user.id,
+      configuredOwnerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID),
+      memberPermissions: interaction.memberPermissions,
+      channel,
+      botPermissions: channel?.permissionsFor?.(client.user) ?? null,
+    });
+    if (refusal) {
+      await interaction.reply({ content: refusal, ephemeral: true, allowedMentions: { parse: [] } });
       return true;
     }
     await interaction.deferReply({ ephemeral: true });

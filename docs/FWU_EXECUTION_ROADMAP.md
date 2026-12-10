@@ -8,9 +8,9 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | 02 | Sécurité fondamentale | **Faite** (PR #268, décisions 128–131) ; reste Q1 : config GUARD / déplacements de masse pour SYS+ |
 | 03 | Dérogations | **Faite** (décision 132) — AUTHORITY conservé comme moteur |
 | 04 | CORE | — |
-| 05 | Commandes | — |
+| 05 | Commandes | B-17 fait (205 = 202 + 3 communes), 202/202 commandes testées ; regroupement des familles = 🔒 Q7 |
 | 06 | Musique et radio | Livré : choix des résultats `/play` (134), favoris `/playlist ajouter/voir/retirer` (135). Radio non modifiée. |
-| 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` demande d'accès à faire |
+| 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` a déjà sa demande d'accès (salle d'attente) ; mode déconnexion = 🔒 Q4 |
 | 08 | Personal Role Studio | Image d'icône validée + aperçu livrés (136) ; modèles/expiration en attente OWNER |
 | 09 | Complétude des 11 bots | — |
 | 10 | Console | Écran quotas livré sur `/statut` (137) ; écrans suivants un par un |

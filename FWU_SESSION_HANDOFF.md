@@ -33,7 +33,8 @@
 - Mission 06 (partie 2) : favoris via `/playlist ajouter [nom]`, `voir`, `retirer` (décision 135). Correction d'audit : playlists perso et erreurs explicites existaient déjà. Mission 06 close côté code ; radio inchangée.
 - Mission 08 : bouton « Image » du panneau rôle perso (fichier vérifié sur ses octets, 256 Ko, 64–2048 px, CDN Discord seulement, aperçu ; décision 136).
 - Mission 10 : écran « Quotas de modération » sur `/statut` (comptes par serveur, sans identifiant ; décision 137). Ordre de déploiement conseillé : site puis bot (le bot se replie seul sinon).
-- Bot 1893/1893, Vitest 373, tsc et ESLint propres sur le dernier commit.
+- Mission 05 : écart 205/202 expliqué (3 commandes communes), `/aide-publier` (accès extrait dans `help-publish-policy.js`) et `/tagserveur` testés → 202/202 commandes testées ; matrice régénérée.
+- Bot 1897/1897, Vitest 373, tsc et ESLint propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
@@ -42,6 +43,7 @@
 4. `/pv` : ajouter le mode « on entre, on est déconnecté, la demande part » (vocale laissée ouverte, moins confidentiel) en plus de la salle d'attente actuelle ?
 5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
 6. Rôles perso : faut-il des modèles (styles prêts) et une expiration automatique (rôle retiré ou supprimé après X jours d'inactivité) ? Rien n'est fait sans accord.
+7. Commandes : regrouper les familles (ex. `/dog add · remove · all · info` au lieu de 5 commandes, `bl`/`blacklist`) ? Change ce que voient les membres et demande de réenregistrer les commandes sur Discord.
 
 **Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; 10 entamée (écran quotas) ; staging : bot principal avec base partagée → section remplie sur `/statut` en moins de 30 s.
 

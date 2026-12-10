@@ -10,10 +10,10 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 
 | Bot | Commandes | Préfixe | Aide | /setup | Logs typés | Tests |
 |---|---|---|---|---|---|---|
-| FWU PRIME | 27 | slash seul (décision 21) | 27/27 | 1/27 | 7/27 | 26/27 |
+| FWU PRIME | 27 | slash seul (décision 21) | 27/27 | 1/27 | 7/27 | 27/27 |
 | GUARD | 27 | 27/27 | 27/27 | 1/27 | 13/27 | 27/27 |
 | FDPDLAVOC | 26 | 26/26 | 26/26 | 1/26 | 10/26 | 26/26 |
-| SUCK ME | 50 | 50/50 | 50/50 | 2/50 | 25/50 | 49/50 |
+| SUCK ME | 50 | 50/50 | 50/50 | 2/50 | 25/50 | 50/50 |
 | LE FISC | 30 | 30/30 | 30/30 | 0/30 | 1/30 | 30/30 |
 | Invest + | 3 | 3/3 | 3/3 | 0/3 | 0/3 | 3/3 |
 | SOCIAL | 14 | 14/14 | 14/14 | 0/14 | 2/14 | 14/14 |
@@ -48,7 +48,7 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | FWU PRIME | `/sysp` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/setup` | ✅ | — (slash seul) | ✅ | ✅ | ▫️ | ✅ |
 | FWU PRIME | `/wl` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
-| FWU PRIME | `/aide-publier` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ▫️ |
+| FWU PRIME | `/aide-publier` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/aide-perm` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/accueil` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
 | FWU PRIME | `/ui` | ✅ | — (slash seul) | ✅ | ▫️ | ▫️ | ✅ |
@@ -147,7 +147,7 @@ Logs typés : le module qui la traite journalise avec une catégorie. Tests : la
 | SUCK ME | `/blr` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/tipeu` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/untipeu` | ✅ | ✅ dédié | ✅ | ▫️ | ✅ | ✅ |
-| SUCK ME | `/tagserveur` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ▫️ |
+| SUCK ME | `/tagserveur` | ✅ | ✅ pont | ✅ | ▫️ | ✅ | ✅ |
 | SUCK ME | `/guide` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/pourquoi` | ✅ | ✅ dédié | ✅ | ▫️ | ▫️ | ✅ |
 | SUCK ME | `/presence` | ✅ | ✅ pont | ✅ | ▫️ | ▫️ | ✅ |
