@@ -238,3 +238,36 @@ Liste exacte : `docs/BRANCHES_NETTOYAGE_2026-12-10.md`.
 - Conservées : `main`, `pnd-v5` et 5 branches de PR ouvertes.
 
 Aucune suppression n'est faite.
+
+## 14. Audit /pv, `/access all` et protection vocale (§11, mission M7, décision 167)
+
+Méthode : lecture du code (`voice-access-requests.js`, `private-voice-access.js`, `voice-commands.js`, `voice-move.js`, `voice-v2.js`, `anti-move.js`, `native-moderation-quota.js`, `hierarchy-guard.js`), puis correction des failles prouvées par un test qui échoue sur l'ancien code. Aucun essai sur Discord : les objets Discord sont simulés, une recette staging reste nécessaire.
+
+### 14.1 Failles corrigées
+
+| # | Faille avérée | Effet avant correction | Correction | Test |
+|---|---|---|---|---|
+| a | « Bloquer » posait `ViewChannel` autorisé + `Connect` refusé | Une vocale masquée devenait visible au membre bloqué | `Connect` refusé seulement | `voice-pv-audit` « lower member » |
+| b | « Bloquer » sans contrôle de hiérarchie | Un propriétaire de vocale ou un co-hôte pouvait bloquer l'OWNER configuré ou un supérieur | `checkTargetHierarchy` fail-closed ; la demande reste en attente, « Refuser » reste possible | `voice-pv-audit` (OWNER, supérieur, co-hôte, lecture impossible) |
+| c | En détection, le refus individuel passait avant l'OWNER | Un `Connect` refusé déconnectait l'OWNER configuré et le propriétaire du serveur | OWNER et propriétaire du serveur testés en premier ; le blocage d'un administrateur Discord reste prioritaire (comportement déjà testé, conservé) | `private-voice-access` |
+| d | Retirer l'accès d'un membre sans hiérarchie (`=unaccess`, `/voice access revoke`, panneau « retirer », `=pv revoquer`) ; blocage par panneau sans relecture des rangs | Un membre pouvait retirer l'accès d'un supérieur, voire le déconnecter (`=pv revoquer`) | `voiceTargetRefusal` (OWNER intouchable, jamais un supérieur, lecture impossible = refus, membre parti nettoyable) | `voice-pv-audit` |
+| e | Fiche de demande sans avatar ni nom | Non conforme au §11 | Avatar en vignette, nom affiché nettoyé (pas de mention ni Markdown) | `voice-pv-audit` |
+| f | `=accessall annuler` remplaçait tout membre accordé par son état d'avant | Un blocage posé après `=accessall` était effacé | Un membre modifié après coup garde son état | `voice-accessall-undo` |
+| g | Révocation, retrait et blocage par panneau non journalisés | Actions sensibles sans trace | Journal central, identifiants seulement | `voice-pv-audit` |
+| h | Transfert d'une vocale temporaire verrouillée | La base repassait en « attente » sans toucher au salon : en détection, la vocale devenait ouverte à tous sans déconnexion ; les co-hôtes de l'ancien propriétaire restaient | Mode conservé au transfert, co-hôtes retirés au changement de propriétaire | `voice-pv-audit` « ownership transfer » |
+
+### 14.2 Points vérifiés conformes (sans modification)
+
+- Séparation /pv et `=accessall` : aucun état partagé (`pv-accessall-separation.test.js`), `=accessall` n'ouvre jamais @everyone.
+- Décision : propriétaire de la vocale, co-hôtes et OWNER configuré seulement ; un administrateur du serveur est refusé. Plafond de 5 co-hôtes ; un co-hôte n'en nomme pas.
+- Anti-spam : délai de 5 min entre demandes, 24 h après un blocage (base, survit au redémarrage) ; avis de détection limité à un par 2 min (mémoire, perdu au redémarrage, sans risque : les délais en base restent).
+- Expiration : demandes expirées après 10 min, balayage périodique ; « Accepter 1 h » et `=access … 1h` retirés par `sweepVoiceAccessExpiries` (base, survit au redémarrage).
+- Déverrouillage : demandes en cours annulées, co-hôtes retirés, permissions d'origine restaurées depuis l'instantané.
+- Protection native (mute/deafen au clic droit, déplacements, déconnexions) : couverte par `native-moderation-quota` (hiérarchie, quotas, bypass OWNER, palier 0) et anti-move, avec leurs tests existants.
+- Toute interaction se termine par une réponse privée, y compris les refus et les erreurs Discord.
+
+### 14.3 Risques restants et décisions à prendre (aucune règle inventée)
+
+1. **Accès redonné après `=accessall`** : si un membre reçoit `=accessall`, puis un `=access` identique, l'annulation le retire (les deux posent les mêmes droits, rien ne les distingue sans un journal commun). Corriger demande un registre des accès individuels partagé entre /pv et `=accessall`, ce qui touche à la séparation stricte : **décision OWNER**.
+2. **Blocage d'un administrateur Discord** : refusé par les boutons (Discord passe outre), mais un refus individuel posé à la main sur un administrateur le fait déconnecter en mode détection. Comportement existant et testé, conservé : **à confirmer**.
+3. **Recette staging** : tous les comportements ci-dessus restent à vérifier sur un serveur de test (§35) ; aucun test simulé ne prouve le comportement réel de Discord.

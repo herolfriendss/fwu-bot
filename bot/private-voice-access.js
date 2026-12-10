@@ -79,11 +79,14 @@ function overwriteConnect(overwrite) {
 export function isAuthorizedInPrivateVoice({ channel, member, row, env = process.env }) {
   if (!channel || !member || !row) return false;
   const cache = channel.permissionOverwrites?.cache;
+  // L'OWNER configuré et le propriétaire du serveur sont intouchables (hiérarchie FWU) : ils passent
+  // avant tout refus individuel, un Connect refusé ne doit jamais les faire déconnecter.
+  if (member.id === parsePndOwnerId(env.PND_OWNER_DISCORD_ID) || member.id === channel.guild?.ownerId) return true;
   const own = overwriteConnect(cache?.get?.(member.id));
   if (own === false) return false;
   if (member.user?.bot) return true;
-  if (member.id === row.owner_user_id || member.id === parsePndOwnerId(env.PND_OWNER_DISCORD_ID)) return true;
-  if (member.id === channel.guild?.ownerId || member.permissions?.has?.(P.Administrator)) return true;
+  if (member.id === row.owner_user_id) return true;
+  if (member.permissions?.has?.(P.Administrator)) return true;
   if (isCohost(row.guild_id, row.channel_id, member.id)) return true;
   if (own === true) return true;
   for (const roleId of member.roles?.cache?.keys?.() ?? []) {

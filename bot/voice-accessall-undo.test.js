@@ -35,3 +35,15 @@ test("aucun accès accordé : rien ne change", () => {
   const current = [EVERYONE, OWNER_PV];
   assert.deepEqual(overwritesAfterUndo(current, { overwrites: [EVERYONE, OWNER_PV], granted: [] }), current);
 });
+
+test("audit §11 : un blocage posé après =accessall survit à l'annulation", () => {
+  const snapshot = { overwrites: [EVERYONE], granted: ["300000000000000003", "400000000000000004"] };
+  const current = [
+    EVERYONE,
+    ow("300000000000000003", "1024", "1048576"), // bloqué après =accessall (Connect refusé)
+    ow("400000000000000004", "1049600"), // toujours tel que =accessall l'a posé
+  ];
+  const byId = new Map(overwritesAfterUndo(current, snapshot).map((o) => [o.id, o]));
+  assert.deepEqual(byId.get("300000000000000003"), ow("300000000000000003", "1024", "1048576"), "blocage conservé");
+  assert.equal(byId.has("400000000000000004"), false, "accès posé par =accessall retiré");
+});

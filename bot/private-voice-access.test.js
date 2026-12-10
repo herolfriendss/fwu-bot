@@ -97,6 +97,19 @@ test("authorization: individual deny wins, @everyone never authorizes, role and 
   assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("570000"), row, env }), true);
 });
 
+test("authorization (§11 audit): an individual deny never disconnects the configured OWNER or the server owner", () => {
+  const row = register("detection");
+  const ch = channel({
+    [PND]: overwrite({ deny: [P.Connect] }),
+    "111111": overwrite({ deny: [P.Connect] }),
+    "580000": overwrite({ deny: [P.Connect] }),
+  });
+  assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member(PND), row, env }), true, "OWNER bypass beats an individual deny");
+  assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("111111"), row, env }), true, "server owner is untouchable");
+  assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("580000", { bot: true }), row, env }), false, "a blocked bot stays blocked");
+  assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member(PND), row, env: {} }), false, "without configured OWNER, the deny applies");
+});
+
 test("mode switch: owner or OWNER only, edits @everyone Connect only", async () => {
   const row = register();
   const ch = channel();

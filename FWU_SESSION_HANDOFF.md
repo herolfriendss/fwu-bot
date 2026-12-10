@@ -10,6 +10,7 @@ Rapport : `docs/FWU_AUDIT_FINALISATION_2026-12-10.md`. État par chantier : `doc
 - Ordre recommandé, **tout sur accord OWNER** : #270 (vite), puis #271 (`bun.lock`, à régénérer après #270), puis #269, puis recettes staging, puis `/maj lancer`.
 - #269 contient une copie identique du commit de #270 : aucun conflit, mais fusionner #270 d'abord.
 - Les six questions ont été tranchées par l'OWNER et appliquées (décision 166) : expiration des factures à 7 jours, pas d'acceptation pendant une faillite, palmarès EVENT distinct, `/pndevent` retiré 30 jours après la mise en service réelle, abandon documenté de `agents-superviseur-observateur`, liste de nettoyage des branches (`docs/BRANCHES_NETTOYAGE_2026-12-10.md`, **aucune suppression sans validation finale**).
+- Audit /pv et protection vocale (§11, décision 167) : 8 failles corrigées (blocage qui rendait visible une vocale masquée, blocage et retrait d'accès sans hiérarchie, OWNER déconnecté par un refus individuel, transfert qui ouvrait une vocale en détection, annulation `=accessall` qui effaçait un blocage ultérieur, fiche de demande, journal). Branche `claude/pv-voice-audit-1765411200`, PR en brouillon basée sur `claude/zealous-knuth-i0c39p`. Deux points attendent l'OWNER (rapport §14.3).
 - Cahier des charges §11 à §38 reçu en entier : l'ordre des missions et leur journal sont dans `docs/FWU_MISSIONS_PLAN.md`. Prochaine étape : fusion progressive #270 → #271 → #269, **sur accord OWNER**.
 
 ## Session du 10/12/2026 — mission 01 (audit), branche `claude/zealous-knuth-i0c39p`

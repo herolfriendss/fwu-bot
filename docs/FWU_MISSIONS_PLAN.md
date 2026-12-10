@@ -14,6 +14,7 @@ Règle d'état (§32) : une fonctionnalité codée et testée localement n'est *
 | M4 | 10/12 | Retrait de `/pndevent` après 30 jours de service réel (décision 4) | Développé, non testé staging. Le compte à rebours démarre au premier lancement en production | `bot/features/pndevent-retirement.js`, `organization-commands.js` | 3 tests | #269 |
 | M5 | 10/12 | Comparaison `agents-superviseur-observateur` / CORE (décision 5) | Terminé (abandon documenté, 3 idées gardées) | Rapport §12 | — | #269 |
 | M6 | 10/12 | Liste de nettoyage des branches (décision 6), reprise du motif de sanction | Préparé, **rien n'est supprimé** | `docs/BRANCHES_NETTOYAGE_2026-12-10.md`, `bot/trust.js` | 1 test | #269 |
+| M7 | 10/12 | Audit /pv, `/access all` et protection vocale (§11, ordre 3 et 4) | Développé, non testé staging | `bot/voice-access-requests.js`, `private-voice-access.js`, `voice-commands.js`, `voice-move.js`, `voice-v2.js` | 12 tests ajoutés (`voice-pv-audit`, `private-voice-access`, `voice-accessall-undo`) | Décision 167, PR dédiée |
 
 ## Missions suivantes (ordre proposé)
 
