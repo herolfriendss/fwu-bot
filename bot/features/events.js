@@ -12,9 +12,8 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits as P } from "discord.js";
 import { db, transaction } from "../database.js";
 import { parseEventDate } from "../games-policy.js";
-import {
-  cancelCommunityEvent, leaveCommunityEvent, listCommunityEventSignups, signUpCommunityEvent,
-} from "../organization.js";
+import { cancelCommunityEvent, listCommunityEventSignups, signUpCommunityEvent } from "../organization.js";
+import { leaveEventAndTeam, teamOf } from "./event-teams.js";
 
 export const EVENT_COMMANDS = new Set(["event"]);
 export const EVENT_RULES = Object.freeze({ calendarDays: 30, reminders: [["1h", 3_600_000], ["24h", 86_400_000]], scheduledDurationMs: 2 * 3_600_000 });
@@ -171,7 +170,9 @@ function join(guildId, id, userId, now) {
 }
 
 function leave(guildId, id, userId) {
-  return leaveCommunityEvent(String(guildId), Number(id), String(userId)).left ? `Tu as quitté l'événement **#${id}**.` : "Tu n'étais pas inscrit(e) à cet événement.";
+  const team = teamOf(guildId, id, userId);
+  if (!leaveEventAndTeam(guildId, id, userId).left) return "Tu n'étais pas inscrit(e) à cet événement.";
+  return `Tu as quitté l'événement **#${id}**${team ? ` et l'équipe **${team.name}**` : ""}.`;
 }
 
 export async function handleEventCommand(interaction, { now = Date.now(), record = () => {} } = {}) {

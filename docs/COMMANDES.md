@@ -1830,7 +1830,7 @@ Catégorie : Social & cartes · Utilisation : `/toprep`
 
 Calendrier, inscriptions, événements et saisons
 
-14 commandes.
+15 commandes.
 
 ### /academy
 
@@ -1880,6 +1880,19 @@ Catégorie : Jeux & événements · Utilisation : `/decompte demarrer id salon �
 
 - `/decompte demarrer` — Publie un message qui se met à jour jusqu'au début de l'événement · préfixe `!decompte demarrer`<br>`id` (nombre entier, obligatoire) — Identifiant de l'événement (/event liste)<br>`salon` (salon, obligatoire) — Salon du compte à rebours
 - `/decompte arreter` — Arrête le compte à rebours d'un événement · préfixe `!decompte arreter`<br>`id` (nombre entier, obligatoire) — Identifiant de l'événement
+
+### /equipe
+
+Équipes des événements : libres ou tirées au sort  
+Catégorie : Jeux & événements · Utilisation : `/equipe regler | creer | inviter | quitter | capitaine | tirer | liste`
+
+- `/equipe regler` — Organisateur : mode et taille des équipes d’un événement · préfixe `!equipe regler`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement<br>`mode` (texte, obligatoire, choix : Sans équipes, Équipes libres, Tirage au sort) — Mode<br>`taille` (nombre entier, facultatif) — Membres par équipe (2 à 10)
+- `/equipe creer` — Crée ton équipe (tu en es le capitaine) · préfixe `!equipe creer`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement<br>`nom` (texte, obligatoire, 32 caractères max) — Nom de l’équipe
+- `/equipe inviter` — Capitaine : invite un membre (il doit accepter) · préfixe `!equipe inviter`<br>`equipe` (nombre entier, obligatoire) — Numéro de l’équipe<br>`membre` (membre, obligatoire) — Membre à inviter
+- `/equipe quitter` — Quitte ton équipe (tu restes inscrit) · préfixe `!equipe quitter`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement
+- `/equipe capitaine` — Capitaine : passe la main à un coéquipier · préfixe `!equipe capitaine`<br>`equipe` (nombre entier, obligatoire) — Numéro de l’équipe<br>`membre` (membre, obligatoire) — Nouveau capitaine
+- `/equipe tirer` — Organisateur : tire les équipes au sort parmi les inscrits · préfixe `!equipe tirer`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement
+- `/equipe liste` — Équipes d’un événement · préfixe `!equipe liste`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement
 
 ### /event
 

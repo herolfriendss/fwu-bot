@@ -1323,6 +1323,27 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "equipe",
+    description: "Équipes des événements : libres ou tirées au sort",
+    usage: "/equipe regler | creer | inviter | quitter | capitaine | tirer | liste",
+    category: "Jeux & événements",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("regler", "Organisateur : mode et taille des équipes d’un événement", [
+        opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 }),
+        opt(3, "mode", "Mode", { required: true, choices: [{ name: "Sans équipes", value: "aucune" }, { name: "Équipes libres", value: "libres" }, { name: "Tirage au sort", value: "tirage" }] }),
+        opt(4, "taille", "Membres par équipe (2 à 10)", { min_value: 2, max_value: 10 }),
+      ]),
+      sub("creer", "Crée ton équipe (tu en es le capitaine)", [opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 }), opt(3, "nom", "Nom de l’équipe", { required: true, min_length: 2, max_length: 32 })]),
+      sub("inviter", "Capitaine : invite un membre (il doit accepter)", [opt(4, "equipe", "Numéro de l’équipe", { required: true, min_value: 1 }), opt(6, "membre", "Membre à inviter", { required: true })]),
+      sub("quitter", "Quitte ton équipe (tu restes inscrit)", [opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("capitaine", "Capitaine : passe la main à un coéquipier", [opt(4, "equipe", "Numéro de l’équipe", { required: true, min_value: 1 }), opt(6, "membre", "Nouveau capitaine", { required: true })]),
+      sub("tirer", "Organisateur : tire les équipes au sort parmi les inscrits", [opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("liste", "Équipes d’un événement", [opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 })]),
+    ],
+  },
+  {
     name: "pndevent",
     description: "Ancien nom de /event (mêmes événements), sera retiré",
     usage: "/pndevent liste | creer | join | leave | cancel — utilise plutôt /event",

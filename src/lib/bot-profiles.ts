@@ -198,7 +198,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
   event: {
     shortcuts: ["giveaway", "event", "sondage", "quete", "saison"],
     categories: [
-      { id: "evenements", label: "Événements", emoji: "📅", description: "Événements du serveur et de la communauté, comptes à rebours, alertes live", commands: ["event", "pndevent", "decompte", "live"] },
+      { id: "evenements", label: "Événements", emoji: "📅", description: "Événements du serveur et de la communauté, comptes à rebours, alertes live", commands: ["event", "equipe", "pndevent", "decompte", "live"] },
       { id: "tirages", label: "Giveaways et sondages", emoji: "🎁", description: "Giveaways et sondages", commands: ["giveaway", "sondage"] },
       { id: "saison", label: "Saisons et quêtes", emoji: "🏆", description: "Saison, quêtes du jour, bilan, récompenses", commands: ["saison", "quete", "wrapped", "award"] },
       { id: "communaute", label: "Communauté", emoji: "🌟", description: "Academy, stories, animations, statistiques", commands: ["academy", "story", "anim", "radar"] },
@@ -319,7 +319,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "famille", "clan", "anniversaire", "membredumois", "anciennete", "invitations",
   ],
   event: [
-    "giveaway", "event", "pndevent", "academy", "award", "story", "radar", "wrapped", "live",
+    "giveaway", "event", "equipe", "pndevent", "academy", "award", "story", "radar", "wrapped", "live",
     "saison", "quete", "decompte", "sondage", "anim",
   ],
   dispatch: ["ticket", "candidature", "suggestion", "outils", "rapportstaff"],
