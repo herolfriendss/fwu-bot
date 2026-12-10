@@ -271,3 +271,22 @@ Méthode : lecture du code (`voice-access-requests.js`, `private-voice-access.js
 1. **Accès redonné après `=accessall`** : si un membre reçoit `=accessall`, puis un `=access` identique, l'annulation le retire (les deux posent les mêmes droits, rien ne les distingue sans un journal commun). Corriger demande un registre des accès individuels partagé entre /pv et `=accessall`, ce qui touche à la séparation stricte : **décision OWNER**.
 2. **Blocage d'un administrateur Discord** : refusé par les boutons (Discord passe outre), mais un refus individuel posé à la main sur un administrateur le fait déconnecter en mode détection. Comportement existant et testé, conservé : **à confirmer**.
 3. **Recette staging** : tous les comportements ci-dessus restent à vérifier sur un serveur de test (§35) ; aucun test simulé ne prouve le comportement réel de Discord.
+
+## 15. Hiérarchie (§13, mission M8, décision 168)
+
+Balayage automatique : chaque commande slash portant une option « membre » a été comparée à la table centrale `HIERARCHY_TARGETS` (contrôle commun aux commandes slash et préfixe). Pour chaque commande absente de la table, j'ai vérifié s'il s'agit d'une lecture, d'une commande réservée à l'OWNER ou d'une commande avec son propre contrôle.
+
+| Commande | Constat | Suite |
+|---|---|---|
+| `/rolepanel duree` | Un SYS+ pouvait programmer la suppression du rôle perso d'un supérieur ou de l'OWNER | Ajoutée à la table |
+| `/malus stop` | Levée de malus sans hiérarchie (la pose est contrôlée) | Ajoutée à la table |
+| `/smash retirer` | Exclusion du jeu d'un supérieur | Ajoutée à la table |
+| `=undo` (actions de masse) | Un rang inférieur annulait l'action d'un supérieur ou de l'OWNER et déplaçait ou démutait des membres au-dessus de lui | Rang strictement supérieur à l'auteur exigé ; membres au-dessus ignorés |
+| `=pull`, `=swap` | Rangs lus dans le cache | Relus à chaque action |
+| `tempban`, `kick`, `ban`, `warn`, `unmute` | `runModerationAction` → `evaluateTargetHierarchy` | Conforme |
+| `/rankacces`, `/quota action` | OWNER configuré seul | Conforme |
+| `voc …` (vocal temporaire) | `targetRefusal` (rang et palier 0) | Conforme |
+| Menus clic droit | Repassent par la commande normale, avec confirmation | Conforme |
+| Lectures (`profil`, `balance`, `casier voir`, `sanction`, `warnings`…), jeux, économie entre membres | Pas d'action de staff sur la cible | Hors hiérarchie |
+
+Reste à faire pour le §13 complet : matrice des capacités indépendantes et sa mise à jour dans `docs/FWU_PERMISSIONS_MATRIX.md` (audit plus long, non commencé).

@@ -197,3 +197,39 @@ test("double validation: a mass action on 5+ members waits for another SYS+ when
   assert.equal(needsSecondApproval("dv-guild", { id: "a" }, plan(4), {}), false, "moins de 5 membres");
   assert.equal(needsSecondApproval("dv-guild", { id: "123456789012345678" }, plan(10), { PND_OWNER_DISCORD_ID: "123456789012345678" }), false, "owner");
 });
+
+test("audit §11 : =undo d'une action d'un autre exige un rang supérieur à son auteur ; jamais un membre au-dessus de soi", async () => {
+  db.prepare("DELETE FROM voice_mass_undo").run();
+  const w = world();
+  w.channel(A); w.channel(B);
+  const boss = w.member("200000000000000020", 40, A, { perms: [P.MoveMembers, P.MuteMembers] });
+  const low = w.member("200000000000000021", 10, B, { perms: [P.MoveMembers, P.MuteMembers] });
+  const high = w.member("200000000000000022", 60, B, { perms: [P.MoveMembers, P.MuteMembers] });
+  const target = w.member("300000000000000020", 1, A);
+  const peer = w.member("300000000000000021", 30, A); // sous boss, au-dessus de low
+  const { plan } = mass.planMassAction(w.guild, boss, { kind: "muteall", source: A }, { env, settings: SETTINGS, protectedCheck: () => false });
+  await mass.executeMassPlan(w.guild, boss, plan, { stepMs: 0 });
+  assert.equal(target.voice.serverMute, true);
+  assert.equal(peer.voice.serverMute, true);
+  // Un rang inférieur à l'auteur ne défait pas sa décision.
+  assert.match(await mass.undoLastMass(w.guild, low, { env, settings: SETTINGS, stepMs: 0 }), /Seul <@200000000000000020>/);
+  assert.equal(target.voice.serverMute, true);
+  // Un rang supérieur le peut.
+  assert.match(await mass.undoLastMass(w.guild, high, { env, settings: SETTINGS, stepMs: 0 }), /2 membre/);
+  assert.equal(target.voice.serverMute, false);
+
+  // L'auteur annule lui-même, mais un membre passé au-dessus de lui entre-temps est ignoré.
+  const { plan: again } = mass.planMassAction(w.guild, boss, { kind: "muteall", source: A }, { env, settings: SETTINGS, protectedCheck: () => false });
+  await mass.executeMassPlan(w.guild, boss, again, { stepMs: 0 });
+  peer.roles.highest.position = 90;
+  assert.match(await mass.undoLastMass(w.guild, boss, { env, settings: SETTINGS, stepMs: 0 }), /1 membre.*1 ignoré/);
+  assert.equal(target.voice.serverMute, false);
+  assert.equal(peer.voice.serverMute, true);
+
+  // Action de l'OWNER : seul l'OWNER (ou le propriétaire du serveur) l'annule.
+  const owner = w.member(env.PND_OWNER_DISCORD_ID, 0, A);
+  const { plan: byOwner } = mass.planMassAction(w.guild, owner, { kind: "muteall", source: A }, { env, settings: SETTINGS, protectedCheck: () => false });
+  await mass.executeMassPlan(w.guild, owner, byOwner, { stepMs: 0 });
+  assert.match(await mass.undoLastMass(w.guild, high, { env, settings: SETTINGS, stepMs: 0 }), /OWNER/);
+  assert.match(await mass.undoLastMass(w.guild, owner, { env, settings: SETTINGS, stepMs: 0 }), /membre/);
+});
