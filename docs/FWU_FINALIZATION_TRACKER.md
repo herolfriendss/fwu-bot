@@ -29,8 +29,14 @@ sur Discord (bot SUCK ME). Travail séquentiel, une tâche à la fois. Référen
 | T6 | Console et site : accès, autorisations serveur, synchronisation, santé | Terminé | Décision 151 : test d'accès de toutes les fonctions serveur et routes API, vérifié par mutation. Existant : OAuth réservé à l'OWNER, `/statut` (quotas 137, sanctions 141, registre d'état 138), console AUTHORITY. Reste facultatif (B-25) : reprendre quotas et sanctions dans `/console/`, déjà visibles sur `/statut`. Vitest 407/407, tsc OK. |
 | T7 | Base : RLS, droits, sauvegarde et restauration | Terminé | Décision 152. Supabase lu en lecture seule : 13 tables, RLS partout, 0 alerte. Test RLS des migrations. Sauvegarde vérifiée lancée par `/maj` avant toute modification. Bot 1937/1937, scripts Python 7/7. |
 | T8 | Infrastructure : PM2, journaux, surveillance, sauvegardes chiffrées, alertes | Terminé | Décision 153 : `/maj` planifie la sauvegarde et la surveillance (idempotent). Existant vérifié : PM2, `pm2-logrotate`, alertes disque, mémoire et charge, sauvegarde chiffrée hors du VPS, yt-dlp vérifié par SHA-256. Configuration propre au VPS, non vérifiable ici : webhook d'alerte, destination rclone, clé de chiffrement (`docs/SAUVEGARDES.md`). |
-| T9 | Vérification complète : bot, smoke, Vitest, tsc, `eslint .`, scripts d'audit | À faire | — |
-| T10 | Mise en `main` de la version validée (PR #268) | Bloqué (OWNER) | Fusion interdite sans validation ; déclenche aussi Render et Lovable. |
+| T9 | Vérification complète : bot, smoke, Vitest, tsc, `eslint .`, scripts d'audit | Terminé | `scripts/verify-all.sh` : 8/8 OK (bot 1938/1938, smoke 5115 exécutions et 0 anomalie, audits des commandes et des réponses, Vitest 407/407, tsc, `eslint .` sans problème, Python 25/25), build OK, shellcheck OK. CI GitHub 8/8 verte sur le commit du correctif. **Écart constaté puis corrigé :** de f1397b9 à 09de1d7, « Shell and packaging checks » (SC2046) et CodeQL (course entre contrôle et lecture du fichier d'identifiant) étaient rouges. Ces deux contrôles ne sont pas couverts par `verify-all.sh` : shellcheck est désormais lancé avant chaque envoi. |
+| T10 | Mise en `main` de la version validée (PR #268) | Bloqué (OWNER) | Fusion interdite sans accord explicite. Elle déclenche aussi Render et Lovable. La PR est à jour, sans conflit avec `main` (0 commit de retard), avec une CI verte. |
+
+## Procédure `/maj lancer` (une fois les interventions faites)
+
+1. Sur Discord, avec le bot SUCK ME : `/maj lancer` (OWNER uniquement). Sans argument, la dernière version publiée est installée, sinon `main`. Une version précise se passe en argument (`vX.Y.Z`).
+2. Attendre le MP de résultat (10 à 40 min). Il annonce « Terminée … · n/n en ligne et stables … · VPS à jour · Render : … », ou l'étape en échec, sans rien laisser à moitié.
+3. Suivre l'avancement à tout moment avec `/maj etat`.
 
 ## Interventions externes identifiées
 
@@ -38,3 +44,5 @@ sur Discord (bot SUCK ME). Travail séquentiel, une tâche à la fois. Référen
 2. **Identifiant de base Supabase sur le VPS**, une seule fois : chaîne de connexion PostgreSQL du projet dans
    `/home/opc/fwu-data/.supabase-db-url` (mode 600). Sans lui, `/maj lancer` s'arrête proprement avant tout
    changement dès qu'une version apporte une migration. Celle du 10/12 en apporte une.
+3. Facultatif : webhook d'alerte (`fwu-data/.alerte-webhook`), destination rclone et clé de chiffrement des sauvegardes (`docs/SAUVEGARDES.md`). Sans webhook, la surveillance n'est pas planifiée ; sans destination rclone, la sauvegarde reste locale.
+4. Décisions produit encore ouvertes (aucune règle inventée) : questions 1, 4, 6, 7 et 8 de `FWU_SESSION_HANDOFF.md`.

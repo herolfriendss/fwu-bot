@@ -1,5 +1,9 @@
 # FWU — passation de session
 
+## Finalisation (10/12/2026, suite) : suivi unique `docs/FWU_FINALIZATION_TRACKER.md`
+
+`/maj lancer` est complet : sauvegarde vérifiée, migrations Supabase sûres (147), santé de la flotte (148), rapport VPS/Render (149), tâches planifiées (153). Sécurité commune aux six bots et `/wl` réservé à l'OWNER (150), contrôle d'accès du site (151), RLS (152). CI 8/8 verte. Avant le premier `/maj lancer`, deux interventions : fusionner la PR #268 dans `main` (accord OWNER), et déposer la chaîne de connexion Supabase dans `/home/opc/fwu-data/.supabase-db-url` (mode 600).
+
 ## Session du 10/12/2026 — mission 01 (audit), branche `claude/zealous-knuth-i0c39p`
 
 **Reprendre ici.** `main` = `6fa1091` (inchangé depuis le 07/12). Aucun code applicatif modifié, aucune action en production.
