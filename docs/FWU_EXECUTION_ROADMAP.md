@@ -11,7 +11,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | 05 | Commandes | — |
 | 06 | Musique et radio | Livré : choix des résultats `/play` (134), favoris `/playlist ajouter/voir/retirer` (135). Radio non modifiée. |
 | 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` demande d'accès à faire |
-| 08 | Personal Role Studio | — |
+| 08 | Personal Role Studio | Image d'icône validée + aperçu livrés (136) ; modèles/expiration en attente OWNER |
 | 09 | Complétude des 11 bots | — |
 | 10 | Console | — |
 | 11–13 | Communauté, intelligence, automatisation | — |

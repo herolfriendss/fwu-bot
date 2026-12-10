@@ -5,6 +5,8 @@
 //   • Nom & couleur   — fenêtre de saisie (mêmes règles que /rolepanel : 2 à 32 caractères, pas de %,
 //                       pas de @everyone) ;
 //   • Émoji / icône   — un émoji Unicode comme icône du rôle (serveur niveau de boost 2 requis) ;
+//   • Image           — une image PNG/JPEG/WebP envoyée dans un formulaire, vérifiée sur ses octets
+//                       (type réel, 256 Ko, 64 à 2048 px : role-icon-image.js), avec aperçu ;
 //   • Membres         — donner ou retirer son rôle à des amis (au plus MAX_HOLDERS personnes) ;
 //   • Protection      — si quelqu'un d'autre modifie le rôle ou le retire au membre, le bot
 //                       remet l'état enregistré.
@@ -16,12 +18,13 @@
 //   • il est placé au niveau du rôle le plus haut du membre : le membre ne gagne aucun rang ;
 //   • chaque attribution à un ami passe par bot/role-grant-guard.js (BLR, rôle protégé…) ;
 //   • seul le propriétaire du rôle (ou un SYS+ via /rolepanel) agit dessus ; chaque bouton revérifie.
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, FileUploadBuilder, LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder } from "discord.js";
 import { db } from "../../database.js";
 import { roleGrantRefusal } from "../../role-grant-guard.js";
 import { normalizeCustomRoleColor, normalizeCustomRoleName } from "./custom-roles-policy.js";
 import { MEMBER_ROLE_LIMIT, memberRolePosition } from "./member-roles.js";
 import { isSysPlus } from "./permissions.js";
+import { downloadRoleIcon } from "./role-icon-image.js";
 
 export const PANEL_PREFIX = "prole";
 export const MAX_HOLDERS = 10;
@@ -107,6 +110,7 @@ export function publicPanel() {
       "Clique sur le bouton ci-dessous pour ouvrir ton interface privée :",
       "• 🖋️ **Nom & couleur** : personnalise le nom et la teinte de ton rôle.",
       "• ✨ **Émoji / icône** : ajoute un émoji comme icône de ton rôle.",
+      "• 🖼️ **Image** : utilise ta propre image (PNG, JPEG ou WebP, 256 Ko max) comme icône.",
       "• 👤 **Membres** : donne ou retire ton rôle à tes amis.",
       "• 🛡️ **Protection** : restauration automatique si quelqu'un modifie ou retire ton rôle.",
     ].join("\n"))
@@ -128,7 +132,7 @@ export function memberView(role, { holders = 0, protection = null, canCreate = n
     .setTitle(`Ton rôle perso : ${role.name}`.slice(0, 256))
     .setDescription([
       `Rôle : <@&${role.id}>`,
-      `Couleur : ${role.hexColor ?? "par défaut"}${role.unicodeEmoji ? ` · Icône : ${role.unicodeEmoji}` : ""}`,
+      `Couleur : ${role.hexColor ?? "par défaut"}${role.unicodeEmoji ? ` · Icône : ${role.unicodeEmoji}` : role.icon ? " · Icône : image" : ""}`,
       `Membres qui l'ont : ${holders} (dont toi, ${MAX_HOLDERS} amis au plus)`,
       `Protection : ${protection?.enabled ? "🛡️ activée" : "désactivée"}`,
       "Ton rôle n'a et n'aura jamais de permission Discord.",
@@ -141,6 +145,7 @@ export function memberView(role, { holders = 0, protection = null, canCreate = n
       new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:style`).setLabel("Nom & couleur").setEmoji("🖋️").setStyle(ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:icon`).setLabel("Émoji / icône").setEmoji("✨").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:image`).setLabel("Image").setEmoji("🖼️").setStyle(ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId(`${PANEL_PREFIX}:protect`).setLabel(protection?.enabled ? "Désactiver la protection" : "Activer la protection").setEmoji("🛡️").setStyle(ButtonStyle.Secondary),
       ),
       new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(`${PANEL_PREFIX}:give`).setPlaceholder("👤 Donner mon rôle à…").setMinValues(1).setMaxValues(5)),
@@ -158,6 +163,13 @@ function styleModal(role) {
 function iconModal() {
   return new ModalBuilder().setCustomId(`${PANEL_PREFIX}:icon-modal`).setTitle("Émoji / icône").addComponents(
     new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("emoji").setLabel("Un émoji (vide pour retirer l'icône)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(16)),
+  );
+}
+
+export function imageModal() {
+  return new ModalBuilder().setCustomId(`${PANEL_PREFIX}:image-modal`).setTitle("Image du rôle").addLabelComponents(
+    new LabelBuilder().setLabel("Image PNG, JPEG ou WebP").setDescription("256 Ko maximum, de 64 à 2048 pixels de côté.")
+      .setFileUploadComponent(new FileUploadBuilder().setCustomId("image").setMinValues(1).setMaxValues(1).setRequired(true)),
   );
 }
 
@@ -257,6 +269,23 @@ export async function handlePersonalRolePanel(interaction, settings = {}) {
       await role.edit({ unicodeEmoji: emoji, permissions: [] }, `Icône du rôle perso de ${member.id}`);
       saveSnapshot(guild.id, role, member.id);
       await reply({ content: emoji ? `✅ Icône ${emoji} ajoutée.` : "✅ Icône retirée." });
+      return true;
+    }
+    if (action === "image") {
+      if (!guild.features?.includes?.("ROLE_ICONS")) throw new Error("Les icônes de rôle demandent un serveur au niveau de boost 2.");
+      await interaction.showModal(imageModal());
+      return true;
+    }
+    if (action === "image-modal") {
+      if (!guild.features?.includes?.("ROLE_ICONS")) throw new Error("Les icônes de rôle demandent un serveur au niveau de boost 2.");
+      const file = interaction.fields.getUploadedFiles("image", true)?.first?.();
+      const image = await downloadRoleIcon(file);
+      await role.edit({ icon: image.buffer, unicodeEmoji: null, permissions: [] }, `Image du rôle perso de ${member.id}`);
+      saveSnapshot(guild.id, role, member.id);
+      const preview = role.iconURL?.({ size: 128 }) ?? null;
+      const embed = new EmbedBuilder().setTitle("Aperçu de l'icône").setDescription(`<@&${role.id}> · ${image.type.toUpperCase()} ${image.width}×${image.height}`).setFooter({ text: "SUCK ME" });
+      if (preview) embed.setThumbnail(preview);
+      await reply({ content: "✅ Image appliquée à ton rôle.", embeds: [embed], allowedMentions: { parse: [] } });
       return true;
     }
     if (action === "protect") {

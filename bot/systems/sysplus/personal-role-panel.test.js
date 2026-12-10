@@ -73,6 +73,6 @@ test("member view: buttons for the four features, honest about permissions", () 
   assert.match(d, /jamais de permission/);
   assert.match(d, /Membres qui l'ont : 3/);
   const ids = v.components.flatMap((row) => row.toJSON().components.map((c) => c.custom_id));
-  assert.deepEqual(ids, ["prole:style", "prole:icon", "prole:protect", "prole:give", "prole:take"]);
+  assert.deepEqual(ids, ["prole:style", "prole:icon", "prole:image", "prole:protect", "prole:give", "prole:take"]);
   assert.match(p.memberView(null, { canCreate: "Demande au staff." }).content, /Demande au staff/);
 });
