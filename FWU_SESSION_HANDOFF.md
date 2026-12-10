@@ -119,7 +119,7 @@ Les dernières informations consolidées sont dans `FWU_V3_V4_MASTER_TRACKER.md`
 3. **LOGS V2** : créer l’application Discord du bot installateur dédié. Le serveur de logs existant doit être conservé ; ne pas créer un second serveur.
 4. **Quotas 6+** : définir les valeurs basses souhaitées avec `/quota action`. Aucune limite numérique n’est imposée par le code.
 5. **Secrets** : planifier la rotation des secrets qui ont été exposés dans l’historique, sans jamais demander, afficher ou committer leurs valeurs.
-6. **TypeScript 7** : PR #159 toujours à évaluer séparément ; ne pas fusionner une mise à jour majeure sans validation complète.
+6. **Dependabot** (revue du 10/12, B-30) : #262 réparable en relevant l'override `rolldown` à 1.3.4 (vérifié en local) ; #256 recharts 3 = lot de migration dédié ; #159 TypeScript 7 bloquée par `typescript-eslint`. Aucune fusion sans accord OWNER.
 
 ## Recette réelle encore nécessaire
 
