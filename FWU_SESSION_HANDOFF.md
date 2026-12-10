@@ -49,6 +49,7 @@
 5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
 6. Rôles perso : faut-il des modèles (styles prêts) et une expiration automatique (rôle retiré ou supprimé après X jours d'inactivité) ? Rien n'est fait sans accord.
 7. Commandes : regrouper les familles (ex. `/dog add · remove · all · info` au lieu de 5 commandes, `bl`/`blacklist`) ? Change ce que voient les membres et demande de réenregistrer les commandes sur Discord.
+8. LE FISC et EVENT : préciser les règles avant tout code — factures (qui émet, échéance, pénalité), faillite (seuil, effet sur le solde et les entreprises), journal comptable (qui le voit) ; EVENT : équipes, résultats, calendrier, réservations.
 
 **Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; 10 entamée (écran quotas) ; staging : bot principal avec base partagée → section remplie sur `/statut` en moins de 30 s.
 

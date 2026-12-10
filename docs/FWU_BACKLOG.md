@@ -38,8 +38,8 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-20 ✅ (décision 133) | `/access all annuler` : retirer seulement les accès qu'il a donnés | P2 | S | 07 |
 | B-21 | Personal Role Studio : ~~envoi d'image validé (type réel, taille, dimensions), aperçu~~ (décision 136) ; modèles et expiration en attente OWNER | P3 | M | 08 |
 | B-22 | Invest + : arbitrer abonnements vs investissements | P3 | S | 09 · 🔒 |
-| B-23 | LE FISC : factures, faillites, journal comptable, logs typés | P3 | L | 09 |
-| B-24 | EVENT : équipes, résultats, calendrier, réservations | P3 | L | 09 / 11 |
+| B-23 🔒 | LE FISC : factures, faillites, journal comptable, logs typés — nouvelles règles d'économie à spécifier par l'OWNER (Q8) avant code | P3 | L | 09 |
+| B-24 🔒 | EVENT : équipes, résultats, calendrier, réservations — à spécifier par l'OWNER (Q8) avant code | P3 | L | 09 / 11 |
 | B-25 | Console : écrans opérationnels un par un (~~quotas~~ 137, ~~sanctions~~ 141 sur `/statut` ; AUTHORITY **existait déjà** dans `/console/` avec décisions OWNER via `authority-sync` ; reste : reprendre quotas/sanctions dans `/console/`) | P2 | XL | 10 |
 | B-26 ✅ (décision 142) | GUARD : simulateur de permissions — `/quota simuler membre commande [cible]`, lecture seule | P3 | L | 09 |
 | B-27 | Vérifier sur le VPS : version déployée, PM2, sauvegardes, rclone, chiffrement, dernière restauration | P1 | — | 14 · 🔒 accès VPS |
