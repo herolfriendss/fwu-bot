@@ -518,6 +518,6 @@ test("flotte : SUCK ME et LE FISC hébergent les nouveaux bots tant qu'ils ne so
   assert.match(source, /if \(owner && owner !== (?:ctx\.)?RUNTIME\.profile && !(?:ctx\.)?HOSTED\.has\(owner\) && !(?:ctx\.)?MONOBOT\)/);
   assert.match(source, /HOSTED = new Set\(next\);[\s\S]{0,200}void registerSlashCommands\(\);/);
   // La fin d'un giveaway modifie le message publié par /giveaway : même bot que la commande.
-  assert.match(source, /startGamesScheduler\(client, record, \(\) => carriesDomain\("event"\)\);/);
+  assert.match(source, /startGamesScheduler\(client, record, \(\) => carriesDomain\("event"\), \(id\) => guildAllowed\(id, ALLOWED_GUILDS\) && !isLogsHub\(id\)\);/);
   assert.match(source, /!carriesDomain\("authority"\)/);
 });

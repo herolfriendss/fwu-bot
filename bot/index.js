@@ -1210,7 +1210,7 @@ startStaffAbuseAlerts({ client, bot: RUNTIME.profile, getSettings: (guildId) => 
 await sync();
 setInterval(sync, 20_000);
 setInterval(reportStatus, 20_000);
-startGamesScheduler(client, record, () => carriesDomain("event"));
+startGamesScheduler(client, record, () => carriesDomain("event"), (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id));
 startAutomationScheduler(client, record, () => serves("suckme"));
 // Silent-crash guard: a failed login or a long disconnection stops the process with an
 // error, so PM2 restarts it and counts it instead of showing a dead bot as "online".

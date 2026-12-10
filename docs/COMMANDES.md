@@ -1883,12 +1883,18 @@ Catégorie : Jeux & événements · Utilisation : `/decompte demarrer id salon �
 
 ### /event
 
-Crée et consulte les événements du serveur  
-Catégorie : Jeux & événements · Utilisation : `/event creer | liste | supprimer`
+Événements du serveur : création, inscriptions, calendrier, rappels  
+Catégorie : Jeux & événements · Utilisation : `/event creer | liste | calendrier | infos | rejoindre | quitter | annuler | rappels`
 
-- `/event creer` — Crée un événement · préfixe `!event creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre de l’événement<br>`date` (texte, obligatoire, 40 caractères max) — Date : JJ/MM/AAAA HH:mm ou ISO<br>`description` (texte, facultatif, 1000 caractères max) — Description (facultative)
+- `/event creer` — Crée un événement (staff : Gérer le serveur ou les événements) · préfixe `!event creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre de l’événement<br>`date` (texte, obligatoire, 40 caractères max) — Date : JJ/MM/AAAA HH:mm ou ISO<br>`description` (texte, facultatif, 1000 caractères max) — Description (facultative)
 - `/event liste` — Liste les prochains événements · préfixe `!event liste`
-- `/event supprimer` — Supprime un événement · préfixe `!event supprimer`<br>`id` (nombre entier, obligatoire) — Identifiant de l’événement
+- `/event calendrier` — Calendrier des 30 prochains jours, par semaine · préfixe `!event calendrier`
+- `/event infos` — Détails et inscrits d’un événement · préfixe `!event infos`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/event rejoindre` — Inscris-toi à un événement · préfixe `!event rejoindre`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/event quitter` — Désinscris-toi d’un événement · préfixe `!event quitter`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/event annuler` — Annule un événement (organisateur ou staff) · préfixe `!event annuler`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/event supprimer` — Ancien nom de annuler : annule l’événement · préfixe `!event supprimer`<br>`id` (nombre entier, obligatoire) — Identifiant de l’événement
+- `/event rappels` — Active ou coupe tes rappels privés (24 h et 1 h avant) · préfixe `!event rappels`<br>`actif` (oui/non, obligatoire) — Recevoir les rappels
 
 ### /giveaway
 
@@ -1916,8 +1922,8 @@ Catégorie : Automatisation · Utilisation : `/live etat|activer|desactiver|salo
 
 ### /pndevent
 
-Gère les événements de la communauté PND  
-Catégorie : Jeux & événements · Utilisation : `/pndevent liste | creer | join | leave | cancel`
+Ancien nom de /event (mêmes événements), sera retiré  
+Catégorie : Jeux & événements · Utilisation : `/pndevent liste | creer | join | leave | cancel — utilise plutôt /event`
 
 - `/pndevent liste` — Liste les prochains événements · préfixe `!pndevent liste`
 - `/pndevent creer` — Crée un événement · préfixe `!pndevent creer`<br>`date` (texte, obligatoire, 40 caractères max) — Date ISO avec fuseau, ex. 2026-12-01T20:00:00+01:00<br>`titre` (texte, obligatoire, 100 caractères max) — Titre<br>`description` (texte, facultatif, 1000 caractères max) — Description

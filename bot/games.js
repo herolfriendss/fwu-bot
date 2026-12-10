@@ -7,6 +7,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits,
 } from "discord.js";
 import { db, transaction } from "./database.js";
+import { runEventReminders } from "./features/events.js";
 import { brandEmbed } from "./theme.js";
 import { parseDuration } from "./moderation-policy.js";
 import { grantPnd, pndBalance } from "./economy.js";
@@ -20,7 +21,8 @@ import {
 
 const P = PermissionFlagsBits;
 const triviaSessions = new Map();
-const GAME_COMMANDS = new Set(["dice", "coinflip", "trivia", "giveaway", "event"]);
+// `/event` est géré par features/events.js (décision 162) ; `=event` reste ici, sur les mêmes tables.
+const GAME_COMMANDS = new Set(["dice", "coinflip", "trivia", "giveaway"]);
 
 function mention(id) { return `<@${id}>`; }
 function format(value) { return `${Number(value).toLocaleString("fr-FR")} PND`; }
@@ -151,9 +153,10 @@ async function finishDueGiveaways(client, record = () => {}) {
 }
 
 async function announceDueEvents(client, record = () => {}) {
-  const due = db.prepare("SELECT * FROM events WHERE notified=0 AND starts_at<=? ORDER BY starts_at ASC LIMIT 10").all(Date.now());
+  // Drapeau propre à l'annonce de début (décision 162) : `notified` sert au rappel 24 h en salon de /pndevent.
+  const due = db.prepare("SELECT * FROM events WHERE start_announced=0 AND cancelled_at IS NULL AND starts_at<=? ORDER BY starts_at ASC LIMIT 10").all(Date.now());
   for (const event of due) {
-    db.prepare("UPDATE events SET notified=1 WHERE id=?").run(event.id);
+    if (!Number(db.prepare("UPDATE events SET start_announced=1 WHERE id=? AND start_announced=0").run(event.id).changes)) continue;
     const channelId = event.channel_id;
     if (!channelId) continue;
     try {
@@ -171,11 +174,12 @@ async function announceDueEvents(client, record = () => {}) {
   }
 }
 
-export function startGamesScheduler(client, record = () => {}, shouldRun = () => true) {
+export function startGamesScheduler(client, record = () => {}, shouldRun = () => true, isAllowedGuild = () => true) {
   const timer = setInterval(() => {
     if (!shouldRun()) return;
     void finishDueGiveaways(client, record);
     void announceDueEvents(client, record);
+    void runEventReminders(client, { record, isAllowedGuild }).catch(() => record("event_reminder_error"));
   }, 30_000);
   timer.unref?.();
   return timer;
@@ -374,47 +378,6 @@ export async function handleGamesInteraction(interaction, guildSettings = {}, re
       return true;
     }
 
-    if (command === "event") {
-      const subcommand = interaction.options.getSubcommand();
-      if (subcommand === "creer") {
-        if (!canManageGuild(guild, member)) throw new Error("Permission Gérer le serveur requise.");
-        const title = interaction.options.getString("titre", true).slice(0, 100);
-        const startsAt = parseEventDate(interaction.options.getString("date", true));
-        if (!startsAt) throw new Error("Date invalide. Utilise `JJ/MM/AAAA HH:mm` ou une date ISO future.");
-        const description = (interaction.options.getString("description") ?? "").slice(0, 1000);
-        db.prepare("INSERT INTO events(guild_id,title,description,starts_at,host_id,channel_id,notified,created_at) VALUES(?,?,?,?,?,?,0,?)")
-          .run(guild.id, title, description, startsAt, interaction.user.id, interaction.channelId, Date.now());
-        record("event_created");
-        await interaction.reply({
-          embeds: [brandEmbed(new EmbedBuilder()
-            .setColor(0x7c3aed)
-            .setTitle("📅 Événement créé")
-            .setDescription(`**${title}**\n${description || "_Sans description._"}`)
-            .addFields(
-              { name: "Début", value: `<t:${Math.floor(startsAt / 1000)}:F>`, inline: true },
-              { name: "Organisateur", value: mention(interaction.user.id), inline: true },
-            ))],
-          allowedMentions: { parse: [] },
-        });
-        return true;
-      }
-      if (subcommand === "supprimer") {
-        const id = interaction.options.getInteger("id", true);
-        const row = db.prepare("SELECT * FROM events WHERE id=? AND guild_id=?").get(id, guild.id);
-        if (!row) throw new Error("Événement introuvable sur ce serveur.");
-        if (row.host_id !== interaction.user.id && !canManageGuild(guild, member)) throw new Error("Seul l’organisateur ou le staff peut supprimer cet événement.");
-        db.prepare("DELETE FROM events WHERE id=? AND guild_id=?").run(id, guild.id);
-        await interaction.reply({ content: `🗑️ Événement **${row.title}** supprimé.`, ephemeral: true, allowedMentions: { parse: [] } });
-        return true;
-      }
-      const rows = db.prepare("SELECT * FROM events WHERE guild_id=? AND starts_at>? ORDER BY starts_at ASC LIMIT 10").all(guild.id, Date.now() - 3_600_000);
-      const lines = rows.map((row) => `• \`#${row.id}\` **${row.title}** — <t:${Math.floor(Number(row.starts_at) / 1000)}:F>`);
-      await interaction.reply({
-        embeds: [brandEmbed(new EmbedBuilder().setTitle("📅 Prochains événements").setDescription(lines.length ? lines.join("\n") : "Aucun événement prévu."))],
-        allowedMentions: { parse: [] },
-      });
-      return true;
-    }
   } catch (error) {
     const content = `❌ ${error instanceof Error ? error.message : "Action impossible."}`;
     if (interaction.deferred || interaction.replied) await interaction.editReply({ content }).catch(() => {});
@@ -509,10 +472,12 @@ export async function handleGamesMessage(message, record = () => {}) {
         const row = db.prepare("SELECT * FROM events WHERE id=? AND guild_id=?").get(id, gid);
         if (!row) throw new Error("Événement introuvable sur ce serveur.");
         if (row.host_id !== uid && !canManageGuild(message.guild, message.member)) throw new Error("Seul l’organisateur ou le staff peut supprimer cet événement.");
-        db.prepare("DELETE FROM events WHERE id=? AND guild_id=?").run(id, gid);
-        await message.reply({ content: `🗑️ Événement **${row.title}** supprimé.`, allowedMentions: { parse: [] } });
+        // Décision 162 : annulation, plus d'effacement (les inscriptions restent dans l'historique).
+        const changed = db.prepare("UPDATE events SET cancelled_at=? WHERE id=? AND guild_id=? AND cancelled_at IS NULL").run(Date.now(), id, gid);
+        if (!Number(changed.changes)) throw new Error("Cet événement est déjà annulé.");
+        await message.reply({ content: `🛑 Événement **${row.title}** annulé.`, allowedMentions: { parse: [] } });
       } else {
-        const rows = db.prepare("SELECT * FROM events WHERE guild_id=? AND starts_at>? ORDER BY starts_at ASC LIMIT 10").all(gid, Date.now() - 3_600_000);
+        const rows = db.prepare("SELECT * FROM events WHERE guild_id=? AND cancelled_at IS NULL AND starts_at>? ORDER BY starts_at ASC LIMIT 10").all(gid, Date.now() - 3_600_000);
         const lines = rows.map((row) => `• \`#${row.id}\` **${row.title}** — <t:${Math.floor(Number(row.starts_at) / 1000)}:F>`);
         await message.reply({
           embeds: [brandEmbed(new EmbedBuilder().setTitle("📅 Prochains événements").setDescription(lines.length ? lines.join("\n") : "Aucun événement prévu."))],

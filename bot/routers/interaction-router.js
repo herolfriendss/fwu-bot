@@ -53,6 +53,7 @@ import { handleVersusInteraction } from "../features/versus.js";
 import { handleVoicePlusInteraction } from "../features/voice-plus.js";
 import { handleWelcomeConfigInteraction } from "../features/welcome-config.js";
 import { handleGamesInteraction } from "../games.js";
+import { handleEventInteraction } from "../features/events.js";
 import { handleAltInteraction } from "../guard/alt-detect.js";
 import { handleChannelAuditButton } from "../guard/channel-audit.js";
 import { handleGuardInteraction } from "../guard/commands.js";
@@ -431,6 +432,7 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleAnimationInteraction(interaction)) { ctx.auditSlashUsage(interaction, "Animation"); return; }
     if (await handleCasinoInteraction(interaction)) { ctx.auditSlashUsage(interaction, "PND Casino"); return; }
     if (await handlePerkInteraction(interaction)) { ctx.auditSlashUsage(interaction, "Avantages"); return; }
+    if (await handleEventInteraction(interaction, { record: ctx.record })) { ctx.auditSlashUsage(interaction, "Jeux & événements"); return; }
     if (await handleGamesInteraction(interaction, ctx.settings[interaction.guildId], ctx.record)) { ctx.auditSlashUsage(interaction, "Jeux & événements"); return; }
     if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && interaction.options.getSubcommand(false) === "question") {
       if (await handleHelpAssistantInteraction(interaction, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, ...ctx.buildAiHelpContext(interaction.guildId) })) {

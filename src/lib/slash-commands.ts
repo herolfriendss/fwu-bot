@@ -1236,21 +1236,25 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "event",
-    description: "Crée et consulte les événements du serveur",
-    usage: "/event creer | liste | supprimer",
+    description: "Événements du serveur : création, inscriptions, calendrier, rappels",
+    usage: "/event creer | liste | calendrier | infos | rejoindre | quitter | annuler | rappels",
     category: "Jeux & événements",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
-      sub("creer", "Crée un événement", [
+      sub("creer", "Crée un événement (staff : Gérer le serveur ou les événements)", [
         opt(3, "titre", "Titre de l’événement", { required: true, max_length: 100 }),
         opt(3, "date", "Date : JJ/MM/AAAA HH:mm ou ISO", { required: true, max_length: 40 }),
         opt(3, "description", "Description (facultative)", { max_length: 1000 }),
       ]),
       sub("liste", "Liste les prochains événements"),
-      sub("supprimer", "Supprime un événement", [
-        opt(4, "id", "Identifiant de l’événement", { required: true, min_value: 1 }),
-      ]),
+      sub("calendrier", "Calendrier des 30 prochains jours, par semaine"),
+      sub("infos", "Détails et inscrits d’un événement", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("rejoindre", "Inscris-toi à un événement", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("quitter", "Désinscris-toi d’un événement", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("annuler", "Annule un événement (organisateur ou staff)", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("supprimer", "Ancien nom de annuler : annule l’événement", [opt(4, "id", "Identifiant de l’événement", { required: true, min_value: 1 })]),
+      sub("rappels", "Active ou coupe tes rappels privés (24 h et 1 h avant)", [opt(5, "actif", "Recevoir les rappels", { required: true })]),
     ],
   },
 
@@ -1320,8 +1324,8 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "pndevent",
-    description: "Gère les événements de la communauté PND",
-    usage: "/pndevent liste | creer | join | leave | cancel",
+    description: "Ancien nom de /event (mêmes événements), sera retiré",
+    usage: "/pndevent liste | creer | join | leave | cancel — utilise plutôt /event",
     category: "Jeux & événements",
     dmPermission: false,
     requiresBotProcess: true,
