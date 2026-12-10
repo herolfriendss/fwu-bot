@@ -29,6 +29,7 @@ import { handleTier0Ban, handleTier0Kick, handleTier0MemberUpdate, handleTier0Vo
 import { handleManualRoleUpdate } from "./manual-role-guard.js";
 import { handleNativeBan, handleNativeKick, handleNativeTimeout, handleNativeVoiceModeration } from "./native-moderation-quota.js";
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
+import { capabilityRefusal } from "./systems/sysplus/capabilities.js";
 import { recoverInterruptedRankAllJobs } from "./rankall-runner.js";
 import { reportInteractionFailure } from "./interaction-reply.js";
 import { labelPermissions, newlyGrantedDangerous, newlyRiskyOverwrites } from "./acl-risk.js";
@@ -979,6 +980,8 @@ async function handleMessageCreate(msg) {
   if (ownCommand) {
     const refusal = await freezeRefusal({ guildId: msg.guild.id, member: msg.member, prefixed: true, settings });
     if (refusal) { await msg.reply({ content: refusal, allowedMentions: { parse: [] } }).catch(() => {}); return; }
+    const capabilityStop = capabilityRefusal({ guildId: msg.guild.id, member: msg.member, commandName: prefixed.word, ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) });
+    if (capabilityStop) { await msg.reply({ content: capabilityStop, allowedMentions: { parse: [] } }).catch(() => {}); return; }
     const stop = stabilityRefusal({ profile: RUNTIME.profile, command: prefixed.word, userId: msg.author.id });
     if (stop) { await msg.reply({ content: stop, allowedMentions: { parse: [] } }).catch(() => {}); return; }
     // Same hierarchy rule as slash commands ("=dog @x", "=wakeup @x"…), fail closed.
@@ -2783,6 +2786,9 @@ client.on("interactionCreate", (rawInteraction) => {
       const definition = SLASH_COMMANDS.find((c) => c.name === interaction.commandName);
       const refusal = await freezeRefusal({ guildId: interaction.guildId, member: interaction.member, commandName: interaction.commandName, category: definition?.category ?? "", settings });
       if (refusal) { await interaction.reply({ content: refusal, ephemeral: true }).catch(() => {}); return; }
+      // Capacités SYS+ retirées par l'OWNER (décision 131).
+      const capabilityStop = capabilityRefusal({ guildId: interaction.guildId, member: interaction.member, commandName: interaction.commandName, ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) });
+      if (capabilityStop) { await interaction.reply({ content: capabilityStop, ephemeral: true }).catch(() => {}); return; }
     }
     if (interaction.isChatInputCommand?.() || interaction.isAutocomplete?.()) {
       const owner = slashCommandOwner(interaction.commandName);

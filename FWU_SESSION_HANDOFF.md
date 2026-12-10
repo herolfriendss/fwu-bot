@@ -23,7 +23,10 @@
 - Nouveaux tests : `bot/native-staff-unmapped.test.js`, `bot/tier0-snapshot.test.js`. Vérifié : bot 1858/1858 (PostgreSQL 16), Vitest 372, tsc, ESLint, smoke, audits ; archive `bot-oracle.zip` régénérée et inspectée.
 - Recette staging à faire (non exécutée) : SYS+ sans palier mute un membre → conservé ; membre avec permission native seule → démuté ; démarrage du bot PostgreSQL coupé → palier 0 toujours protégé.
 
-**Prochaine étape.** Étape 6 de la mission 02 : capacités SYS+ individuelles, rétrocompatibles par défaut (aucun retrait de pouvoir sans décision OWNER).
+- Décision 131 : capacités SYS+ retirables par l'OWNER (`/sysp config capacites`), rien de retiré par défaut ; refus appliqué aux commandes slash et préfixées. Test `bot/sysplus-capabilities.test.js`. Bot 1866/1866.
+- Reste ouvert (question OWNER 1) : retirer à SYS+ la configuration GUARD et l'approbation des déplacements de masse.
+
+**Prochaine étape.** Mission 03 (dérogations) : faire évoluer AUTHORITY sans le déplacer (question OWNER 2, choix réversible).
 
 Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`

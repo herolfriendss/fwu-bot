@@ -199,11 +199,12 @@ Catégorie : Modération · Utilisation : `/snipe [type] [salon]`
 ### /sysp
 
 Gestion du système SYS+  
-Catégorie : SYS+ · Utilisation : `/sysp staff panel|audit|add|remove|incident · /sysp config role|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation`
+Catégorie : SYS+ · Utilisation : `/sysp staff panel|audit|add|remove|incident · /sysp config role|capacites|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation`
 
 - `/sysp config role` — Configure le rôle Perm SYS+<br>`role` (rôle, obligatoire) — Rôle à attribuer comme Perm SYS+
 - `/sysp config admin-role` — Configure le rôle ADMIN+ (permissions administratives limitées)<br>`role` (rôle, obligatoire) — Rôle à attribuer comme ADMIN+
 - `/sysp config whitelist-role` — Configure le rôle exact WHITELIST (propriétaire uniquement)<br>`role` (rôle, obligatoire) — Rôle nommé WHITELIST
+- `/sysp config capacites` — OWNER : retire ou rend une capacité SYS+ à un membre ou un rôle<br>`action` (texte, obligatoire, choix : Retirer, Rendre, Lister) — Opération<br>`capacite` (texte, facultatif, choix : DOG (laisse), WOUAF, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, GARDE, TIPEU, Malus, Webhooks) — Capacité concernée<br>`membre` (membre, facultatif) — Membre visé<br>`role` (rôle, facultatif) — Rôle visé
 - `/sysp config intelligence-channel` — Configure le salon réservé à PND Intelligence<br>`salon` (salon, obligatoire) — Salon texte réservé à PND Intelligence
 - `/sysp config intelligence-toggle` — Active ou désactive PND Intelligence<br>`etat` (oui/non, obligatoire) — Vrai = actif, faux = désactivé
 - `/sysp config permissions` — Consulte les scopes ADMIN+

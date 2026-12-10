@@ -32,6 +32,10 @@
 | Interactions Discord sur le site | Signature Ed25519, anti-rejeu | Conforme |
 | bot-sync | Bearer par profil ; secret commun historique encore accepté | Retirer le repli |
 
-## 3. Capacités SYS+ cibles (proposition, à valider)
+## 3. Capacités SYS+ (implémentées le 10/12, décision 131)
+
+En place : `/sysp config capacites` (OWNER) retire ou rend une capacité à un membre ou à un rôle ; rien n'est retiré par défaut. Liste : DOG, WOUAF, MENOTTE, WAKEUP, LOCKNAME, Anti-Move, GARDE, TIPEU, Malus, Webhooks.
+
+Cible initiale :
 
 `dog`, `wouaf`, `menotte`, `wakeup`, `lockname`, `antimove`, `garde`, `moderation.<action>` — chacune attribuable et retirable par l'OWNER, par membre ou par rôle, avec quota propre (moteur `shared/action-quotas.js` déjà présent). Aucune capacité n'ouvre config, intégrations, rôles protégés ou permissions d'autrui.

@@ -7,6 +7,7 @@ import { canConfigureAdminPlus, canConfigureSysPlus, isAdminPlus, isSysPlus } fr
 import { getAdminPlusRoleId, setAdminPlusRoleId } from "./role-config.js";
 import { listSysPlusAudit, recordSysPlusAudit } from "./audit.js";
 import { isValidWhitelistRole } from "./whitelist-policy.js";
+import { SYSPLUS_CAPABILITIES, denyCapability, formatCapabilityDenials, listCapabilityDenials, restoreCapability } from "./capabilities.js";
 import { herBotAvatar, themePanelEmbed } from "../../theme.js";
 import { sysMemberActionDecision } from "./member-policy.js";
 import { ADMIN_PLUS_SCOPES, getAdminPlusScope, setAdminPlusScope } from "./admin-plus-scopes.js";
@@ -1028,6 +1029,38 @@ ${reason}`, ephemeral: true });
     return true;
   }
 
+  if (subcommand === "capacites") {
+    // Décision 131 : l'OWNER seul retire ou rend une capacité SYS+ à un membre ou à un rôle.
+    if (!canConfigureSysPlus(member)) {
+      await interaction.reply({ content: "⛔ Seul l'OWNER peut gérer les capacités SYS+.", ephemeral: true });
+      return true;
+    }
+    const action = interaction.options.getString("action", true);
+    if (action === "list") {
+      await interaction.reply({ content: `**Capacités SYS+ — ${guild.name}**\n${formatCapabilityDenials(listCapabilityDenials(guild.id))}`, ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
+    const capability = interaction.options.getString("capacite");
+    const user = interaction.options.getUser("membre");
+    const role = interaction.options.getRole("role");
+    if (!capability || !SYSPLUS_CAPABILITIES[capability] || Boolean(user) === Boolean(role)) {
+      await interaction.reply({ content: "❌ Choisis une capacité et exactement une cible : un membre **ou** un rôle.", ephemeral: true });
+      return true;
+    }
+    const subjectType = user ? "member" : "role";
+    const subjectId = user ? user.id : role.id;
+    const changed = action === "deny"
+      ? denyCapability({ guildId: guild.id, capability, subjectType, subjectId, actorId: member.id })
+      : restoreCapability({ guildId: guild.id, capability, subjectType, subjectId });
+    recordSysPlusAudit(guild.id, member.id, `capability.${action}`, subjectType === "member" ? subjectId : null, { capability, subjectType, subjectId, changed });
+    const target = subjectType === "role" ? `<@&${subjectId}>` : `<@${subjectId}>`;
+    const label = SYSPLUS_CAPABILITIES[capability].label;
+    const text = action === "deny"
+      ? (changed ? `🔒 **${label}** retirée à ${target}.` : `ℹ️ **${label}** était déjà retirée à ${target}.`)
+      : (changed ? `🔓 **${label}** rendue à ${target}.` : `ℹ️ ${target} n'avait pas de restriction sur **${label}**.`);
+    await interaction.reply({ content: text, ephemeral: true, allowedMentions: { parse: [] } });
+    return true;
+  }
   if (subcommand === "whitelist-role") {
     if (!canConfigureSysPlus(member)) {
       await interaction.reply({ content: "⛔ Seul le Owner PND peut configurer le rôle WHITELIST.", ephemeral: true });

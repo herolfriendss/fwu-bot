@@ -87,7 +87,7 @@ export type SubcommandLayoutEntry = string | { group: string; description: strin
  * same root, so every path belongs to exactly one group.
  */
 export const SYSP_LAYOUT: SubcommandLayoutEntry[] = [
-  { group: "config", description: "Rôles, permissions ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "intelligence-channel", "intelligence-toggle", "permissions", "permissions-edit"] },
+  { group: "config", description: "Rôles, permissions ADMIN+ et PND Intelligence", members: ["role", "admin-role", "whitelist-role", "capacites", "intelligence-channel", "intelligence-toggle", "permissions", "permissions-edit"] },
   { group: "staff", description: "Centre SYS+, gestion du staff et incidents", members: ["panel", "audit", "add", "annuler", "remove", "incident", "supervisor-set", "supervisor-remove", "supervisor-list"] },
   { group: "outils", description: "Ghost, composer, recherche, blueprints, clone, studio, packs", members: ["ghost", "composer", "search", "blueprint", "clone", "studio", "pack"] },
   { group: "diagnostic", description: "Audit ACL, santé du bot et couverture des logs (lecture seule)", members: ["acl", "sante", "logs-couverture", "matrice", "economie", "bots", "installation"] },
@@ -479,7 +479,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "sysp",
     description: "Gestion du système SYS+",
-    usage: "/sysp staff panel|audit|add|remove|incident · /sysp config role|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation",
+    usage: "/sysp staff panel|audit|add|remove|incident · /sysp config role|capacites|permissions|permissions-edit · /sysp diagnostic acl|sante|logs-couverture|matrice|economie|bots|installation",
     category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
@@ -489,6 +489,12 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("role", "Configure le rôle Perm SYS+", [opt(8, "role", "Rôle à attribuer comme Perm SYS+", { required: true })]),
       sub("admin-role", "Configure le rôle ADMIN+ (permissions administratives limitées)", [opt(8, "role", "Rôle à attribuer comme ADMIN+", { required: true })]),
       sub("whitelist-role", "Configure le rôle exact WHITELIST (propriétaire uniquement)", [opt(8, "role", "Rôle nommé WHITELIST", { required: true })]),
+      sub("capacites", "OWNER : retire ou rend une capacité SYS+ à un membre ou un rôle", [
+        opt(3, "action", "Opération", { required: true, choices: [{ name: "Retirer", value: "deny" }, { name: "Rendre", value: "restore" }, { name: "Lister", value: "list" }] }),
+        opt(3, "capacite", "Capacité concernée", { choices: [{ name: "DOG (laisse)", value: "dog" }, { name: "WOUAF", value: "wouaf" }, { name: "MENOTTE", value: "menotte" }, { name: "WAKEUP", value: "wakeup" }, { name: "LOCKNAME", value: "lockname" }, { name: "Anti-Move", value: "antimove" }, { name: "GARDE", value: "garde" }, { name: "TIPEU", value: "tipeu" }, { name: "Malus", value: "malus" }, { name: "Webhooks", value: "webhooks" }] }),
+        opt(6, "membre", "Membre visé"),
+        opt(8, "role", "Rôle visé"),
+      ]),
       sub("intelligence-channel", "Configure le salon réservé à PND Intelligence", [opt(7, "salon", "Salon texte réservé à PND Intelligence", { required: true, channel_types: [0] })]),
       sub("intelligence-toggle", "Active ou désactive PND Intelligence", [opt(5, "etat", "Vrai = actif, faux = désactivé", { required: true })]),
       sub("supervisor-set", "Assigne un responsable direct à un membre du staff", [
