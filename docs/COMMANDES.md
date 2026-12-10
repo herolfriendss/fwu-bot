@@ -1338,7 +1338,7 @@ Catégorie : Vocal & DOG · Utilisation : `/wouaf canal-ajouter|activer|stop|sta
 
 Économie, casino, jeux et cartes
 
-31 commandes.
+32 commandes.
 
 ### /avantage
 
@@ -1466,6 +1466,15 @@ Catégorie : Économie · Utilisation : `/facture emettre membre montant motif [
 - `/facture journal` — Tes mouvements et le journal public anonyme · préfixe `-facture journal`<br>`membre` (membre, facultatif) — Membre (staff uniquement)
 - `/facture bloquer` — Empêche un membre de te facturer · préfixe `-facture bloquer`<br>`membre` (membre, obligatoire) — Membre à bloquer
 - `/facture debloquer` — Autorise de nouveau un membre à te facturer · préfixe `-facture debloquer`<br>`membre` (membre, obligatoire) — Membre à débloquer
+
+### /faillite
+
+LE FISC : faillite (dettes effacées, 7 jours sans prêt, facture ni mise)  
+Catégorie : Économie · Utilisation : `/faillite etat · declarer · compensation actif (OWNER)`
+
+- `/faillite etat` — Ta situation : dettes, faillite en cours, prochaine possible · préfixe `-faillite etat`
+- `/faillite declarer` — Déclare ta faillite (confirmation demandée) · préfixe `-faillite declarer`
+- `/faillite compensation` — OWNER : la caisse compense-t-elle les créanciers ? · préfixe `-faillite compensation`<br>`actif` (oui/non, obligatoire) — Activer la compensation
 
 ### /history
 

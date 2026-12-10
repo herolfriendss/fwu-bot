@@ -3136,6 +3136,19 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "faillite",
+    description: "LE FISC : faillite (dettes effacées, 7 jours sans prêt, facture ni mise)",
+    usage: "/faillite etat · declarer · compensation actif (OWNER)",
+    category: "Économie",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("etat", "Ta situation : dettes, faillite en cours, prochaine possible"),
+      sub("declarer", "Déclare ta faillite (confirmation demandée)"),
+      sub("compensation", "OWNER : la caisse compense-t-elle les créanciers ?", [opt(5, "actif", "Activer la compensation", { required: true })]),
+    ],
+  },
+  {
     name: "duel",
     description: "LE FISC : défie un membre, le gagnant rafle la mise",
     usage: "/duel membre mise [jeu]",

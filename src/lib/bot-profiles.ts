@@ -168,7 +168,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
     shortcuts: ["balance", "daily", "work", "pay", "casino", "shop"],
     categories: [
       { id: "argent", label: "Mon argent", emoji: "💰", description: "Solde, bonus du jour, travail, métier, historique, virements, classement", commands: ["balance", "daily", "work", "job", "history", "pay", "leaderboard"] },
-      { id: "banque", label: "Banque et entreprises", emoji: "🏦", description: "Banque, entreprises, prêts, impôts", commands: ["bank", "business", "pret", "facture", "impots"] },
+      { id: "banque", label: "Banque et entreprises", emoji: "🏦", description: "Banque, entreprises, prêts, impôts", commands: ["bank", "business", "pret", "facture", "faillite", "impots"] },
       { id: "boutique", label: "Boutique et avantages", emoji: "🛒", description: "Boutique de rôles, achats, inventaire, avantages", commands: ["shop", "buy", "inventory", "avantage"] },
       { id: "jeux", label: "Casino et paris", emoji: "🎰", description: "Casino, roulette, blackjack, loterie, paris, duels", commands: ["casino", "roulette", "blackjack", "lottery", "pari", "duel"] },
       { id: "crimes", label: "Vols et primes", emoji: "🦹", description: "Vol, braquage, primes, coffres largués", commands: ["rob", "braquage", "prime", "largage"] },
@@ -305,7 +305,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
   fisc: [
     "balance", "daily", "work", "job", "bank", "history", "rob", "lottery", "pay", "leaderboard",
     "inventory", "shop", "buy", "pnd", "roulette", "blackjack", "business", "casino",
-    "impots", "pret", "facture", "duel", "pari", "avantage",
+    "impots", "pret", "facture", "faillite", "duel", "pari", "avantage",
     // venues de FWU
     "cards", "card", "pack", "trade",
     // 27/11 : braquage en équipe de la caisse du serveur, prime sur un membre

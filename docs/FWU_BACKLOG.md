@@ -38,7 +38,7 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-20 ✅ (décision 133) | `/access all annuler` : retirer seulement les accès qu'il a donnés | P2 | S | 07 |
 | B-21 ✅ (décision 156 : modèles, palette, GIF, durée et suppression ; validation staging à faire) | Personal Role Studio : ~~envoi d'image validé (type réel, taille, dimensions), aperçu~~ (décision 136) ; modèles et expiration en attente OWNER | P3 | M | 08 |
 | B-22 | Invest + : arbitrer abonnements vs investissements | P3 | S | 09 · 🔒 |
-| B-23 🟡 | LE FISC : règles tranchées par l'OWNER le 10/12 (décision 159). ✅ Lot 1 : factures `/facture` et journal (F-1, F-2, F-4, F-5). ⏳ Lot 2 : faillite (F-3) et option de compensation OWNER désactivée par défaut (F-3bis) | P3 | L | 09 |
+| B-23 ✅ | LE FISC : règles tranchées par l'OWNER le 10/12 (décision 159). ✅ Lot 1 : factures `/facture` et journal (F-1, F-2, F-4, F-5). ✅ Lot 2 : faillite `/faillite` (F-3) et compensation par la caisse, option OWNER désactivée par défaut (F-3bis, décision 161). Reste : recette staging | P3 | L | 09 |
 | B-24 🟡 | EVENT : règles tranchées par l'OWNER le 10/12 (décision 159). ⏳ Lots : fusion `/pndevent` → `/event` sans perte (E-1), calendrier et rappels (E-3), équipes (E-2), résultats et classement saisonnier (E-4), récompenses depuis la caisse (E-5) | P3 | L | 09 / 11 |
 | B-25 | Console : écrans opérationnels un par un (~~quotas~~ 137, ~~sanctions~~ 141 sur `/statut` ; AUTHORITY **existait déjà** dans `/console/` avec décisions OWNER via `authority-sync` ; reste : reprendre quotas/sanctions dans `/console/`) | P2 | XL | 10 |
 | B-26 ✅ (décision 142) | GUARD : simulateur de permissions — `/quota simuler membre commande [cible]`, lecture seule | P3 | L | 09 |

@@ -18,6 +18,7 @@ import { db, transaction } from "../database.js";
 import { changeTreasury, transferTax } from "./fisc-config.js";
 import { move, seize } from "./fisc.js";
 import { ALT, scoreAgainst } from "../guard/alt-detect.js";
+import { bankruptcyRefusal } from "./fisc-bankruptcy-state.js";
 
 export const INVOICE_RULES = Object.freeze({ min: 1, max: 50_000, minDays: 1, maxDays: 14, maxPendingPerPair: 3, penalty: 5, reasonMax: 200 });
 export const INVOICE_PREFIX = "facture";
@@ -65,9 +66,9 @@ export function setBlock(guildId, debtorId, issuerId, blocked, now = Date.now())
 
 /**
  * Émet une facture. `issuer` et `debtor` sont des utilisateurs Discord (id, bot, username, avatar…).
- * `canIssue(issuerId)` permet au lot faillite de refuser un émetteur en faillite.
+ * `canIssue(issuerId)` rend un message de refus ou null ; par défaut, un émetteur en faillite est refusé.
  */
-export function issueInvoice({ guildId, issuer, debtor, amount, reason, days, now = Date.now(), canIssue = () => null }) {
+export function issueInvoice({ guildId, issuer, debtor, amount, reason, days, now = Date.now(), canIssue = (issuerId) => bankruptcyRefusal(guildId, issuerId, "émettre une facture", now) }) {
   const gid = String(guildId);
   if (!issuer || !debtor) throw new Error("Membre introuvable.");
   if (debtor.id === issuer.id) throw new Error("Tu ne peux pas te facturer toi-même.");
@@ -119,7 +120,7 @@ export function cancelInvoice({ guildId, id, actorId, now = Date.now() }) {
  * Verse `amount` d'une facture du débiteur au créancier (le montant dû passe avant la pénalité).
  * Doit tourner dans une transaction. Retourne ce qui a été affecté { toCreditor, toPenalty }.
  */
-function applyPayment(invoice, amount, now, reason) {
+export function applyPayment(invoice, amount, now, reason) {
   const toCreditor = Math.min(amount, invoice.owed);
   const toPenalty = Math.min(amount - toCreditor, invoice.penalty_owed);
   if (toCreditor + toPenalty <= 0) return { toCreditor: 0, toPenalty: 0 };
@@ -187,6 +188,7 @@ const CATEGORIES = Object.freeze({
   impots: ["wealth_tax", "wealth_tax_bank"],
   prets: ["loan_granted", "loan_repaid", "loan_collected", "loan_collected_bank"],
   factures: ["invoice_paid", "invoice_received", "invoice_collected", "invoice_collected_bank", "invoice_collected_received"],
+  faillites: ["bankruptcy_seized", "bankruptcy_seized_bank", "bankruptcy_seized_received", "bankruptcy_compensation"],
 });
 
 /** Mouvements d'un membre : visibles par lui-même, ou par le staff. */
@@ -203,7 +205,7 @@ export function publicDailyTotals(guildId, days = 7, now = Date.now()) {
     const category = Object.entries(CATEGORIES).find(([, reasons]) => reasons.includes(row.reason))?.[0];
     if (!category) continue;
     const day = new Date(Number(row.created_at)).toISOString().slice(0, 10);
-    const entry = out.get(day) ?? { day, impots: 0, prets: 0, factures: 0 };
+    const entry = out.get(day) ?? { day, impots: 0, prets: 0, factures: 0, faillites: 0 };
     entry[category] += Math.abs(Number(row.delta));
     out.set(day, entry);
   }
@@ -229,7 +231,7 @@ function line(invoice, viewerId) {
 }
 
 /** /facture … — `isStaff(member)` décide qui peut consulter le journal d'un autre membre. */
-export async function handleInvoiceCommand(interaction, { isStaff = () => false, canIssue = () => null } = {}) {
+export async function handleInvoiceCommand(interaction, { isStaff = () => false, canIssue } = {}) {
   const sub = interaction.options.getSubcommand();
   const gid = interaction.guild.id;
   const me = interaction.user;
@@ -265,7 +267,7 @@ export async function handleInvoiceCommand(interaction, { isStaff = () => false,
     const rows = ledgerOf(gid, target.id);
     const totals = publicDailyTotals(gid);
     const own = rows.length ? rows.map((r) => `${r.delta > 0 ? "+" : ""}${fmt(r.delta)} · ${r.reason} · <t:${Math.floor(r.created_at / 1000)}:R>`).join("\n") : "Aucun mouvement.";
-    const pub = totals.length ? totals.map((t) => `${t.day} · impôts ${fmt(t.impots)} · prêts ${fmt(t.prets)} · factures ${fmt(t.factures)}`).join("\n") : "Aucun mouvement sur 7 jours.";
+    const pub = totals.length ? totals.map((t) => `${t.day} · impôts ${fmt(t.impots)} · prêts ${fmt(t.prets)} · factures ${fmt(t.factures)} · faillites ${fmt(t.faillites)}`).join("\n") : "Aucun mouvement sur 7 jours.";
     return `📒 **Mouvements de <@${target.id}>**\n${own}\n\n📊 **Journal public du serveur (anonyme, 7 jours)**\n${pub}`;
   }
   return "Action inconnue.";
@@ -290,7 +292,7 @@ export async function handleInvoiceButton(interaction) {
 const staffDefault = (interaction) => Boolean(interaction.memberPermissions?.has?.(PermissionFlagsBits.ManageGuild));
 
 /** Point d'entrée du routeur : /facture et ses boutons. Toujours une réponse, même en cas de refus. */
-export async function handleInvoiceInteraction(interaction, { isStaff = staffDefault, canIssue = () => null } = {}) {
+export async function handleInvoiceInteraction(interaction, { isStaff = staffDefault, canIssue } = {}) {
   if (await handleInvoiceButton(interaction)) return true;
   if (!interaction.isChatInputCommand?.() || !INVOICE_COMMANDS.has(interaction.commandName)) return false;
   if (!interaction.guild) { await interaction.reply({ content: "Cette commande s'utilise sur un serveur.", ephemeral: true }); return true; }

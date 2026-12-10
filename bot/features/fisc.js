@@ -8,6 +8,7 @@ import { changeTreasury, getFiscConfig, saveFiscConfig, treasury } from "./fisc-
 import { parisDate } from "./community.js";
 import { BOUNTY, claimBounty } from "./bounty.js";
 import { economyHealth, saveRegulatorConfig } from "./economy-balance.js";
+import { bankruptcyRefusal } from "./fisc-bankruptcy-state.js";
 
 export const FISC_COMMANDS = new Set(["impots", "pret", "duel", "pari"]);
 const fmt = (n) => `${Number(n).toLocaleString("fr-FR")} PND`;
@@ -150,6 +151,8 @@ async function pret(interaction) {
   }
   if (sub === "demander") {
     if (active) return "❌ Tu as déjà un prêt en cours : rembourse-le d'abord (`/pret rembourser`).";
+    const bankrupt = bankruptcyRefusal(guildId, userId, "un nouveau prêt");
+    if (bankrupt) return `❌ ${bankrupt}`;
     const amount = interaction.options.getInteger("montant", true);
     const days = interaction.options.getInteger("jours") ?? 7;
     const ceiling = loanCeiling(walletOf(guildId, userId));
@@ -212,6 +215,9 @@ async function duel(interaction) {
   const bet = interaction.options.getInteger("mise", true);
   const game = interaction.options.getString("jeu") ?? "pile";
   if (opponent.bot || opponent.id === interaction.user.id) return "❌ Choisis un autre membre (pas un bot).";
+  const bankrupt = bankruptcyRefusal(guildId, interaction.user.id, "un duel");
+  if (bankrupt) return `❌ ${bankrupt}`;
+  if (bankruptcyRefusal(guildId, opponent.id, "un duel")) return "❌ Ce membre est en faillite : il ne peut pas miser.";
   if (walletOf(guildId, interaction.user.id).balance < bet) return "❌ Tu n'as pas assez de PND pour cette mise.";
   const info = db.prepare("INSERT INTO fisc_duels(guild_id,challenger_id,opponent_id,bet,game,created_at) VALUES(?,?,?,?,?,?)").run(guildId, interaction.user.id, opponent.id, bet, game, Date.now());
   return { public: true, mentions: [opponent.id], content: `⚔️ <@${opponent.id}>, <@${interaction.user.id}> te défie en duel (**${DUEL_GAMES[game]}**) pour **${fmt(bet)}** chacun ! Tu as 2 minutes.`, components: duelButtons(info.lastInsertRowid) };
@@ -251,6 +257,7 @@ export async function handleDuelButton(interaction, { roll } = {}) {
     result = transaction(() => {
       const claimed = db.prepare("UPDATE fisc_duels SET status='done' WHERE id=? AND status='pending'").run(row.id);
       if (!Number(claimed.changes)) throw new Error("Ce duel est déjà joué.");
+      if (bankruptcyRefusal(row.guild_id, row.challenger_id, "un duel") || bankruptcyRefusal(row.guild_id, row.opponent_id, "un duel")) throw new Error("Un des deux joueurs est en faillite : pas de mise possible.");
       move(row.guild_id, row.challenger_id, -row.bet, "duel_bet");
       move(row.guild_id, row.opponent_id, -row.bet, "duel_bet");
       const outcome = resolveDuel(row.game, roll);

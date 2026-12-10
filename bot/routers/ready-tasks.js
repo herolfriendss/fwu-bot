@@ -22,6 +22,7 @@ import { takeInflationAlerts } from "../features/economy-balance.js";
 import { runCountdowns } from "../features/event-countdown.js";
 import { economyText, runLoanCollection, runWealthTax } from "../features/fisc.js";
 import { runInvoiceCollection } from "../features/fisc-invoices.js";
+import { runAutoBankruptcies, sendBankruptcyNotices } from "../features/fisc-bankruptcy.js";
 import { expireTempChannels, sendWeeklySummary } from "../features/fwu-plus.js";
 import { runInvestPlusJobs } from "../features/investplus-commands.js";
 import { runInviteRewards } from "../features/invite-rewards.js";
@@ -177,6 +178,15 @@ client.once("clientReady", () => {
     try { runWealthTax(communityGuilds().map((g) => g.id)); } catch { ctx.record("fisc_job_error"); }
     try { runLoanCollection(); } catch { ctx.record("fisc_job_error"); }
     try { runInvoiceCollection(); } catch { ctx.record("fisc_job_error"); }
+    // Faillites automatiques (décision 159), après le recouvrement : créanciers et membre prévenus en privé.
+    try {
+      for (const done of runAutoBankruptcies(Date.now(), { isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id) && client.guilds.cache.has(id) })) {
+        const guild = client.guilds.cache.get(done.guildId);
+        if (!guild) continue;
+        void sendBankruptcyNotices(client, done, guild.name).catch(() => ctx.record("fisc_job_error"));
+        ctx.auditLog(guild, ctx.settings[guild.id], "📉 Faillite automatique", `<@${done.userId}> : saisi ${done.seized} PND, dettes effacées ${done.erased} PND${done.compensated ? `, compensé par la caisse ${done.compensated} PND` : ""}.`);
+      }
+    } catch { ctx.record("fisc_job_error"); }
     // Équilibre de l'économie (décision 77) : alerte au staff, au plus une fois par jour et par serveur.
     try {
       for (const alert of takeInflationAlerts(communityGuilds().map((g) => g.id))) {
