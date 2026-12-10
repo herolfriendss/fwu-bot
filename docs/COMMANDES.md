@@ -105,7 +105,7 @@ Catégorie : Général · Utilisation : `/heure voir [membre] | regler fuseau`
 ### /quota
 
 Owner : quotas de modération partagés entre tous les bots  
-Catégorie : Modération · Utilisation : `/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal`
+Catégorie : Modération · Utilisation : `/quota moi · voir · simuler · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal`
 
 - `/quota exemption ajouter` — Exempte un utilisateur de tous les quotas<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID<br>`raison` (texte, facultatif, 200 caractères max) — Raison
 - `/quota exemption retirer` — Retire une exemption<br>`utilisateur` (texte, obligatoire, 40 caractères max) — Mention ou ID
@@ -122,6 +122,7 @@ Catégorie : Modération · Utilisation : `/quota moi · voir · definir · rein
 - `/quota commandes reinitialiser` — Revient à la valeur par défaut pour ce serveur<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande de modération<br>`palier` (nombre entier, obligatoire, choix : 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test) — Palier de rôle
 - `/quota commandes palier` — Associe un rôle à un palier (0 %, 1 %, 5 %, 10 %, 50 %, 70 %, 80 %, 100 %)<br>`role` (rôle, obligatoire) — Rôle Discord<br>`palier` (nombre entier, obligatoire, choix : 0 % · Owner, 1 % · All Access, 5 % · Administrateur, 10 % · Modérateur, 50 % · Modérateur test, 70 %, 80 %, 100 %, Retirer l'association) — Palier (−1 = retirer l'association)
 - `/quota commandes paliers` — Affiche les rôles associés à chaque palier (staff)
+- `/quota commandes simuler` — Simule une commande pour un membre : palier, gel, quota, hiérarchie (lecture seule)<br>`membre` (membre, obligatoire) — Membre à simuler<br>`commande` (texte, obligatoire, choix : tempmute, unmute, warn, kick, ban, unban, blacklist, mv) — Commande à quota<br>`cible` (membre, facultatif) — Cible éventuelle (vérifie la hiérarchie)
 - `/quota commandes publier` — Publie le tableau des quotas par rôle dans un salon (mis à jour automatiquement)<br>`salon` (salon, obligatoire) — Salon où publier le tableau
 - `/quota commandes journal` — Dernières modifications de configuration (qui, quoi, avant, après)
 

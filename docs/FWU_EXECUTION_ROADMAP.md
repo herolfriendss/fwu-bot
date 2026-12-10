@@ -12,7 +12,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | 06 | Musique et radio | Livré : choix des résultats `/play` (134), favoris `/playlist ajouter/voir/retirer` (135). Radio non modifiée. |
 | 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` a déjà sa demande d'accès (salle d'attente) ; mode déconnexion = 🔒 Q4 |
 | 08 | Personal Role Studio | Image d'icône validée + aperçu livrés (136) ; modèles/expiration en attente OWNER |
-| 09 | Complétude des 11 bots | — |
+| 09 | Complétude des 11 bots | Simulateur `/quota simuler` (142) ; restent FISC (B-23), EVENT (B-24), Invest+ 🔒 |
 | 10 | Console | Écrans quotas (137), sanctions (141) et registre d'état (138) sur `/statut` ; AUTHORITY déjà dans `/console/` |
 | 11–13 | Communauté, intelligence, automatisation | — |
 | 14 | Infrastructure | Accès VPS OWNER requis |

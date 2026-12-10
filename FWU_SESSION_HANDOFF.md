@@ -38,7 +38,8 @@
 - Dépendances : 7 mises à jour Dependabot appliquées (dont plugin-react 6) ; vite 8.4.1 écartée (build cassé), recharts 3 et TypeScript 7 à traiter à part.
 - Contrat du rapport de statut bot → site testé côté site (décision 140) ; anciens suivis marqués historiques (B-29).
 - Console : écran « Sanctions » sur `/statut` (comptes par action, décision 141). Correction d'audit : AUTHORITY avait déjà son écran dans `/console/` (miroir + décisions OWNER).
-- Bot 1904/1904, Vitest 382, tsc et ESLint propres sur le dernier commit.
+- Mission 09 : simulateur de permissions `/quota simuler` (décision 142 ; staging : réenregistrer `/quota`, simuler un staff à quota épuisé et une cible au-dessus).
+- Bot 1909/1909, Vitest 382, tsc et ESLint propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)

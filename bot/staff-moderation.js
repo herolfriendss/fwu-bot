@@ -14,8 +14,11 @@ import {
 import {
   addSanctionType, deleteSanctionType, getSanctionType, listSanctionTypes, parseDurationToSeconds, updateSanctionType,
 } from "./shared/sanctions.js";
-import { TIER_LABELS, canUseModeration, listRoleTiers, memberTier, ownerId, setRoleTier } from "./shared/tiers.js";
+import { TIER_LABELS, canUseModeration, listRoleTiers, memberTier, memberTierStrict, ownerId, setRoleTier } from "./shared/tiers.js";
 import { publishQuotaBoard } from "./features/quota-board.js";
+import { formatSimulation, simulationVerdict } from "./quota-simulator.js";
+import { checkTargetHierarchy } from "./hierarchy-guard.js";
+import { getStaffFreeze } from "./shared/freeze.js";
 import { ACTION_QUOTA_LABELS, formatActionQuotaTable, formatWindow, listActionQuotas, removeActionQuota, setActionQuota } from "./shared/action-quotas.js";
 
 export const STAFF_COMMANDS = new Set(["tempmute", "sanction", "sanction-type", "quota"]);
@@ -244,6 +247,16 @@ async function handleQuota(interaction, settings, tier, bot) {
     const rows = await listRoleTiers(guild.id);
     return reply(interaction, formatRoleTierList(rows, [...(guild.roles?.cache?.values?.() ?? [])]));
   }
+  // Simulateur (B-26) : staff seulement, lecture seule, rien n'est consommé.
+  if (!group && sub === "simuler") {
+    if (!canUseModeration(tier)) return reply(interaction, "⛔ Réservé au staff (palier 50 % minimum).");
+    await interaction.deferReply({ ephemeral: true });
+    return reply(interaction, await simulateQuotaCommand(guild, {
+      memberId: interaction.options.getUser("membre", true).id,
+      command: interaction.options.getString("commande", true),
+      targetId: interaction.options.getUser("cible")?.id ?? null,
+    }));
+  }
   // Tout le reste : owner uniquement.
   if (!owner || actorId !== owner) return reply(interaction, ownerOnlyRefusal(owner));
   await interaction.deferReply({ ephemeral: true });
@@ -382,4 +395,38 @@ export async function handleStaffModerationInteraction(interaction, settings = n
     await reply(interaction, content, { embeds }).catch(() => {});
   }
   return true;
+}
+
+/** Rassemble les faits en lecture seule puis rend le verdict du simulateur. deps : injectables (tests). */
+export async function simulateQuotaCommand(guild, { memberId, command, targetId = null }, deps = {}) {
+  const {
+    fetchMember = (id) => guild.members.fetch(id),
+    tierOf = (member) => memberTierStrict(member),
+    freezeOf = (guildId) => getStaffFreeze(guildId),
+    quotaOf = (args) => quotaStatusForUser(args),
+    hierarchyOf = (actor, target) => checkTargetHierarchy(guild, actor, target),
+  } = deps;
+  if (!QUOTA_COMMANDS.includes(command)) return "❌ Commande inconnue pour la simulation.";
+  const member = await fetchMember(memberId).catch(() => null);
+  if (!member) return "❌ Ce membre n'est pas sur le serveur.";
+  let tier = null;
+  let quotaUnavailable = false;
+  try { tier = await tierOf(member); } catch { quotaUnavailable = true; }
+  const isOwnerTier = tier === 0;
+  let frozenUntil = null;
+  let quota = null;
+  if (!isOwnerTier && !quotaUnavailable) {
+    try {
+      const freeze = await freezeOf(guild.id);
+      frozenUntil = freeze?.until ? new Date(freeze.until).getTime() : null;
+      const status = await quotaOf({ guildId: guild.id, userId: member.id, tier });
+      quota = status.exempt ? { exempt: status.exempt } : status.rows?.find((row) => row.command === command) ?? null;
+    } catch { quotaUnavailable = true; }
+  }
+  const hierarchyRefusal = targetId ? await hierarchyOf(member.id, targetId).catch(() => "lecture impossible de la hiérarchie") : null;
+  const verdict = simulationVerdict({
+    command, tier, isOwnerTier, canModerate: tier != null && canUseModeration(tier), tierLabel: TIER_LABELS[tier] ?? (tier == null ? "aucun" : `${tier} %`),
+    frozenUntil, quota, quotaUnavailable, hasTarget: Boolean(targetId), hierarchyRefusal,
+  });
+  return formatSimulation({ memberId: member.id, targetId, command }, verdict).slice(0, 2000);
 }

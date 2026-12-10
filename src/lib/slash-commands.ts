@@ -3440,7 +3440,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "quota",
     description: "Owner : quotas de modération partagés entre tous les bots",
-    usage: "/quota moi · voir · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal",
+    usage: "/quota moi · voir · simuler · definir · reinitialiser · palier · paliers · publier · exemption … · bot … · action … · journal",
     category: "Modération",
     dmPermission: false,
     requiresBotProcess: true,
@@ -3464,6 +3464,11 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(4, "palier", "Palier (−1 = retirer l'association)", { required: true, choices: [...ALL_TIER_CHOICES, { name: "Retirer l'association", value: -1 }] }),
       ]),
       sub("paliers", "Affiche les rôles associés à chaque palier (staff)"),
+      sub("simuler", "Simule une commande pour un membre : palier, gel, quota, hiérarchie (lecture seule)", [
+        opt(6, "membre", "Membre à simuler", { required: true }),
+        opt(3, "commande", "Commande à quota", { required: true, choices: ["tempmute", "unmute", "warn", "kick", "ban", "unban", "blacklist", "mv"].map((value) => ({ name: value, value })) }),
+        opt(6, "cible", "Cible éventuelle (vérifie la hiérarchie)"),
+      ]),
       sub("publier", "Publie le tableau des quotas par rôle dans un salon (mis à jour automatiquement)", [
         opt(7, "salon", "Salon où publier le tableau", { required: true, channel_types: [0, 5] }),
       ]),
