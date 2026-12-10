@@ -219,8 +219,10 @@ INSTALLED_MIGRATIONS="$H/her-v5-production/supabase/migrations"
 status running "Migrations Supabase"
 echo "==> Migrations Supabase"
 MIGRATE_RC=0
+CHECK_ONLY=()
+[[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]] && CHECK_ONLY=(--check)
 node "$REPO/bot/supabase-migrate.js" --dir "$REPO/supabase/migrations" --baseline "$INSTALLED_MIGRATIONS" \
-  --db-url-file "$DATA/.supabase-db-url" --ca "$DATA/supabase-ca.crt" --pg-from "$H/her-v5-production/bot" $([[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]] && echo --check) </dev/null 9>&- \
+  --db-url-file "$DATA/.supabase-db-url" --ca "$DATA/supabase-ca.crt" --pg-from "$H/her-v5-production/bot" "${CHECK_ONLY[@]}" </dev/null 9>&- \
   || MIGRATE_RC=$?
 case "$MIGRATE_RC" in
   0) ;;

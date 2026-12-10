@@ -169,7 +169,8 @@ test("/maj pipeline: migrations run after the integrity check and before any cod
   assert.match(script, /3\) fail "Migrations Supabase en attente/);
   assert.match(script, /4\) fail "Migration destructive refusée/);
   assert.match(script, /\*\) fail "Migrations Supabase en échec/);
-  assert.match(script, /FWU_UPDATE_DRY_RUN:-\}" == "1" \]\] && echo --check/);
+  assert.match(script, /\[\[ "\$\{FWU_UPDATE_DRY_RUN:-\}" == "1" \]\] && CHECK_ONLY=\(--check\)/);
+  assert.match(script, /"\$\{CHECK_ONLY\[@\]\}" <\/dev\/null/);
   assert.doesNotMatch(script, /elles doivent déjà être appliquées/);
 });
 

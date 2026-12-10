@@ -102,13 +102,20 @@ export async function applyMigrations(client, plan, log = () => {}) {
 export const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2, noCredential: 3, refused: 4 });
 
 function readCredential(file) {
+  // One descriptor for the check and the read: the file cannot be swapped between them.
+  let fd;
   try {
-    const stat = fs.statSync(file);
-    if ((stat.mode & 0o077) !== 0) return { error: "permissions" };
-    const value = fs.readFileSync(file, "utf8").trim();
-    return /^postgres(?:ql)?:\/\//.test(value) ? { value } : { error: "format" };
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
   } catch {
     return { error: "absent" };
+  }
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || (stat.mode & 0o077) !== 0) return { error: "permissions" };
+    const value = fs.readFileSync(fd, "utf8").trim();
+    return /^postgres(?:ql)?:\/\//.test(value) ? { value } : { error: "format" };
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
