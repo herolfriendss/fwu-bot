@@ -1237,7 +1237,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "event",
     description: "Événements du serveur : création, inscriptions, calendrier, rappels",
-    usage: "/event creer | liste | calendrier | infos | rejoindre | quitter | annuler | rappels",
+    usage: "/event creer | liste | calendrier | infos | rejoindre | quitter | annuler | rappels | resultats | contester | trancher | classement | recompense",
     category: "Jeux & événements",
     dmPermission: false,
     requiresBotProcess: true,
@@ -1255,6 +1255,16 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("annuler", "Annule un événement (organisateur ou staff)", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
       sub("supprimer", "Ancien nom de annuler : annule l’événement", [opt(4, "id", "Identifiant de l’événement", { required: true, min_value: 1 })]),
       sub("rappels", "Active ou coupe tes rappels privés (24 h et 1 h avant)", [opt(5, "actif", "Recevoir les rappels", { required: true })]),
+      sub("resultats", "Organisateur : saisit le podium (ou l’importe d’un tournoi)", [
+        opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 }),
+        opt(6, "premier", "1er (événement sans équipes)"), opt(6, "deuxieme", "2e"), opt(6, "troisieme", "3e"),
+        opt(4, "equipe1", "Équipe 1re (événement en équipes)", { min_value: 1 }), opt(4, "equipe2", "Équipe 2e", { min_value: 1 }), opt(4, "equipe3", "Équipe 3e", { min_value: 1 }),
+        opt(4, "tournoi", "Numéro d’un tournoi terminé : podium calculé par le bot", { min_value: 1 }),
+      ]),
+      sub("contester", "Conteste un résultat (inscrits, 24 h)", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 }), opt(3, "motif", "Pourquoi", { required: true, min_length: 5, max_length: 300 })]),
+      sub("trancher", "Staff : tranche une contestation", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 }), opt(3, "decision", "Décision", { required: true, choices: [{ name: "Confirmer les résultats", value: "confirmer" }, { name: "Annuler les résultats", value: "annuler" }] })]),
+      sub("classement", "Classement des événements de la saison"),
+      sub("recompense", "Staff : récompense depuis la caisse (10 000 PND max) et rôle de vainqueur", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 }), opt(4, "montant", "PND pris dans la caisse (0 à 10 000)", { required: true, min_value: 0, max_value: 10000 }), opt(8, "role", "Rôle sans permission donné au vainqueur 7 jours")]),
     ],
   },
 

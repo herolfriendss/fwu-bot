@@ -8,6 +8,7 @@ import {
 } from "discord.js";
 import { db, transaction } from "./database.js";
 import { runEventReminders } from "./features/events.js";
+import { runEventResults } from "./features/event-results.js";
 import { brandEmbed } from "./theme.js";
 import { parseDuration } from "./moderation-policy.js";
 import { grantPnd, pndBalance } from "./economy.js";
@@ -180,6 +181,7 @@ export function startGamesScheduler(client, record = () => {}, shouldRun = () =>
     void finishDueGiveaways(client, record);
     void announceDueEvents(client, record);
     void runEventReminders(client, { record, isAllowedGuild }).catch(() => record("event_reminder_error"));
+    void runEventResults(client, { record, isAllowedGuild }).catch(() => record("event_error"));
   }, 30_000);
   timer.unref?.();
   return timer;

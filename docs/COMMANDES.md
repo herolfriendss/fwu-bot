@@ -1897,7 +1897,7 @@ Catégorie : Jeux & événements · Utilisation : `/equipe regler | creer | invi
 ### /event
 
 Événements du serveur : création, inscriptions, calendrier, rappels  
-Catégorie : Jeux & événements · Utilisation : `/event creer | liste | calendrier | infos | rejoindre | quitter | annuler | rappels`
+Catégorie : Jeux & événements · Utilisation : `/event creer | liste | calendrier | infos | rejoindre | quitter | annuler | rappels | resultats | contester | trancher | classement | recompense`
 
 - `/event creer` — Crée un événement (staff : Gérer le serveur ou les événements) · préfixe `!event creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre de l’événement<br>`date` (texte, obligatoire, 40 caractères max) — Date : JJ/MM/AAAA HH:mm ou ISO<br>`description` (texte, facultatif, 1000 caractères max) — Description (facultative)
 - `/event liste` — Liste les prochains événements · préfixe `!event liste`
@@ -1908,6 +1908,11 @@ Catégorie : Jeux & événements · Utilisation : `/event creer | liste | calend
 - `/event annuler` — Annule un événement (organisateur ou staff) · préfixe `!event annuler`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
 - `/event supprimer` — Ancien nom de annuler : annule l’événement · préfixe `!event supprimer`<br>`id` (nombre entier, obligatoire) — Identifiant de l’événement
 - `/event rappels` — Active ou coupe tes rappels privés (24 h et 1 h avant) · préfixe `!event rappels`<br>`actif` (oui/non, obligatoire) — Recevoir les rappels
+- `/event resultats` — Organisateur : saisit le podium (ou l’importe d’un tournoi) · préfixe `!event resultats`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement<br>`premier` (membre, facultatif) — 1er (événement sans équipes)<br>`deuxieme` (membre, facultatif) — 2e<br>`troisieme` (membre, facultatif) — 3e<br>`equipe1` (nombre entier, facultatif) — Équipe 1re (événement en équipes)<br>`equipe2` (nombre entier, facultatif) — Équipe 2e<br>`equipe3` (nombre entier, facultatif) — Équipe 3e<br>`tournoi` (nombre entier, facultatif) — Numéro d’un tournoi terminé : podium calculé par le bot
+- `/event contester` — Conteste un résultat (inscrits, 24 h) · préfixe `!event contester`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement<br>`motif` (texte, obligatoire, 300 caractères max) — Pourquoi
+- `/event trancher` — Staff : tranche une contestation · préfixe `!event trancher`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement<br>`decision` (texte, obligatoire, choix : Confirmer les résultats, Annuler les résultats) — Décision
+- `/event classement` — Classement des événements de la saison · préfixe `!event classement`
+- `/event recompense` — Staff : récompense depuis la caisse (10 000 PND max) et rôle de vainqueur · préfixe `!event recompense`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement<br>`montant` (nombre entier, obligatoire) — PND pris dans la caisse (0 à 10 000)<br>`role` (rôle, facultatif) — Rôle sans permission donné au vainqueur 7 jours
 
 ### /giveaway
 

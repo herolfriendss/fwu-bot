@@ -14,6 +14,7 @@ import { db, transaction } from "../database.js";
 import { parseEventDate } from "../games-policy.js";
 import { cancelCommunityEvent, listCommunityEventSignups, signUpCommunityEvent } from "../organization.js";
 import { leaveEventAndTeam, teamOf } from "./event-teams.js";
+import { RESULT_SUBCOMMANDS, handleResultSubcommand, liveResult } from "./event-results.js";
 
 export const EVENT_COMMANDS = new Set(["event"]);
 export const EVENT_RULES = Object.freeze({ calendarDays: 30, reminders: [["1h", 3_600_000], ["24h", 86_400_000]], scheduledDurationMs: 2 * 3_600_000 });
@@ -179,6 +180,7 @@ export async function handleEventCommand(interaction, { now = Date.now(), record
   const sub = interaction.options.getSubcommand();
   const guild = interaction.guild;
   const uid = interaction.user.id;
+  if (RESULT_SUBCOMMANDS.has(sub)) return handleResultSubcommand(interaction, sub, { now });
   if (sub === "creer") {
     if (!isEventStaff(interaction)) throw new Error("Créer un événement demande la permission Gérer le serveur ou Gérer les événements.");
     const startsAt = parseEventDate(interaction.options.getString("date", true), now);
@@ -212,7 +214,10 @@ export async function handleEventCommand(interaction, { now = Date.now(), record
     if (!event) throw new Error("Événement introuvable sur ce serveur.");
     const signups = listCommunityEventSignups(guild.id, Number(id));
     const shown = signups.slice(0, 30).map((s) => `<@${s.userId}>`).join(", ");
-    return `📅 **${event.title}** \`#${event.id}\`${event.cancelled_at ? " — **annulé**" : ""}\n${ts(event.starts_at)} · organisé par <@${event.host_id}>\n${event.description || "_Sans description._"}\n**${signups.length} inscrit(s)**${shown ? ` : ${shown}${signups.length > 30 ? "…" : ""}` : ""}`;
+    const result = liveResult(guild.id, id);
+    const resultLine = result ? `\nRésultats : ${{ pending: `en attente, contestables jusqu'au ${ts(result.contest_until)}`, contested: "contestés, le staff doit trancher", confirmed: "confirmés" }[result.status]}${result.reward_status === "due" ? " · récompense en attente de la caisse" : result.reward_status === "paid" ? " · récompense versée" : ""}.` : "";
+    const reward = Number(event.reward_pnd ?? 0) ? `\nRécompense : ${Number(event.reward_pnd).toLocaleString("fr-FR")} PND depuis la caisse${event.winner_role_id ? ` et le rôle <@&${event.winner_role_id}> pendant 7 jours` : ""}.` : "";
+    return `📅 **${event.title}** \`#${event.id}\`${event.cancelled_at ? " — **annulé**" : ""}\n${ts(event.starts_at)} · organisé par <@${event.host_id}>\n${event.description || "_Sans description._"}\n**${signups.length} inscrit(s)**${shown ? ` : ${shown}${signups.length > 30 ? "…" : ""}` : ""}${reward}${resultLine}`;
   }
   if (sub === "rejoindre") return join(guild.id, id, uid, now);
   if (sub === "quitter") return leave(guild.id, id, uid);
