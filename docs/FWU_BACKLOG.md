@@ -1,0 +1,46 @@
+# FWU — backlog priorisé
+
+Référence unique des priorités à partir du 10/12/2026. Remplace pour l'ordonnancement `docs/FWU_ULTIMATE_BACKLOG.md` et le backlog de la PR #243 (non fusionnée) ; ceux-ci restent consultables pour l'historique.
+
+Priorités : **P0** sécurité cassée en usage réel · **P1** risque élevé ou bloquant · **P2** fiabilité / exploitation · **P3** produit.
+Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
+🔒 = décision ou action OWNER requise.
+
+## Mission 02 — Sécurité fondamentale
+
+| ID | Élément | Prio | Cx | Dépend de | Preuve / fichier |
+|---|---|---|---|---|---|
+| B-01 | Corriger `loadRoleTiersStrict` (base initialisée = configurée) pour rendre #264 verte | P1 | S | — | audit §1 |
+| B-02 | Clic droit : ne plus annuler sur `no_access` / `not_configured` (le membre a la permission Discord native) ; annuler uniquement `quota`, `frozen`, `command_forbidden` explicite | **P0** | S | B-01 | `native-moderation-quota.js:23` |
+| B-03 | Clic droit : comparer auteur ↔ cible (palier + rôle le plus haut) et annuler l'action d'un inférieur ou égal sur un supérieur | **P0** | M | B-01 | #242/#264 |
+| B-04 | Tier 0 : instantané durable SQLite des rôles palier 0 (dernier état connu), utilisé si PostgreSQL est injoignable à froid ; alerte « mode dégradé » | **P0** | M | — | `tiers.js:75`, `tier0-shield.js` |
+| B-05 | Une seule branche de consolidation (#264) ; fermer #242 et #263 comme intégrées | P1 | S | B-01..B-03 | 🔒 fusion |
+| B-06 | Capacités SYS+ individuelles (`dog`, `wouaf`, `menotte`, `wakeup`, `lockname`, `antimove`, `garde`, `moderation.*`) ; compatibilité : rôle SYS+ actuel = toutes les capacités tant que l'OWNER n'a rien restreint | P1 | L | 🔒 Q1 | audit §3.1 |
+| B-07 | Retirer à SYS+ la config GUARD et les webhooks (ou en faire des capacités explicites) | P1 | S | B-06, 🔒 Q1 | `guard/commands.js:54`, `webhooks.js:21` |
+| B-08 | Tests : inférieur/égal/supérieur, OWNER, propriétaire du serveur, Tier 0, PG coupé à froid/chaud, quota non configuré | P1 | M | B-02..B-04 | — |
+
+## Missions suivantes (résumé)
+
+| ID | Élément | Prio | Cx | Mission |
+|---|---|---|---|---|
+| B-10 | Dérogations : faire évoluer AUTHORITY (périmètre, double validation, suspension, recherche, panneau mobile) | P1 | M | 03 · 🔒 Q2 |
+| B-11 | Retirer le secret bot-sync commun après présence des secrets dédiés | P2 | S | 04 · 🔒 secrets |
+| B-12 | Découper `bot/index.js` par routeur/scheduler, sans changement de comportement | P2 | L | 04 |
+| B-13 | Contrats inter-bots versionnés (relais de logs, bot-sync, état) | P2 | M | 04 |
+| B-14 | Intégrer #244 (préflight Node 24 / PostgreSQL dans `verify-all.sh`) | P2 | S | 04 |
+| B-15 | Intégrer #245 (registre d'état à 6 niveaux) après revue | P2 | M | 04 / 10 |
+| B-16 | Refonte des familles de commandes (catalogue) avec alias | P2 | M | 05 |
+| B-17 | Expliquer l'écart 212/202 commandes | P2 | S | 05 |
+| B-18 | Musique : choix entre plusieurs résultats, erreurs explicites, favoris, playlists perso | P2 | M | 06 |
+| B-19 | `/pv` demande d'accès (détection → déconnexion → embed Accepter/Refuser) + mode salle d'attente + co-hôtes | P2 | M | 07 · 🔒 mode par défaut |
+| B-20 | `/access all annuler` : retirer seulement les accès qu'il a donnés | P2 | S | 07 |
+| B-21 | Personal Role Studio : envoi d'image validé (type réel, taille, dimensions), aperçu, modèles, expiration | P3 | M | 08 |
+| B-22 | Invest + : arbitrer abonnements vs investissements | P3 | S | 09 · 🔒 |
+| B-23 | LE FISC : factures, faillites, journal comptable, logs typés | P3 | L | 09 |
+| B-24 | EVENT : équipes, résultats, calendrier, réservations | P3 | L | 09 / 11 |
+| B-25 | Console : écrans opérationnels un par un (quotas d'abord) | P2 | XL | 10 |
+| B-26 | GUARD : simulateur de permissions et mode simulation | P3 | L | 09 |
+| B-27 | Vérifier sur le VPS : version déployée, PM2, sauvegardes, rclone, chiffrement, dernière restauration | P1 | — | 14 · 🔒 accès VPS |
+| B-28 | Vérifier la protection de `main` (force-push interdit) dans GitHub | P1 | — | 🔒 |
+| B-29 | Archiver les documents historiques contradictoires (tracker V3/V4, mise en production 1942) | P3 | S | 17 |
+| B-30 | Dependabot #254–#262, TypeScript 7 #159 : revue une par une | P3 | M | — |

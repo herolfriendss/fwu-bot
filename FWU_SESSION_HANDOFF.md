@@ -1,5 +1,24 @@
 # FWU — passation de session
 
+## Session du 10/12/2026 — mission 01 (audit), branche `claude/zealous-knuth-i0c39p`
+
+**Reprendre ici.** `main` = `6fa1091` (inchangé depuis le 07/12). Aucun code applicatif modifié, aucune action en production.
+
+- Rapport : `docs/FWU_AUDIT_2026-12-10.md` (complète l'audit statique de la PR #267).
+- Livrables du programme : `docs/FWU_BACKLOG.md`, `docs/FWU_EXECUTION_ROADMAP.md` (mission 02 détaillée), `docs/FWU_BOT_FLEET_MATRIX.md`, `docs/FWU_PERMISSIONS_MATRIX.md`, `docs/FWU_COMMANDS_CATALOG.md`, `docs/FWU_TEST_STRATEGY.md`, `docs/FWU_OPERATIONS_RUNBOOK.md` ; repris de #243 : `docs/FWU_MASTER_PLAN.md`, `docs/FWU_SECURITY_TARGET.md`, `docs/FWU_AGENT_ARCHITECTURE.md`, `docs/FWU_SAAS_ARCHITECTURE.md`.
+- Tests exécutés sur `main` (Node 24.24, PostgreSQL 16 local) : bot 1823/1823, 0 ignoré ; smoke 0 anomalie ; Vitest 372/372 ; tsc et ESLint sans erreur.
+- CI de #263 et #264 rouge : cause réelle = `loadRoleTiersStrict` ignore un pool initialisé hors variables d'environnement (correctif d'une ligne vérifié en essai, non poussé).
+- P0 confirmés dans le code : annulation automatique d'un mute légitime au clic droit (`no_access`), pas de hiérarchie auteur ↔ cible au clic droit, Tier 0 non protégé si PostgreSQL est indisponible au démarrage.
+- `/access all` est déjà correct dans `main` (accès individuels) : si la production se comporte autrement, vérifier la version déployée.
+
+**Questions ouvertes à l'OWNER**
+
+1. SYS+ : retirer la config GUARD, les webhooks et l'approbation des déplacements de masse, et passer à des capacités individuelles (rétrocompatible par défaut) ? Cela revient sur la décision du 03/12 qui place SYS+ au-dessus d'ADMIN+.
+2. Dérogations : faire évoluer AUTHORITY (qui les porte déjà) plutôt que de les déplacer vers DISPATCH ?
+3. Fermer la PR #243 (ses documents utiles sont repris ici) et la PR #242 (intégrée à #264) ?
+
+**Prochaine étape.** Mission 02 sur la branche de #264, étapes 1 à 5 de `docs/FWU_EXECUTION_ROADMAP.md` ; étapes 6–7 après la réponse à la question 1.
+
 Dernière synchronisation : 05/12/2026, après la fusion de la PR #224.
 Dépôt : `herolfriendss/fwu-bot` · branche de référence : `main`
 Dernier HEAD vérifié : `d0a7628efe27236abb86a684dc02496e6aecd0cc`
