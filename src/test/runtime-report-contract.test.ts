@@ -3,7 +3,7 @@ import { runtimeReportSchema } from "@/lib/bot-status";
 // @ts-expect-error -- module JS du bot, sans déclarations de types (contrat testé à l'exécution).
 import { buildRuntimeReport } from "../../bot/runtime-report.js";
 // @ts-expect-error -- idem.
-import { toQuotaSummary } from "../../bot/shared/quota-summary.js";
+import { toQuotaSummary, toSanctionSummary } from "../../bot/shared/quota-summary.js";
 
 // Contrat bot → site (B-13) : ce que le bot envoie doit passer le schéma strict du site.
 const base = {
@@ -27,6 +27,15 @@ describe("contrat du rapport de statut", () => {
     const report = buildRuntimeReport({ ...base, isFwu: true, profile: "fwu", quotas: [summary, null] });
     expect(runtimeReportSchema.safeParse(report).success).toBe(true);
     expect(report.guilds[1]).not.toHaveProperty("quotas");
+  });
+
+  it("les résumés de sanctions construits par le bot sont acceptés ; un champ en trop est refusé", () => {
+    const sanctions = toSanctionSummary({ total_24h: 2, total_7d: 9, warn_7d: 4, ban_7d: 1, kick_7d: "2", blacklist_7d: 2 });
+    const report = buildRuntimeReport({ ...base, isFwu: true, profile: "fwu", sanctions: [sanctions, null] });
+    expect(runtimeReportSchema.safeParse(report).success).toBe(true);
+    expect(report.guilds[0].sanctions.byAction7d.warn).toBe(4);
+    const leaked = { ...report, guilds: [{ ...report.guilds[0], sanctions: { ...sanctions, lastTarget: "999" } }] };
+    expect(runtimeReportSchema.safeParse(leaked).success).toBe(false);
   });
 
   it("un objet Discord complet ne fuit pas : seuls id, nom et icône partent", () => {

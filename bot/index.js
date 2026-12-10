@@ -229,7 +229,7 @@ import { runAuthoritySync } from "./authority-sync.js";
 import { handleUserCardInteraction } from "./features/user-card.js";
 import { helpPublishRefusal } from "./help-publish-policy.js";
 import { buildRuntimeReport } from "./runtime-report.js";
-import { createQuotaReportGate, quotaSummary } from "./shared/quota-summary.js";
+import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
 import { enforcePersonalRole, handlePersonalRolePanel, publishPanel as publishPersonalRolePanel, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
 import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
 
@@ -520,6 +520,7 @@ async function reportStatus() {
     // Console (mission 10) : comptes de quotas, bot principal seulement (une seule source).
     const withQuotas = IS_FWU && quotaReportGate.include();
     const summaries = withQuotas ? await Promise.all(visibleGuilds.map((guild) => quotaSummary(guild.id).catch(() => null))) : [];
+    const sanctionSummaries = withQuotas ? await Promise.all(visibleGuilds.map((guild) => sanctionSummary(guild.id).catch(() => null))) : [];
     const send = (includeQuotas) => fetch(STATUS_API, {
       method: "POST", headers: { ...AUTH, "Content-Type": "application/json" }, signal: AbortSignal.timeout(10_000),
       body: JSON.stringify(buildRuntimeReport({
@@ -531,9 +532,10 @@ async function reportStatus() {
         events,
         guilds: visibleGuilds,
         quotas: includeQuotas ? summaries : null,
+        sanctions: includeQuotas ? sanctionSummaries : null,
       })),
     });
-    const included = withQuotas && summaries.some(Boolean);
+    const included = withQuotas && (summaries.some(Boolean) || sanctionSummaries.some(Boolean));
     let res = await send(included);
     // Site pas encore à jour (schéma strict) : même rapport sans quotas, quotas en pause 1 h.
     if (quotaReportGate.rejected(res.status, included)) res = await send(false);

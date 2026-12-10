@@ -44,11 +44,21 @@ export const runtimeQuotaSummarySchema = z.object({
 }).strict();
 export type RuntimeQuotaSummary = z.infer<typeof runtimeQuotaSummarySchema>;
 
+/** Console, deuxième écran : sanctions par action sur 7 jours, sans cible, modérateur ni raison. */
+export const SANCTION_ACTIONS = ["warn", "tempmute", "unmute", "kick", "ban", "unban", "blacklist"] as const;
+export const runtimeSanctionSummarySchema = z.object({
+  total24h: quotaCount,
+  total7d: quotaCount,
+  byAction7d: z.object(Object.fromEntries(SANCTION_ACTIONS.map((action) => [action, quotaCount])) as Record<(typeof SANCTION_ACTIONS)[number], typeof quotaCount>).strict(),
+}).strict();
+export type RuntimeSanctionSummary = z.infer<typeof runtimeSanctionSummarySchema>;
+
 const runtimeGuildSchema = z.object({
   id: z.string().regex(/^\d{5,25}$/),
   name: z.string().min(1).max(100),
   icon: z.string().nullable(),
   quotas: runtimeQuotaSummarySchema.optional(),
+  sanctions: runtimeSanctionSummarySchema.optional(),
 }).strict();
 
 export const runtimeReportSchema = z.object({

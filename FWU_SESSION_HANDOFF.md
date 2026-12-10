@@ -37,7 +37,8 @@
 - Mission 04 : #245 (registre d'état 6 niveaux) fusionnée et affichée sur `/statut` (décision 138). #246 (score de sécurité dans `/sysp diagnostic acl`) intégrée (décision 139).
 - Dépendances : 7 mises à jour Dependabot appliquées (dont plugin-react 6) ; vite 8.4.1 écartée (build cassé), recharts 3 et TypeScript 7 à traiter à part.
 - Contrat du rapport de statut bot → site testé côté site (décision 140) ; anciens suivis marqués historiques (B-29).
-- Bot 1902/1902, Vitest 381, tsc et ESLint propres sur le dernier commit.
+- Console : écran « Sanctions » sur `/statut` (comptes par action, décision 141).
+- Bot 1904/1904, Vitest 382, tsc et ESLint propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)

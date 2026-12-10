@@ -3,8 +3,8 @@
 // schéma strict). Le test src/test/runtime-report-contract.test.ts vérifie que ce que le bot
 // construit est accepté, pour qu'un écart casse la CI au lieu de faire paraître le bot hors ligne.
 
-/** guilds : [{ id, name, icon }] ; quotas : tableau parallèle de résumés (ou null) si inclus. */
-export function buildRuntimeReport({ isFwu, profile, connected, startedAt, lastSync, events, guilds, quotas = null }) {
+/** guilds : [{ id, name, icon }] ; quotas et sanctions : tableaux parallèles de résumés (ou null) si inclus. */
+export function buildRuntimeReport({ isFwu, profile, connected, startedAt, lastSync, events, guilds, quotas = null, sanctions = null }) {
   return {
     ...(isFwu ? {} : { profile }),
     connected: Boolean(connected),
@@ -16,6 +16,7 @@ export function buildRuntimeReport({ isFwu, profile, connected, startedAt, lastS
       name: guild.name,
       icon: guild.icon ?? null,
       ...(quotas?.[index] ? { quotas: quotas[index] } : {}),
+      ...(sanctions?.[index] ? { sanctions: sanctions[index] } : {}),
     })),
   };
 }

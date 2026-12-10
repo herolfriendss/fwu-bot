@@ -74,3 +74,38 @@ test("déploiement : site ancien (400) → rapport renvoyé sans quotas, nouvel 
   assert.equal(gate.include(500), false);
   assert.equal(gate.include(1010), true);
 });
+
+test("sanctions : comptes par action uniquement, requête sans cible, modérateur ni raison", async () => {
+  const { SANCTION_SUMMARY_SQL, sanctionSummary, toSanctionSummary } = await import("./quota-summary.js");
+  assert.deepEqual(toSanctionSummary({ total_24h: "1", total_7d: 5, warn_7d: 3, ban_7d: "2", target_id: "1" }),
+    { total24h: 1, total7d: 5, byAction7d: { warn: 3, tempmute: 0, unmute: 0, kick: 0, ban: 2, unban: 0, blacklist: 0 } });
+  assert.doesNotMatch(SANCTION_SUMMARY_SQL, /target_id|moderator_id|reason|sanction_label/);
+  resetQuotaSummaryCacheForTests();
+  const value = await sanctionSummary(G, { ready: () => true, query: async () => ({ rows: [{ total_7d: 7 }] }) });
+  assert.equal(value.total7d, 7);
+});
+
+(TEST_URL ? test : test.skip)("PostgreSQL : sanctions comptées par serveur, 24 h et 7 jours", async () => {
+  const pg = (await import("pg")).default;
+  const { closeSharedDb, initSharedDb, sharedQuery } = await import("./db.js");
+  const { runSharedMigrations } = await import("./migrate.js");
+  const { sanctionSummary } = await import("./quota-summary.js");
+  const schema = `ssum_${process.pid}_${Date.now()}`;
+  const admin = new pg.Client({ connectionString: TEST_URL });
+  await admin.connect(); await admin.query(`CREATE SCHEMA ${schema}`); await admin.end();
+  try {
+    await initSharedDb({ SHARED_DATABASE_URL: TEST_URL, SHARED_DATABASE_SCHEMA: schema, PND_BOT_PROFILE: "fwu" });
+    await runSharedMigrations();
+    await sharedQuery(`INSERT INTO sanctions(guild_id, target_id, moderator_id, action, bot, created_at) VALUES
+      ($1,'t','m','warn','fwu',now()), ($1,'t','m','ban','guard',now() - interval '2 days'), ($1,'t','m','warn','fwu',now() - interval '3 days'),
+      ($1,'t','m','kick','fwu',now() - interval '9 days'), ($2,'t','m','warn','fwu',now())`, [G, "987654321098765432"]);
+    resetQuotaSummaryCacheForTests();
+    const s = await sanctionSummary(G, { ready: () => true });
+    assert.equal(s.total24h, 1); assert.equal(s.total7d, 3);
+    assert.equal(s.byAction7d.warn, 2); assert.equal(s.byAction7d.ban, 1); assert.equal(s.byAction7d.kick, 0);
+  } finally {
+    await closeSharedDb();
+    const cleanup = new pg.Client({ connectionString: TEST_URL });
+    await cleanup.connect(); await cleanup.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await cleanup.end();
+  }
+});

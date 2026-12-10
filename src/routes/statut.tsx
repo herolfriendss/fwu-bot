@@ -6,7 +6,7 @@ import { Activity, ArrowLeft, RefreshCw } from "lucide-react";
 import { getDedicatedBotStatuses, getFleetRegistry, getRuntimeStatus } from "@/lib/bot-status.functions";
 import { REGISTRY_LEVELS, type RegistryEntry, type RegistryLevel } from "@/lib/fleet-registry";
 import { BOT_PROFILES } from "@/lib/bot-profiles";
-import { connectionState, EVENT_LABELS, type RuntimeStatus } from "@/lib/bot-status";
+import { connectionState, EVENT_LABELS, SANCTION_ACTIONS, type RuntimeStatus } from "@/lib/bot-status";
 import { Button } from "@/components/ui/button";
 
 const statusQuery = queryOptions({ queryKey: ["bot-runtime-status"], queryFn: () => getRuntimeStatus(), refetchInterval: 5_000, staleTime: 0 });
@@ -73,6 +73,7 @@ function StatusPage() {
       </section>
       <RegistrySection entries={registry.data ?? null} failed={registry.isError} />
       <QuotaSection guilds={q.data?.guilds ?? []} />
+      <SanctionSection guilds={q.data?.guilds ?? []} />
       <section><h2 className="mb-4 text-lg font-semibold">Journal du processus</h2><p className="mb-4 text-xs text-muted-foreground">50 derniers événements transmis · sans messages Discord ni données sensibles</p>
         {q.data?.events.length ? <ul className="divide-y divide-border">{[...q.data.events].reverse().map((e, i) => <li key={`${e.at}-${i}`} className="flex flex-wrap gap-x-6 gap-y-2 py-3 text-sm"><time className="font-mono text-xs text-muted-foreground">{date(e.at)}</time><span className={e.code.endsWith("error") ? "text-destructive" : "text-foreground"}>{EVENT_LABELS[e.code]}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">Aucun événement reçu.</p>}
       </section>
@@ -124,5 +125,25 @@ function RegistrySection({ entries, failed }: { entries: RegistryEntry[] | null;
         <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-2 pr-4 font-normal">Bot</th>{REGISTRY_LEVELS.map((level) => <th key={level} className="px-2 py-2 text-center font-normal">{LEVEL_LABELS[level]}</th>)}</tr></thead>
         <tbody className="divide-y divide-border">{entries.map((entry) => <tr key={entry.profile}><td className="py-2 pr-4">{entry.label}</td>{REGISTRY_LEVELS.map((level) => <td key={level} className="px-2 py-2 text-center font-mono">{mark(entry[level])}</td>)}</tr>)}</tbody>
       </table></div>}
+  </section>;
+}
+
+const SANCTION_LABELS: Record<(typeof SANCTION_ACTIONS)[number], string> = {
+  warn: "Avertissements", tempmute: "Mutes", unmute: "Démutes", kick: "Expulsions", ban: "Bans", unban: "Débans", blacklist: "Blacklists",
+};
+
+/** Console, deuxième écran : sanctions par serveur (comptes seulement, tous bots confondus). */
+function SanctionSection({ guilds }: { guilds: RuntimeStatus["guilds"] }) {
+  const withSanctions = guilds.filter((g) => g.sanctions);
+  return <section className="border-b border-border pb-8">
+    <h2 className="mb-1 text-lg font-semibold">Sanctions</h2>
+    <p className="mb-4 text-xs text-muted-foreground">Comptes sur 7 jours, tous bots confondus · ni cible, ni modérateur, ni raison · détail avec <code className="font-mono">/casier</code> sur Discord</p>
+    {withSanctions.length ? <ul className="grid gap-3 md:grid-cols-2">{withSanctions.map((g) => {
+      const s = g.sanctions!;
+      return <li key={g.id} className="rounded-md border border-border p-4">
+        <p className="flex items-center justify-between gap-2 font-medium"><span>{g.name}</span><span className="text-xs text-muted-foreground">{s.total24h.toLocaleString("fr-FR")} sur 24 h · {s.total7d.toLocaleString("fr-FR")} sur 7 j</span></p>
+        <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">{SANCTION_ACTIONS.map((action) => <div key={action}><dt className="text-xs text-muted-foreground">{SANCTION_LABELS[action]}</dt><dd className="mt-1 font-mono text-lg">{s.byAction7d[action].toLocaleString("fr-FR")}</dd></div>)}</dl>
+      </li>;
+    })}</ul> : <p className="text-sm text-muted-foreground">Aucun résumé reçu : le bot principal doit tourner avec la base partagée et une version à jour.</p>}
   </section>;
 }
