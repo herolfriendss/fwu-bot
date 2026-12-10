@@ -34,8 +34,8 @@
 - Mission 08 : bouton « Image » du panneau rôle perso (fichier vérifié sur ses octets, 256 Ko, 64–2048 px, CDN Discord seulement, aperçu ; décision 136).
 - Mission 10 : écran « Quotas de modération » sur `/statut` (comptes par serveur, sans identifiant ; décision 137). Ordre de déploiement conseillé : site puis bot (le bot se replie seul sinon).
 - Mission 05 : écart 205/202 expliqué (3 commandes communes), `/aide-publier` (accès extrait dans `help-publish-policy.js`) et `/tagserveur` testés → 202/202 commandes testées ; matrice régénérée.
-- Mission 04 : #245 (registre d'état 6 niveaux) fusionnée et affichée sur `/statut` (décision 138).
-- Bot 1897/1897, Vitest 378, tsc et ESLint propres sur le dernier commit.
+- Mission 04 : #245 (registre d'état 6 niveaux) fusionnée et affichée sur `/statut` (décision 138). #246 (score de sécurité dans `/sysp diagnostic acl`) intégrée (décision 139).
+- Bot 1902/1902, Vitest 378, tsc et ESLint propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
 1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
