@@ -1,5 +1,7 @@
 # FWU — suivi d'exécution (reprise de session)
 
+> **Document historique (10/12/2026).** Ne sert plus à ordonnancer le travail : références actuelles `docs/FWU_BACKLOG.md`, `docs/FWU_EXECUTION_ROADMAP.md`, `FWU_SESSION_HANDOFF.md` et `DECISIONS.md` (prioritaire en cas de contradiction). Conservé tel quel pour l'historique.
+
 Branche : `claude/fwu-finalisation-2026-12-03` (créée depuis `main` 70d05e4, jamais poussée sur `main`).
 Dernière mise à jour : 2026-12-03.
 

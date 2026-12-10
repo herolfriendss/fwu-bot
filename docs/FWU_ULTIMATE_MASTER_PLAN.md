@@ -1,5 +1,7 @@
 # FWU ULTIMATE — cahier des charges maître
 
+> **Document historique (10/12/2026).** Ne sert plus à ordonnancer le travail : références actuelles `docs/FWU_BACKLOG.md`, `docs/FWU_EXECUTION_ROADMAP.md`, `FWU_SESSION_HANDOFF.md` et `DECISIONS.md` (prioritaire en cas de contradiction). Conservé tel quel pour l'historique.
+
 Version de travail : 30 novembre 2026  
 Branche de référence : `work/fwu-ultimate-autonomous-2026-11-28`  
 PR de travail : #138 — brouillon, jamais fusionnée automatiquement.

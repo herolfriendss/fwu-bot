@@ -44,5 +44,5 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-26 | GUARD : simulateur de permissions et mode simulation | P3 | L | 09 |
 | B-27 | Vérifier sur le VPS : version déployée, PM2, sauvegardes, rclone, chiffrement, dernière restauration | P1 | — | 14 · 🔒 accès VPS |
 | B-28 | Vérifier la protection de `main` (force-push interdit) dans GitHub | P1 | — | 🔒 |
-| B-29 | Archiver les documents historiques contradictoires (tracker V3/V4, mise en production 1942) | P3 | S | 17 |
+| B-29 ✅ | Documents historiques marqués (bannière, sans déplacement pour garder les liens) : tracker V3/V4, suivi d'exécution, backlog et plan ULTIMATE ; 1942 l'était déjà | P3 | S | 17 |
 | B-30 ◐ | Dependabot : #254, #255, #257, #258 (plugin-react 6), #259, #260, #261 appliquées sur la branche ; #262 (vite 8.4.1) **casse le build** (rolldown), écartée ; #256 (recharts 3) demande de réécrire `ui/chart.tsx` et les graphiques ; #159 (TypeScript 7) à évaluer seule. Les PR Dependabot restent ouvertes : elles se ferment seules une fois `main` à jour. | P3 | M | — |
