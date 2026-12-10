@@ -1,6 +1,7 @@
 // Routeur des interactions Discord (slash, boutons, menus, fenêtres) : écouteur interactionCreate.
 // Extrait de bot/index.js sans changement de comportement (mission 04, B-12) par extraction outillée :
 // les noms importés par index.js sont importés ici, les autres sont lus à l'usage via ctx (getters).
+import { familyInteractionFacade } from "../command-families.js";
 import { handleAutomationInteraction } from "../automation.js";
 import { handleBlacklistInteraction } from "../blacklist.js";
 import { handleBlrInteraction } from "../blr-commands.js";
@@ -124,6 +125,8 @@ client.on("interactionCreate", (rawInteraction) => {
   if (ctx.MONOBOT && (rawInteraction.isChatInputCommand?.() || rawInteraction.isAutocomplete?.())) {
     ({ interaction, refusal: monobotRefusal } = routeMonobotInteraction(rawInteraction, ctx.MONOBOT_DEPS));
   }
+  // Familles (décision 157) : `/dog all` est présenté aux handlers comme `dogall` (mêmes contrôles).
+  if (!ctx.MONOBOT) interaction = familyInteractionFacade(interaction);
   unwrapSyntheticGroup(interaction);
   // Désarmé par settle() à la fin du traitement : jamais de deferReply après un refus ou une sortie anticipée.
   const watchdog = armSlowCommandWatchdog(interaction);

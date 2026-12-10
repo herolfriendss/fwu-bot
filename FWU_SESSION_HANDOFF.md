@@ -57,7 +57,7 @@
 4. ~~`/pv` mode détection~~ : tranché par l'OWNER le 10/12, fait (décision 155). À valider sur le serveur staging : `/voice private mode detection`, arrivée d'un non autorisé, Accepter 1 h, `/voice private revoquer`.
 5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
 6. ~~Rôles perso~~ : tranché par l'OWNER le 10/12, fait (décision 156). Expiration par date (7, 30, 90 jours), pas par inactivité. À valider sur le staging, dont l'affichage d'une icône GIF.
-7. Commandes : regrouper les familles (ex. `/dog add · remove · all · info` au lieu de 5 commandes, `bl`/`blacklist`) ? Change ce que voient les membres et demande de réenregistrer les commandes sur Discord.
+7. ~~Familles de commandes~~ : tranché par l'OWNER le 10/12. Première vague faite (`/dog`, `/menotte`, décision 157) ; les suivantes (`/bl`, `/tipeu`, `/muteall`, `/wet`) par vagues. Prend effet sur Discord au prochain démarrage de SUCK ME (déploiement avec accord OWNER).
 8. LE FISC et EVENT : préciser les règles avant tout code — factures (qui émet, échéance, pénalité), faillite (seuil, effet sur le solde et les entreprises), journal comptable (qui le voit) ; EVENT : équipes, résultats, calendrier, réservations.
 9. ~~Relais IA de SUCK ME~~ : accordé par l'OWNER sous conditions strictes, fait (décision 146). Avant mise en service : appliquer la migration `202612100001_bot_ai_memory_audit.sql` (accord OWNER), puis déployer le site, puis le bot.
 
