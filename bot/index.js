@@ -228,6 +228,7 @@ import { recoverAgentMissions } from "./core-agents.js";
 import { runAuthoritySync } from "./authority-sync.js";
 import { handleUserCardInteraction } from "./features/user-card.js";
 import { helpPublishRefusal } from "./help-publish-policy.js";
+import { buildRuntimeReport } from "./runtime-report.js";
 import { createQuotaReportGate, quotaSummary } from "./shared/quota-summary.js";
 import { enforcePersonalRole, handlePersonalRolePanel, publishPanel as publishPersonalRolePanel, restoreOwnerRole } from "./systems/sysplus/personal-role-panel.js";
 import { LOGS_HUB_GUILD_ID, ACTIVE_SOURCE_GUILD_IDS, allowedRuntimeGuild, filterInactiveSourceGuilds, isLogsHub, inspectLogsHub, lastLogsHubFailure } from "./logs-hub.js";
@@ -521,19 +522,16 @@ async function reportStatus() {
     const summaries = withQuotas ? await Promise.all(visibleGuilds.map((guild) => quotaSummary(guild.id).catch(() => null))) : [];
     const send = (includeQuotas) => fetch(STATUS_API, {
       method: "POST", headers: { ...AUTH, "Content-Type": "application/json" }, signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        ...(IS_FWU ? {} : { profile: RUNTIME.profile }),
+      body: JSON.stringify(buildRuntimeReport({
+        isFwu: IS_FWU,
+        profile: RUNTIME.profile,
         connected: client.isReady(),
         startedAt,
         lastSync,
         events,
-        guilds: visibleGuilds.map((guild, index) => ({
-          id: guild.id,
-          name: guild.name,
-          icon: guild.icon,
-          ...(includeQuotas && summaries[index] ? { quotas: summaries[index] } : {}),
-        })),
-      }),
+        guilds: visibleGuilds,
+        quotas: includeQuotas ? summaries : null,
+      })),
     });
     const included = withQuotas && summaries.some(Boolean);
     let res = await send(included);

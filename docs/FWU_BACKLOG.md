@@ -28,7 +28,7 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-10 ✅ (décision 132 : urgence + signaux ; AUTHORITY conservé) | Dérogations : faire évoluer AUTHORITY (périmètre, double validation, suspension, recherche, panneau mobile) | P1 | M | 03 · 🔒 Q2 |
 | B-11 | Retirer le secret bot-sync commun après présence des secrets dédiés | P2 | S | 04 · 🔒 secrets |
 | B-12 | Découper `bot/index.js` par routeur/scheduler, sans changement de comportement | P2 | L | 04 |
-| B-13 | Contrats inter-bots versionnés (relais de logs, bot-sync, état) | P2 | M | 04 |
+| B-13 ◐ | Contrats inter-bots : rapport de statut testé des deux côtés (décision 140) ; restent relais de logs et bot-sync | P2 | M | 04 |
 | B-14 ✅ (#244 fusionnée dans la branche de travail) | Intégrer #244 (préflight Node 24 / PostgreSQL dans `verify-all.sh`) | P2 | S | 04 |
 | B-15 ✅ (décision 138) | Intégrer #245 (registre d'état à 6 niveaux) après revue — fusionné et affiché sur `/statut` | P2 | M | 04 / 10 |
 | B-16 | Refonte des familles de commandes (catalogue) avec alias | P2 | M | 05 · 🔒 Q7 (commandes visibles + réenregistrement Discord) |
