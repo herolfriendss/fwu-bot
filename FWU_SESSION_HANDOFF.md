@@ -51,7 +51,7 @@
 - Bot 1918/1918, Vitest 403/403, tsc, ESLint, build et smoke propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
-1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
+1. ~~SYS+ et GUARD~~ : tranché par l'OWNER le 10/12, fait (décision 154).
 2. ~~Dérogations~~ : tranché de façon réversible, AUTHORITY garde le moteur (décision 132).
 3. ~~Fermer les PR intégrées~~ : fait (#242, #243, #244, #263, #264 fermées, renvoi vers #268).
 4. `/pv` : ajouter le mode « on entre, on est déconnecté, la demande part » (vocale laissée ouverte, moins confidentiel) en plus de la salle d'attente actuelle ?

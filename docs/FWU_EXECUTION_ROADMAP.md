@@ -5,7 +5,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | Mission | Objet | État au 10/12 |
 |---|---|---|
 | 01 | Audit intégral | **Fait** — `docs/FWU_AUDIT_2026-12-10.md` (+ #267) |
-| 02 | Sécurité fondamentale | **Faite** (PR #268, décisions 128–131) ; reste Q1 : config GUARD / déplacements de masse pour SYS+ |
+| 02 | Sécurité fondamentale | **Faite** (PR #268, décisions 128–131) ; Q1 tranchée et faite (décision 154) |
 | 03 | Dérogations | **Faite** (décision 132) — AUTHORITY conservé comme moteur |
 | 04 | CORE | #244 et #245 intégrées (registre affiché, 138) ; B-12 découpage `index.js` fait (143) ; B-13 : contrats bot-sync (144) et Logs Hub (145) testés, relais IA de SUCK ME (146) ; mission close |
 | 05 | Commandes | B-17 fait (205 = 202 + 3 communes), 202/202 commandes testées ; regroupement des familles = 🔒 Q7 |

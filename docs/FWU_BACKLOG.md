@@ -18,7 +18,7 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-04 ✅ | Tier 0 : instantané durable SQLite des rôles palier 0 (dernier état connu), utilisé si PostgreSQL est injoignable à froid ; alerte « mode dégradé » | **P0** | M | — | `tiers.js:75`, `tier0-shield.js` |
 | B-05 ✅ (intégrée sur la branche de travail ; fermer #242/#263/#264 = 🔒) | Une seule branche de consolidation (#264) ; fermer #242 et #263 comme intégrées | P1 | S | B-01..B-03 | 🔒 fusion |
 | B-06 ✅ (décision 131, rétrocompatible) | Capacités SYS+ individuelles (`dog`, `wouaf`, `menotte`, `wakeup`, `lockname`, `antimove`, `garde`, `moderation.*`) ; compatibilité : rôle SYS+ actuel = toutes les capacités tant que l'OWNER n'a rien restreint | P1 | L | 🔒 Q1 | audit §3.1 |
-| B-07 ◐ (webhooks retirables via B-06 ; config GUARD et déplacements de masse = 🔒 Q1) | Retirer à SYS+ la config GUARD et les webhooks (ou en faire des capacités explicites) | P1 | S | B-06, 🔒 Q1 | `guard/commands.js:54`, `webhooks.js:21` |
+| B-07 ✅ (décision 154 : config GUARD et validation des déplacements de masse retirées au rôle SYS+ seul ; webhooks = capacité retirable, décision 131) | Retirer à SYS+ la config GUARD et les webhooks (ou en faire des capacités explicites) | P1 | S | B-06, 🔒 Q1 | `guard/commands.js:54`, `webhooks.js:21` |
 | B-08 ✅ | Tests : inférieur/égal/supérieur, OWNER, propriétaire du serveur, Tier 0, PG coupé à froid/chaud, quota non configuré | P1 | M | B-02..B-04 | — |
 
 ## Missions suivantes (résumé)

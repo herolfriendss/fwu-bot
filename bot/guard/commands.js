@@ -51,7 +51,11 @@ export function listRemovedCases(guildId, userId, limit = 10) {
 
 const quarantineRoleOf = (guildId, settings) => settings?.guildGuard?.quarantineRoleId ?? autoconfigValue(guildId, "guard:quarantine_role");
 const isOwner = (member) => member?.id === parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) || member?.id === member?.guild?.ownerId;
-const isStaff = (member, settings, flag = P.ManageGuild) => isOwner(member) || isSysPlus(member, settings?.sysPlus?.roleId ?? null) || Boolean(member?.permissions?.has?.(P.Administrator) || member?.permissions?.has?.(flag));
+// SYS+ is not a GUARD administrator (OWNER decision Q1, décision 154): GUARD configuration (ManageGuild)
+// needs the OWNER, the guild owner, Administrator or Manage Server. SYS+ keeps moderation reads/actions.
+const isStaff = (member, settings, flag = P.ManageGuild) => isOwner(member)
+  || (flag !== P.ManageGuild && isSysPlus(member, settings?.sysPlus?.roleId ?? null))
+  || Boolean(member?.permissions?.has?.(P.Administrator) || member?.permissions?.has?.(flag));
 
 function antinukeText(config) {
   return [
@@ -94,7 +98,7 @@ async function handleAntiNuke(interaction) {
 }
 
 async function handleAutomod(interaction, settings) {
-  if (!isStaff(interaction.member, settings)) return "⛔ Réservé au staff (Gérer le serveur), aux SYS+ et à l'OWNER.";
+  if (!isStaff(interaction.member, settings)) return "⛔ Réservé à l'OWNER, au propriétaire du serveur et au staff ayant Gérer le serveur.";
   const sub = interaction.options.getSubcommand();
   const guild = interaction.guild;
   const config = getAutomodConfig(guild.id);
