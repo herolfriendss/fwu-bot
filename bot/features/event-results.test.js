@@ -208,3 +208,53 @@ test("commande : récompense réservée à Gérer le serveur, classement public 
   await handleEventInteraction(command("classement", U(4)), { now: AFTER });
   assert.match(replies.at(-1).content, /10 pts/);
 });
+
+// ——— Audit de finalisation (10/12, §9) ———
+
+test("retrait du rôle impossible sur Discord : signalé et retenté ; rôle supprimé ou erreur réseau distingués", async () => {
+  reset();
+  const ROLE = "900000000000000698";
+  rs.setReward({ guildId: G, eventId: E, amount: 0, roleId: ROLE });
+  record();
+  rs.confirmDueResults(AFTER + 24 * HOUR);
+  const role = { id: ROLE, managed: false, permissions: { bitfield: 0n } };
+  let removeFails = true;
+  let roleState = "present"; // present | deleted | network
+  const roles = { cache: new Map([[ROLE, role]]), fetch: async () => { if (roleState === "network") throw new Error("réseau"); return null; } };
+  const client = { guilds: { cache: new Map([[G, {
+    id: G, roles,
+    members: { fetch: async () => ({ roles: { add: async () => {}, remove: async () => { if (removeFails) throw new Error("Missing Permissions"); } } }) },
+  }]]) } };
+  const opts = (now, events) => ({ now, grantRefusal: async () => null, isAllowedGuild: (id) => id === G, record: (code) => events.push(code) });
+  await rs.syncWinnerRoles(client, opts(AFTER + 24 * HOUR, []));
+  const removedAt = () => db.prepare("SELECT removed_at FROM event_winner_roles WHERE guild_id=?").get(G).removed_at;
+  const expiry = AFTER + 24 * HOUR + 7 * 24 * HOUR;
+
+  const events = [];
+  await rs.syncWinnerRoles(client, opts(expiry, events));
+  assert.equal(removedAt(), null, "retrait refusé : la ligne reste à retirer");
+  assert.deepEqual(events, ["event_error"], "l'échec est signalé (code fixe)");
+
+  roles.cache.delete(ROLE);
+  roleState = "network";
+  await rs.syncWinnerRoles(client, opts(expiry + 1, events));
+  assert.equal(removedAt(), null, "une erreur réseau n'est pas une suppression");
+
+  roleState = "deleted";
+  await rs.syncWinnerRoles(client, opts(expiry + 2, events));
+  assert.equal(removedAt(), expiry + 2, "rôle supprimé du serveur : plus rien à retirer");
+});
+
+test("double paiement de récompense : un second passage ne verse rien", () => {
+  reset();
+  cfg.changeTreasury(G, 1000);
+  rs.setReward({ guildId: G, eventId: E, amount: 1000 });
+  record();
+  rs.confirmDueResults(AFTER + 24 * HOUR);
+  const result = rs.liveResult(G, E);
+  const after = [wallet(U(1)), wallet(U(2)), wallet(U(3)), cfg.treasury(G)];
+  rs.tryPayReward(result.id, AFTER + 25 * HOUR);
+  rs.confirmDueResults(AFTER + 26 * HOUR);
+  assert.deepEqual([wallet(U(1)), wallet(U(2)), wallet(U(3)), cfg.treasury(G)], after);
+  assert.deepEqual(after, [500, 300, 200, 0]);
+});

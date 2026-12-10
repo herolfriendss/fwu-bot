@@ -160,3 +160,18 @@ test("commande et boutons : réponses privées, invitation publique qui ne menti
   await tm.handleTeamInteraction(command("liste", U(5), { evenement: E }), { now: T0 });
   assert.match(replies.at(-1).content, /Zeta.*\(2\/3\)/);
 });
+
+// ——— Audit de finalisation (10/12, §9) ———
+
+test("équipes incomplètes : tirage avec un reste réparti sans laisser personne de côté, équipe libre d'un seul membre conservée", () => {
+  reset("tirage", 4);
+  for (let n = 1; n <= 5; n += 1) org.signUpCommunityEvent(G, E, U(n), T0);
+  const groups = tm.drawTeams({ guildId: G, eventId: E, actorId: HOST, now: T0, roll: () => 0 });
+  assert.deepEqual(groups.map((g) => g.members.length).sort(), [2, 3], "5 inscrits, taille 4 : 2 équipes équilibrées");
+  assert.equal(new Set(groups.flatMap((g) => g.members)).size, 5, "chaque inscrit une fois");
+
+  reset("libres", 3);
+  org.signUpCommunityEvent(G, E, U(1), T0);
+  const team = tm.createTeam({ guildId: G, eventId: E, name: "Solo", captainId: U(1), now: T0 });
+  assert.deepEqual(tm.teamMembers(team.id), [U(1)], "une équipe incomplète reste valable");
+});

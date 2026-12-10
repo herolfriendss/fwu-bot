@@ -209,3 +209,23 @@ test("pendant une faillite, /pret demander et /duel sont refusés par les comman
   await handleFiscInteraction(command("duel", null, BOB, { membre: ALICE, mise: 100 }));
   assert.match(replies.at(-1).content, /faillite/);
 });
+
+// ——— Audit de finalisation (10/12, §8) ———
+
+test("déclenchements simultanés : faillite volontaire et automatique au même instant, une seule est créée", async () => {
+  reset();
+  acceptedInvoice(ALICE, BOB, 1000, T0);
+  setWallet(BOB, 0);
+  const at = T0 + 14 * DAY;
+  const before = totalMoney();
+  const results = await Promise.allSettled([
+    Promise.resolve().then(() => bk.declareBankruptcy({ guildId: G, userId: BOB.id, now: at })),
+    Promise.resolve().then(() => bk.runAutoBankruptcies(at, { isAllowedGuild: (id) => id === G })),
+    Promise.resolve().then(() => bk.declareBankruptcy({ guildId: G, userId: BOB.id, now: at })),
+  ]);
+  const count = Number(db.prepare("SELECT COUNT(*) AS n FROM fisc_bankruptcies WHERE guild_id=? AND user_id=?").get(G, BOB.id).n);
+  assert.equal(count, 1, "une seule faillite enregistrée");
+  assert.equal(results.filter((r) => r.status === "rejected").length >= 1, true, "les doublons sont refusés");
+  assert.equal(totalMoney(), before, "aucun PND créé");
+  assert.equal(negatives(), 0);
+});

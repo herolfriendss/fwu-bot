@@ -200,3 +200,36 @@ test("migration : événements passés marqués comme annoncés, les futurs gard
     { title: "À venir, rappel 24 h déjà fait", notified: 1, start_announced: 0 },
   ]);
 });
+
+// ——— Audit de finalisation (10/12, §9) ———
+
+test("inscriptions simultanées et déjà inscrit : une seule ligne par membre ; événement passé ou annulé refusé", async () => {
+  reset();
+  const id = legacyEvent(T0 + 5 * HOUR);
+  const results = await Promise.all(Array.from({ length: 6 }, () => Promise.resolve().then(() => org.signUpCommunityEvent(G, id, AMY, T0))));
+  assert.equal(results.filter((r) => r.signedUp).length, 1, "une seule inscription effective");
+  assert.equal(org.listCommunityEventSignups(G, id).length, 1);
+  assert.throws(() => org.signUpCommunityEvent(G, id, BEN, T0 + 5 * HOUR), /déjà commencé/, "pile à l'heure de début : refusé");
+  const cancelled = legacyEvent(T0 + 5 * HOUR, { title: "Annulé" });
+  org.cancelCommunityEvent(G, cancelled, HOST, { now: T0 });
+  assert.throws(() => org.signUpCommunityEvent(G, cancelled, BEN, T0), /introuvable/);
+});
+
+test("rappel après redémarrage : les rappels réclamés sont en base, un processus relancé ne les renvoie pas", () => {
+  reset();
+  const id = legacyEvent(T0 + 20 * HOUR);
+  org.signUpCommunityEvent(G, id, AMY, T0 - HOUR);
+  const mine = (list) => list.filter((r) => r.guildId === G).map((r) => `${r.userId}:${r.kind}`);
+  assert.deepEqual(mine(ev.claimDueReminders(T0)), [`${AMY}:24h`]);
+  // Redémarrage : aucun état en mémoire n'est relu, seule la table event_member_reminders compte.
+  const persisted = db.prepare("SELECT kind FROM event_member_reminders WHERE guild_id=? AND event_id=? AND user_id=?").all(G, id, AMY).map((r) => r.kind);
+  assert.deepEqual(persisted, ["24h"]);
+  assert.deepEqual(mine(ev.claimDueReminders(T0 + 1)), [], "pas de second envoi");
+  // Bot éteint pendant la fenêtre d'1 h : au redémarrage avant le début, le rappel 1 h part une fois.
+  assert.deepEqual(mine(ev.claimDueReminders(T0 + 19 * HOUR + 50 * 60_000)), [`${AMY}:1h`]);
+  // Redémarrage après le début : plus aucun rappel.
+  reset();
+  const past = legacyEvent(T0 + HOUR);
+  org.signUpCommunityEvent(G, past, AMY, T0 - HOUR);
+  assert.deepEqual(mine(ev.claimDueReminders(T0 + 2 * HOUR)), [], "événement commencé : rien d'envoyé après coup");
+});

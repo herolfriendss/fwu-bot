@@ -214,3 +214,70 @@ test("boutons : seul le destinataire accepte, puis les boutons sont désactivés
   await press(BOB, "refuse");
   assert.match(calls.at(-1)[1].content, /plus en attente/);
 });
+
+// ——— Audit de finalisation (10/12, §8) : cas limites demandés par l'OWNER ———
+
+test("facture annulée ou refusée : impossible à payer, rien n'est débité", () => {
+  reset();
+  setWallet(BOB, 5000);
+  const cancelled = issue();
+  inv.cancelInvoice({ guildId: G, id: cancelled.id, actorId: ALICE.id, now: T0 });
+  assert.throws(() => inv.answerInvoice({ guildId: G, id: cancelled.id, actorId: BOB.id, answer: "accept", now: T0 }), /plus en attente/);
+  assert.throws(() => inv.payInvoice({ guildId: G, id: cancelled.id, actorId: BOB.id, now: T0 }), /pas à payer/);
+  const refused = issue();
+  inv.answerInvoice({ guildId: G, id: refused.id, actorId: BOB.id, answer: "refuse", now: T0 });
+  assert.throws(() => inv.payInvoice({ guildId: G, id: refused.id, actorId: BOB.id, now: T0 }), /pas à payer/);
+  assert.throws(() => inv.cancelInvoice({ guildId: G, id: refused.id, actorId: ALICE.id, now: T0 }), /en attente/);
+  assert.equal(wallet(BOB).balance, 5000);
+  assert.equal(wallet(ALICE).balance, 0);
+});
+
+test("facture en attente jamais acceptée : aucune échéance, aucun recouvrement ni pénalité", () => {
+  reset();
+  setWallet(BOB, 5000);
+  const f = issue();
+  inv.runInvoiceCollection(T0 + 60 * DAY);
+  const after = inv.invoiceById(G, f.id);
+  assert.equal(after.status, "pending", "aucune règle d'expiration n'a été décidée : la facture reste en attente");
+  assert.equal(after.due_at, null);
+  assert.equal(wallet(BOB).balance, 5000);
+});
+
+test("échec en cours de transaction : le débit du débiteur est annulé avec le reste", () => {
+  reset();
+  setWallet(BOB, 5000);
+  const f = issue();
+  inv.answerInvoice({ guildId: G, id: f.id, actorId: BOB.id, answer: "accept", now: T0 });
+  const before = totalMoney();
+  // Simule une panne après le débit : la facture disparaît entre la lecture et la mise à jour.
+  db.exec("CREATE TEMP TRIGGER fisc_test_fail BEFORE UPDATE OF owed ON fisc_invoices BEGIN SELECT RAISE(ABORT, 'panne simulée'); END");
+  try {
+    assert.throws(() => inv.payInvoice({ guildId: G, id: f.id, actorId: BOB.id, now: T0 }), /panne simulée/);
+  } finally {
+    db.exec("DROP TRIGGER fisc_test_fail");
+  }
+  assert.equal(wallet(BOB).balance, 5000, "débit annulé");
+  assert.equal(wallet(ALICE).balance, 0, "aucun crédit");
+  assert.equal(totalMoney(), before, "aucun PND créé ni perdu");
+  assert.equal(inv.invoiceById(G, f.id).owed, 1000);
+  assert.equal(inv.ledgerOf(G, BOB.id).filter((r) => r.reason === "invoice_paid").length, 0, "aucune ligne de journal orpheline");
+  assert.equal(inv.payInvoice({ guildId: G, id: f.id, actorId: BOB.id, now: T0 }).status, "paid", "reprise normale après l'erreur");
+});
+
+test("redémarrage : relancer le recouvrement à la même heure ne pénalise ni ne prélève deux fois", () => {
+  reset();
+  setWallet(BOB, 400);
+  const f = issue();
+  inv.answerInvoice({ guildId: G, id: f.id, actorId: BOB.id, answer: "accept", now: T0 });
+  const due = T0 + 3 * DAY;
+  inv.runInvoiceCollection(due);
+  const once = { ...inv.invoiceById(G, f.id) };
+  const total = totalMoney();
+  inv.runInvoiceCollection(due); // le processus redémarre et rejoue la tâche horaire
+  inv.runInvoiceCollection(due + 1);
+  const twice = { ...inv.invoiceById(G, f.id) };
+  assert.equal(once.penalty_owed + 400, Math.ceil(1000 * 0.05) + 400, "pénalité appliquée une seule fois");
+  assert.deepEqual([twice.owed, twice.penalty_owed, twice.penalized], [once.owed, once.penalty_owed, 1]);
+  assert.equal(totalMoney(), total);
+  assert.equal(wallet(BOB).balance, 0);
+});

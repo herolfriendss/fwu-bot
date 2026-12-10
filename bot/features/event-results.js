@@ -268,9 +268,14 @@ export async function syncWinnerRoles(client, { now = Date.now(), isAllowedGuild
     if (!isAllowedGuild(row.guild_id)) continue;
     const guild = client.guilds.cache.get(row.guild_id);
     if (!guild) continue;
-    const member = await guild.members.fetch(row.user_id).catch(() => null);
-    const ok = member ? await member.roles.remove(row.role_id, "Fin du rôle de vainqueur (7 jours)").then(() => true, () => false) : true;
+    // Rôle supprimé du serveur ou membre parti : plus rien à retirer.
+    // Une erreur réseau n'est pas une suppression : on réessaiera au prochain passage.
+    const role = guild.roles.cache.get(row.role_id) ?? await guild.roles.fetch(row.role_id).catch(() => undefined);
+    if (role === undefined) { record("event_error"); continue; }
+    const member = role ? await guild.members.fetch(row.user_id).catch(() => null) : null;
+    const ok = member ?await member.roles.remove(row.role_id, "Fin du rôle de vainqueur (7 jours)").then(() => true, () => false) : true;
     if (ok) db.prepare("UPDATE event_winner_roles SET removed_at=? WHERE result_id=? AND user_id=?").run(now, row.result_id, row.user_id);
+    else record("event_error"); // retrait refusé par Discord : signalé, retenté au prochain passage
   }
 }
 

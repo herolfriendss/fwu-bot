@@ -4,6 +4,14 @@
 
 `/maj lancer` est complet : sauvegarde vérifiée, migrations Supabase sûres (147), santé de la flotte (148), rapport VPS/Render (149), tâches planifiées (153). Sécurité commune aux six bots et `/wl` réservé à l'OWNER (150), contrôle d'accès du site (151), RLS (152). CI 8/8 verte. Avant le premier `/maj lancer`, deux interventions : fusionner la PR #268 dans `main` (accord OWNER), et déposer la chaîne de connexion Supabase dans `/home/opc/fwu-data/.supabase-db-url` (mode 600).
 
+## Audit de finalisation (10/12/2026, décision 165)
+
+Rapport : `docs/FWU_AUDIT_FINALISATION_2026-12-10.md`. État par chantier : `docs/FWU_FINALIZATION_TRACKER.md`.
+- Ordre recommandé, **tout sur accord OWNER** : #270 (vite), puis #271 (`bun.lock`, à régénérer après #270), puis #269, puis recettes staging, puis `/maj lancer`.
+- #269 contient une copie identique du commit de #270 : aucun conflit, mais fusionner #270 d'abord.
+- Questions ouvertes (aucune règle inventée) : expiration des factures en attente, facture acceptée pendant sa propre faillite, classement EVENT dans le palmarès de saison, date de retrait de `/pndevent`, sort de la branche `agents-superviseur-observateur`, suppression des branches déjà intégrées.
+- Le message de mission s'arrête au milieu du §11 (`/pv`) : la suite est à recevoir de l'OWNER.
+
 ## Session du 10/12/2026 — mission 01 (audit), branche `claude/zealous-knuth-i0c39p`
 
 **Reprendre ici.** `main` = `6fa1091` (inchangé depuis le 07/12). Aucun code applicatif modifié, aucune action en production.
@@ -119,7 +127,7 @@ Les dernières informations consolidées sont dans `FWU_V3_V4_MASTER_TRACKER.md`
 3. **LOGS V2** : créer l’application Discord du bot installateur dédié. Le serveur de logs existant doit être conservé ; ne pas créer un second serveur.
 4. **Quotas 6+** : définir les valeurs basses souhaitées avec `/quota action`. Aucune limite numérique n’est imposée par le code.
 5. **Secrets** : planifier la rotation des secrets qui ont été exposés dans l’historique, sans jamais demander, afficher ou committer leurs valeurs.
-6. **Dependabot** (B-30) : #262 remplacée par vite 8.4.1 + rolldown 1.3.4 (décision 158) ; #256 recharts 3 = lot de migration dédié ; #159 TypeScript 7 bloquée par `typescript-eslint`. `bun.lock` conservé : Lovable installe avec Bun (`bunfig.toml`, décision 160).
+6. **Dependabot** (B-30) : #262 remplacée par vite 8.4.1 + rolldown 1.3.4 (décision 158) ; #256 recharts 3 = lot de migration dédié ; #159 TypeScript 7 bloquée par `typescript-eslint`. `bun.lock` conservé : Lovable installe avec Bun (`bunfig.toml`, décision 160) ; régénéré depuis `package-lock.json` dans la PR #271 (décision 165).
 7. **Recette staging** des décisions 155, 156 et 157 : `docs/recettes/vocal-prive-roles-perso-familles.md` (dont la limite de confidentialité du mode détection `/pv`).
 
 ## Recette réelle encore nécessaire
