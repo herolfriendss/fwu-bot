@@ -252,12 +252,27 @@ cp "$WORK/FWU-maj.zip" "$REPO/scripts/update-1942.sh" "$H/FWU-installation/"
 cp "$WORK"/bots/FWU-*.zip "$H/FWU-installation/"
 # Keep this updater itself current for the next run.
 install -m 700 "$REPO/scripts/installation/fwu-auto-update.sh" "$H/fwu-auto-update.sh.new" && mv "$H/fwu-auto-update.sh.new" "$H/fwu-auto-update.sh"
-# Sauvegarde et surveillance : fichiers posés à jour ; ils ne tournent que si Ryan a ajouté leur ligne cron (docs/SAUVEGARDES.md, docs/SURVEILLANCE.md).
+# Sauvegarde et surveillance : fichiers posés à jour ; leurs tâches planifiées sont ajoutées plus bas (décision 153).
 for extra in fwu-sauvegarde.sh fwu-surveillance.mjs; do
   [[ -f "$REPO/scripts/installation/$extra" ]] && install -m 700 "$REPO/scripts/installation/$extra" "$H/$extra.new" && mv "$H/$extra.new" "$H/$extra"
 done
 
 if [[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]]; then echo "Essai à blanc : paquets prêts."; status "done" "Essai à blanc"; exit 0; fi
+
+# Tâches planifiées (décision 153) : ajoutées une seule fois à la crontab de l'utilisateur, jamais en
+# double, jamais remplacées si l'OWNER les a modifiées (repérées par le nom du script). Sauvegarde
+# quotidienne à 4 h 17 ; surveillance chaque minute seulement si son webhook d'alerte existe.
+cron_once() {
+  command -v crontab >/dev/null 2>&1 || { echo "⚠️ crontab absent : $1 non planifié."; return 0; }
+  crontab -l 2>/dev/null | grep -qF "$1" && return 0
+  { crontab -l 2>/dev/null; printf '%s\n' "$2"; } | crontab - && echo "Tâche planifiée ajoutée : $1"
+}
+cron_once "fwu-sauvegarde.sh" "17 4 * * * bash $H/fwu-sauvegarde.sh"
+if [[ -s "$DATA/.alerte-webhook" ]]; then
+  cron_once "fwu-surveillance.mjs" "* * * * * $(command -v node) $H/fwu-surveillance.mjs >/dev/null 2>&1"
+else
+  echo "Surveillance non planifiée : webhook d'alerte absent ($DATA/.alerte-webhook, docs/SURVEILLANCE.md)."
+fi
 
 # Synchronisation locale (04/12) : les bots parlent au site du VPS plutôt qu'à l'adresse publique,
 # qui peut servir une ancienne version. Ajouté une seule fois, jamais remplacé s'il existe déjà ;

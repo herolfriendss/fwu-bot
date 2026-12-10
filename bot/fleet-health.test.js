@@ -70,3 +70,29 @@ test("/maj report: the Render line compares the published commit, never assumes 
   assert.equal(run(`echo '{"commit":"${sha}"}'`, ""), "Render : commit visé inconnu, non comparé");
   assert.match(script, /status "done" "Terminée .*· VPS à jour · \$RENDER_NOTE"/);
 });
+
+test("/maj schedules backup and monitoring once, never twice, and keeps the OWNER's own lines", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const script = fs.readFileSync(fileURLToPath(new URL("../scripts/installation/fwu-auto-update.sh", import.meta.url)), "utf8");
+  const block = script.slice(script.indexOf("cron_once() {"), script.indexOf("# Synchronisation locale (04/12)"));
+  assert.ok(script.indexOf("cron_once() {") > script.indexOf('if [[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]]; then echo "Essai à blanc'), "never in a dry run");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fwu-cron-"));
+  const tab = path.join(dir, "tab");
+  fs.writeFileSync(tab, "5 5 * * * bash /home/opc/fwu-sauvegarde.sh --custom\n");
+  fs.writeFileSync(path.join(dir, "crontab"), `#!/bin/bash\nif [[ "$1" == "-l" ]]; then cat "${tab}"; else cat > "${tab}.new" && mv "${tab}.new" "${tab}"; fi\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, "node"), "#!/bin/bash\n", { mode: 0o755 });
+  const run = () => execFileSync("bash", ["-c", block], { env: { PATH: `${dir}:/usr/bin:/bin`, H: "/home/opc", DATA: dir }, encoding: "utf8" });
+  run();
+  assert.equal(fs.readFileSync(tab, "utf8"), "5 5 * * * bash /home/opc/fwu-sauvegarde.sh --custom\n", "the OWNER's backup line is kept, no duplicate; no webhook, no monitoring");
+  fs.writeFileSync(path.join(dir, ".alerte-webhook"), "https://discord.com/api/webhooks/1/x");
+  run();
+  run();
+  const lines = fs.readFileSync(tab, "utf8").trim().split("\n");
+  assert.equal(lines.length, 2);
+  assert.match(lines[1], /^\* \* \* \* \* .*\/node \/home\/opc\/fwu-surveillance\.mjs >\/dev\/null 2>&1$/);
+  fs.writeFileSync(tab, "");
+  run();
+  assert.match(fs.readFileSync(tab, "utf8"), /^17 4 \* \* \* bash \/home\/opc\/fwu-sauvegarde\.sh$/m);
+});
