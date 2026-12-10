@@ -10,7 +10,7 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | 04 | CORE | #244 et #245 intégrées (registre affiché, 138) ; B-12 découpage `index.js` fait (143) ; B-13 : contrats bot-sync (144) et Logs Hub (145) testés, relais IA de SUCK ME (146) ; mission close |
 | 05 | Commandes | B-17 fait (205 = 202 + 3 communes), 202/202 commandes testées ; regroupement des familles = 🔒 Q7 |
 | 06 | Musique et radio | Livré : choix des résultats `/play` (134), favoris `/playlist ajouter/voir/retirer` (135). Radio non modifiée. |
-| 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` a déjà sa demande d'accès (salle d'attente) ; mode déconnexion = 🔒 Q4 |
+| 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` : salle d'attente et mode détection avec co-hôtes, accès 1 h, révocation, historique (155) ; reste la validation staging |
 | 08 | Personal Role Studio | Image d'icône validée + aperçu livrés (136) ; modèles/expiration en attente OWNER |
 | 09 | Complétude des 11 bots | Simulateur `/quota simuler` (142) ; restent FISC (B-23), EVENT (B-24), Invest+ 🔒 |
 | 10 | Console | Écrans quotas (137), sanctions (141) et registre d'état (138) sur `/statut` ; AUTHORITY déjà dans `/console/` |

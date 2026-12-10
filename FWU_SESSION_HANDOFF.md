@@ -54,7 +54,7 @@
 1. ~~SYS+ et GUARD~~ : tranché par l'OWNER le 10/12, fait (décision 154).
 2. ~~Dérogations~~ : tranché de façon réversible, AUTHORITY garde le moteur (décision 132).
 3. ~~Fermer les PR intégrées~~ : fait (#242, #243, #244, #263, #264 fermées, renvoi vers #268).
-4. `/pv` : ajouter le mode « on entre, on est déconnecté, la demande part » (vocale laissée ouverte, moins confidentiel) en plus de la salle d'attente actuelle ?
+4. ~~`/pv` mode détection~~ : tranché par l'OWNER le 10/12, fait (décision 155). À valider sur le serveur staging : `/voice private mode detection`, arrivée d'un non autorisé, Accepter 1 h, `/voice private revoquer`.
 5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
 6. Rôles perso : faut-il des modèles (styles prêts) et une expiration automatique (rôle retiré ou supprimé après X jours d'inactivité) ? Rien n'est fait sans accord.
 7. Commandes : regrouper les familles (ex. `/dog add · remove · all · info` au lieu de 5 commandes, `bl`/`blacklist`) ? Change ce que voient les membres et demande de réenregistrer les commandes sur Discord.

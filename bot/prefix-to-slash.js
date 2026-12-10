@@ -45,12 +45,19 @@ function slashFor(token, args) {
   if (!path) return null;
   const rest = args.trim();
   if (path.split(" ")[0] === token && !path.includes(" ")) {
-    if (DEFAULT_SUB[token] && !/^(liste|retirer|historique|history|activer|donner)\b/i.test(rest)) return `/${token} ${DEFAULT_SUB[token]}${rest ? ` ${rest}` : ""}`;
+    if (DEFAULT_SUB[token] && !/^(liste|retirer|historique|history|activer|donner|mode|cohotes?|revoquer)\b/i.test(rest)) return `/${token} ${DEFAULT_SUB[token]}${rest ? ` ${rest}` : ""}`;
     return `/${token}${rest ? ` ${rest}` : ""}`;
   }
   if (token === "guardian-review") return /^resolve\b/i.test(rest) ? `/guildguard resolve${rest.replace(/^resolve/i, "")}` : "/guildguard review";
   if (token === "pv") {
     if (/^liste\b/i.test(rest)) return "/voice private liste";
+    if (/^(mode|revoquer|historique)\b/i.test(rest)) return `/voice private ${rest}`;
+    if (/^cohotes\b/i.test(rest)) return "/voice private cohote action:liste";
+    if (/^cohote\b/i.test(rest)) {
+      const removing = /^cohote\s+retirer\b/i.test(rest);
+      const target = rest.replace(/^cohote\s*(retirer\s*)?/i, "");
+      return `/voice private cohote action:${removing ? "retirer" : "ajouter"}${target ? ` membre:${target}` : ""}`;
+    }
     return `/${path}${rest ? ` ${rest}` : ""}`;
   }
   if (token === "rep") {

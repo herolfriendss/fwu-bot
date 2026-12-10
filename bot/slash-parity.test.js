@@ -98,6 +98,11 @@ test("help texts written for = are translated into slash commands", () => {
   assert.equal(slashifyText("Utilise `=ticket help`."), "Utilise `/ticket help`.");
   assert.equal(slashifyText("`=unpv` puis `=pv liste`"), "`/voice private retirer` puis `/voice private liste`");
   assert.equal(slashifyText("`=pv`"), "`/voice private activer`");
+  assert.equal(slashifyText("`=pv mode detection`"), "`/voice private mode detection`");
+  assert.equal(slashifyText("`=pv cohote @membre`"), "`/voice private cohote action:ajouter membre:@membre`");
+  assert.equal(slashifyText("`=pv cohote retirer @membre`"), "`/voice private cohote action:retirer membre:@membre`");
+  assert.equal(slashifyText("`=pv cohotes`"), "`/voice private cohote action:liste`");
+  assert.equal(slashifyText("`=pv revoquer @membre`"), "`/voice private revoquer @membre`");
   assert.equal(slashifyText("`=access @membre`"), "`/voice access grant @membre`");
   assert.equal(slashifyText("`=unaccess @membre`"), "`/voice access revoke @membre`");
   assert.equal(slashifyText("`=rep @membre [raison]`"), "`/rep donner @membre [raison]`");

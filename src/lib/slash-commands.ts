@@ -1696,7 +1696,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "voice",
     description: "Gère les accès et la confidentialité des salons vocaux",
-    usage: "/voice access grant|revoke · /voice private activer|liste|retirer",
+    usage: "/voice access grant|revoke · /voice private activer|liste|retirer|mode|cohote|revoquer|historique",
     category: "Vocal & DOG",
     dmPermission: false,
     requiresBotProcess: true,
@@ -1706,9 +1706,23 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("activer", "Rend ton salon vocal actuel privé"),
       sub("liste", "Liste les salons privatisés du serveur"),
       sub("retirer", "Rétablit les permissions d’origine de ton salon vocal"),
+      sub("mode", "Choisit comment on entre dans ta vocale privée", [
+        opt(3, "mode", "Mode d'entrée", { required: true, choices: [
+          { name: "Salle d'attente (entrée fermée, demande par bouton)", value: "attente" },
+          { name: "Détection (déconnexion immédiate et demande Accepter / Refuser)", value: "detection" },
+        ] }),
+      ]),
+      sub("cohote", "Gère les co-hôtes qui décident des demandes avec toi", [
+        opt(3, "action", "Action", { required: true, choices: [
+          { name: "Ajouter", value: "ajouter" }, { name: "Retirer", value: "retirer" }, { name: "Liste", value: "liste" },
+        ] }),
+        opt(6, "membre", "Membre concerné (ajouter ou retirer)"),
+      ]),
+      sub("revoquer", "Retire l'accès individuel d'un membre et le déconnecte", [opt(6, "membre", "Membre à révoquer", { required: true })]),
+      sub("historique", "Dernières demandes d'accès à ta vocale privée"),
     ], [
       { group: "access", description: "Gère les autorisations d’accès", members: ["grant", "revoke"] },
-      { group: "private", description: "Gère les salons vocaux privés", members: ["activer", "liste", "retirer"] },
+      { group: "private", description: "Gère les salons vocaux privés", members: ["activer", "liste", "retirer", "mode", "cohote", "revoquer", "historique"] },
     ]),
   },
   // Raccourcis rétablis le 27/11 (demande de l'owner) : /pv et /unpv, comme ;pv et ;unpv.

@@ -797,13 +797,17 @@ Catégorie : Vocal & DOG · Utilisation : `/vocal-plus classement | preset-sauve
 ### /voice
 
 Gère les accès et la confidentialité des salons vocaux  
-Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice private activer|liste|retirer`
+Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice private activer|liste|retirer|mode|cohote|revoquer|historique`
 
 - `/voice access grant` — Autorise un membre à rejoindre ton salon vocal · préfixe `;voice access grant`<br>`membre` (membre, obligatoire) — Membre à autoriser
 - `/voice access revoke` — Retire l’accès d’un membre à ton salon vocal · préfixe `;voice access revoke`<br>`membre` (membre, obligatoire) — Membre à retirer de la liste d’accès
 - `/voice private activer` — Rend ton salon vocal actuel privé · préfixe `;voice private activer`
 - `/voice private liste` — Liste les salons privatisés du serveur · préfixe `;voice private liste`
 - `/voice private retirer` — Rétablit les permissions d’origine de ton salon vocal · préfixe `;voice private retirer`
+- `/voice private mode` — Choisit comment on entre dans ta vocale privée · préfixe `;voice private mode`<br>`mode` (texte, obligatoire, choix : Salle d'attente (entrée fermée, demande par bouton), Détection (déconnexion immédiate et demande Accepter / Refuser)) — Mode d'entrée
+- `/voice private cohote` — Gère les co-hôtes qui décident des demandes avec toi · préfixe `;voice private cohote`<br>`action` (texte, obligatoire, choix : Ajouter, Retirer, Liste) — Action<br>`membre` (membre, facultatif) — Membre concerné (ajouter ou retirer)
+- `/voice private revoquer` — Retire l'accès individuel d'un membre et le déconnecte · préfixe `;voice private revoquer`<br>`membre` (membre, obligatoire) — Membre à révoquer
+- `/voice private historique` — Dernières demandes d'accès à ta vocale privée · préfixe `;voice private historique`
 
 ## SUCK ME (préfixe `=`)
 

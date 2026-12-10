@@ -87,7 +87,7 @@ describe("V4 slash commands", () => {
     expect(voice?.requiresBotProcess).toBe(true);
     expect(voice?.options?.map((option) => option.name)).toEqual(["access", "private"]);
     expect(leafNames(voice?.options as SlashOptionLike[] | undefined)).toEqual([
-      "grant", "revoke", "activer", "liste", "retirer",
+      "grant", "revoke", "activer", "liste", "retirer", "mode", "cohote", "revoquer", "historique",
     ]);
   });
 

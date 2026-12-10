@@ -34,7 +34,7 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-16 | Refonte des familles de commandes (catalogue) avec alias | P2 | M | 05 · 🔒 Q7 (commandes visibles + réenregistrement Discord) |
 | B-17 ✅ | Écart expliqué : 205 = 202 par bot + 3 communes (`aide`, `status`, `menu`) ; 202/202 commandes testées | P2 | S | 05 |
 | B-18 | Musique : ~~choix entre plusieurs résultats~~ (décision 134), ~~favoris~~ (décision 135) ; erreurs explicites et playlists perso existaient déjà (`ytDlpFailureMessage`, `/playlist`) | P2 | M | 06 ✅ |
-| B-19 | `/pv` : demande d'accès **déjà présente** en mode salle d'attente ; reste le mode détection-déconnexion (🔒 Q4, moins confidentiel) et les co-hôtes | P3 | M | 07 · 🔒 Q4 |
+| B-19 ✅ (décision 155 : mode détection, co-hôtes, accès 1 h, révocation, historique ; validation staging à faire) | `/pv` : demande d'accès **déjà présente** en mode salle d'attente ; reste le mode détection-déconnexion (🔒 Q4, moins confidentiel) et les co-hôtes | P3 | M | 07 · 🔒 Q4 |
 | B-20 ✅ (décision 133) | `/access all annuler` : retirer seulement les accès qu'il a donnés | P2 | S | 07 |
 | B-21 | Personal Role Studio : ~~envoi d'image validé (type réel, taille, dimensions), aperçu~~ (décision 136) ; modèles et expiration en attente OWNER | P3 | M | 08 |
 | B-22 | Invest + : arbitrer abonnements vs investissements | P3 | S | 09 · 🔒 |

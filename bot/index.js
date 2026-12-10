@@ -20,6 +20,8 @@ const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
 const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
 import { isMonobotEnabled } from "./monobot-runtime.js";
+import { handlePrivateVoiceJoin } from "./private-voice-access.js";
+import { requestPrivateVoiceAccessFor } from "./voice-access-requests.js";
 import { handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
@@ -985,6 +987,13 @@ client.on("voiceStateUpdate", (oldState, newState) => {
   }
   if (serves("guard") && VOICE_DROP_GUARD_ON) void handleVoiceDrop(oldState, newState).catch(() => record("voice_drop_guard_error"));
   if (serves("fdpdlavoc")) void handleWaitingVoiceState(oldState, newState).catch(() => record("support_waiting_error"));
+  // Vocale privée en mode détection (décision 155) : non autorisé → déconnecté, demande au propriétaire.
+  if (serves("fdpdlavoc")) {
+    void handlePrivateVoiceJoin(oldState, newState, {
+      record,
+      requestAccess: (member, channel) => requestPrivateVoiceAccessFor(member, channel, settings[guildIdForVoice] ?? {}),
+    }).catch(() => record("private_voice_detection_error"));
+  }
   const suckme = serves("suckme");
   if (suckme) void handleExileVoiceState(oldState, newState).catch(() => record("malus_error"));
   if (suckme) {

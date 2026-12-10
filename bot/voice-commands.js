@@ -29,6 +29,7 @@ import { handleAntiMoveMessage } from "./anti-move.js";
 import { runWithActionQuota } from "./shared/action-quotas.js";
 import { listRoleTiers, memberTier } from "./shared/tiers.js";
 import { accessExpiriesFor, applyVoiceFriends, clearAccessExpiry, formatAccessList, individualAccessIds, parseAccessDuration, scheduleAccessExpiry, voiceFriendsReply } from "./voice-access-extras.js";
+import { addCohost, canDecidePrivateVoice, isAuthorizedInPrivateVoice, listCohosts, privateVoiceHistory, privateVoiceRow, removeCohost, setPrivateVoiceMode } from "./private-voice-access.js";
 
 const enforcingMenottes = new Set();
 // PV/UNPV snapshots now live in SQLite (voice-lock-store.js). The legacy
@@ -561,6 +562,10 @@ export async function handleVoiceMessage(message, rawSettings) {
       await progress?.edit?.({ content: formatWakeupSummary(targetId, summary), allowedMentions: { parse: [] } }).catch((error) => console.error("WAKEUP summary edit failed:", error.message));
       return true;
     }
+    if (command === "=pv" && PV_MANAGE_ACTIONS.has((message.content.trim().split(/\s+/)[1] ?? "").toLowerCase())) {
+      await message.reply({ ...(await handlePrivateVoiceManagement(message)), allowedMentions: { parse: [] } });
+      return true;
+    }
     if (command === "=pv" && /^(liste|list|statut)$/i.test(message.content.trim().split(/\s+/)[1] ?? "")) {
       const viewer = await message.guild.members.fetch({ user: message.author.id, force: true }).catch(() => null);
       if (!viewer || !canUseAdminPlusScope(viewer, settings.sysPlus?.roleId ?? null, configuredAdminPlusRoleId(message.guild.id, settings), "voice", getAdminPlusScope(message.guild.id, "voice"))) {
@@ -627,6 +632,60 @@ export async function handleVoiceMessage(message, rawSettings) {
     }).catch(() => {});
   }
   return true;
+}
+
+// Gestion d'une vocale privée par son propriétaire et ses co-hôtes (décision OWNER Q4, 155).
+const PV_MANAGE_ACTIONS = new Set(["mode", "cohote", "cohotes", "revoquer", "historique"]);
+const STATUS_LABEL = { accepted: "acceptée", rejected: "refusée", blocked: "bloquée", expired: "expirée", cancelled: "annulée", pending: "en attente", processing: "en cours" };
+
+async function handlePrivateVoiceManagement(message, env = process.env) {
+  const parts = message.content.trim().split(/\s+/);
+  const sub = parts[1].toLowerCase();
+  const actor = await message.guild.members.fetch({ user: message.author.id, force: true }).catch(() => null);
+  const channel = actor?.voice?.channel ?? null;
+  if (!channel) throw new Error("Rejoins d'abord la vocale privée concernée.");
+  const row = privateVoiceRow(message.guild.id, channel.id);
+  if (!row) throw new Error("Cette vocale n'est pas privée : utilise d'abord `=pv`.");
+  const targetId = message.mentions?.members?.first?.()?.id ?? parts.find((part) => /^<@!?\d{5,25}>$/.test(part))?.match(/\d{5,25}/)?.[0] ?? null;
+  if (sub === "mode") {
+    const mode = (parts[2] ?? "").toLowerCase().replace("détection", "detection");
+    const changed = await setPrivateVoiceMode({ channel, row, mode, actorId: actor.id, env });
+    return { content: !changed ? `La vocale est déjà en mode **${mode}**.`
+      : mode === "detection"
+        ? `🛰️ **${channel.name}** passe en mode détection : toute personne non autorisée est déconnectée aussitôt et une demande Accepter / Refuser t'est envoyée. Seuls toi et tes co-hôtes décidez.`
+        : `🚪 **${channel.name}** repasse en mode salle d'attente : l'entrée est fermée, on demande l'accès avec le bouton du chat de la vocale.` };
+  }
+  if (sub === "cohotes") {
+    const list = listCohosts(row.guild_id, row.channel_id);
+    return { content: list.length ? `👥 **Co-hôtes de ${channel.name}** : ${list.map((c) => `<@${c.user_id}>`).join(", ")}` : `Aucun co-hôte pour **${channel.name}**. Ajoute-en avec \`=pv cohote @membre\`.` };
+  }
+  if (sub === "cohote") {
+    const removing = /^(retirer|remove)$/i.test(parts[2] ?? "");
+    if (!targetId) throw new Error("Utilisation : `=pv cohote @membre` ou `=pv cohote retirer @membre`.");
+    if (removing) return { content: removeCohost({ row, actorId: actor.id, targetId, env }) ? `✅ <@${targetId}> n'est plus co-hôte de **${channel.name}**.` : "Ce membre n'était pas co-hôte." };
+    const target = await message.guild.members.fetch({ user: targetId, force: true }).catch(() => null);
+    addCohost({ row, actorId: actor.id, target, env });
+    return { content: `✅ <@${targetId}> est co-hôte de **${channel.name}** : il peut accepter, refuser et révoquer les accès.` };
+  }
+  if (!canDecidePrivateVoice(actor.id, row, env)) throw new Error("⛔ Réservé au propriétaire de la vocale et à ses co-hôtes.");
+  if (sub === "historique") {
+    const rows = privateVoiceHistory(row.guild_id, row.channel_id, 10);
+    if (!rows.length) return { content: `Aucune demande enregistrée pour **${channel.name}**.` };
+    return { content: `🗂️ **Dernières demandes pour ${channel.name}**\n${rows.map((r) => `• <@${r.requester_id}> — ${STATUS_LABEL[r.status] ?? r.status}${r.decided_by ? ` par <@${r.decided_by}>` : ""} · <t:${Math.floor(Number(r.created_at) / 1000)}:R>`).join("\n")}` };
+  }
+  // revoquer : retire l'accès individuel, efface l'échéance et déconnecte la personne si elle est présente.
+  if (!targetId) throw new Error("Utilisation : `=pv revoquer @membre`.");
+  if (targetId === row.owner_user_id) throw new Error("Le propriétaire de la vocale ne peut pas être révoqué.");
+  clearAccessExpiry({ guildId: row.guild_id, channelId: row.channel_id, memberId: targetId });
+  // Seuls Voir et Connecter sont retirés : un blocage éventuel (Connect refusé) reste en place.
+  const overwrite = channel.permissionOverwrites?.cache?.get?.(targetId);
+  if (overwrite?.allow?.has?.(PermissionFlagsBits.Connect)) {
+    await channel.permissionOverwrites.edit(targetId, { ViewChannel: null, Connect: null }, `Accès vocal révoqué par ${actor.id}`);
+  }
+  const target = channel.members?.get?.(targetId) ?? null;
+  const stillAllowed = target ? isAuthorizedInPrivateVoice({ channel, member: target, row, env }) : false;
+  if (target && !stillAllowed) await target.voice?.disconnect?.(`Accès vocal révoqué par ${actor.id}`).catch(() => null);
+  return { content: `✅ Accès de <@${targetId}> à **${channel.name}** révoqué${target && !stillAllowed ? " ; déconnecté de la vocale" : ""}${stillAllowed ? " (il garde un accès par rôle ou en tant que co-hôte)" : ""}.` };
 }
 
 export async function handleVoiceInteraction(interaction, rawSettings) {

@@ -516,6 +516,12 @@ db.exec(`
     PRIMARY KEY(guild_id, channel_id)
   );
   CREATE INDEX IF NOT EXISTS voice_private_owner_idx ON voice_private_channels(guild_id,owner_user_id,active);
+  -- Co-hôtes d'une vocale privée (décision OWNER Q4, 155) : décident des demandes et révoquent.
+  CREATE TABLE IF NOT EXISTS voice_private_cohosts (
+    guild_id TEXT NOT NULL, channel_id TEXT NOT NULL, user_id TEXT NOT NULL,
+    added_by TEXT NOT NULL, created_at INTEGER NOT NULL,
+    PRIMARY KEY(guild_id, channel_id, user_id)
+  );
   CREATE TABLE IF NOT EXISTS voice_access_requests (
     request_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL,
     requester_id TEXT NOT NULL, owner_user_id TEXT NOT NULL,
@@ -660,6 +666,12 @@ db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS voice_sessions_one_open_idx
     ON voice_sessions(guild_id,user_id) WHERE left_at IS NULL;
 `);
+
+// Migration additive (décision 155) : mode d'une vocale privée, « attente » (historique) ou « detection ».
+const privateVoiceColumns = db.prepare("PRAGMA table_info(voice_private_channels)").all().map((column) => column.name);
+if (!privateVoiceColumns.includes("mode")) {
+  addColumnOnce("ALTER TABLE voice_private_channels ADD COLUMN mode TEXT NOT NULL DEFAULT 'attente' CHECK(mode IN ('attente','detection'))");
+}
 
 // Migration additive : les menottes existantes restent permanentes jusqu’à
 // libération manuelle ; seules les nouvelles peuvent recevoir une échéance.

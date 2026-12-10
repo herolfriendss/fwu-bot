@@ -337,6 +337,19 @@ export function buildPlan(interaction) {
     }
     case "pv": {
       const subcommand = options.getSubcommand(false) ?? "activer";
+      if (subcommand === "mode") return { handler: "voice", content: `=pv mode ${options.getString("mode", true)}`, mentions, ephemeral: true };
+      if (subcommand === "historique") return { handler: "voice", content: "=pv historique", mentions, ephemeral: true };
+      if (subcommand === "revoquer") {
+        const user = options.getUser("membre", true);
+        return userPlan(`=pv revoquer <@${user.id}>`, user, { handler: "voice", ephemeral: true });
+      }
+      if (subcommand === "cohote") {
+        const action = options.getString("action", true);
+        const user = options.getUser("membre");
+        if (action === "liste") return { handler: "voice", content: "=pv cohotes", mentions, ephemeral: true };
+        if (!user) return { handler: "voice", content: `=pv cohote${action === "retirer" ? " retirer" : ""}`, mentions, ephemeral: true };
+        return userPlan(`=pv cohote ${action === "retirer" ? "retirer " : ""}<@${user.id}>`, user, { handler: "voice", ephemeral: true });
+      }
       const content = subcommand === "liste" ? "=pv liste" : subcommand === "retirer" ? "=unpv" : "=pv";
       return { handler: "voice", content, mentions, ephemeral: true };
     }
