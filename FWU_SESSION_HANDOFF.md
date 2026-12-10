@@ -35,6 +35,7 @@
 - Mission 10 : écran « Quotas de modération » sur `/statut` (comptes par serveur, sans identifiant ; décision 137). Ordre de déploiement conseillé : site puis bot (le bot se replie seul sinon).
 - Mission 05 : écart 205/202 expliqué (3 commandes communes), `/aide-publier` (accès extrait dans `help-publish-policy.js`) et `/tagserveur` testés → 202/202 commandes testées ; matrice régénérée.
 - Mission 04 : #245 (registre d'état 6 niveaux) fusionnée et affichée sur `/statut` (décision 138). #246 (score de sécurité dans `/sysp diagnostic acl`) intégrée (décision 139).
+- Dépendances : 7 mises à jour Dependabot appliquées (dont plugin-react 6) ; vite 8.4.1 écartée (build cassé), recharts 3 et TypeScript 7 à traiter à part.
 - Bot 1902/1902, Vitest 378, tsc et ESLint propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
