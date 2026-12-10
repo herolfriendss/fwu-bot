@@ -29,7 +29,7 @@ Complexité : S < ½ j · M 1–2 j · L 3–5 j · XL > 5 j (jours agent).
 | B-11 | Retirer le secret bot-sync commun après présence des secrets dédiés | P2 | S | 04 · 🔒 secrets |
 | B-12 | Découper `bot/index.js` par routeur/scheduler, sans changement de comportement | P2 | L | 04 |
 | B-13 | Contrats inter-bots versionnés (relais de logs, bot-sync, état) | P2 | M | 04 |
-| B-14 | Intégrer #244 (préflight Node 24 / PostgreSQL dans `verify-all.sh`) | P2 | S | 04 |
+| B-14 ✅ (#244 fusionnée dans la branche de travail) | Intégrer #244 (préflight Node 24 / PostgreSQL dans `verify-all.sh`) | P2 | S | 04 |
 | B-15 | Intégrer #245 (registre d'état à 6 niveaux) après revue | P2 | M | 04 / 10 |
 | B-16 | Refonte des familles de commandes (catalogue) avec alias | P2 | M | 05 |
 | B-17 | Expliquer l'écart 212/202 commandes | P2 | S | 05 |
