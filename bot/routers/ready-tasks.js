@@ -21,6 +21,7 @@ import { communityAutoconfig, runBirthdays, runReminders, tickVoiceXp } from "..
 import { takeInflationAlerts } from "../features/economy-balance.js";
 import { runCountdowns } from "../features/event-countdown.js";
 import { economyText, runLoanCollection, runWealthTax } from "../features/fisc.js";
+import { runInvoiceCollection } from "../features/fisc-invoices.js";
 import { expireTempChannels, sendWeeklySummary } from "../features/fwu-plus.js";
 import { runInvestPlusJobs } from "../features/investplus-commands.js";
 import { runInviteRewards } from "../features/invite-rewards.js";
@@ -175,6 +176,7 @@ client.once("clientReady", () => {
     // Independent jobs: a failing wealth tax must not block overdue loan collection (and vice versa).
     try { runWealthTax(communityGuilds().map((g) => g.id)); } catch { ctx.record("fisc_job_error"); }
     try { runLoanCollection(); } catch { ctx.record("fisc_job_error"); }
+    try { runInvoiceCollection(); } catch { ctx.record("fisc_job_error"); }
     // Équilibre de l'économie (décision 77) : alerte au staff, au plus une fois par jour et par serveur.
     try {
       for (const alert of takeInflationAlerts(communityGuilds().map((g) => g.id))) {

@@ -24,6 +24,7 @@ import { handleConfessionInteraction } from "../features/confessions-commands.js
 import { handleCountdownInteraction } from "../features/event-countdown.js";
 import { handleFamilyInteraction } from "../features/family.js";
 import { handleFiscInteraction } from "../features/fisc.js";
+import { handleInvoiceInteraction } from "../features/fisc-invoices.js";
 import { handleFwuPlusInteraction } from "../features/fwu-plus.js";
 import { handleHeistInteraction } from "../features/heist.js";
 import { handleHelpComponent } from "../features/help-panel.js";
@@ -326,6 +327,7 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleGuardInteraction(interaction, ctx.settings[interaction.guildId], { report: ctx.guardReport })) { ctx.auditSlashUsage(interaction, "GUARD"); return; }
     if (await handleCommunityInteraction(interaction, ctx.settings[interaction.guildId])) { ctx.auditSlashUsage(interaction, "Communauté"); return; }
     if (await handleFiscInteraction(interaction)) { ctx.auditSlashUsage(interaction, "LE FISC"); return; }
+    if (await handleInvoiceInteraction(interaction)) { ctx.auditSlashUsage(interaction, "LE FISC"); return; }
     if (await handleHeistInteraction(interaction)) { ctx.auditSlashUsage(interaction, "LE FISC"); return; }
     if (await handleBlindtestInteraction(interaction)) { ctx.auditSlashUsage(interaction, "Blind test"); return; }
     if (await handleTtsInteraction(interaction, { busy: isBlindTestRunning })) { ctx.auditSlashUsage(interaction, "Lecture vocale"); return; }

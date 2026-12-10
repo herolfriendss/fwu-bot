@@ -1338,7 +1338,7 @@ Catégorie : Vocal & DOG · Utilisation : `/wouaf canal-ajouter|activer|stop|sta
 
 Économie, casino, jeux et cartes
 
-30 commandes.
+31 commandes.
 
 ### /avantage
 
@@ -1451,6 +1451,21 @@ Catégorie : Économie · Utilisation : `/duel membre mise [jeu]`
 - `membre` (membre, obligatoire) — Adversaire
 - `mise` (nombre entier, obligatoire) — Mise de chaque joueur
 - `jeu` (texte, facultatif, choix : Pile ou face, Dés) — Jeu
+
+### /facture
+
+LE FISC : factures entre membres (acceptées avant d'être dues)  
+Catégorie : Économie · Utilisation : `/facture emettre membre montant motif [jours] · accepter|refuser|payer|annuler id · liste · journal [membre] · bloquer|debloquer membre`
+
+- `/facture emettre` — Envoie une facture à un membre · préfixe `-facture emettre`<br>`membre` (membre, obligatoire) — Membre à facturer<br>`montant` (nombre entier, obligatoire) — Montant (1 à 50 000 PND)<br>`motif` (texte, obligatoire, 200 caractères max) — Motif de la facture<br>`jours` (nombre entier, facultatif) — Échéance après acceptation (1 à 14 jours, 7 par défaut)
+- `/facture accepter` — Accepte une facture reçue · préfixe `-facture accepter`<br>`id` (nombre entier, obligatoire) — Numéro de la facture
+- `/facture refuser` — Refuse une facture reçue · préfixe `-facture refuser`<br>`id` (nombre entier, obligatoire) — Numéro de la facture
+- `/facture payer` — Paie une facture acceptée · préfixe `-facture payer`<br>`id` (nombre entier, obligatoire) — Numéro de la facture<br>`montant` (nombre entier, facultatif) — Montant (tout par défaut)
+- `/facture annuler` — Annule une facture que tu as émise, encore en attente · préfixe `-facture annuler`<br>`id` (nombre entier, obligatoire) — Numéro de la facture
+- `/facture liste` — Tes factures en cours · préfixe `-facture liste`
+- `/facture journal` — Tes mouvements et le journal public anonyme · préfixe `-facture journal`<br>`membre` (membre, facultatif) — Membre (staff uniquement)
+- `/facture bloquer` — Empêche un membre de te facturer · préfixe `-facture bloquer`<br>`membre` (membre, obligatoire) — Membre à bloquer
+- `/facture debloquer` — Autorise de nouveau un membre à te facturer · préfixe `-facture debloquer`<br>`membre` (membre, obligatoire) — Membre à débloquer
 
 ### /history
 

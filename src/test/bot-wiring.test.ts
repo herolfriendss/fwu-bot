@@ -133,6 +133,7 @@ describe("bot wiring", () => {
       read("bot/features/tools-commands.js"),
       read("bot/features/animation-commands.js"),
       read("bot/features/fisc.js"),
+      read("bot/features/fisc-invoices.js"),
       read("bot/features/investplus-commands.js"),
       read("bot/features/versus.js"),
       read("bot/features/tournament.js"),
