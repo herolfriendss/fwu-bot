@@ -42,8 +42,8 @@ client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void a
 // V2 GUARD : webhook créé hors écosystème → signalé ; dérive de permissions d'un rôle → alerte typée.
 client.on("webhooksUpdate", (channel) => { if (guardWatch(channel.guild)) void handleWebhookCreated(channel, { settings: ctx.settings[channel.guild.id], trustedIds: new Set([client.user?.id, ...fwuBotIds()].filter(Boolean)), untrusted: ctx.guardLockdown(channel.guild) }).catch(() => ctx.record("antinuke_error")); });
 // Rôles perso (espace membres) : jamais de permission, état restauré si la protection est active.
-client.on("roleUpdate", (oldRole, newRole) => { if (ctx.serves("suckme") && guildAllowed(newRole.guild?.id, ctx.ALLOWED_GUILDS)) void enforcePersonalRole(newRole, { record: ctx.recordcord }).catch(() => ctx.record("personal_role_restore_error")); });
-client.on("guildMemberUpdate", (oldMember, newMember) => { if (ctx.serves("suckme") && guildAllowed(newMember.guild?.id, ctx.ALLOWED_GUILDS)) void restoreOwnerRole(oldMember, newMember, { record: ctx.recordcord }).catch(() => ctx.record("personal_role_restore_error")); });
+client.on("roleUpdate", (oldRole, newRole) => { if (ctx.serves("suckme") && guildAllowed(newRole.guild?.id, ctx.ALLOWED_GUILDS)) void enforcePersonalRole(newRole, { record: ctx.record }).catch(() => ctx.record("personal_role_restore_error")); });
+client.on("guildMemberUpdate", (oldMember, newMember) => { if (ctx.serves("suckme") && guildAllowed(newMember.guild?.id, ctx.ALLOWED_GUILDS)) void restoreOwnerRole(oldMember, newMember, { record: ctx.record }).catch(() => ctx.record("personal_role_restore_error")); });
 // Tag du serveur : Discord signale le changement de tag par une mise à jour du compte.
 client.on("userUpdate", (_oldUser, newUser) => {
   if (!ctx.serves("suckme")) return;

@@ -250,7 +250,7 @@ client.on("interactionCreate", (rawInteraction) => {
     }
     if (interaction.isChatInputCommand?.() && interaction.guildId) {
       const definition = ctx.SLASH_COMMANDS.find((c) => c.name === interaction.commandName);
-      const refusal = await freezeRefusal({ guildId: interaction.guildId, member: interaction.member, commandName: interaction.commandName, category: definition?.category ?? "", settings: ctx.settingsings });
+      const refusal = await freezeRefusal({ guildId: interaction.guildId, member: interaction.member, commandName: interaction.commandName, category: definition?.category ?? "", settings: ctx.settings });
       if (refusal) { await interaction.reply({ content: refusal, ephemeral: true }).catch(() => {}); return; }
       // Capacités SYS+ retirées par l'OWNER (décision 131).
       const capabilityStop = capabilityRefusal({ guildId: interaction.guildId, member: interaction.member, commandName: interaction.commandName, ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) });
@@ -357,13 +357,13 @@ client.on("interactionCreate", (rawInteraction) => {
       // PND Intelligence (former =pndia): same engine, preview then confirmation button.
       const sub = interaction.options.getSubcommand();
       await runPrefixFromSlash(interaction, sub === "historique" ? "=pndia history" : `=pndia ${interaction.options.getString("texte", true)}`,
-        (message) => handlePndIntelligenceMessage(message, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, instructions: ctx.settings[interaction.guildId]?.ai?.instructions ?? "", settings: ctx.settingsings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) }),
+        (message) => handlePndIntelligenceMessage(message, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, instructions: ctx.settings[interaction.guildId]?.ai?.instructions ?? "", settings: ctx.settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) }),
         { ephemeral: false });
       ctx.auditSlashUsage(interaction, "PND Intelligence");
       return;
     }
     if (await ctx.handleAiMemoryInteraction(interaction)) return;
-    if (await handlePndIntelligenceInteraction(interaction, { settings: ctx.settingsings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { ctx.auditSlashUsage(interaction, "PND Intelligence"); return; }
+    if (await handlePndIntelligenceInteraction(interaction, { settings: ctx.settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { ctx.auditSlashUsage(interaction, "PND Intelligence"); return; }
     if (await handlePackInteraction(interaction, { configuredOwners: process.env.PND_OWNER_DISCORD_ID })) return;
     if (await handleMarketInteraction(interaction, { roleId: ctx.settings[interaction.guildId]?.sysPlus?.roleId ?? null, configuredOwners: process.env.PND_OWNER_DISCORD_ID })) return;
     if (await handleWhitelistInteraction(interaction, ctx.settings, { audit: (guild, title, description) => ctx.auditLog(guild, ctx.settings[guild?.id], title, description) })) return;
@@ -371,12 +371,12 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleWaoufInteraction(interaction, ctx.settings[interaction.guildId], ctx.record)) { ctx.auditSlashUsage(interaction, "WAOUF"); return; }
     if (await handleMalusInteraction(interaction, ctx.settings[interaction.guildId], ctx.record)) { ctx.auditSlashUsage(interaction, "MALUS"); return; }
     if (await handleGardeInteraction(interaction, ctx.settings[interaction.guildId], ctx.record)) { ctx.auditSlashUsage(interaction, "GARDE"); return; }
-    if (await handleFwuPlusInteraction(interaction, ctx.settings[interaction.guildId], { grant: grantPnd, record: ctx.recordcord, ai: { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL } })) { ctx.auditSlashUsage(interaction, "Communauté"); return; }
+    if (await handleFwuPlusInteraction(interaction, ctx.settings[interaction.guildId], { grant: grantPnd, record: ctx.record, ai: { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL } })) { ctx.auditSlashUsage(interaction, "Communauté"); return; }
     if (await handleVoicePlusInteraction(interaction, ctx.record)) { ctx.auditSlashUsage(interaction, "Vocal"); return; }
     if (await handleSysPlusInteraction(interaction, ctx.settings, {
       apiUrl: ctx.API,
       secret: ctx.BOT_SYNC_CREDENTIAL,
-      record: ctx.recordcord,
+      record: ctx.record,
       // Les handlers SYS+ appellent audit(guild, titre, description) : on ajoute les réglages du serveur.
       audit: (guild, title, description) => ctx.auditLog(guild, ctx.settings[guild?.id], title, description),
     })) return;
@@ -393,7 +393,7 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handlePanelSetupInteraction(interaction, ctx.settings, {
       apiUrl: ctx.API,
       secret: ctx.BOT_SYNC_CREDENTIAL,
-      record: ctx.recordcord,
+      record: ctx.record,
       audit: ctx.auditLog,
       commandGroups: ctx.commandGroupsForThisBot(),
     })) {
@@ -407,7 +407,7 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleGuildGuardInteraction(interaction, ctx.settings[interaction.guildId], {
       apiUrl: ctx.API,
       secret: ctx.BOT_SYNC_CREDENTIAL,
-      record: ctx.recordcord,
+      record: ctx.record,
     })) return;
     if (await handleStaffModerationInteraction(interaction, ctx.settings[interaction.guildId], { bot: ctx.RUNTIME.profile })) { ctx.auditSlashUsage(interaction, "Modération staff"); return; }
     if (await handleEmbedInteraction(interaction, ctx.settings[interaction.guildId], { bot: ctx.RUNTIME.profile, audit: ctx.auditLog, ai: { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL } })) return;
@@ -435,13 +435,13 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleTicketsInteraction(interaction, ctx.settings[interaction.guildId], {
       apiUrl: ctx.API,
       secret: ctx.BOT_SYNC_CREDENTIAL,
-      record: ctx.recordcord,
+      record: ctx.record,
     })) return;
     if (await handleWebhookInteraction(interaction, ctx.settings[interaction.guildId], ctx.record)) return;
     if (await handleAutomationInteraction(interaction, ctx.settings[interaction.guildId], {
       apiUrl: ctx.API,
       secret: ctx.BOT_SYNC_CREDENTIAL,
-      record: ctx.recordcord,
+      record: ctx.record,
     })) { ctx.auditSlashUsage(interaction, "Automatisation"); return; }
     if (await handleV4SlashInteraction(interaction, ctx.settings[interaction.guildId])) {
       const category = ctx.ECONOMY_V4_COMMANDS.has(interaction.commandName)

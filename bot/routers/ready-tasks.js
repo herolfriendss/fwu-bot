@@ -83,11 +83,11 @@ client.once("clientReady", () => {
   // GUARD : double authentification non exigée → alerte ; sortie automatique du mode raid.
   if (ctx.serves("guard")) {
     // Resume durable /unwet jobs after restarts and retry Discord permission/network failures.
-    void processPendingWetUnbans(client, { record: ctx.recordcord }).catch(() => ctx.record("wet_unban_recovery_error"));
-    void processPendingWetBans(client, { record: ctx.recordcord }).catch(() => ctx.record("wet_ban_recovery_error"));
+    void processPendingWetUnbans(client, { record: ctx.record }).catch(() => ctx.record("wet_unban_recovery_error"));
+    void processPendingWetBans(client, { record: ctx.record }).catch(() => ctx.record("wet_ban_recovery_error"));
     setInterval(() => {
-      void processPendingWetUnbans(client, { record: ctx.recordcord }).catch(() => ctx.record("wet_unban_recovery_error"));
-      void processPendingWetBans(client, { record: ctx.recordcord }).catch(() => ctx.record("wet_ban_recovery_error"));
+      void processPendingWetUnbans(client, { record: ctx.record }).catch(() => ctx.record("wet_unban_recovery_error"));
+      void processPendingWetBans(client, { record: ctx.record }).catch(() => ctx.record("wet_ban_recovery_error"));
     }, 60_000).unref?.();
     for (const guild of client.guilds.cache.values()) if (ctx.guardWatch(guild)) void checkMfa(guild, { settings: ctx.settings[guild.id] }).catch(() => {});
     setInterval(() => { void raidAutoExit(client, { getSettings: (guildId) => ctx.settings[guildId] }).catch(() => ctx.record("guild_guard_error")); }, 60_000).unref?.();
@@ -95,11 +95,11 @@ client.once("clientReady", () => {
     // PND_NATIVE_AUTOMOD=off pour ne pas le poser.
     if (String(process.env.PND_NATIVE_AUTOMOD ?? "").trim().toLowerCase() !== "off") setTimeout(() => void ctx.installNativeAutomodOnce(), 30_000).unref?.();
   }
-  if (ctx.serves("suckme")) startGuideRefresh({ client, getSettings: (guildId) => ctx.settings[guildId], guildIds: () => ctx.ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), record: ctx.recordcord });
+  if (ctx.serves("suckme")) startGuideRefresh({ client, getSettings: (guildId) => ctx.settings[guildId], guildIds: () => ctx.ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId)), record: ctx.record });
   if (ctx.serves("suckme")) {
     const blrGuilds = () => ctx.ALLOWED_GUILDS.filter((guildId) => !isLogsHub(guildId));
-    void sweepBlr(client, { guildIds: blrGuilds(), record: ctx.recordcord }).catch(() => ctx.record("blr_error"));
-    setInterval(() => { void sweepBlr(client, { guildIds: blrGuilds(), record: ctx.recordcord }).catch(() => ctx.record("blr_error")); }, 10 * 60_000).unref?.();
+    void sweepBlr(client, { guildIds: blrGuilds(), record: ctx.record }).catch(() => ctx.record("blr_error"));
+    setInterval(() => { void sweepBlr(client, { guildIds: blrGuilds(), record: ctx.record }).catch(() => ctx.record("blr_error")); }, 10 * 60_000).unref?.();
   }
   writeConnectedMarker();
   try { clearGatewayFailures(db, ctx.RUNTIME.profile); } catch { /* diagnostic only */ }
@@ -167,7 +167,7 @@ client.once("clientReady", () => {
     void runMeetingReminders(client).catch(() => ctx.record("suckme_job_error"));
   }, 60_000).unref?.();
   // LE FISC: /jeu invitations (2 min), idle players (3 min) and idle hangman games (10 min).
-  setInterval(guardedJob("ticket_followup_error", () => (ctx.carriesDomain("dispatch") ? runTicketReminders(client, { settingsFor: (id) => ctx.settings[id] ?? null, isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id), record: ctx.recordcord }) : undefined), (code) => ctx.record(code)), 15 * 60_000).unref?.();
+  setInterval(guardedJob("ticket_followup_error", () => (ctx.carriesDomain("dispatch") ? runTicketReminders(client, { settingsFor: (id) => ctx.settings[id] ?? null, isAllowedGuild: (id) => guildAllowed(id, ctx.ALLOWED_GUILDS) && !isLogsHub(id), record: ctx.record }) : undefined), (code) => ctx.record(code)), 15 * 60_000).unref?.();
   setInterval(guardedJob("versus_error", () => (ctx.serves("fisc") ? runVersusExpiry(client).then(() => announceTournaments(client)) : undefined), (code) => ctx.record(code)), 60_000).unref?.();
   // LE FISC jobs: weekly wealth tax and overdue loans (hourly checks).
   setInterval(() => {

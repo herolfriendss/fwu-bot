@@ -133,7 +133,7 @@ async function handleMessageCreate(msg) {
   }
   const runCmd = (...domains) => ownCommand && domains.includes(commandDomain);
   if (ownCommand) {
-    const refusal = await freezeRefusal({ guildId: msg.guild.id, member: msg.member, prefixed: true, settings: ctx.settingsings });
+    const refusal = await freezeRefusal({ guildId: msg.guild.id, member: msg.member, prefixed: true, settings: ctx.settings });
     if (refusal) { await msg.reply({ content: refusal, allowedMentions: { parse: [] } }).catch(() => {}); return; }
     const capabilityStop = capabilityRefusal({ guildId: msg.guild.id, member: msg.member, commandName: prefixed.word, ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) });
     if (capabilityStop) { await msg.reply({ content: capabilityStop, allowedMentions: { parse: [] } }).catch(() => {}); return; }
@@ -199,7 +199,7 @@ async function handleMessageCreate(msg) {
   if (ctx.serves("suckme")) {
     try { if (await handleCountingMessage(msg)) return; } catch { ctx.record("counting_error"); }
   }
-  if (runCmd("suckme") && await handleStaffMemberHistoryMessage(msg, { settings: ctx.settingsings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { ctx.auditPrefixUsage(msg, "Historique staff"); return; }
+  if (runCmd("suckme") && await handleStaffMemberHistoryMessage(msg, { settings: ctx.settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { ctx.auditPrefixUsage(msg, "Historique staff"); return; }
   if (ctx.serves("suckme")) void previewGuildAutomationRules(msg.guild, "message_created", msg.id, {
     memberId: msg.author.id,
     memberRoleIds: msg.member?.roles?.cache ? [...msg.member.roles.cache.keys()] : [],
@@ -240,8 +240,8 @@ async function handleMessageCreate(msg) {
   if (runCmd("guard") && await handleRaidPrefix(msg, s)) { ctx.auditPrefixUsage(msg, "Anti-raid"); return; }
   if (runCmd("fdpdlavoc") && await handleMassMessage(msg, s)) { ctx.auditPrefixUsage(msg, "Vocal de masse"); return; }
   if (runCmd("guard") && await handleAltMessage(msg)) { ctx.auditPrefixUsage(msg, "Doubles comptes"); return; }
-  if (runCmd("guard") && await handleGuardPrefixCommand(msg, s, { bot: ctx.RUNTIME.profile, record: ctx.recordcord, audit: (title, description, color) => ctx.auditLog(msg.guild, s, title, description, color) })) { ctx.auditPrefixUsage(msg, "Administration GUARD"); return; }
-  if (runCmd("fdpdlavoc") && await handleVoiceMoveCommand(msg, s, { bot: ctx.RUNTIME.profile, record: ctx.recordcord, audit: (title, description, color) => ctx.auditLog(msg.guild, s, title, description, color) })) { ctx.auditPrefixUsage(msg, "Déplacement vocal"); return; }
+  if (runCmd("guard") && await handleGuardPrefixCommand(msg, s, { bot: ctx.RUNTIME.profile, record: ctx.record, audit: (title, description, color) => ctx.auditLog(msg.guild, s, title, description, color) })) { ctx.auditPrefixUsage(msg, "Administration GUARD"); return; }
+  if (runCmd("fdpdlavoc") && await handleVoiceMoveCommand(msg, s, { bot: ctx.RUNTIME.profile, record: ctx.record, audit: (title, description, color) => ctx.auditLog(msg.guild, s, title, description, color) })) { ctx.auditPrefixUsage(msg, "Déplacement vocal"); return; }
   try {
     if (runCmd("suckme", "social") && await handleResumeMessage(msg, s)) { ctx.auditPrefixUsage(msg, "RESUME"); return; }
     if (runCmd("guard") && await handleBlacklistMessage(msg, s)) { ctx.auditPrefixUsage(msg, "Blacklist"); return; }
@@ -254,7 +254,7 @@ async function handleMessageCreate(msg) {
   if (runCmd("suckme") && await handleDogCommand(msg, s)) { ctx.auditPrefixUsage(msg, "DOG"); return; }
     if (runCmd("suckme") && await handleLocknameMessage(msg, s)) { ctx.auditPrefixUsage(msg, "LOCKNAME"); return; }
     if (runCmd("suckme") && await handleKnowledgeMessage(msg)) { ctx.auditPrefixUsage(msg, "PND Knowledge"); return; }
-    if (runCmd("suckme", "dispatch") && await handleTicketsMessage(msg, s, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, record: ctx.recordcord })) { ctx.auditPrefixUsage(msg, "Tickets"); return; }
+    if (runCmd("suckme", "dispatch") && await handleTicketsMessage(msg, s, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, record: ctx.record })) { ctx.auditPrefixUsage(msg, "Tickets"); return; }
     if (runCmd("suckme") && await handleCustomRolesMessage(msg, s)) { ctx.auditPrefixUsage(msg, "SYS+ rôles personnalisés"); return; }
     if (runCmd("suckme") && await handleRoleMessage(msg, s)) return;
     if (runCmd("fdpdlavoc") && await handleRadioMessage(msg)) { ctx.auditPrefixUsage(msg, "Radio"); return; }
@@ -263,16 +263,16 @@ async function handleMessageCreate(msg) {
     if (runCmd("fdpdlavoc", "suckme") && await handleVoiceMessage(msg, s)) { ctx.auditPrefixUsage(msg, "Commandes vocales"); return; }
     if (runCmd("fisc") && await handleEconomyMessage(msg, s)) { ctx.auditPrefixUsage(msg, "Économie PND"); return; }
     if (runCmd("fisc", "investplus") && await handleBusinessInvestmentMessage(msg)) { ctx.auditPrefixUsage(msg, "Entreprises et investissements"); return; }
-    if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, instructions: s?.ai?.instructions ?? "", settings: ctx.settingsings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { ctx.auditPrefixUsage(msg, "PND Intelligence"); return; }
+    if (runCmd("suckme") && await handlePndIntelligenceMessage(msg, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, instructions: s?.ai?.instructions ?? "", settings: ctx.settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { ctx.auditPrefixUsage(msg, "PND Intelligence"); return; }
     if (runCmd("suckme") && await handleAutomationRulesMessage(msg)) { ctx.auditPrefixUsage(msg, "Règles d'automatisation"); return; }
-    if (runCmd("suckme", "event", "dispatch", "social") && await handleOrganizationMessage(msg, { settings: ctx.settingsings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { ctx.auditPrefixUsage(msg, "Communauté / PND"); return; }
+    if (runCmd("suckme", "event", "dispatch", "social") && await handleOrganizationMessage(msg, { settings: ctx.settings, ownerIds: getPndPrivilegedIds(process.env.PND_OWNER_DISCORD_ID, process.env.PND_COFOUNDER_DISCORD_IDS) })) { ctx.auditPrefixUsage(msg, "Communauté / PND"); return; }
     if (runCmd("suckme", "social") && await handleSocialMessage(msg)) { ctx.auditPrefixUsage(msg, "Social"); return; }
     if (runCmd("fisc") && await handleCardsMessage(msg)) { ctx.auditPrefixUsage(msg, "Cartes"); return; }
     if (runCmd("suckme", "fisc", "event", "arcade") && await handleGamesMessage(msg, ctx.record)) { ctx.auditPrefixUsage(msg, "Jeux"); return; }
     if (runCmd("fisc") && await handleCasinoMessage(msg)) { ctx.auditPrefixUsage(msg, "PND Casino"); return; }
     if (runCmd("investplus") && await handleInvestPlusMessage(msg)) { ctx.auditPrefixUsage(msg, "Invest +"); return; }
     if (runCmd("suckme") && await handleVoicePresenceMessage(msg)) { ctx.auditPrefixUsage(msg, "Historique vocal"); return; }
-    if (runCmd("suckme") && await handleAutomationMessage(msg, s, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, record: ctx.recordcord })) { ctx.auditPrefixUsage(msg, "Automatisation"); return; }
+    if (runCmd("suckme") && await handleAutomationMessage(msg, s, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, record: ctx.record })) { ctx.auditPrefixUsage(msg, "Automatisation"); return; }
   } catch { ctx.record("voice_error"); return; }
   if (!s) return;
   const text = msg.content.toLowerCase();
@@ -315,7 +315,7 @@ async function handleMessageCreate(msg) {
       return;
     }
     // SYS+ commands are evaluated before user-defined prefix commands.
-    if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, record: ctx.recordcord, audit: async (guild, title, description) => ctx.auditLog(guild, ctx.settings[guild.id], title, description) })) return;
+    if (runCmd("fwu") && await handleSysPlusMessage(msg, s, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, record: ctx.record, audit: async (guild, title, description) => ctx.auditLog(guild, ctx.settings[guild.id], title, description) })) return;
     // Dashboard prefix commands: SUCK ME answers them, with its own prefix.
     const customPrefix = ctx.MONOBOT ? ctx.BOT_PREFIXES.suckme : ctx.OWN_PREFIX;
     if ((ctx.RUNTIME.profile === "suckme" || ctx.MONOBOT) && customPrefix && String(msg.content).trim().startsWith(customPrefix)) {

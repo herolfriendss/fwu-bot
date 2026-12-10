@@ -29,7 +29,7 @@ export function registerMemberEvents(client, ctx) {
 const ghostPing = (before, after = null) => {
   const guild = before?.guild;
   if (!ctx.serves("guard") || !guild || !guildAllowed(guild.id, ctx.ALLOWED_GUILDS) || isLogsHub(guild.id)) return;
-  void handleGhostPing(before, after, { record: ctx.recordcord, sendLog: async (text) => ctx.auditLog(guild, ctx.settings[guild.id], "👻 Mention fantôme", text, 0xf59e0b) }).catch(() => ctx.record("ghost_ping_error"));
+  void handleGhostPing(before, after, { record: ctx.record, sendLog: async (text) => ctx.auditLog(guild, ctx.settings[guild.id], "👻 Mention fantôme", text, 0xf59e0b) }).catch(() => ctx.record("ghost_ping_error"));
 };
 client.on("messageDelete", (message) => {
   const guild = message.guild;
@@ -91,7 +91,7 @@ async function guildGuardCleared(member, guildSettings) {
 client.on("guildMemberAdd", async (member) => {
   if (!guildAllowed(member.guild.id, ctx.ALLOWED_GUILDS)) return;
   // Retour d'un membre BLR parti : état BLR remis depuis la base.
-  if (ctx.serves("suckme") && !isLogsHub(member.guild.id)) void handleBlrMemberAdd(member, { record: ctx.recordcord }).catch(() => ctx.record("blr_error"));
+  if (ctx.serves("suckme") && !isLogsHub(member.guild.id)) void handleBlrMemberAdd(member, { record: ctx.record }).catch(() => ctx.record("blr_error"));
   const s = ctx.settings[member.guild.id];
   const allDomains = ctx.gate.servesAll();
   // WET is the network-level sanction registry; confirmed linked accounts are enforced first.
@@ -118,7 +118,7 @@ client.on("guildMemberAdd", async (member) => {
     ctx.auditLog(member.guild, s, "👋 Arrivée d’un membre", `Membre : <@${member.id}>\nID : \`${member.id}\`${inviteLabel}`, 0x22c55e);
   }
   // GUARD : ressemblance avec un compte banni (alerte au staff, jamais de sanction automatique).
-  if (ctx.serves("guard") && !isLogsHub(member.guild.id)) void checkAltOnJoin(member, { record: ctx.recordcord, sendLog: (embed) => sendCentralLog(member.guild, s, embed, [s?.moderation?.logChannelId], [], [], { category: "moderation" }) }).catch(() => ctx.record("alt_check_error"));
+  if (ctx.serves("guard") && !isLogsHub(member.guild.id)) void checkAltOnJoin(member, { record: ctx.record, sendLog: (embed) => sendCentralLog(member.guild, s, embed, [s?.moderation?.logChannelId], [], [], { category: "moderation" }) }).catch(() => ctx.record("alt_check_error"));
   if (ctx.serves("guard") && await handleGuildGuardJoin(member, s?.guildGuard ? { ...s.guildGuard, logs: s.logs } : s?.guildGuard, ctx.record)) return;
   // Split mode: GUARD decides in another process. Wait for it, then skip the
   // welcome/automation if GuildGuard kicked or quarantined the newcomer.
@@ -140,8 +140,8 @@ client.on("guildMemberAdd", async (member) => {
 client.on("guildMemberRemove", async (member) => {
   if (!guildAllowed(member.guild.id, ctx.ALLOWED_GUILDS)) return;
   if (ctx.serves("suckme")) void previewGuildAutomationRules(member.guild, "member_leave", `${member.id}:${Date.now()}`, buildAutomationEventFromMember(member), client, ctx.record);
-  if (ctx.serves("suckme")) void handleTier0Kick(member, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.recordcord }).catch(() => ctx.record("tier0_error"));
-  if (ctx.serves("suckme")) void handleNativeKick(member, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.recordcord }).catch(() => ctx.record("native_quota_error"));
+  if (ctx.serves("suckme")) void handleTier0Kick(member, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.record }).catch(() => ctx.record("tier0_error"));
+  if (ctx.serves("suckme")) void handleNativeKick(member, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.record }).catch(() => ctx.record("native_quota_error"));
   if (!ctx.serves("fwu")) return;
   recordAnalyticsMetric(member.guild.id, "leaves");
   const guildSettings = ctx.settings[member.guild.id];
@@ -156,7 +156,7 @@ client.on("guildMemberRemove", async (member) => {
 client.on("guildMemberUpdate", (oldMember, newMember) => {
   if (!guildAllowed(newMember.guild.id, ctx.ALLOWED_GUILDS)) return;
   // BLR : un rôle donné par un autre bot ou à la main est retiré aussitôt (SUCK ME seul agit).
-  if (ctx.serves("suckme") && !isLogsHub(newMember.guild.id)) void handleBlrMemberUpdate(oldMember, newMember, { settings: ctx.settings[newMember.guild.id], record: ctx.recordcord }).catch(() => ctx.record("blr_error"));
+  if (ctx.serves("suckme") && !isLogsHub(newMember.guild.id)) void handleBlrMemberUpdate(oldMember, newMember, { settings: ctx.settings[newMember.guild.id], record: ctx.record }).catch(() => ctx.record("blr_error"));
   const logs = ctx.serves("fwu");
   const suckme = ctx.serves("suckme");
   const oldTimeout = oldMember.communicationDisabledUntilTimestamp ?? null;
@@ -166,14 +166,14 @@ client.on("guildMemberUpdate", (oldMember, newMember) => {
     else if (oldTimeout && oldTimeout > Date.now()) ctx.auditLog(newMember.guild, ctx.settings[newMember.guild.id], "⏳ Exclusion temporaire levée", `Membre : <@${newMember.id}>`, 0x22c55e);
   }
   if (ctx.serves("suckme")) {
-    void handleTier0MemberUpdate(oldMember, newMember, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.recordcord })
+    void handleTier0MemberUpdate(oldMember, newMember, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.record })
       .catch(() => ctx.record("tier0_error"));
     // Rangs et dérangs : seul le bot décide ; un changement de rôle au clic droit du staff est annulé.
     if (!isLogsHub(newMember.guild.id)) {
-      void handleManualRoleUpdate(oldMember, newMember, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.recordcord })
+      void handleManualRoleUpdate(oldMember, newMember, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.record })
         .catch(() => ctx.record("manual_role_error"));
       // Exclusion temporaire au clic droit : même quota que la commande du bot.
-      void handleNativeTimeout(oldMember, newMember, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.recordcord, applyDeps: { staffRoleIds: ctx.nativeStaffRoleIds } })
+      void handleNativeTimeout(oldMember, newMember, { audit: (guild, title, description, color) => ctx.auditLog(guild, ctx.settings[guild.id], title, description, color), record: ctx.record, applyDeps: { staffRoleIds: ctx.nativeStaffRoleIds } })
         .catch(() => ctx.record("native_quota_error"));
     }
   }
