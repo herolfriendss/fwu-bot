@@ -54,7 +54,7 @@ export async function handleWhitelistInteraction(interaction, settings, { audit 
   const actor = await guild.members.fetch({ user: interaction.user.id, force: true }).catch(() => null);
   const owner = await guild.fetchOwner().catch(() => null);
   if (!actor || !owner || !canManageWhitelist(actor.id, owner.id, guild.id)) {
-    await interaction.reply({ content: "⛔ Seul le propriétaire du serveur peut gérer WHITELIST.", ephemeral: true });
+    await interaction.reply({ content: "⛔ Seul l’OWNER peut gérer WHITELIST.", ephemeral: true });
     return true;
   }
 

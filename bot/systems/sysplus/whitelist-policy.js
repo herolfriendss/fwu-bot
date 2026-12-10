@@ -1,18 +1,21 @@
 import { authorize } from "../../platform/policy/authorize.js";
+import { parsePndOwnerId } from "../../pnd-owner-policy.js";
 
 export const WHITELIST_ROLE_NAME = "WHITELIST";
 
-export function canManageWhitelist(actorId, guildOwnerId, guildId = guildOwnerId) {
-  if (!actorId || !guildOwnerId || !guildId) return false;
+// WHITELIST is a protected role (AGENTS.md: manual grants only by the configured owner). The single
+// OWNER is PND_OWNER_DISCORD_ID; owning the Discord guild is not enough (mission globale, décision 150).
+export function canManageWhitelist(actorId, guildOwnerId, guildId = guildOwnerId, { pndOwnerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) } = {}) {
+  if (!actorId || !guildId || !pndOwnerId) return false;
   return authorize({
     guildId,
     actor: { id: actorId },
-    actionPolicy: { key: "whitelist.manage", minTiers: ["GUILD_OWNER"] },
+    actionPolicy: { key: "whitelist.manage", minTiers: ["PND_OWNER"] },
     resolved: {
       guildId,
       guildStatus: "active",
       moduleEnabled: true,
-      tiers: actorId === guildOwnerId ? ["GUILD_OWNER"] : [],
+      tiers: actorId === pndOwnerId ? ["PND_OWNER"] : [],
     },
   }).allow;
 }

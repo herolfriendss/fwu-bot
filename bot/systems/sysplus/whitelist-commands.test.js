@@ -6,6 +6,8 @@ import { runTemporaryWhitelist, temporaryWhitelistOf, whitelistSpan } from "./wh
 
 const G = "900000000000000001";
 const OWNER = "900000000000000002";
+// The single OWNER is PND_OWNER_DISCORD_ID (décision 150); here they also own the test guild.
+process.env.PND_OWNER_DISCORD_ID = OWNER;
 const MEMBER = "900000000000000003";
 const ROLE = "900000000000000004";
 const settings = { [G]: { sysPlus: { whitelistRoleId: ROLE } } };
@@ -70,8 +72,17 @@ test("/wl est réservée au propriétaire, avant toute lecture de configuration"
   guild.roles.fetch = async () => { throw new Error("should not fetch before owner check"); };
   const request = interaction(guild, { actorId: MEMBER, sub: "add" });
   assert.equal(await handleWhitelistInteraction(request, settings), true);
-  assert.match(request.replies[0].content, /Seul le propriétaire/);
+  assert.match(request.replies[0].content, /Seul l’OWNER/);
   assert.equal(request.replies[0].ephemeral, true);
+});
+
+test("/wl : être propriétaire du serveur Discord ne suffit pas, seul l'OWNER configuré passe", async () => {
+  const { guild } = world();
+  guild.fetchOwner = async () => ({ id: MEMBER });
+  guild.roles.fetch = async () => { throw new Error("should not fetch before owner check"); };
+  const request = interaction(guild, { actorId: MEMBER, sub: "add" });
+  assert.equal(await handleWhitelistInteraction(request, settings), true);
+  assert.match(request.replies[0].content, /Seul l’OWNER/);
 });
 
 test("les anciennes sous-commandes /sysp whitelist ne sont plus traitées", async () => {
