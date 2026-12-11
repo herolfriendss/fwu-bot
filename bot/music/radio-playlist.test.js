@@ -50,3 +50,18 @@ test("un titre illisible affiche sa cause, jamais l'URL signée du flux", async 
   assert.equal(trackFailureCause(null), "");
   assert.ok(trackFailureCause(new Error("x".repeat(500))).length <= 160);
 });
+
+test("radio : si la playlist ne peut pas être relue, la dernière liste connue est rejouée", async () => {
+  const { loadRadioPlaylist } = await import("./music.js");
+  const cache = new Map();
+  const config = { playlistUrl: "https://www.youtube.com/playlist?list=PL0123456789", shuffle: false };
+  const first = await loadRadioPlaylist(config, { cache, load: async () => ({ tracks }) });
+  assert.equal(first.fromCache, false);
+  assert.equal(first.tracks.length, 4);
+  const blocked = await loadRadioPlaylist(config, { cache, load: async () => { throw new Error("YouTube bloque"); } });
+  assert.equal(blocked.fromCache, true);
+  assert.deepEqual(blocked.tracks.map((t) => t.title), ["a", "b", "c", "d"]);
+  assert.ok(blocked.tracks.every((t) => t.requesterId === "radio"));
+  await assert.rejects(loadRadioPlaylist({ playlistUrl: "https://autre" }, { cache, load: async () => { throw new Error("YouTube bloque"); } }), /YouTube bloque/, "sans liste connue, l'erreur remonte");
+  await assert.rejects(loadRadioPlaylist({ playlistUrl: "https://vide" }, { cache, load: async () => ({ tracks: [] }) }), /vide ou privée/);
+});

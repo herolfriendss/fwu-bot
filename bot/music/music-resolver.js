@@ -65,6 +65,14 @@ export function ytDlpCookieArgs(env = process.env, fileExists = existsSync) {
   return ["--cookies", path];
 }
 
+/**
+ * Accès YouTube des lectures « à plat » (recherche, playlist) : mêmes cookies que la lecture
+ * d'un titre. Pas de moteur JavaScript ici (inutile pour une liste, et refusé par un ancien yt-dlp).
+ */
+export function ytDlpFlatAccessArgs(options = {}) {
+  return ytDlpCookieArgs(options.env ?? process.env, options.fileExists);
+}
+
 /** Pur : texte à chercher sur SoundCloud quand YouTube bloque (recherche texte ou titre connu). */
 export function soundCloudFallbackText(query, fallbackTitle = null) {
   const search = /^ytsearch\d*:(.+)$/i.exec(String(query ?? ""));
@@ -229,17 +237,27 @@ export function autoplaySearch(track) {
   return `ytsearch6:${seed.slice(0, 120)} ${artist ? "mix" : "similaire"}`;
 }
 
+const SOUNDCLOUD_PAGE = /^https:\/\/(?:www\.|m\.)?soundcloud\.com\/[\w-]+\/[\w-]+\/?$/i;
+
 /** Parses yt-dlp's flat search output into at most `limit` safe results. Pure. */
-export function parseSearchResults(json, limit = 5) {
+export function parseSearchResults(json, limit = 5, { source = "youtube" } = {}) {
   const entries = Array.isArray(json?.entries) ? json.entries : [];
   return entries.map((entry) => {
-    const id = String(entry?.id ?? "");
-    const url = /^[\w-]{11}$/.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
+    let url = null;
+    if (source === "soundcloud") {
+      // Recherche SoundCloud : seul le lien public du morceau est gardé (jamais l'adresse d'API).
+      const page = [entry?.webpage_url, entry?.url].find((value) => typeof value === "string" && SOUNDCLOUD_PAGE.test(value.split("?")[0]));
+      url = page ? page.split("?")[0] : null;
+    } else {
+      const id = String(entry?.id ?? "");
+      url = /^[\w-]{11}$/.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
+    }
     return url ? {
       url,
       title: String(entry.title ?? "Sans titre").replace(/[\r\n]/g, " ").slice(0, 90),
       channel: String(entry.channel ?? entry.uploader ?? "").slice(0, 40),
-      duration: Number.isFinite(Number(entry.duration)) ? Number(entry.duration) : null,
+      duration: Number.isFinite(Number(entry.duration)) ? Math.round(Number(entry.duration)) : null,
+      ...(source === "soundcloud" ? { source: "SoundCloud" } : {}),
     } : null;
   }).filter(Boolean).slice(0, limit);
 }
@@ -251,10 +269,10 @@ export async function searchMusic(input, options = {}) {
   const spawnProcess = options.spawn ?? spawn;
   const binary = options.ytDlpPath ?? ytDlpBinary(options.env ?? process.env);
   const mediaEnv = sanitizeMediaProcessEnv(options.env ?? process.env);
-  const args = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--flat-playlist", "--no-warnings", "--no-call-home", "--", `ytsearch5:${value}`];
-  const json = await new Promise((resolve, reject) => {
+  const args = (target) => ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--flat-playlist", "--no-warnings", "--no-call-home", ...ytDlpFlatAccessArgs(options), "--", target];
+  const run = (target) => new Promise((resolve, reject) => {
     let child;
-    try { child = spawnProcess(binary, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
+    try { child = spawnProcess(binary, args(target), { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: mediaEnv }); }
     catch { reject(new Error("Le moteur yt-dlp est indisponible.")); return; }
     let stdout = "";
     const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("La recherche a dépassé le délai autorisé.")); }, options.timeoutMs ?? 20_000);
@@ -268,7 +286,22 @@ export async function searchMusic(input, options = {}) {
       try { resolve(JSON.parse(stdout)); } catch { reject(new Error("Réponse de recherche invalide.")); }
     });
   });
-  return parseSearchResults(json, 5);
+  let youTubeError = null;
+  try {
+    const results = parseSearchResults(await run(`ytsearch5:${value}`), 5);
+    if (results.length || options.noFallback) return results;
+  } catch (error) {
+    if (options.noFallback || /n'est pas installé|indisponible/.test(error.message)) throw error;
+    youTubeError = error;
+  }
+  // YouTube bloque ou ne trouve rien : mêmes mots sur SoundCloud (source publique, aucun contournement).
+  try {
+    const results = parseSearchResults(await run(`scsearch5:${value}`), 5, { source: "soundcloud" });
+    if (results.length || !youTubeError) return results;
+  } catch {
+    // On garde l'erreur YouTube, plus parlante.
+  }
+  throw youTubeError;
 }
 
 // ─── Playlists YouTube et liens Spotify (décision OWNER du 05/12) ─────────────
@@ -343,7 +376,7 @@ export function parsePlaylistEntries(json, limit = MAX_PLAYLIST_TRACKS) {
 
 export async function resolveYoutubePlaylist(url, options = {}) {
   const json = await runYtDlpJson(["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--flat-playlist", "--no-warnings", "--no-call-home",
-    "--playlist-end", String(MAX_PLAYLIST_TRACKS), "--", url], options);
+    ...ytDlpFlatAccessArgs(options), "--playlist-end", String(MAX_PLAYLIST_TRACKS), "--", url], options);
   const tracks = parsePlaylistEntries(json);
   if (!tracks.length) throw new Error("Cette playlist est vide ou privée.");
   return { name: String(json?.title ?? "Playlist YouTube").slice(0, 100), tracks };

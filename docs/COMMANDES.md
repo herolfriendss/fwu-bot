@@ -1117,7 +1117,7 @@ Catégorie : SYS+ · Utilisation : `/pseudo changer membre nom · reset membre`
 
 ### /rank
 
-Donne un rang (palier déclaré, SYS+, ADMIN+) : OWNER et palier 0 %  
+Donne un rang : OWNER ; palier 0 % et membres autorisés jusqu'au palier 1 %  
 Catégorie : SYS+ · Utilisation : `/rank membre rôle`
 
 - `membre` (membre, obligatoire) — Membre à promouvoir
@@ -1125,7 +1125,7 @@ Catégorie : SYS+ · Utilisation : `/rank membre rôle`
 
 ### /rankacces
 
-OWNER : autorise un membre à utiliser /role add (rôles décoratifs seulement)  
+OWNER : autorise un membre à /rank (jusqu'au palier 1 %) et à /role add  
 Catégorie : SYS+ · Utilisation : `/rankacces donner membre · retirer membre · liste`
 
 - `/rankacces donner` — Autorise ce membre à utiliser /rank sur ce serveur · préfixe `=rankacces donner`<br>`membre` (membre, obligatoire) — Membre à autoriser
@@ -1321,7 +1321,7 @@ Catégorie : Vocal & DOG · Utilisation : `/unmenotte membre`
 
 ### /unrank
 
-Retire un rang (palier déclaré, SYS+, ADMIN+) : OWNER et palier 0 %  
+Retire un rang : OWNER ; palier 0 % et membres autorisés jusqu'au palier 1 %  
 Catégorie : SYS+ · Utilisation : `/unrank membre rôle`
 
 - `membre` (membre, obligatoire) — Membre concerné

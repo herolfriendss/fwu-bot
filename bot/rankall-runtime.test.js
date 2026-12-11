@@ -395,7 +395,7 @@ test("sécurité : un ADMIN+ ne peut pas donner un rôle de palier ; l'OWNER oui
     // Décision 178 : un rang ne se donne qu'avec /rank, réservé à l'OWNER et au palier 0 %.
     const denied = rankMessage(guild, adminPlus, target, guild.role);
     await handleRoleMessage(denied.message, settings);
-    assert.match(denied.replies[0].content, /réservé à l'OWNER et au palier 0 %/);
+    assert.match(denied.replies[0].content, /réservé à l'OWNER, au palier 0 % et aux membres autorisés/);
     const viaRoleAdd = rankMessage(guild, adminPlus, target, guild.role, "=addrole");
     await handleRoleMessage(viaRoleAdd.message, settings);
     assert.match(viaRoleAdd.replies[0].content, /est un rang : utilise \/rank/);
@@ -454,6 +454,47 @@ test("décision 178 : rôle décoratif par /role add (ADMIN+), refusé par /rank
     const rank = rankMessage(guild2, tier0, target2, guild2.role);
     await handleRoleMessage(rank.message, {});
     assert.equal(target2.has(roleId), true, `palier 0 % : rang 100 % donné (${rank.replies[0]?.content})`);
+  } finally {
+    forgetTierCache();
+  }
+});
+
+test("décision 179 : palier 0 % et membre autorisé rankent jusqu'au palier 1 %, jamais le palier 0 % ni SYS+", async () => {
+  const { addRankDelegate } = await import("./rank-delegates.js");
+  const tier0 = makeMember("400000000000000050", 45, { roles: ["t0"] });
+  tier0.roles.cache.keys = () => ["t0"].values();
+  const target = makeMember("400000000000000051", 2);
+  const guild = makeGuild({ members: [tier0, target] });
+  tier0.guild = guild;
+  try {
+    setRoleTiersForTests(guildId, [["t0", 0], [roleId, 1]]);
+    const ok = rankMessage(guild, tier0, target, guild.role);
+    await handleRoleMessage(ok.message, {});
+    assert.equal(target.has(roleId), true, `palier 0 % : rang 1 % donné (${ok.replies[0]?.content})`);
+    const undo = rankMessage(guild, tier0, target, guild.role, "=unrank");
+    await handleRoleMessage(undo.message, {});
+    assert.equal(target.has(roleId), false, "et retiré avec =unrank");
+
+    forgetTierCache();
+    setRoleTiersForTests(guildId, [["t0", 0], [roleId, 0]]);
+    const top = rankMessage(guild, tier0, target, guild.role);
+    await handleRoleMessage(top.message, {});
+    assert.match(top.replies[0].content, /palier 0 % ne se donne que par l'OWNER/);
+    assert.equal(target.has(roleId), false);
+
+    forgetTierCache();
+    setRoleTiersForTests(guildId, [[roleId, 5]]);
+    const delegate = makeMember("400000000000000052", 45);
+    const target2 = makeMember("400000000000000053", 2);
+    const guild2 = makeGuild({ members: [delegate, target2] });
+    delegate.guild = guild2;
+    const refused = rankMessage(guild2, delegate, target2, guild2.role);
+    await handleRoleMessage(refused.message, {});
+    assert.match(refused.replies[0].content, /réservé à l'OWNER/, "sans autorisation : refusé");
+    addRankDelegate(guildId, delegate.id, ownerId);
+    const allowed = rankMessage(guild2, delegate, target2, guild2.role);
+    await handleRoleMessage(allowed.message, {});
+    assert.equal(target2.has(roleId), true, `membre autorisé : rang 5 % donné (${allowed.replies[0]?.content})`);
   } finally {
     forgetTierCache();
   }

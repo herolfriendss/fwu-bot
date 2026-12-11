@@ -12,7 +12,7 @@ import { canUseAdminPlusScope, getAdminPlusScope } from "./systems/sysplus/admin
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
 import { recordSysPlusAudit } from "./systems/sysplus/audit.js";
 import { roleAssignmentDecision } from "./role-policy.js";
-import { assertRoleGrantable, guildRoleKind } from "./role-grant-guard.js";
+import { assertRoleGrantable, guildRoleInfo, rankGrantRefusal } from "./role-grant-guard.js";
 import { blrGrantRefusal } from "./blr.js";
 import { systemLogEmbed, sendCentralLog } from "./logs.js";
 import { herBotAvatar, themePanelEmbed } from "./theme.js";
@@ -65,7 +65,7 @@ function hierarchyError(actor, target, role, botMember) {
 const ROLE_SLASH = Object.freeze({ rank: ["rank", true], unrank: ["rank", false], roleadd: ["decorative", true], removerole: ["decorative", false] });
 const ROLE_SLASH_COMMANDS = new Set(["rank", "unrank", "roleadd", "removerole"]);
 
-export const RANK_DENIED = "⛔ /rank : réservé à l'OWNER et au palier 0 %.";
+export const RANK_DENIED = "⛔ /rank : réservé à l'OWNER, au palier 0 % et aux membres autorisés par l'OWNER (/role access), jusqu'au palier 1 %.";
 export const ROLE_ADD_DENIED = "⛔ /role add : réservé à l'OWNER, aux ADMIN+ autorisés, au palier 0 % et aux membres autorisés par l'OWNER (/role access). Un SYS+ peut donner son propre rôle perso.";
 export const NOT_A_RANK = "Ce rôle n'est pas un rang (palier déclaré avec /quota palier, SYS+ ou ADMIN+) : pour un rôle décoratif, utilise /role add.";
 export const IS_A_RANK = "Ce rôle est un rang : utilise /rank (OWNER et palier 0 %).";
@@ -150,13 +150,19 @@ async function applyRole({ guild, actor, targetId, roleId, add, settings, want =
   ]);
   if (!target) throw new Error("Membre introuvable sur ce serveur.");
   if (!role) throw new Error("Rôle introuvable.");
-  // Décision 178 : /rank pour les rangs (OWNER, palier 0 %), /role add pour les rôles décoratifs.
+  // Décision 178 : /rank pour les rangs, /role add pour les rôles décoratifs.
+  // Décision 179 : palier 0 % et membres autorisés (/role access) rankent jusqu'au palier 1 %.
   const ownsRole = ownerOfPersonalRole(guild.id, roleId) === freshActor.id;
-  const path = ownsRole && want !== "rank" ? "decorative" : rolePathFor(want, await guildRoleKind(guild, role, { settings }));
+  const info = await guildRoleInfo(guild, role, { settings });
+  const path = ownsRole && want !== "rank" ? "decorative" : rolePathFor(want, info.kind);
   let mode;
   if (path === "rank") {
-    if (!(isPndOwner(freshActor.id) || await hasTier0Role(freshActor))) throw new Error(RANK_DENIED.replace(/^⛔ /, ""));
-    mode = "full";
+    const actorIsOwner = isPndOwner(freshActor.id);
+    if (!(actorIsOwner || isRankDelegate(guild.id, freshActor.id) || await hasTier0Role(freshActor))) throw new Error(RANK_DENIED.replace(/^⛔ /, ""));
+    const refusal = rankGrantRefusal({ role, tier: info.tier, access: info.access, actorIsOwner })
+      ?? (add && !actorIsOwner ? blrGrantRefusal(guild.id, target.id, role) : null);
+    if (refusal) throw new Error(refusal);
+    mode = "rank";
   } else {
     mode = await rankAccess(guild, freshActor, settings, roleId);
     if (!mode) throw new Error(ROLE_ADD_DENIED.replace(/^⛔ /, ""));
@@ -168,8 +174,11 @@ async function applyRole({ guild, actor, targetId, roleId, add, settings, want =
   if (mode === "personal") return applyPersonalRole({ guild, actor: freshActor, target, role, add, settings });
   const denied = hierarchyError(freshActor, target, role, botMember);
   if (denied) throw new Error(denied);
-  // SYS+, ADMIN+, WHITELIST, rôles de palier : OWNER seulement ; rôles à permissions : OWNER ou palier 0 %.
-  await assertRoleGrantable(guild, role, { actorId: freshActor.id, actorRoleIds: roleIdsOf(freshActor), settings, removal: !add, targetId: target.id });
+  // Rang (décision 179) : règle de /rank vérifiée plus haut ; l'OWNER passe par la garde centrale (BLR).
+  // Autres rôles : SYS+, ADMIN+, WHITELIST, paliers : OWNER seulement ; rôles à permissions : OWNER ou palier 0 %.
+  if (mode !== "rank" || isPndOwner(freshActor.id)) {
+    await assertRoleGrantable(guild, role, { actorId: freshActor.id, actorRoleIds: roleIdsOf(freshActor), settings, removal: !add, targetId: target.id });
+  }
   const hasRole = target.roles.cache.has(role.id);
   if (add && hasRole) return { changed: false, target, role };
   if (!add && !hasRole) return { changed: false, target, role };
