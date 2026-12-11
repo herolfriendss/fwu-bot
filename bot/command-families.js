@@ -39,7 +39,7 @@ export const COMMAND_FAMILIES = Object.freeze([
   Object.freeze({
     root: "warn",
     description: "Avertissements : avertir un membre, voir ses avertissements",
-    members: Object.freeze([m("add", "warn"), m("list", "warnings")]),
+    members: Object.freeze([m("add", "warn"), m("remove", "unwarn"), m("list", "warnings")]),
   }),
   Object.freeze({
     root: "access",

@@ -40,7 +40,7 @@ et des réponses d'interaction sans écart, tests Python de l'archive OK.
 | 12 | `/access reset` | oui | oui (173) | oui | non | non | TESTÉE AUTOMATIQUEMENT | idem |
 | 13 | `/role list` | oui | oui (173) | oui | non | non | TESTÉE AUTOMATIQUEMENT | idem |
 | 14 | `/role history` | oui | non | non | non | non | NON COMMENCÉE | Mission 02 suite |
-| 15 | `/warn remove` | oui | non (`/unwarn` absent) | non | non | non | NON COMMENCÉE | Mission 02 suite |
+| 15 | `/warn remove` | oui | oui (174) | oui (`moderation-unwarn.test.js`) | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR, fusion OWNER, `/maj` |
 | 16 | `/sanction add|remove|history` | oui | partiel (`/sanction membre` = historique tous bots, `/sanction-type` ; sanctions sur `/statut`, décision 141) | partiel | non | main (partie existante) | EN COURS | Mission 02 suite : `history` sans perte, `add`/`remove` |
 | 17 | `/malus` (ajout, arrêt, édition) | oui | partiel (`/malus stop`, décision 168) | oui (partie existante) | non | main | EN COURS | `edit` à ajouter |
 | 18 | Rôles temporaires et rôles perso (modèles, palette, GIF, expiration) | oui | oui (156, `/roletemp`) | oui | non | main | TESTÉE AUTOMATIQUEMENT | Recette `docs/recettes/vocal-prive-roles-perso-familles.md` |

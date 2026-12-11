@@ -10,7 +10,7 @@ Commandes communes à tous les bots : `/aide`, `/status`, `/menu`.
 
 Centre général, OWNER, SYS+, permissions, supervision et outils staff — slash en priorité
 
-27 commandes.
+28 commandes.
 
 ### /accueil
 
@@ -278,6 +278,15 @@ Catégorie : Modération · Utilisation : `/unmute membre [raison]`
 
 - `membre` (membre, obligatoire) — Membre à rendre muet
 - `raison` (texte, facultatif, 300 caractères max) — Raison
+
+### /unwarn
+
+Retire un avertissement actif (le plus récent, ou son numéro) ; la trace est gardée  
+Catégorie : Modération · Utilisation : `/warn remove membre [avertissement] [raison]`
+
+- `membre` (membre, obligatoire) — Membre concerné
+- `avertissement` (nombre entier, facultatif) — Numéro de l'avertissement (voir /warn list)
+- `raison` (texte, facultatif, 300 caractères max) — Pourquoi tu le retires
 
 ### /warn
 
@@ -573,7 +582,7 @@ Catégorie : Général · Utilisation : `/accesliste`
 ### /accesreset
 
 Retire tous les accès individuels à ton salon vocal (membres protégés épargnés)  
-Catégorie : Administration & sécurité · Utilisation : `/access reset`
+Catégorie : Vocal & DOG · Utilisation : `/access reset`
 
 ### /access
 
@@ -1149,7 +1158,7 @@ Catégorie : SYS+ · Utilisation : `/removerole membre rôle`
 ### /rolelist
 
 Rôles d'un membre, ou membres d'un rôle (OWNER, SYS+, ADMIN+ autorisés)  
-Catégorie : Administration & sécurité · Utilisation : `/role list membre|role`
+Catégorie : SYS+ · Utilisation : `/role list membre|role`
 
 - `membre` (membre, facultatif) — Membre dont tu veux voir les rôles
 - `role` (rôle, facultatif) — Rôle dont tu veux voir les membres

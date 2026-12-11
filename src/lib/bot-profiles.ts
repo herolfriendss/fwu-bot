@@ -179,7 +179,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
   fwu: {
     shortcuts: ["sysp", "setup", "warn", "tempmute", "sanction", "ui"],
     categories: [
-      { id: "moderation", label: "Modération", emoji: "⚖️", description: "Sourdine, avertissements, historique, sanctions prédéfinies, snipe, archive", commands: ["tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "snipe", "archive"] },
+      { id: "moderation", label: "Modération", emoji: "⚖️", description: "Sourdine, avertissements, historique, sanctions prédéfinies, snipe, archive", commands: ["tempmute", "unmute", "warn", "unwarn", "warnings", "sanction", "sanction-type", "snipe", "archive"] },
       { id: "sysp", label: "SYS+ et quotas", emoji: "👑", description: "Système SYS+, WHITELIST, quotas de modération, agents", commands: ["sysp", "wl", "quota", "agents"] },
       { id: "config", label: "Configuration du serveur", emoji: "⚙️", description: "Setup, arrivées et départs, écran d’adhésion, règlement, embeds, aide publique, export", commands: ["setup", "accueil", "screening", "reglement", "embed", "aide-publier", "export-config"] },
       { id: "outils", label: "Salons et outils", emoji: "🧰", description: "Salon temporaire, résumé IA, citation, heure, défi de la semaine", commands: ["salon-temp", "resume-salon", "citation", "heure", "defi"] },
@@ -259,7 +259,7 @@ export const RETIRED_MUSIC_SLASH_ROOTS: readonly string[] = Object.freeze([
  */
 export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
   fwu: [
-    "tempmute", "unmute", "warn", "warnings", "sanction", "sanction-type", "quota",
+    "tempmute", "unmute", "warn", "unwarn", "warnings", "sanction", "sanction-type", "quota",
     "embed", "reglement", "screening", "heure", "citation", "archive", "resume-salon", "salon-temp", "sante", "defi", "export-config",
     // 27/11 : dernier message supprimé ou modifié (staff)
     "snipe", "sysp", "setup",

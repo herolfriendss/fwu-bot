@@ -263,6 +263,19 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "unwarn",
+    description: "Retire un avertissement actif (le plus récent, ou son numéro) ; la trace est gardée",
+    usage: "/warn remove membre [avertissement] [raison]",
+    category: "Modération",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      opt(6, "membre", "Membre concerné", { required: true }),
+      opt(4, "avertissement", "Numéro de l'avertissement (voir /warn list)", { min_value: 1 }),
+      opt(3, "raison", "Pourquoi tu le retires", { max_length: 300 }),
+    ],
+  },
+  {
     name: "warnings",
     description: "Affiche les avertissements actifs d’un membre",
     usage: "/warnings [membre]",
@@ -397,7 +410,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     name: "rolelist",
     description: "Rôles d'un membre, ou membres d'un rôle (OWNER, SYS+, ADMIN+ autorisés)",
     usage: "/role list membre|role",
-    category: "Administration & sécurité",
+    category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
@@ -1830,7 +1843,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     name: "accesreset",
     description: "Retire tous les accès individuels à ton salon vocal (membres protégés épargnés)",
     usage: "/access reset",
-    category: "Administration & sécurité",
+    category: "Vocal & DOG",
     dmPermission: false,
     requiresBotProcess: true,
     options: [],

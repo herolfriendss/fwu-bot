@@ -127,6 +127,7 @@ test("décision 173 : la façade présente /role temp add comme /roletemp donner
   assert.equal(list.options.getSubcommand(false), "list");
   assert.equal(familyInteractionFacade(groupInteraction("access", null, "reset")).commandName, "accesreset");
   assert.equal(familyInteractionFacade(groupInteraction("warn", null, "list")).commandName, "warnings");
+  assert.equal(familyInteractionFacade(groupInteraction("warn", null, "remove")).commandName, "unwarn");
 });
 
 test("décision 173 : aide et textes affichent les nouveaux chemins", async () => {

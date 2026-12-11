@@ -190,6 +190,25 @@ export async function runModerationAction({
   return { caseId, gate };
 }
 
+/**
+ * `/warn remove` (décision 174) : même hiérarchie qu'une sanction (palier strict, rang, propriétaires,
+ * palier 0), plus la permission Discord « Exclure temporairement » sauf pour l'OWNER et le propriétaire
+ * du serveur. Ne consomme aucun quota : lever un avertissement n'est pas une sanction.
+ */
+export async function assertWarnRemovalAllowed({ guild, actor, targetId, targetMember, pndOwnerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) }) {
+  const fullAccess = actor.id === guild.ownerId || (pndOwnerId && actor.id === pndOwnerId);
+  if (!fullAccess && !hasDiscordPermission(actor, PermissionFlagsBits.ModerateMembers)) {
+    throw new ModerationRefusal("Permission « Exclure temporairement des membres » requise pour retirer un avertissement.");
+  }
+  let actorTier;
+  try {
+    actorTier = await memberTierStrict(actor);
+  } catch {
+    throw new ModerationRefusal("Paliers illisibles (base centrale indisponible) : modération refusée par sécurité.");
+  }
+  await assertCanTarget({ guild, actor, actorTier, targetId, targetMember, command: "unwarn", pndOwnerId });
+}
+
 export function hasDiscordPermission(member, bit) {
   return Boolean(member?.permissions?.has?.(bit) || member?.permissions?.has?.(PermissionFlagsBits.Administrator));
 }
