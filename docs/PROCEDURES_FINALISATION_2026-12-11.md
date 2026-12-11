@@ -24,9 +24,9 @@ Aucun lien avec le serveur principal, aucun secret de production. Les deux autre
    - `SHARED_DATABASE_URL` : une base PostgreSQL de test ;
    - un dossier de données neuf ;
    - `BOT_SYNC_SECRET` et `SITE_URL` vides.
-6. **Démarrage** : `npm --prefix bot start` sur la machine de test.
-   - Dans Test : `/sysp config admin-role`, puis `/quota palier` pour le rôle palier 0.
-   - Suivez ensuite les recettes `docs/recettes/vocal-prive-roles-perso-familles.md`, `fisc-event.md` et `musique-radio-discord.md`.
+6. **Démarrage** : `npm --prefix bot start` sur la machine de test, puis suivez `docs/recettes/prime.md`.
+   - PRIME seul ne publie que ses propres commandes (sanctions, quotas, `/setup`, `/sysp`, `/wl`…).
+   - Les recettes vocales, rôles perso, FISC/EVENT et musique demandent les autres bots, ou `FWU_MONOBOT=1` sur l'application de test (voir la fin de `prime.md`).
 7. **Retour** : envoyez-moi pour chaque ligne OK / KO, le message affiché et une capture **sans jeton**. Je corrige chaque écart avec un test.
 
 La porte centrale (`bot/interaction-gate.js`) refuse tout serveur absent de `V4_ALLOWED_GUILD_IDS`, même en cas d'invitation par erreur.
