@@ -8,7 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
-- Every Discord server function must call requireOwner() first (owner-only password session cookie); server functions are public endpoints otherwise.
+- Every Discord server function must call requireConsoleAccess() (OWNER or a co-admin listed in `console_access`, decision 181) or requireOwner() (OWNER only) first; server functions are public endpoints otherwise. The QG (`/api/console/qg`) and AUTHORITY stay OWNER-only via isOwner(); co-admins are rechecked on every request and never become OWNER.
 - Server-only helpers (session, Discord gateway, AI calls) live in `src/lib/*.server.ts`; `*.functions.ts` and route files must not export them or import-protection breaks the client bundle.
 - Streaming features (AI incident advisor) use a server route under `src/routes/api/` that checks `isOwner()` and dynamically imports `.server` modules inside the handler; server functions cannot stream NDJSON.
 - Server analytics use a dedicated owner-protected server function and pure aggregation helpers; keep missing metrics null and label bounded audit samples so they cannot be mistaken for complete historical totals.

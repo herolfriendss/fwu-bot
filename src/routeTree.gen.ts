@@ -19,6 +19,7 @@ import { Route as StatutRouteImport } from './routes/statut'
 import { Route as ApiIncidentRouteImport } from './routes/api/incident'
 import { Route as ServeurGuildIdRouteImport } from './routes/serveur.$guildId'
 import { Route as ApiConsoleAuthorityRouteImport } from './routes/api/console/authority'
+import { Route as ApiConsoleQgRouteImport } from './routes/api/console/qg'
 import { Route as ApiConsoleRestartRouteImport } from './routes/api/console/restart'
 import { Route as ApiConsoleStateRouteImport } from './routes/api/console/state'
 import { Route as ApiPublicActivitySnapshotRouteImport } from './routes/api/public/activity-snapshot'
@@ -82,6 +83,11 @@ const ServeurGuildIdRoute = ServeurGuildIdRouteImport.update({
 const ApiConsoleAuthorityRoute = ApiConsoleAuthorityRouteImport.update({
   id: '/api/console/authority',
   path: '/api/console/authority',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiConsoleQgRoute = ApiConsoleQgRouteImport.update({
+  id: '/api/console/qg',
+  path: '/api/console/qg',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiConsoleRestartRoute = ApiConsoleRestartRouteImport.update({
@@ -170,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/api/incident': typeof ApiIncidentRoute
   '/serveur/$guildId': typeof ServeurGuildIdRoute
   '/api/console/authority': typeof ApiConsoleAuthorityRoute
+  '/api/console/qg': typeof ApiConsoleQgRoute
   '/api/console/restart': typeof ApiConsoleRestartRoute
   '/api/console/state': typeof ApiConsoleStateRoute
   '/api/public/activity-snapshot': typeof ApiPublicActivitySnapshotRoute
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/api/incident': typeof ApiIncidentRoute
   '/serveur/$guildId': typeof ServeurGuildIdRoute
   '/api/console/authority': typeof ApiConsoleAuthorityRoute
+  '/api/console/qg': typeof ApiConsoleQgRoute
   '/api/console/restart': typeof ApiConsoleRestartRoute
   '/api/console/state': typeof ApiConsoleStateRoute
   '/api/public/activity-snapshot': typeof ApiPublicActivitySnapshotRoute
@@ -223,6 +231,7 @@ export interface FileRoutesById {
   '/api/incident': typeof ApiIncidentRoute
   '/serveur/$guildId': typeof ServeurGuildIdRoute
   '/api/console/authority': typeof ApiConsoleAuthorityRoute
+  '/api/console/qg': typeof ApiConsoleQgRoute
   '/api/console/restart': typeof ApiConsoleRestartRoute
   '/api/console/state': typeof ApiConsoleStateRoute
   '/api/public/activity-snapshot': typeof ApiPublicActivitySnapshotRoute
@@ -251,6 +260,7 @@ export interface FileRouteTypes {
     | '/api/incident'
     | '/serveur/$guildId'
     | '/api/console/authority'
+    | '/api/console/qg'
     | '/api/console/restart'
     | '/api/console/state'
     | '/api/public/activity-snapshot'
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/api/incident'
     | '/serveur/$guildId'
     | '/api/console/authority'
+    | '/api/console/qg'
     | '/api/console/restart'
     | '/api/console/state'
     | '/api/public/activity-snapshot'
@@ -303,6 +314,7 @@ export interface FileRouteTypes {
     | '/api/incident'
     | '/serveur/$guildId'
     | '/api/console/authority'
+    | '/api/console/qg'
     | '/api/console/restart'
     | '/api/console/state'
     | '/api/public/activity-snapshot'
@@ -330,6 +342,7 @@ export interface RootRouteChildren {
   ApiIncidentRoute: typeof ApiIncidentRoute
   ServeurGuildIdRoute: typeof ServeurGuildIdRoute
   ApiConsoleAuthorityRoute: typeof ApiConsoleAuthorityRoute
+  ApiConsoleQgRoute: typeof ApiConsoleQgRoute
   ApiConsoleRestartRoute: typeof ApiConsoleRestartRoute
   ApiConsoleStateRoute: typeof ApiConsoleStateRoute
   ApiPublicActivitySnapshotRoute: typeof ApiPublicActivitySnapshotRoute
@@ -416,6 +429,13 @@ declare module '@tanstack/react-router' {
       path: '/api/console/authority'
       fullPath: '/api/console/authority'
       preLoaderRoute: typeof ApiConsoleAuthorityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/console/qg': {
+      id: '/api/console/qg'
+      path: '/api/console/qg'
+      fullPath: '/api/console/qg'
+      preLoaderRoute: typeof ApiConsoleQgRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/console/restart': {
@@ -530,6 +550,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIncidentRoute: ApiIncidentRoute,
   ServeurGuildIdRoute: ServeurGuildIdRoute,
   ApiConsoleAuthorityRoute: ApiConsoleAuthorityRoute,
+  ApiConsoleQgRoute: ApiConsoleQgRoute,
   ApiConsoleRestartRoute: ApiConsoleRestartRoute,
   ApiConsoleStateRoute: ApiConsoleStateRoute,
   ApiPublicActivitySnapshotRoute: ApiPublicActivitySnapshotRoute,

@@ -85,16 +85,28 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
         }
         const user = await userResponse.json() as DiscordUser;
         if (!user.id || !/^\d{5,25}$/.test(user.id)) return redirectToLogin("invalid_identity");
-        // Seul l'OWNER configuré ouvre une session (contrôle serveur, l'identifiant n'est jamais renvoyé).
-        if (!configuredPndOwners().includes(user.id)) {
-          logOAuthFailure("compte non OWNER", null, null);
-          return redirectToLogin("not_owner");
+        // Seuls l'OWNER configuré et les co-gérants qu'il a autorisés dans le QG ouvrent une session
+        // (contrôle serveur, l'identifiant n'est jamais renvoyé).
+        const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris" });
+        const device = () => import("@/lib/ops-alert.server").then(({ describeDevice }) => describeDevice(request.headers.get("user-agent")));
+        if (configuredPndOwners().includes(user.id)) {
+          await oauthSession.establish(user.id, "owner");
+          // Alerte de connexion à la console (webhook des alertes, s'il est configuré). Jamais bloquant.
+          void import("@/lib/ops-alert.server").then(async ({ postOpsAlert }) =>
+            postOpsAlert(`🔐 Connexion à la console du site (${await device()}) à ${at}. Si ce n'est pas toi : change ton mot de passe Discord et régénère SESSION_SECRET.`),
+          ).catch(() => {});
+        } else {
+          const access = await import("@/lib/console-access.server");
+          if (!(await access.isCoAdmin(user.id))) {
+            logOAuthFailure("compte non autorisé", null, null);
+            return redirectToLogin("not_owner");
+          }
+          await oauthSession.establish(user.id, "coadmin");
+          void access.markCoAdminLogin(user.id).catch(() => {});
+          void Promise.all([import("@/lib/ops-alert.server"), access.coAdminLabel(user.id)]).then(async ([{ postOpsAlert }, label]) =>
+            postOpsAlert(`👥 Connexion du co-gérant ${label || "sans nom"} à la console du site (${await device()}) à ${at}. Pour lui retirer l'accès : QG, section « Accès au site ».`),
+          ).catch(() => {});
         }
-        await oauthSession.establish(user.id);
-        // Alerte de connexion à la console (webhook des alertes, s'il est configuré). Jamais bloquant.
-        void import("@/lib/ops-alert.server").then(({ describeDevice, postOpsAlert }) =>
-          postOpsAlert(`🔐 Connexion à la console du site (${describeDevice(request.headers.get("user-agent"))}) à ${new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris" })}. Si ce n'est pas toi : change ton mot de passe Discord et régénère SESSION_SECRET.`),
-        ).catch(() => {});
         return new Response(null, { status: 303, headers: { Location: "/console/", "Cache-Control": "no-store" } });
       } catch (error) {
         console.error("Discord OAuth callback failed:", error instanceof Error ? error.message : "unknown error");

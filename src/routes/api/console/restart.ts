@@ -5,15 +5,16 @@ import { readBoundedText } from "@/lib/http-body";
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-// Redémarrage individuel d'un bot depuis la console. Réservé à l'OWNER connecté.
+// Redémarrage individuel d'un bot depuis la console. OWNER ou co-gérant autorisé ; l'ordre porte son identifiant.
 // Défense CSRF : cookie SameSite=Lax, en-tête personnalisé obligatoire (impossible à envoyer depuis un autre site
 // sans autorisation CORS, que ce site n'accorde pas), JSON obligatoire et refus d'une requête déclarée inter-sites.
 export const Route = createFileRoute("/api/console/restart")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { isOwner, configuredPndOwners } = await import("@/lib/discord.server");
-        if (!(await isOwner())) return json(401, { error: "Session expirée : reconnectez-vous." });
+        const { consoleViewer } = await import("@/lib/discord.server");
+        const viewer = await consoleViewer();
+        if (!viewer) return json(401, { error: "Session expirée : reconnectez-vous." });
 
         const site = request.headers.get("sec-fetch-site");
         if (site && site !== "same-origin" && site !== "none") return json(403, { error: "Requête refusée." });
@@ -27,8 +28,7 @@ export const Route = createFileRoute("/api/console/restart")({
         const parsed = parseRestartRequest(input);
         if (!parsed) return json(400, { error: "Bot inconnu." });
 
-        const actorId = configuredPndOwners()[0] ?? null;
-        if (!actorId) return json(500, { error: "OWNER non configuré." });
+        const actorId = viewer.id;
         try {
           const { requestRestart } = await import("@/lib/bot-control.server");
           const result = await requestRestart(parsed.bot, actorId);

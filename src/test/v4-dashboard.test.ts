@@ -39,7 +39,7 @@ describe("V4 dashboard wiring", () => {
   });
 
   it("keeps the settings server functions owner-gated", () => {
-    const calls = functions.match(/requireOwner\(\)/g) ?? [];
+    const calls = functions.match(/requireConsoleAccess\(\)/g) ?? [];
     expect(calls.length).toBeGreaterThanOrEqual(4);
     // No full-settings overwrite endpoint: a stale whole-object save would undo sections changed
     // meanwhile from Discord (/setup). Dashboard saves go through the conflict-checked section patch.

@@ -1,9 +1,13 @@
 import { useOwnerSession, type SessionCookieConfig } from "./owner-session.server";
 import { redirect } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
+import { isCoAdmin } from "./console-access.server";
+import type { ConsoleRole, ConsoleViewer } from "./console-qg";
 
 export type GateSession = {
-  ownerDiscordId?: string;
+  ownerDiscordId?: string | undefined;
+  /** Co-gérant autorisé dans le QG (table console_access), revérifié à chaque requête. */
+  consoleDiscordId?: string | undefined;
   oauth?: { state: string; verifier: string; expiresAt: number };
 };
 
@@ -36,6 +40,7 @@ function constantTimeTextEqual(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+/** OWNER seul (PND_OWNER_DISCORD_ID) : QG, accès des co-gérants, AUTHORITY. */
 export async function isOwner() {
   const session = await useOwnerSession<GateSession>(sessionConfig());
   const actorId = session.data.ownerDiscordId;
@@ -44,6 +49,31 @@ export async function isOwner() {
 
 export async function requireOwner() {
   if (!(await isOwner())) throw redirect({ to: "/connexion" });
+}
+
+/**
+ * Qui consulte la console : l'OWNER, ou un co-gérant encore présent dans console_access.
+ * Le co-gérant est revérifié à chaque requête (cache de 10 s, vidé à chaque retrait).
+ */
+export async function consoleViewer(): Promise<ConsoleViewer | null> {
+  const session = await useOwnerSession<GateSession>(sessionConfig());
+  const owners = configuredPndOwners();
+  const ownerId = session.data.ownerDiscordId;
+  if (typeof ownerId === "string" && owners.includes(ownerId)) return { id: ownerId, role: "owner" };
+  const coId = session.data.consoleDiscordId;
+  if (typeof coId === "string" && /^\d{5,25}$/.test(coId) && !owners.includes(coId) && (await isCoAdmin(coId))) {
+    return { id: coId, role: "coadmin" };
+  }
+  return null;
+}
+
+/** OWNER ou co-gérant : tout le site sauf le QG et AUTHORITY. */
+export async function hasConsoleAccess() {
+  return (await consoleViewer()) !== null;
+}
+
+export async function requireConsoleAccess() {
+  if (!(await hasConsoleAccess())) throw redirect({ to: "/connexion" });
 }
 
 const consumedOAuthStates = new Map<string, number>();
@@ -71,9 +101,15 @@ export async function consumeOAuthState(provided: string) {
   await session.clear();
   return {
     verifier,
-    establish: async (ownerDiscordId: string) => {
-      if (!configuredPndOwners().includes(ownerDiscordId)) throw new Error("Not an authorized PND owner");
-      await session.update({ ownerDiscordId });
+    establish: async (discordId: string, role: ConsoleRole = "owner") => {
+      const owners = configuredPndOwners();
+      if (role === "owner") {
+        if (!owners.includes(discordId)) throw new Error("Not an authorized PND owner");
+        await session.update({ ownerDiscordId: discordId, consoleDiscordId: undefined });
+        return;
+      }
+      if (owners.includes(discordId) || !(await isCoAdmin(discordId))) throw new Error("Not an authorized console co-admin");
+      await session.update({ consoleDiscordId: discordId, ownerDiscordId: undefined });
     },
     clear: async () => session.clear(),
   };
