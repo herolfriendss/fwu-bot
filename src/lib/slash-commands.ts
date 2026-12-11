@@ -3546,7 +3546,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "sanction-type",
-    description: "Admins : gère les sanctions prédéfinies de /tempmute et leurs durées",
+    description: "Admins : gère les sanctions prédéfinies de /sanction add et leurs durées",
     usage: "/sanction-type liste · ajouter nom duree · modifier sanction [nom] [duree] · supprimer sanction",
     category: "Modération",
     dmPermission: false,

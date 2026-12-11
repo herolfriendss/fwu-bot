@@ -55,6 +55,15 @@ export const COMMAND_FAMILIES = Object.freeze([
     ]),
   }),
   Object.freeze({
+    root: "sanction",
+    description: "Sanctions : appliquer, lever, historique, sanctions prédéfinies",
+    members: Object.freeze([
+      m("add", "tempmute"), m("remove", "unmute"), m("history", "sanction"),
+      m("list", "sanction-type", { group: "type", legacySub: "liste" }), m("add", "sanction-type", { group: "type", legacySub: "ajouter" }),
+      m("edit", "sanction-type", { group: "type", legacySub: "modifier" }), m("remove", "sanction-type", { group: "type", legacySub: "supprimer" }),
+    ]),
+  }),
+  Object.freeze({
     root: "role",
     description: "Rôles : donner, retirer, voir, à tous, temporaires, autorisations",
     members: Object.freeze([
@@ -68,6 +77,12 @@ export const COMMAND_FAMILIES = Object.freeze([
 const BY_ROOT = new Map(COMMAND_FAMILIES.map((family) => [family.root, family]));
 const ALL_MEMBERS = COMMAND_FAMILIES.flatMap((family) => family.members.map((member) => ({ family, member })));
 const pathOf = (family, member) => `/${family.root}${member.group ? ` ${member.group}` : ""} ${member.sub}`;
+
+/** Vrai si `/racine mot` est déjà un chemin de famille (sous-commande ou groupe) : rien à traduire. */
+export function isFamilyPath(root, word) {
+  const family = BY_ROOT.get(String(root));
+  return Boolean(family && word && family.members.some((member) => member.sub === word || member.group === word));
+}
 
 /** Membre d'une famille pour `/racine [groupe] sous-commande`, ou null. */
 export function familyMember(root, sub, group = null) {

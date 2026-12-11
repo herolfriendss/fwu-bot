@@ -162,7 +162,7 @@ Catégorie : Modération · Utilisation : `/sanction membre [page]`
 
 ### /sanction-type
 
-Admins : gère les sanctions prédéfinies de /tempmute et leurs durées  
+Admins : gère les sanctions prédéfinies de /sanction add et leurs durées  
 Catégorie : Modération · Utilisation : `/sanction-type liste · ajouter nom duree · modifier sanction [nom] [duree] · supprimer sanction`
 
 - `/sanction-type liste` — Affiche les sanctions prédéfinies et leurs durées

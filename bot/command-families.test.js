@@ -140,3 +140,13 @@ test("décision 173 : aide et textes affichent les nouveaux chemins", async () =
   assert.equal(slashifyText("`=blacklist list`"), "`/bl list`");
   assert.equal(slashifyText("`=untipeu @x`"), "`/tipeu remove @x`");
 });
+
+test("décision 176 : les mentions `/ancienne-commande` des réponses affichent le chemin enregistré", () => {
+  assert.equal(slashifyText("Relance `/rankall` puis `/unaccess @x`."), "Relance `/role all` puis `/access remove @x`.");
+  assert.equal(slashifyText("`/tempmute membre sanction`"), "`/sanction add membre sanction`");
+  assert.equal(slashifyText("`/roletemp donner`"), "`/role temp add`");
+  assert.equal(slashifyText("`/sanction-type modifier`"), "`/sanction type edit`");
+  assert.equal(slashifyText("`/warn list` et `/role temp add`"), "`/warn list` et `/role temp add`", "chemins déjà nouveaux inchangés");
+  assert.equal(slashifyText("`/ban membre` et `/pv`"), "`/ban membre` et `/pv`", "hors familles : inchangé");
+  assert.equal(slashifyText("https://exemple/tempmute"), "https://exemple/tempmute", "seulement entre accents graves");
+});
