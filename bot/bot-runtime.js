@@ -49,6 +49,15 @@ export const {
 } = profilesModule;
 
 /** Commands replaced by another one: removed from every application. */
+/**
+ * Nom d'un bot tel qu'il apparaît dans Discord : le bot principal s'appelle « Bot principal »,
+ * jamais par le nom du produit (règle de marque d'AGENTS.md).
+ */
+export function discordBotLabel(id) {
+  if (id === "fwu") return "Bot principal";
+  return BOT_PROFILES[id]?.label ?? String(id ?? "");
+}
+
 export const RETIRED_SLASH_COMMANDS = Object.freeze([
   "mute", "vocal-panel",
   // Music controls now have one canonical slash route: /music player <action>.
@@ -418,7 +427,7 @@ export function formatBotsDiagnostic(now = Date.now()) {
       : profile.planned
         ? `⚪ **${profile.label}** — profil réservé, application Discord non créée et commandes non activées.`
         : FLEET_HOSTS[id]
-          ? `⚪ **${profile.label}** — non démarré : ses commandes restent sur **${BOT_PROFILES[FLEET_HOSTS[id]].label}** en attendant.`
+          ? `⚪ **${profile.label}** — non démarré : ses commandes restent sur **${discordBotLabel(FLEET_HOSTS[id])}** en attendant.`
         : profile.optional
           ? `⚪ **${profile.label}**${optional} — non démarré : aucun domaine Invest + actif pour le moment.`
           : `⚪ **${profile.label}** — non démarré ou arrêté : **le bot principal reprend les événements de ce domaine**${lease ? ` (dernier signe <t:${Math.floor(lease.renewedAt / 1000)}:R)` : ""}. Les commandes propres à ce bot restent indisponibles.`);
@@ -427,7 +436,7 @@ export function formatBotsDiagnostic(now = Date.now()) {
   let failures = [];
   try { failures = listGatewayFailures(db); } catch { /* diagnostic only */ }
   for (const failure of failures) {
-    const label = BOT_PROFILES[failure.profile]?.label ?? failure.profile;
+    const label = discordBotLabel(failure.profile);
     lines.push(failure.stopped
       ? `🔴 **${label}** — arrêté après ${failure.failures} échecs de connexion à Discord (${failure.reason}) <t:${Math.floor(failure.at / 1000)}:R>. Corrige le token ou les intents, puis \`pm2 restart\`.`
       : `🟠 **${label}** — ${failure.failures} échec(s) de connexion à Discord (${failure.reason}) <t:${Math.floor(failure.at / 1000)}:R>, nouvel essai en cours.`);

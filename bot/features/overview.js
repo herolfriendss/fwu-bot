@@ -10,7 +10,7 @@ import { trustFor, activeSanctions } from "../trust.js";
 import { finalizeWeeklyCosmeticAwards, getWeeklyCosmeticBadges } from "../weekly-leaderboard.js";
 // Via bot-runtime.js, which finds bot-profiles.ts both in the repository
 // (src/lib) and in a packaged bot folder (copied next to bot-runtime.js).
-import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS } from "../bot-runtime.js";
+import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, discordBotLabel } from "../bot-runtime.js";
 
 const DAY = 86_400_000;
 const PRESENCE_GRACE_MS = 3 * 60_000;
@@ -189,7 +189,7 @@ export function botPresence(now = Date.now()) {
     const lease = held.get(id);
     return {
       id,
-      label: BOT_PROFILES[id].label,
+      label: discordBotLabel(id),
       summary: BOT_PROFILES[id].summary,
       online: Boolean(lease && lease.expiresAt + PRESENCE_GRACE_MS > now),
     };

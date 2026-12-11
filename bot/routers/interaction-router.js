@@ -5,7 +5,7 @@ import { familyInteractionFacade } from "../command-families.js";
 import { handleAutomationInteraction } from "../automation.js";
 import { handleBlacklistInteraction } from "../blacklist.js";
 import { handleBlrInteraction } from "../blr-commands.js";
-import { BOT_PROFILES, slashCommandOwner } from "../bot-runtime.js";
+import { BOT_PROFILES, discordBotLabel, slashCommandOwner } from "../bot-runtime.js";
 import { handleCasinoInteraction } from "../casino/commands.js";
 import { handleCommandPanelInteraction, openCommandPanel, openPanelAt } from "../command-panel.js";
 import { contextMenuByName, contextMenuValue } from "../context-menus.js";
@@ -267,7 +267,7 @@ client.on("interactionCreate", (rawInteraction) => {
       const owner = slashCommandOwner(interaction.commandName);
       if (owner && owner !== ctx.RUNTIME.profile && !ctx.HOSTED.has(owner) && !ctx.MONOBOT) {
         if (interaction.isChatInputCommand()) {
-          await interaction.reply({ content: `Cette commande est désormais gérée par **${BOT_PROFILES[owner].label}**.`, ephemeral: true }).catch(() => {});
+          await interaction.reply({ content: `Cette commande est désormais gérée par **${discordBotLabel(owner)}**.`, ephemeral: true }).catch(() => {});
         }
         return;
       }

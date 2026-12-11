@@ -60,3 +60,21 @@ test("bot signatures name only the bot (the main bot signs nothing)", async () =
   assert.equal(themeFooterFrom({ PND_BOT_PROFILE: "guard" }), "GUARD");
   assert.equal(themeFooterFrom({ PND_BOT_PROFILE: "fisc" }), "LE FISC");
 });
+
+test("les choix de bot dans les commandes et le nom affiché du bot principal ne disent jamais FWU", async () => {
+  const code = readFileSync(join(ROOT, "src/lib/slash-commands.ts"), "utf8");
+  for (const match of code.matchAll(/\bname:\s*("(?:[^"\\]|\\.)*")\s*,\s*value:/g)) assert.doesNotMatch(match[1], /\bFWU\b/, match[1]);
+  const { discordBotLabel } = await import("./bot-runtime.js");
+  assert.equal(discordBotLabel("fwu"), "Bot principal");
+  assert.equal(discordBotLabel("guard"), "GUARD");
+  const index = readFileSync(join(ROOT, "bot/index.js"), "utf8");
+  assert.match(index, /const BOT_LABEL = discordBotLabel\(RUNTIME\.profile\)/);
+});
+
+test("alerte « Erreurs répétées » : la cause d'un log central non livré, sans contenu ni mise en forme", async () => {
+  const { repeatedErrorDetails } = await import("./logs-hub.js");
+  assert.equal(repeatedErrorDetails("Bot principal", "sync_error", 5), "Bot principal : code `sync_error` 5 fois en 5 minutes.");
+  const text = repeatedErrorDetails("Bot principal", "central_log_error", 5, { reason: "salon « logs-voc » introuvable dans le Logs Hub (`/logs configurer`)\nx" });
+  assert.match(text, /\nCause : salon « logs-voc » introuvable dans le Logs Hub \( \/logs configurer \) x\.$/);
+  assert.doesNotMatch(text, /\bFWU\b/);
+});
