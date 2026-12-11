@@ -30,12 +30,16 @@ export function createTestSyncServer({ secret, ownerId, file, allowedGuilds = []
   if (!SNOWFLAKE.test(String(ownerId ?? ""))) throw new Error("PND_OWNER_DISCORD_ID manquant.");
   if (!allowedGuilds.length || !allowedGuilds.every((id) => SNOWFLAKE.test(id))) throw new Error("V4_ALLOWED_GUILD_IDS : le seul serveur de test.");
 
+  // Réglages par serveur dans une Map : aucun nom de propriété ne vient d'une requête.
   const load = () => {
-    if (!existsSync(file)) return {};
-    try { return JSON.parse(readFileSync(file, "utf8")) ?? {}; } catch { return {}; }
+    if (!existsSync(file)) return new Map();
+    try {
+      const data = JSON.parse(readFileSync(file, "utf8"));
+      return new Map(Object.entries(data && typeof data === "object" ? data : {}).filter(([id]) => allowedGuilds.includes(id)));
+    } catch { return new Map(); }
   };
   const save = (data) => {
-    writeFileSync(`${file}.tmp`, JSON.stringify(data, null, 2), { mode: 0o600 });
+    writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(data), null, 2), { mode: 0o600 });
     renameSync(`${file}.tmp`, file);
   };
   const reply = (res, status, body, headers = {}) => {
@@ -54,7 +58,7 @@ export function createTestSyncServer({ secret, ownerId, file, allowedGuilds = []
 
     if (req.method === "GET" && url.pathname === "/api/public/bot-sync") {
       const all = load();
-      const guilds = Object.fromEntries(allowedGuilds.map((id) => [id, all[id] ?? {}]));
+      const guilds = Object.fromEntries(allowedGuilds.map((id) => [id, all.get(id) ?? {}]));
       const body = JSON.stringify({ guilds, profile });
       const etag = `"${createHash("sha256").update(body).digest("base64url").slice(0, 32)}"`;
       if (req.headers["if-none-match"] === etag) { res.writeHead(304, { ETag: etag }); return res.end(); }
@@ -80,7 +84,7 @@ export function createTestSyncServer({ secret, ownerId, file, allowedGuilds = []
       const guildId = String(body?.guildId ?? "");
       if (guildId && !allowedGuilds.includes(guildId)) return reply(res, 403, { error: "guild_forbidden_for_profile" });
       const all = load();
-      const current = all[guildId] ?? {};
+      const current = all.get(guildId) ?? {};
 
       if (action === "set-sysplus-role" || action === "set-whitelist-role") {
         const roleId = String(body.roleId ?? "");
@@ -88,7 +92,7 @@ export function createTestSyncServer({ secret, ownerId, file, allowedGuilds = []
         if (![guildId, roleId, actorId].every((id) => SNOWFLAKE.test(id))) return reply(res, 400, { error: "invalid identifiers" });
         if (actorId !== ownerId) return reply(res, 403, { error: "forbidden" });
         const key = action === "set-sysplus-role" ? "roleId" : "whitelistRoleId";
-        all[guildId] = { ...current, sysPlus: { ...(current.sysPlus ?? {}), [key]: roleId } };
+        all.set(guildId, { ...current, sysPlus: { ...(current.sysPlus ?? {}), [key]: roleId } });
         save(all);
         return reply(res, 200, { ok: true, auditRecorded: false });
       }
@@ -98,7 +102,7 @@ export function createTestSyncServer({ secret, ownerId, file, allowedGuilds = []
         const next = body.changes && typeof body.changes === "object"
           ? { ...current, [module]: { ...(current[module] ?? {}), ...body.changes } }
           : { ...current, [module]: body.settings ?? {} };
-        all[guildId] = next;
+        all.set(guildId, next);
         save(all);
         return reply(res, 200, { ok: true, settings: next });
       }
