@@ -544,7 +544,7 @@ function afterLive(){
  refreshGlobal();paintBadge();
  if(mode!=='s2'||editing())return;
  const p=S.panel;
- if(p==='controle'||p==='bots'||p==='reglages'||p==='analyse')renderPanel(false,true);
+ if(p==='controle'||p==='bots'||p==='reglages'||p==='analyse'||UNSYNCED.includes(p))renderPanel(false,true);
  else if(p==='journal'&&$('#logList'))$('#logList').innerHTML=logsHTML();
  else if(p==='commandes'&&$('#cmdList'))$('#cmdList').innerHTML=cmdsHTML()}
 
@@ -915,6 +915,55 @@ R.reglages=()=>`<div class="grid">
  <div class="blk c12"><h3>Raccourcis</h3><div class="row" style="gap:28px"><span><b style="font-weight:500">Ctrl K</b> ou <b style="font-weight:500">/</b> : rechercher ou agir</span><span><b style="font-weight:500">Alt 1 à 0</b> : changer de section</span><span><b style="font-weight:500">Échap</b> : fermer, puis retour à l’accueil</span></div></div>
  </div>`;
 
+/* ---------- sections synchronisées : instantané d'administration du bot principal (lecture seule) ---------- */
+let admG=0,admQ='';
+const ADM=()=>{const a=(L.data&&L.data.admin)||[];return a.length?a[Math.min(admG,a.length-1)]:null};
+const ACT_L={tempmute:'Tempmute',unmute:'Fin de mute',warn:'Avertissement',kick:'Kick',ban:'Ban',unban:'Débannissement',blacklist:'Blacklist'};
+const secs=s=>s==null?'—':s>=86400&&s%86400===0?(s/86400)+' j':s>=3600&&s%3600===0?(s/3600)+' h':s>=60?Math.round(s/60)+' min':s+' s';
+const nm=v=>v?esc(v):'<span class="muted">hors cache</span>';
+const until=t=>t?(Date.parse(t)>Date.now()?'jusqu’au '+new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'expiré'):'sans fin';
+const none=t=>`<div class="empty">${t}</div>`;
+const NOSHARED='Base centrale injoignable lors du dernier envoi : rien à afficher, rien d’inventé.';
+function admHead(a){const all=(L.data&&L.data.admin)||[];
+ return `<div class="nb"><b>${a.stale?'Instantané ancien.':'Synchronisé avec le serveur.'}</b> ${esc(a.guildName||'Serveur')} · capturé ${ago(Date.parse(a.capturedAt))}, renvoyé toutes les 15 min. Lecture seule : les actions se font dans Discord.${a.sharedDb?'':' Base centrale injoignable lors de cet envoi : sanctions, quotas, paliers et embeds manquent.'}${all.length>1?` <select data-in="ag" aria-label="Serveur" style="width:auto;min-height:28px;margin-left:8px">${all.map((g,i)=>`<option value="${i}" ${i===admG?'selected':''}>${esc(g.guildName||'Serveur '+(i+1))}</option>`).join('')}</select>`:''}</div>`}
+function admRecent(){const a=ADM(),m=a&&a.moderation;if(!m)return none(NOSHARED);
+ const q=admQ.toLowerCase().trim();const rows=m.recent.filter(s=>!q||[s.member,s.moderator,s.label,ACT_L[s.action],'#'+s.caseNumber,s.bot].join(' ').toLowerCase().includes(q));
+ const c=$('#arc');if(c)c.textContent=rows.length+' sur '+m.recent.length;
+ return rows.length?`<table class="tbl"><thead><tr><th>Dossier</th><th>Membre</th><th>Action</th><th>Durée</th><th>Par</th><th>Bot</th><th>Quand</th></tr></thead><tbody>${rows.map(s=>{const end=s.durationSeconds&&s.action==='tempmute'?Date.parse(s.at)+s.durationSeconds*1000:0;
+  return `<tr><td class="tabnum">#${pad(s.caseNumber,4)}</td><td>${nm(s.member)}</td><td>${esc(ACT_L[s.action]||s.action)}${s.label?`<div class="muted">${esc(s.label)}</div>`:''}</td><td>${secs(s.durationSeconds)}${end?`<div class="muted">${end>Date.now()?'en cours':'terminé'}</div>`:''}</td><td>${nm(s.moderator)}</td><td>${esc(botN(UI_ID[s.bot])?.name||s.bot)}</td><td class="muted" title="${esc(new Date(s.at).toLocaleString('fr-FR'))}">${ago(Date.parse(s.at))}</td></tr>`}).join('')}</tbody></table>`:none('Aucune sanction ne correspond à cette recherche.')}
+const RL={};
+RL.moderation=a=>{const m=a.moderation,tot=m?Object.entries(m.last24h).filter(([k])=>k!=='unmute'&&k!=='unban').reduce((t,[,v])=>t+v,0):0;
+ const tiers=[...new Set((m?m.quotas:[]).map(q=>q.tier))].sort((x,y)=>x-y),cmds=[...new Set((m?m.quotas:[]).map(q=>q.command))];
+ return `<div class="grid">
+ <div class="blk c12"><h3>Sanctions sur 24 h <small>tous bots confondus</small></h3>${m?`<div class="row" style="gap:30px"><div class="stat"><div class="big tabnum">${tot}</div><div class="muted">au total</div></div>${['tempmute','warn','kick','ban','blacklist'].map(k=>`<div class="stat"><div class="big tabnum">${m.last24h[k]}</div><div class="muted">${ACT_L[k]}</div></div>`).join('')}</div>`:none(NOSHARED)}</div>
+ <div class="blk c12"><h3>Dernières sanctions <small id="arc"></small></h3><div class="row" style="margin-bottom:10px"><div class="fld"><label class="sr" for="aq">Rechercher</label><input type="search" id="aq" placeholder="Membre, modérateur, sanction ou numéro de dossier" value="${esc(admQ)}" data-in="aq"></div></div><div class="scroll-x" id="arl">${admRecent()}</div><p class="muted" style="margin-top:8px">Les 50 dernières. Les raisons restent dans Discord (/sanction) : elles ne quittent jamais le serveur.</p></div>
+ <div class="blk c6"><h3>BLR actifs <small>${a.blr?a.blr.length:'—'}</small></h3>${a.blr===null?none('Module BLR absent de la base.'):a.blr.length?`<table class="tbl"><tbody>${a.blr.map(b=>`<tr><td><b>${nm(b.member)}</b><div class="muted">par ${nm(b.actor)}${b.since?', '+ago(Date.parse(b.since)):''}${b.caseNumber!=null?' · dossier #'+pad(b.caseNumber,4):''}</div></td><td class="muted" style="text-align:right">${b.savedRoles} rôle${b.savedRoles>1?'s':''} gardé${b.savedRoles>1?'s':''}<div>${until(b.expiresAt)}</div></td></tr>`).join('')}</tbody></table>`:none('Aucun BLR actif.')}</div>
+ <div class="blk c6"><h3>Sanctions prédéfinies <small>/sanction-type</small></h3>${!m?none(NOSHARED):m.sanctionTypes.length?m.sanctionTypes.map(t=>`<div class="tog"><div><b>${esc(t.name)}</b></div><span class="tabnum">${secs(t.durationSeconds)}</span></div>`).join(''):none('Aucune sanction prédéfinie.')}</div>
+ <div class="blk c12"><h3>Quotas par palier <small>/quota · vide = illimité</small></h3>${!m?none(NOSHARED):cmds.length?`<div class="scroll-x"><table class="tbl"><thead><tr><th>Commande</th>${tiers.map(t=>`<th>${t} %</th>`).join('')}</tr></thead><tbody>${cmds.map(c=>`<tr><td><b>${esc(c)}</b></td>${tiers.map(t=>{const q=m.quotas.find(x=>x.command===c&&x.tier===t);return `<td class="tabnum">${q?(q.maxUses===null?'illimité':q.maxUses===0?'interdit':q.maxUses+' / '+secs(q.windowSeconds)):'—'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:none('Aucun quota réglé.')}</div>
+ </div>`};
+RL.roles=a=>{const r=a.roles,by={};(r.tiers||[]).forEach(t=>(by[t.tier]=by[t.tier]||[]).push(t.role));
+ return `<div class="grid">
+ <div class="blk c7"><h3>Paliers configurés <small>/quota palier · 0 % est le plus rare</small></h3>${r.tiers===null?none(NOSHARED):r.tiers.length?`<div class="ladder">${TIERS.map(t=>{const v=parseInt(t.pct);const roles=by[v]||[];return roles.length?`<div class="step"><b>${t.pct}</b><span>${roles.map(esc).join(', ')}<small>${esc(t.d)}</small></span></div>`:''}).join('')}</div>`:none('Aucun rôle relié à un palier. Le palier 0 % reste l’OWNER configuré.')}</div>
+ <div class="blk c5"><h3>Whitelist <small>/wl</small></h3><div class="tog"><div><b>Bots whitelistés</b><small>Contournent les quotas, jamais la hiérarchie.</small></div><span class="big tabnum" style="font-size:28px">${r.botWhitelist==null?'—':r.botWhitelist}</span></div>
+  <h3 style="margin:16px 0 6px">Whitelist temporaire <small>${r.whitelist.length}</small></h3>${r.whitelist.length?r.whitelist.map(w=>`<div class="tog"><div><b>${nm(w.member)}</b></div><span class="muted">${until(w.expiresAt)}</span></div>`).join(''):none('Aucune whitelist temporaire en cours.')}</div>
+ </div>`};
+RL.vocal=a=>{const v=a.voice;return `<div class="grid">
+ <div class="blk c12"><div class="row" style="gap:30px"><div class="stat"><div class="big tabnum">${v.connected}</div><div class="muted">membres en vocal</div></div><div class="stat"><div class="big tabnum">${v.channels.length}</div><div class="muted">salons occupés</div></div><div class="stat"><div class="big tabnum">${v.privateChannels}</div><div class="muted">salons privés actifs</div></div><div class="stat"><div class="big tabnum">${v.leashes.length}</div><div class="muted">laisses</div></div><div class="stat"><div class="big tabnum">${v.menottes.length}</div><div class="muted">menottes</div></div></div></div>
+ <div class="blk c7"><h3>Salons occupés <small>au moment de l’envoi</small></h3>${v.channels.length?(()=>{const mx=Math.max(...v.channels.map(c=>c.members));return v.channels.map(c=>`<div class="hbar"><span>${esc(c.name)}${c.private?' <span class="tag d">Privé</span>':''}</span><div class="meter"><i style="width:${Math.round(c.members/mx*100)}%"></i></div><span class="tabnum">${c.members}</span></div>`).join('')})():none('Personne en vocal lors du dernier envoi.')}</div>
+ <div class="blk c5"><h3>Laisses <small>DOG</small></h3>${v.leashes.length?v.leashes.map(l=>`<div class="tog"><div><b>${nm(l.member)}</b><small>suit ${nm(l.owner)}</small></div></div>`).join(''):none('Aucune laisse en cours.')}
+  <h3 style="margin:16px 0 6px">Menottes</h3>${v.menottes.length?v.menottes.map(m=>`<div class="tog"><div><b>${nm(m.member)}</b><small>par ${nm(m.owner)}</small></div><span class="muted">${until(m.expiresAt)}</span></div>`).join(''):none('Aucune menotte.')}</div>
+ </div>`};
+RL.securite=a=>{const s=a.security,r=s.raid,n=s.antinuke;return `<div class="grid">
+ <div class="blk c4"><h3>Verrouillage d’urgence</h3><div class="big">${s.lockdown.active?'Actif':'Inactif'}</div><p class="muted" style="margin-top:6px">${s.lockdown.active&&s.lockdown.since?'Depuis '+ago(Date.parse(s.lockdown.since)).replace('il y a ',''):'Se déclenche avec GUARD dans Discord.'}</p></div>
+ <div class="blk c4"><h3>Mode raid</h3>${r?`<div class="big">${r.active?'Actif':'Veille'}</div><p class="muted" style="margin-top:6px">${r.active?(r.manual?'Activé à la main':'Déclenché automatiquement')+(r.since?' '+ago(Date.parse(r.since)):'')+(r.invitesClosed?' · invitations fermées':''):`Alerte au-delà de ${r.threshold} arrivées en ${r.windowSeconds} s, sortie après ${r.calmMinutes} min de calme.`}</p>`:none('Jamais configuré : réglages par défaut.')}</div>
+ <div class="blk c4"><h3>Anti-nuke</h3>${n?`<div class="big">${n.enabled?'Actif':'Coupé'}</div><p class="muted" style="margin-top:6px">Plafond : ${n.threshold} actions destructrices en ${n.windowSeconds} s.</p>`:none('Jamais configuré.')}</div>
+ <div class="blk c6"><h3>Salons pièges <small>${s.traps.length}</small></h3>${s.traps.length?`<div class="row">${s.traps.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:none('Aucun salon piège.')}
+  <div class="tog" style="margin-top:12px"><div><b>Membres en quarantaine</b><small>Rôles retirés par GUARD, rendus à la levée.</small></div><span class="big tabnum" style="font-size:28px">${s.quarantined}</span></div></div>
+ <div class="blk c6"><h3>Bans temporaires <small>${s.tempbans.length} en cours</small></h3>${s.tempbans.length?s.tempbans.map(t=>`<div class="tog"><div><b>${nm(t.member)}</b></div><span class="muted">${until(t.expiresAt)}</span></div>`).join(''):none('Aucun ban temporaire en cours.')}</div>
+ </div>`};
+RL.embeds=a=>{const e=a.embeds;return `<div class="grid"><div class="blk c12"><h3>Embeds enregistrés <small>${e?e.length:'—'} · /embed</small></h3>${e===null?none(NOSHARED):e.length?`<div class="scroll-x"><table class="tbl"><thead><tr><th>Nom</th><th>Titre</th><th>Salon</th><th>État</th><th>Mis à jour</th></tr></thead><tbody>${e.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${x.title?esc(x.title):'<span class="muted">sans titre</span>'}</td><td>${x.channel?'#'+esc(x.channel):'—'}</td><td><span class="tag ${x.published?'f':'d'}">${x.published?'Publié':'Brouillon'}</span></td><td class="muted">${ago(Date.parse(x.updatedAt))}</td></tr>`).join('')}</tbody></table></div>`:none('Aucun embed enregistré.')}<p class="muted" style="margin-top:10px">Seuls le nom, le titre et le salon sont transmis. Le contenu se modifie dans Discord avec /embed.</p></div></div>`};
+const livePanel=id=>isLive()&&UNSYNCED.includes(id)&&!!ADM();
+
 /* =====================================================================
    Rendu, navigation, transitions
    ===================================================================== */
@@ -925,7 +974,7 @@ function renderRail(){$('#rail').innerHTML=PANELS.map((p,i)=>`<button type="butt
 function renderPanel(anim=true,keep=false){
  const P=PANELS.find(p=>p.id===S.panel),y=cbody.scrollTop;
  $('#ctitleIn').textContent=P.label;$('#csub').textContent=P.sub;
- cbody.innerHTML=(isLive()&&UNSYNCED.includes(P.id)?'<p class="nb"><b>Aperçu non synchronisé.</b> Ces données sont des exemples locaux : rien de ce qui est fait ici n’atteint Discord pour l’instant.</p>':'')+R[P.id]();
+ cbody.innerHTML=livePanel(P.id)?admHead(ADM())+RL[P.id](ADM()):(isLive()&&UNSYNCED.includes(P.id)?'<p class="nb"><b>En attente du premier instantané.</b> Le bot principal envoie modération, rôles, vocal, sécurité et embeds toutes les 15 minutes. En attendant, ces données sont des exemples locaux : rien de ce qui est fait ici n’atteint Discord.</p>':'')+R[P.id]();
  afterRender(P.id);renderRail();cbody.scrollTop=keep?y:0;
  if(anim&&!RM&&mode==='s2'){
   $('#ctitleIn').animate([{transform:'translateY(105%)'},{transform:'none'}],{duration:480,easing:'cubic-bezier(.33,1,.68,1)'});
@@ -933,6 +982,7 @@ function renderPanel(anim=true,keep=false){
  }
 }
 function afterRender(id){
+ if(livePanel(id)){if(id==='moderation')admRecent();return}
  if(id==='moderation'){$('#hlist').innerHTML=histHTML()}
  if(id==='vocal'){mvPrev()}
  if(id==='reglages'){const c=$('#cfg');if(c)c.value=cfgJSON()}
@@ -942,7 +992,7 @@ function afterRender(id){
 }
 function refreshGlobal(){
  const n=online();$('#pillt').textContent=`${n}/${S.bots.length} en ligne`;$('#pill .dot').className='dot '+(n===S.bots.length?'on':n?'mt':'off');
- $('#k1').textContent=pad(n);$('#k2').textContent=pad(isLive()?evt24():sanc24());$('#k2l').innerHTML=isLive()?'Événements<br>24 h':'Sanctions<br>24 h';$('#k3').textContent=pad(openAl());$('#k4').textContent=pad(cmdOn());
+ $('#k1').textContent=pad(n);const am=isLive()&&ADM()&&ADM().moderation;$('#k2').textContent=pad(am?Object.entries(am.last24h).filter(([k])=>k!=='unmute'&&k!=='unban').reduce((t,[,v])=>t+v,0):isLive()?evt24():sanc24());$('#k2l').innerHTML=isLive()&&!am?'Événements<br>24 h':'Sanctions<br>24 h';$('#k3').textContent=pad(openAl());$('#k4').textContent=pad(cmdOn());
  $('#mon').innerHTML=S.bots.map(b=>`<div class="row">${dotc(b.st)}<b>${esc(b.name)}</b><span style="opacity:.6;font-weight:400">${b.st==='off'?'—':isLive()?fmtUp(b.real&&b.real.uptimeSeconds):b.lat+' ms'}</span></div>`).join('')+(isLive()?'':`<div class="row" style="opacity:.55;font-weight:400">Données de démonstration</div>`)+`<div class="go"><span>Ouvrir la console</span><span aria-hidden="true">↓ ↗</span></div>`;
  stage.classList.toggle('locked',S.locked);document.body.classList.toggle('locked',S.locked);
 }
@@ -1096,6 +1146,7 @@ const A={
  'reset':el=>{if(!confirm2(el))return;try{localStorage.removeItem(STORE)}catch(e){}location.reload()}
 };
 const IN={
+ aq:el=>{admQ=el.value;const l=$('#arl');if(l)l.innerHTML=admRecent()},ag:el=>{admG=+el.value||0;renderPanel(false,true);refreshGlobal()},
  mtmsg:el=>{botN(el.dataset.id).mt=el.value},pres:el=>{botN(el.dataset.id).pres=el.value},pfx:el=>{botN(el.dataset.id).prefix=el.value.trim();refreshGlobal()},
  smin:el=>{S.sanctions[+el.dataset.i].min=Math.max(1,Math.min(1440,+el.value||1));save()},
  quota:el=>{S.quotas[el.dataset.t][el.dataset.k]=Math.max(0,+el.value||0);save();$('#quotaUse').innerHTML=quotaUseHTML()},

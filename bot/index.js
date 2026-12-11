@@ -5,6 +5,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits
 
 
 import { buildActivitySnapshot } from "./activity-snapshot.js";
+import { buildAdminSnapshot, loadSharedAdmin } from "./admin-snapshot.js";
 import { loadCommandUsage } from "./shared/usage-stats.js";
 import { guardedJob } from "./shared/guarded-job.js";
 import { buildCoreSnapshot } from "./core-snapshot.js";
@@ -43,7 +44,7 @@ import { createPermissionWatch, missingPermissions, permissionLabel } from "./gu
 import { createHealthWatch, healthProblems, readVpsHealth } from "./vps-health.js";
 import { dirname as pathDirname } from "node:path";
 import { astreinteMembers } from "./systems/garde/commands.js";
-import { handleLeashVoiceState, reconcileLeashedMembers } from "./dog-commands.js";
+import { handleLeashVoiceState, listLeashes, reconcileLeashedMembers } from "./dog-commands.js";
 import { economySnapshot, recoverBlackjackGames } from "./economy.js";
 
 
@@ -408,6 +409,7 @@ function buildAiHelpContext(guildId) {
 const STATUS_API = `${botSyncBase(process.env)}/api/public/bot-status`;
 const ECONOMY_API = `${botSyncBase(process.env)}/api/public/economy-snapshot`;
 const ACTIVITY_API = `${botSyncBase(process.env)}/api/public/activity-snapshot`;
+const ADMIN_API = `${botSyncBase(process.env)}/api/public/admin-snapshot`;
 // Every profile must have its own explicit guild allowlist. Empty or malformed
 // configuration is a startup failure: never inherit the primary bot's server scope.
 const PARSED_PROFILE_GUILDS = parseGuildAllowlist(RUNTIME.guildAllowlist);
@@ -660,6 +662,41 @@ async function reportActivity() {
     record("activity_snapshot_error");
   } finally {
     activityReporting = false;
+  }
+}
+
+let adminReporting = false;
+let adminSnapshotReported = false;
+/** Modération, rôles, vocal, sécurité et embeds pour /console/ : un instantané borné par serveur, lecture seule. */
+async function reportAdmin() {
+  if (adminReporting || !client.isReady()) return;
+  adminReporting = true;
+  try {
+    const guilds = [...client.guilds.cache.filter((guild) => guildAllowed(guild.id, ALLOWED_GUILDS) && !isLogsHub(guild.id)).values()];
+    const snapshots = [];
+    for (const guild of guilds) {
+      const shared = await loadSharedAdmin(guild.id);
+      const leashes = await listLeashes(guild.id).catch(() => []);
+      snapshots.push(buildAdminSnapshot(guild.id, guild, shared, { leashes }));
+    }
+    if (!snapshots.length) return;
+    const res = await fetch(ADMIN_API, {
+      method: "POST",
+      headers: { ...AUTH, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ snapshots }),
+    });
+    // Site pas encore mis à jour : la route n'existe pas, on n'en fait pas une erreur répétée.
+    if (res.status === 404) return;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!adminSnapshotReported) {
+      adminSnapshotReported = true;
+      record("admin_snapshot_ok");
+    }
+  } catch {
+    record("admin_snapshot_error");
+  } finally {
+    adminReporting = false;
   }
 }
 
@@ -1097,6 +1134,7 @@ registerReadyTasks(client, {
   get record() { return record; },
   get registerSlashCommands() { return registerSlashCommands; },
   get reportActivity() { return reportActivity; },
+  get reportAdmin() { return reportAdmin; },
   get reportEconomy() { return reportEconomy; },
   get reportStatus() { return reportStatus; },
   get serves() { return serves; },

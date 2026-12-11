@@ -345,8 +345,8 @@ client.once("clientReady", () => {
   liveAlertsTimer.unref?.();
   const economyTimer = setInterval(() => { if (ctx.serves("fisc")) void ctx.reportEconomy(); }, 5 * 60_000);
   economyTimer.unref?.();
-  if (ctx.serves("fwu")) void ctx.reportActivity();
-  const activityTimer = setInterval(() => { if (ctx.serves("fwu")) void ctx.reportActivity(); }, 15 * 60_000);
+  if (ctx.serves("fwu")) { void ctx.reportActivity(); void ctx.reportAdmin?.(); }
+  const activityTimer = setInterval(() => { if (ctx.serves("fwu")) { void ctx.reportActivity(); void ctx.reportAdmin?.(); } }, 15 * 60_000);
   activityTimer.unref?.();
   const auctionSettlementTimer = setInterval(() => {
     if (!client.isReady() || !ctx.serves("fisc")) return;

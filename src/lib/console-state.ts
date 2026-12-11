@@ -8,6 +8,7 @@ import { EXTRA_SLASH_COMMANDS, SLASH_COMMANDS } from "./slash-commands";
 import { EVENT_LABELS, runtimeEventCodes, runtimeStatusRowId } from "./bot-status";
 import { ONLINE_WINDOW_MS, restartPhase, type BotCommand, type RestartPhase } from "./bot-control";
 import { ACTIVITY_STALE_MS, activityTotals, fillActivityDays, type ActivitySnapshot } from "./activity";
+import { toConsoleAdmin, type AdminSnapshot, type ConsoleAdmin } from "./admin-snapshot";
 
 type EventCode = (typeof runtimeEventCodes)[number];
 const KNOWN_CODES = new Set<string>(runtimeEventCodes);
@@ -98,6 +99,8 @@ export type ConsoleState = {
   restarts: ConsoleRestart[];
   /** Voyant global : vert, orange ou rouge, avec la raison. */
   health: ConsoleHealth;
+  /** Modération, BLR, rôles, vocal, sécurité et embeds (instantané du bot principal, lecture seule). */
+  admin: ConsoleAdmin[];
 };
 
 const HEALTH_WARNING_CODES = new Set(["vps_health_warning", "member_flow_abnormal", "bot_permission_lost", "guild_guard_raid", "antinuke_triggered", "relay_takeover", "degraded_mode_on"]);
@@ -145,7 +148,7 @@ export function commandCatalog(id: ActiveBotProfileId): ConsoleBot["catalog"] {
   }));
 }
 
-export function buildConsoleState(input: { rows: RuntimeRow[]; activity: ActivitySnapshot[]; commands: BotCommand[]; now?: number }): ConsoleState {
+export function buildConsoleState(input: { rows: RuntimeRow[]; activity: ActivitySnapshot[]; commands: BotCommand[]; admin?: AdminSnapshot[]; now?: number }): ConsoleState {
   const now = input.now ?? Date.now();
   const iso = (value: string | null) => (value ? new Date(value).toISOString() : null);
 
@@ -212,5 +215,5 @@ export function buildConsoleState(input: { rows: RuntimeRow[]; activity: Activit
     .map((c) => ({
     at: c.requestedAt, bot: c.profile, label: BOT_PROFILES[c.profile]?.label ?? c.profile, status: c.status, deliveredAt: c.deliveredAt,
   }));
-  return { generatedAt: new Date(now).toISOString(), bots, events: events.slice(0, 300), activity, restarts, health: computeHealth(bots, events, now) };
+  return { generatedAt: new Date(now).toISOString(), bots, events: events.slice(0, 300), activity, restarts, health: computeHealth(bots, events, now), admin: toConsoleAdmin(input.admin ?? [], now) };
 }
