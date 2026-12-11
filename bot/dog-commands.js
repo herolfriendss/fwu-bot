@@ -196,6 +196,14 @@ async function withCommandLock(lockKey, action) {
   }
 }
 
+/** Laisses en cours d'un serveur (identifiants seulement), pour l'instantané d'administration. */
+export async function listLeashes(guildId) {
+  const records = await loadState();
+  return Object.values(records ?? {})
+    .filter((r) => r?.guildId === guildId && !r.releasing && r.memberId && r.ownerId)
+    .map((r) => ({ memberId: String(r.memberId), ownerId: String(r.ownerId) }));
+}
+
 export async function isMemberDogged(guildId, memberId) {
   if (!guildId || !memberId) return false;
   const records = await loadState();

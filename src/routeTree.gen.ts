@@ -22,6 +22,7 @@ import { Route as ApiConsoleAuthorityRouteImport } from './routes/api/console/au
 import { Route as ApiConsoleRestartRouteImport } from './routes/api/console/restart'
 import { Route as ApiConsoleStateRouteImport } from './routes/api/console/state'
 import { Route as ApiPublicActivitySnapshotRouteImport } from './routes/api/public/activity-snapshot'
+import { Route as ApiPublicAdminSnapshotRouteImport } from './routes/api/public/admin-snapshot'
 import { Route as ApiPublicAuthoritySyncRouteImport } from './routes/api/public/authority-sync'
 import { Route as ApiPublicBotStatusRouteImport } from './routes/api/public/bot-status'
 import { Route as ApiPublicBotSyncRouteImport } from './routes/api/public/bot-sync'
@@ -99,6 +100,11 @@ const ApiPublicActivitySnapshotRoute =
     path: '/api/public/activity-snapshot',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicAdminSnapshotRoute = ApiPublicAdminSnapshotRouteImport.update({
+  id: '/api/public/admin-snapshot',
+  path: '/api/public/admin-snapshot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAuthoritySyncRoute = ApiPublicAuthoritySyncRouteImport.update({
   id: '/api/public/authority-sync',
   path: '/api/public/authority-sync',
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/api/console/restart': typeof ApiConsoleRestartRoute
   '/api/console/state': typeof ApiConsoleStateRoute
   '/api/public/activity-snapshot': typeof ApiPublicActivitySnapshotRoute
+  '/api/public/admin-snapshot': typeof ApiPublicAdminSnapshotRoute
   '/api/public/authority-sync': typeof ApiPublicAuthoritySyncRoute
   '/api/public/bot-status': typeof ApiPublicBotStatusRoute
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/api/console/restart': typeof ApiConsoleRestartRoute
   '/api/console/state': typeof ApiConsoleStateRoute
   '/api/public/activity-snapshot': typeof ApiPublicActivitySnapshotRoute
+  '/api/public/admin-snapshot': typeof ApiPublicAdminSnapshotRoute
   '/api/public/authority-sync': typeof ApiPublicAuthoritySyncRoute
   '/api/public/bot-status': typeof ApiPublicBotStatusRoute
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
@@ -218,6 +226,7 @@ export interface FileRoutesById {
   '/api/console/restart': typeof ApiConsoleRestartRoute
   '/api/console/state': typeof ApiConsoleStateRoute
   '/api/public/activity-snapshot': typeof ApiPublicActivitySnapshotRoute
+  '/api/public/admin-snapshot': typeof ApiPublicAdminSnapshotRoute
   '/api/public/authority-sync': typeof ApiPublicAuthoritySyncRoute
   '/api/public/bot-status': typeof ApiPublicBotStatusRoute
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
@@ -245,6 +254,7 @@ export interface FileRouteTypes {
     | '/api/console/restart'
     | '/api/console/state'
     | '/api/public/activity-snapshot'
+    | '/api/public/admin-snapshot'
     | '/api/public/authority-sync'
     | '/api/public/bot-status'
     | '/api/public/bot-sync'
@@ -270,6 +280,7 @@ export interface FileRouteTypes {
     | '/api/console/restart'
     | '/api/console/state'
     | '/api/public/activity-snapshot'
+    | '/api/public/admin-snapshot'
     | '/api/public/authority-sync'
     | '/api/public/bot-status'
     | '/api/public/bot-sync'
@@ -295,6 +306,7 @@ export interface FileRouteTypes {
     | '/api/console/restart'
     | '/api/console/state'
     | '/api/public/activity-snapshot'
+    | '/api/public/admin-snapshot'
     | '/api/public/authority-sync'
     | '/api/public/bot-status'
     | '/api/public/bot-sync'
@@ -321,6 +333,7 @@ export interface RootRouteChildren {
   ApiConsoleRestartRoute: typeof ApiConsoleRestartRoute
   ApiConsoleStateRoute: typeof ApiConsoleStateRoute
   ApiPublicActivitySnapshotRoute: typeof ApiPublicActivitySnapshotRoute
+  ApiPublicAdminSnapshotRoute: typeof ApiPublicAdminSnapshotRoute
   ApiPublicAuthoritySyncRoute: typeof ApiPublicAuthoritySyncRoute
   ApiPublicBotStatusRoute: typeof ApiPublicBotStatusRoute
   ApiPublicBotSyncRoute: typeof ApiPublicBotSyncRoute
@@ -426,6 +439,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicActivitySnapshotRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/admin-snapshot': {
+      id: '/api/public/admin-snapshot'
+      path: '/api/public/admin-snapshot'
+      fullPath: '/api/public/admin-snapshot'
+      preLoaderRoute: typeof ApiPublicAdminSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/authority-sync': {
       id: '/api/public/authority-sync'
       path: '/api/public/authority-sync'
@@ -513,6 +533,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiConsoleRestartRoute: ApiConsoleRestartRoute,
   ApiConsoleStateRoute: ApiConsoleStateRoute,
   ApiPublicActivitySnapshotRoute: ApiPublicActivitySnapshotRoute,
+  ApiPublicAdminSnapshotRoute: ApiPublicAdminSnapshotRoute,
   ApiPublicAuthoritySyncRoute: ApiPublicAuthoritySyncRoute,
   ApiPublicBotStatusRoute: ApiPublicBotStatusRoute,
   ApiPublicBotSyncRoute: ApiPublicBotSyncRoute,
