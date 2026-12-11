@@ -41,7 +41,7 @@ const COMMAND_CATEGORY = Object.freeze({
   vocalpresence: "vocal", wakeup: "vocal",
   sysp: "systeme", panel: "systeme", setup: "systeme", maj: "systeme", webhook: "systeme",
   staff: "systeme", staffhistory: "systeme", aide: "systeme",
-  rank: "roles", rankall: "roles", removerole: "roles", rolepanel: "roles", roletemp: "roles",
+  rank: "roles", unrank: "roles", roleadd: "roles", rankall: "roles", removerole: "roles", rolepanel: "roles", roletemp: "roles",
   color: "roles", pseudo: "roles", annonce: "roles", dmall: "roles",
   automation: "automatisation",
   balance: "economie", daily: "economie", work: "economie", job: "economie", bank: "economie",

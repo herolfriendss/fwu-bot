@@ -133,7 +133,9 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   for (const name of ["unbl", "blacklist", "unwet"]) assert.ok(!guard.register.some((c) => c.name === name) && guard.retire.includes(name), `GUARD retire /${name}`);
   const suckRole = suckme.register.find((c) => c.name === "role");
   assert.deepEqual(suckRole.options.map((o) => o.name), ["add", "remove", "list", "history", "all", "temp", "access"]);
-  for (const name of ["rank", "removerole", "rankall", "roletemp", "rankacces", "untipeu"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name}`);
+  for (const name of ["roleadd", "removerole", "rankall", "roletemp", "rankacces", "untipeu"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name}`);
+  // Décision 178 : /rank et /unrank (rangs) restent enregistrées à part.
+  for (const name of ["rank", "unrank"]) assert.ok(suckme.register.some((c) => c.name === name) && !suckme.retire.includes(name), `SUCK ME : /${name}`);
   const voc = slashRegistrationPlan({ profile: "fdpdlavoc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   assert.deepEqual(voc.register.find((c) => c.name === "access").options.map((o) => o.name), ["add", "remove", "all", "list", "reset"]);
   for (const name of ["pv", "unpv"]) assert.ok(voc.register.some((c) => c.name === name), `/${name} reste un raccourci`);

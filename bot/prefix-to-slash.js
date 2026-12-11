@@ -21,7 +21,7 @@ export const SLASH_FOR_PREFIX = Object.freeze({
   vol: "music player volume", loop: "music player loop", shuffle: "music player shuffle",
   clearqueue: "music player clearqueue", remove: "music player remove", join: "music player join",
   leave: "music player leave", musicpanel: "music player panel", radio: "radio",
-  sysp: "sysp", rank: "rank", addrole: "rank", removerole: "removerole", rankall: "rankall", rolepanel: "rolepanel",
+  sysp: "sysp", rank: "rank", unrank: "unrank", addrole: "roleadd", removerole: "removerole", rankall: "rankall", rolepanel: "rolepanel",
   staffhistory: "staffhistory", vocalpresence: "vocalpresence", lockname: "lockname proteger",
   unlockname: "lockname retirer", locknamelist: "lockname liste", automation: "automation",
   autorule: "automation regles creer", knowledge: "knowledge", dog: "dog", dogall: "dogall", undog: "undog", doginfo: "doginfo",

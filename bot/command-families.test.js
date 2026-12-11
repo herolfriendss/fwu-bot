@@ -84,13 +84,15 @@ test("décision 173 : vraies définitions du catalogue, sous-commandes et groupe
   const { SLASH_COMMANDS, EXTRA_SLASH_COMMANDS } = await import("../src/lib/slash-commands.ts");
   const catalog = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
   const pick = (...names) => names.map((name) => catalog.find((c) => c.name === name));
-  const suck = applyCommandFamilies(pick("rank", "removerole", "rolelist", "rolehistory", "rankall", "roletemp", "rankacces", "tipeu", "untipeu"));
+  const suck = applyCommandFamilies(pick("rank", "unrank", "roleadd", "removerole", "rolelist", "rolehistory", "rankall", "roletemp", "rankacces", "tipeu", "untipeu"));
   const role = suck.commands.find((c) => c.name === "role");
   assert.deepEqual(role.options.map((o) => `${o.type}:${o.name}`), ["1:add", "1:remove", "1:list", "1:history", "1:all", "2:temp", "2:access"]);
   assert.deepEqual(role.options.find((o) => o.name === "temp").options.map((o) => o.name), ["add", "remove", "list"]);
   assert.deepEqual(role.options.find((o) => o.name === "temp").options[0].options.map((o) => o.name), ["membre", "role", "duree"], "options de /roletemp donner gardées");
-  assert.deepEqual(suck.commands.map((c) => c.name).sort(), ["role", "tipeu"]);
-  for (const name of ["rank", "removerole", "rolelist", "rankall", "roletemp", "rankacces", "untipeu"]) assert.ok(suck.retired.includes(name), name);
+  // Décision 178 : /rank et /unrank restent des commandes à part (rangs) ; /role add = rôles décoratifs.
+  assert.deepEqual(suck.commands.map((c) => c.name).sort(), ["rank", "role", "tipeu", "unrank"]);
+  for (const name of ["roleadd", "removerole", "rolelist", "rankall", "roletemp", "rankacces", "untipeu"]) assert.ok(suck.retired.includes(name), name);
+  assert.equal(suck.retired.includes("rank") || suck.retired.includes("unrank"), false);
 
   const guard = applyCommandFamilies(pick("bl", "unbl", "blacklist", "wet", "unwet"));
   assert.deepEqual(guard.commands.find((c) => c.name === "bl").options.map((o) => o.name), ["add", "remove", "list", "check"]);
@@ -120,7 +122,7 @@ test("décision 173 : la façade présente /role temp add comme /roletemp donner
   assert.deepEqual(temp.options.getRole("role"), { id: "9" });
   assert.equal(temp.familyPath, "/role temp add");
   const add = familyInteractionFacade(groupInteraction("role", null, "add"));
-  assert.equal(add.commandName, "rank");
+  assert.equal(add.commandName, "roleadd");
   assert.equal(add.options.getSubcommand(false), null);
   const list = familyInteractionFacade(groupInteraction("bl", null, "list"));
   assert.equal(list.commandName, "blacklist");

@@ -39,6 +39,7 @@ et des réponses d'interaction sans écart, tests Python de l'archive OK.
 | 11 | Familles `/bl`, `/tipeu`, `/warn`, `/access`, `/wet`, `/role` (+ `temp`, `access`) | oui | oui (173) | oui | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR, fusion OWNER, `/maj` |
 | 12 | `/access reset` | oui | oui (173) | oui | non | non | TESTÉE AUTOMATIQUEMENT | idem |
 | 13 | `/role list` | oui | oui (173) | oui | non | non | TESTÉE AUTOMATIQUEMENT | idem |
+| 13b | `/rank` et `/unrank` pour les rangs, `/role add` pour les rôles décoratifs | oui (OWNER 11/12) | oui (178) | oui (`role-kind.test.js`, `rankall-runtime.test.js`) | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR, fusion OWNER, `/maj` |
 | 14 | `/role history` | oui | oui (175, journal d'audit Discord, échantillon borné) | oui (`role-list.test.js`) | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR #276, fusion OWNER, `/maj` |
 | 15 | `/warn remove` | oui | oui (174) | oui (`moderation-unwarn.test.js`) | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR, fusion OWNER, `/maj` |
 | 16 | `/sanction add|remove|history` + `/sanction type` | oui | oui (176 ; existant : historique tous bots, sanctions prédéfinies) | oui | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR #276, fusion OWNER, `/maj` |

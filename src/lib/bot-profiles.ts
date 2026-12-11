@@ -137,7 +137,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
   suckme: {
     shortcuts: ["rank", "dog", "dogall", "undog", "lockname", "niveau", "ia", "maj"],
     categories: [
-      { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "rankacces", "removerole", "rolelist", "rolehistory", "rankall", "roletemp", "rolepanel", "pseudo", "lockname", "tagserveur"] },
+      { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "unrank", "roleadd", "rankacces", "removerole", "rolelist", "rolehistory", "rankall", "roletemp", "rolepanel", "pseudo", "lockname", "tagserveur"] },
       { id: "staff", label: "Staff", emoji: "👮", description: "Équipe, historique, charte, main courante, annonces", commands: ["staff", "staffhistory", "vocalpresence", "charte", "courante", "annonce", "dmall", "garde"] },
       { id: "laisse", label: "DOG et MENOTTE", emoji: "🐕", description: "Laisses, menottes, réveil, anti-déplacement", commands: ["dog", "dogall", "undog", "undogall", "doginfo", "menotte", "unmenotte", "menotteinfo", "wakeup", "anti-moove"] },
       { id: "malus", label: "Malus et jeux", emoji: "😈", description: "Malus temporaires, WOUAF, smash or pass", commands: ["malus", "wouaf", "smash"] },
@@ -291,7 +291,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "vocal-plus",
   ],
   suckme: [
-    "panel", "knowledge", "rank", "rankacces", "rankall", "removerole", "rolelist", "rolehistory", "rolepanel",
+    "panel", "knowledge", "rank", "unrank", "roleadd", "rankacces", "rankall", "removerole", "rolelist", "rolehistory", "rolepanel",
     "staffhistory", "vocalpresence", "lockname", "webhook", "automation",
     "anti-moove", "wakeup", "malus", "garde", "dog", "dogall", "undog", "doginfo", "wouaf", "menotte", "unmenotte", "menotteinfo",
     "dmall", "undogall", "roletemp", "annonce", "staff", "pseudo", "maj",
@@ -363,7 +363,7 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel", "radio",
   ],
   suckme: [
-    "rank", "addrole", "removerole", "rankall", "rolepanel", "staffhistory", "vocalpresence",
+    "rank", "unrank", "addrole", "removerole", "rankall", "rolepanel", "staffhistory", "vocalpresence",
     "lockname", "unlockname", "locknamelist", "automation", "autorule", "knowledge",
     "dog", "dogall", "undog", "doginfo", "doglist", "dogfix", "menotte", "unmenotte", "menotteinfo", "wakeup",
     "anti-moove", "anti-move", "wouaf", "waouf", "dmall", "logs", "dossier", "blr", "tipeu", "untipeu", "guide", "pourquoi",
