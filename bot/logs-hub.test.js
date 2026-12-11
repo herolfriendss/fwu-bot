@@ -189,3 +189,30 @@ test("ticket, verification and webhook events have dedicated central log destina
   assert.equal(logChannelForGuild("1562643485981544559", "Ticket fermé")?.name, "logs-tickets");
   assert.equal(logChannelForGuild("1562643485981544559", "Webhook supprimé")?.name, "logs-webhooks");
 });
+
+test("décision 172 : un autre bot qui écrit n'entre que par son rôle géré, avec 4 permissions au plus", async () => {
+  const { PermissionFlagsBits } = await import("discord.js");
+  const { LOG_WRITER_BITS, isLogWriterBotRole } = await import("./logs-hub.js");
+  const roles = LOG_ROLES.map((role, index) => ({ id: `role-${index}`, name: role.name }));
+  const prime = { id: "prime-role", name: "PRIME", managed: true, tags: { botId: "prime" } };
+  const plain = { id: "plain-role", name: "Bots" };
+  const all = [...roles, prime, plain];
+  const bot = { id: "bot" };
+  const everyone = { id: "everyone" };
+  const viewers = new Set(["bot", ...logRolesForCategory("MODERATION").map((spec) => roles.find((r) => r.name === spec.name).id)]);
+  const category = (overwrites) => ({
+    name: "MODERATION",
+    guild: { roles: { everyone, cache: { find: (fn) => all.find(fn), get: (id) => all.find((r) => r.id === id) } }, members: { me: bot } },
+    permissionOverwrites: { cache: { values: () => overwrites } },
+    permissionsFor: (target) => ({ has: (permission) => permission === "ViewChannel" ? viewers.has(target.id) : target.id === "bot" && ["SendMessages", "EmbedLinks"].includes(permission) }),
+  });
+  const allow = (bits) => ({ bitfield: bits, has: () => true });
+  assert.equal(hasIsolatedLogPermissions(category([{ type: 0, id: prime.id, allow: allow(LOG_WRITER_BITS) }]), "pnd"), true);
+  assert.equal(hasIsolatedLogPermissions(category([{ type: 0, id: prime.id, allow: allow(LOG_WRITER_BITS | PermissionFlagsBits.ManageMessages) }]), "pnd"), false, "permission en trop");
+  assert.equal(hasIsolatedLogPermissions(category([{ type: 0, id: plain.id, allow: allow(LOG_WRITER_BITS) }]), "pnd"), false, "rôle ordinaire");
+  assert.equal(hasIsolatedLogPermissions(category([{ type: 0, id: prime.id, allow: { has: () => true } }]), "pnd"), false, "permissions inconnues");
+  prime.permissions = { has: (bit) => bit === PermissionFlagsBits.Administrator };
+  assert.equal(isLogWriterBotRole(prime, { allow: allow(LOG_WRITER_BITS) }), false, "rôle géré administrateur");
+  delete prime.permissions;
+  assert.equal(LOG_WRITER_BITS, 84992n);
+});

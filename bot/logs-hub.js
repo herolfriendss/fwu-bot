@@ -1,6 +1,7 @@
 // FWU — read-only central log verification and routing.
 // V2 : le hub et les serveurs sources viennent de logs-config.js (base, réglés par /logs).
 // Les constantes ci-dessous ne sont plus que les valeurs historiques de repli.
+import { PermissionFlagsBits } from "discord.js";
 import { buildLogAllowedMentions } from "./logs.js";
 import { LEGACY_LOGS_DEFAULTS, activeSourceGuildIds, logSources, logsHubGuildId, sourceForGuild } from "./logs-config.js";
 export const LOGS_HUB_GUILD_ID = LEGACY_LOGS_DEFAULTS.hubGuildId;
@@ -189,6 +190,22 @@ export function logChannelForGuild(guildId, title = "", category = null) {
   return logChannelSetFor(source, primary).find((item) => item.key === (primary ? key : `${source}_${key}`)) ?? null;
 }
 
+// Écriture dans le Logs Hub (décision 172, amende 113) : les bots qui publient (PRIME, qui relaie
+// les journaux des bots dédiés, et SUCK ME, qui porte /logs) reçoivent ces 4 permissions seulement.
+export const LOG_WRITER_BITS = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages | PermissionFlagsBits.EmbedLinks | PermissionFlagsBits.ReadMessageHistory;
+
+/**
+ * Rôle géré d'un bot (créé par Discord à l'invitation, porté par ce seul bot) : seule forme
+ * d'accès d'un AUTRE bot acceptée dans une catégorie de logs, et seulement avec les 4 permissions
+ * d'écriture. Un rôle ordinaire ou un membre humain casse toujours l'isolation.
+ */
+export function isLogWriterBotRole(role, overwrite) {
+  if (!role || role.managed !== true || !role.tags?.botId) return false;
+  if (role.permissions?.has?.(PermissionFlagsBits.Administrator) === true) return false;
+  const bits = overwrite?.allow?.bitfield;
+  return typeof bits === "bigint" && (bits & ~LOG_WRITER_BITS) === 0n;
+}
+
 export function hasIsolatedLogPermissions(category, source, botMember = category?.guild?.members?.me) {
   const known = new Set(["pnd", "mz", ...logSources().map((item) => item.slug)]);
   if (!category?.guild || !known.has(source)) return false;
@@ -207,7 +224,8 @@ export function hasIsolatedLogPermissions(category, source, botMember = category
   const allowedRoleIds = new Set([...ownRoleIds, everyone.id, bot?.id].filter(Boolean));
   for (const overwrite of category.permissionOverwrites?.cache?.values?.() ?? []) {
     if (!overwrite.allow.has("ViewChannel")) continue;
-    if (overwrite.type === 0 && !allowedRoleIds.has(overwrite.id)) return false;
+    if (overwrite.type === 0 && !allowedRoleIds.has(overwrite.id)
+      && !isLogWriterBotRole(category.guild.roles.cache.get?.(overwrite.id), overwrite)) return false;
     if (overwrite.type === 1 && overwrite.id !== bot?.id) return false;
   }
   for (const spec of sourceRoles) {

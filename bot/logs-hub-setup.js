@@ -5,7 +5,7 @@
 // Ne supprime jamais rien : les anciens salons hors liste sont seulement signalés.
 import { ChannelType, PermissionFlagsBits } from "discord.js";
 import { activeSourceGuildIds } from "./logs-config.js";
-import { allLogChannels, hasIsolatedLogPermissions, logRolesForCategory, logRolesForSource, logSourceForGuild } from "./logs-hub.js";
+import { allLogChannels, hasIsolatedLogPermissions, isLogWriterBotRole, logRolesForCategory, logRolesForSource, logSourceForGuild } from "./logs-hub.js";
 
 const REASON = "Serveur de logs : configuration demandée par l'OWNER";
 const BOT_ALLOW = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory];
@@ -27,12 +27,24 @@ export function missingHubPermissions(me) {
 /**
  * Aperçu (apply = false) ou application. Retourne le compte rendu ; jamais de suppression.
  */
-export async function syncLogsHub(hub, { apply = false, writer = null } = {}) {
+/** Rôle géré (créé par Discord à l'invitation) du bot `botId` sur ce serveur. */
+export function managedBotRole(hub, botId) {
+  return hub?.roles?.cache?.find?.((role) => role.managed === true && role.tags?.botId === botId) ?? null;
+}
+
+const overwriteList = (category) => [...(category?.permissionOverwrites?.cache?.values?.() ?? [])];
+
+export async function syncLogsHub(hub, { apply = false, writer = null, writers = null } = {}) {
   const report = { rolesCreated: [], categoriesCreated: [], categoriesFixed: [], channelsCreated: [], channelsMoved: [], channelsSynced: [], strays: [], warnings: [] };
   const me = hub.members?.me;
   // Bot qui écrit les journaux : celui qui lance la commande (/logs configurer), ou le bot
   // désigné quand c'est l'installateur LOGS V2 qui prépare le serveur (décision 113).
-  const author = writer ?? me;
+  // Plusieurs bots qui écrivent (décision 172 : PRIME et SUCK ME) : l'accès passe par leur rôle
+  // géré, porté par eux seuls, pour que chacun voie la catégorie isolée sans casser celle de l'autre.
+  const writerList = (writers ?? (writer ? [writer] : null))?.filter(Boolean) ?? null;
+  const multi = Boolean(writers);
+  const writerRoles = multi ? writerList.map((item) => managedBotRole(hub, item.id)).filter(Boolean) : [];
+  const author = writerList?.[0] ?? me;
   if (apply) {
     const missing = missingHubPermissions(me);
     if (missing.length) throw new Error(`Il manque au bot dans le serveur de logs : ${missing.join(", ")}.`);
@@ -56,11 +68,27 @@ export async function syncLogsHub(hub, { apply = false, writer = null } = {}) {
   // 2. Catégories isolées.
   const categories = new Map();
   for (const spec of specs) if (!categories.has(spec.category)) categories.set(spec.category, spec.source);
+  const needsIsolation = (category, source) => {
+    if (!multi) return !hasIsolatedLogPermissions(category, source, author);
+    const current = overwriteList(category);
+    // Ancien accès direct d'un membre (avant la décision 172) : remplacé par les rôles gérés.
+    if (current.some((item) => item.type === 1 && item.allow?.has?.(PermissionFlagsBits.ViewChannel))) return true;
+    if (writerRoles.some((role) => !current.some((item) => item.id === role.id && item.allow?.has?.(PermissionFlagsBits.ViewChannel)))) return true;
+    return !writerList.every((item) => hasIsolatedLogPermissions(category, source, item));
+  };
   const categoryChannels = new Map();
   for (const [name, source] of categories) {
-    const overwrites = () => [
+    const overwrites = (current) => [
       { id: hub.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-      ...(author ? [{ id: author.id, allow: BOT_ALLOW }] : []),
+      ...(multi
+        ? writerRoles.map((role) => ({ id: role.id, allow: BOT_ALLOW }))
+        : [
+            ...(author ? [{ id: author.id, allow: BOT_ALLOW }] : []),
+            // Les autres bots qui écrivent (rôle géré, 4 permissions) gardent leur accès.
+            ...overwriteList(current)
+              .filter((item) => item.type === 0 && isLogWriterBotRole(hub.roles.cache.get?.(item.id), item))
+              .map((item) => ({ id: item.id, allow: BOT_ALLOW })),
+          ]),
       ...logRolesForCategory(name, source)
         .map((spec) => hub.roles.cache.find((role) => role.name === spec.name))
         .filter(Boolean)
@@ -70,9 +98,9 @@ export async function syncLogsHub(hub, { apply = false, writer = null } = {}) {
     if (!category) {
       report.categoriesCreated.push(name);
       if (apply) category = await hub.channels.create({ name, type: ChannelType.GuildCategory, permissionOverwrites: overwrites(), reason: REASON });
-    } else if (!hasIsolatedLogPermissions(category, source, author)) {
+    } else if (needsIsolation(category, source)) {
       report.categoriesFixed.push(name);
-      if (apply) await category.permissionOverwrites.set(overwrites(), REASON);
+      if (apply) await category.permissionOverwrites.set(overwrites(category), REASON);
     }
     if (category) categoryChannels.set(name, category);
   }
