@@ -15,6 +15,8 @@ Modération, Rôles, Vocal, Sécurité et Embeds restent des **aperçus locaux**
 
 Hors du site (aperçu hébergé, fichier local) ou sans session, la page affiche des données de démonstration et le dit dans l'en-tête.
 
+En démonstration, la liste des commandes (11 bots, catégories de `/menu`, préfixes) vient du vrai registre des bots, intégré à la page sur une seule ligne `const REG=`. Après tout ajout ou renommage de commande : `npx tsx scripts/sync-console-registry.ts`. Le test `src/test/console-registry.test.ts` échoue tant que la page n'est pas resynchronisée.
+
 ## Mise en route
 
 1. Appliquer la migration `supabase/migrations/202611270001_bot_control_commands.sql` (table `bot_control_commands`, RLS activée, accès `service_role` uniquement). Sans elle, la console se lit mais le redémarrage répond « migration non appliquée ».
