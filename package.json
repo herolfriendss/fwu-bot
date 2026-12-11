@@ -21,7 +21,7 @@
     "package:bot": "python3 scripts/package-bot.py"
   },
   "overrides": {
-    "rolldown": "1.2.1",
+    "rolldown": "1.3.4",
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
     }
@@ -108,7 +108,7 @@
     "prettier": "^3.10.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
-    "vite": "8.4.0",
+    "vite": "8.4.1",
     "vitest": "^5.1.2"
   }
 }
