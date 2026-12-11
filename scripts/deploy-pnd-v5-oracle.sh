@@ -252,7 +252,21 @@ if (( ! PREBUILT_OK )); then
   ./node_modules/.bin/tsc --noEmit
 fi
 info "Regénération du paquet bot isolé"
-npm run package:bot
+# Le paquet est construit depuis les sources suivies par Git (liste blanche). /maj installe une
+# archive GitHub sans dépôt Git (11/12) : on garde alors l'archive livrée, régénérée et vérifiée
+# à chaque changement du bot avant d'être publiée, après un contrôle d'intégrité.
+if git ls-files --error-unmatch bot/index.js >/dev/null 2>&1; then
+  npm run package:bot
+else
+  python3 -I -c 'import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+bad = z.testzip()
+names = z.namelist()
+if bad or "index.js" not in names or any(n == ".env" or n.endswith("/.env") or n.startswith("data/") for n in names):
+    sys.exit(1)' public/downloads/bot-oracle.zip \
+    || fail "Paquet bot livré absent ou invalide (public/downloads/bot-oracle.zip)."
+  echo "Pas de dépôt Git ici : paquet bot livré conservé (intégrité vérifiée)."
+fi
 if (( ! PREBUILT_OK )); then
   info "Build de production du dashboard"
   npm run build
