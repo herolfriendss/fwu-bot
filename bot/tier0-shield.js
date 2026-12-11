@@ -135,6 +135,7 @@ export async function isTier0Protected(member, env = process.env) {
 /** Tests et redémarrage : oublie les compteurs anti-boucle. */
 export function resetTier0State() {
   history.clear();
+  ownerKeeps.clear();
   knownProtected.clear();
 }
 
@@ -176,6 +177,16 @@ async function report(guild, audit, title, lines, color = 0xdc2626) {
   try {
     await audit(guild, `🛡️ Rôle 0 % — ${title}`, lines.filter(Boolean).join("\n"), color);
   } catch { /* un journal ne bloque jamais une protection */ }
+}
+
+// Coupures de l'OWNER remises par le bot : l'événement Discord qui suit ne doit pas être annulé.
+const ownerKeeps = new Map();
+function takeOwnerKeep(guildId, memberId, key) {
+  const id = `${guildId}:${memberId}:${key}`;
+  const until = ownerKeeps.get(id);
+  if (!until) return false;
+  ownerKeeps.delete(id);
+  return until > Date.now();
 }
 
 /**
@@ -222,8 +233,26 @@ export async function handleTier0VoiceState(oldState, newState, { audit = () => 
   // Instantané : on rétablit d'abord, l'auteur est retrouvé ensuite pour le journal.
   for (const change of changes) {
     if (!newState.channelId) continue; // sorti du vocal entre-temps : Discord rétablira à la prochaine connexion
-    const lookup = () => findMemberUpdateActor(guild, member.id, [change.key]);
-    if (await revert(guild, member, change.kind, lookup, change.action, { audit, record })) reverted++;
+    // Décision 181 : coupure remise par le bot pour l'OWNER juste après une annulation → on la laisse.
+    if (takeOwnerKeep(guild.id, member.id, change.key)) continue;
+    let actorId = null;
+    const lookup = async () => (actorId = await findMemberUpdateActor(guild, member.id, [change.key]));
+    if (!(await revert(guild, member, change.kind, lookup, change.action, { audit, record }))) continue;
+    reverted++;
+    // L'OWNER configuré est au-dessus du palier 0 % : sa coupure est remise aussitôt.
+    const owner = ownerId();
+    if (owner && actorId === owner && member.id !== owner) {
+      ownerKeeps.set(`${guild.id}:${member.id}:${change.key}`, Date.now() + 15_000);
+      const restore = change.key === "mute" ? () => newState.setMute(true, "Coupure de l'OWNER conservée") : () => newState.setDeaf(true, "Coupure de l'OWNER conservée");
+      try {
+        await runAsActor(owner, restore);
+        record("tier0_owner_action_kept");
+        await report(guild, audit, `${change.kind} par l'OWNER conservé`, [`Membre protégé : <@${member.id}>`, "L'OWNER est au-dessus du palier 0 % : sa coupure est remise."], 0x64748b);
+      } catch {
+        ownerKeeps.delete(`${guild.id}:${member.id}:${change.key}`);
+        record("tier0_owner_restore_error");
+      }
+    }
   }
   return { isProtected: true, reverted };
 }
