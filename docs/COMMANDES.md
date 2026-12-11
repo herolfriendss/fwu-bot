@@ -827,7 +827,7 @@ Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice 
 
 Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
-51 commandes.
+52 commandes.
 
 ### /annonce
 
@@ -1154,6 +1154,13 @@ Catégorie : SYS+ · Utilisation : `/removerole membre rôle`
 
 - `membre` (membre, obligatoire) — Membre à modifier
 - `role` (rôle, obligatoire) — Rôle à retirer
+
+### /rolehistory
+
+Derniers rôles donnés ou retirés à un membre (journal d'audit Discord, 45 jours au plus)  
+Catégorie : SYS+ · Utilisation : `/role history membre`
+
+- `membre` (membre, obligatoire) — Membre dont tu veux l'historique des rôles
 
 ### /rolelist
 

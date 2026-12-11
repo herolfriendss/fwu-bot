@@ -84,9 +84,9 @@ test("décision 173 : vraies définitions du catalogue, sous-commandes et groupe
   const { SLASH_COMMANDS, EXTRA_SLASH_COMMANDS } = await import("../src/lib/slash-commands.ts");
   const catalog = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
   const pick = (...names) => names.map((name) => catalog.find((c) => c.name === name));
-  const suck = applyCommandFamilies(pick("rank", "removerole", "rolelist", "rankall", "roletemp", "rankacces", "tipeu", "untipeu"));
+  const suck = applyCommandFamilies(pick("rank", "removerole", "rolelist", "rolehistory", "rankall", "roletemp", "rankacces", "tipeu", "untipeu"));
   const role = suck.commands.find((c) => c.name === "role");
-  assert.deepEqual(role.options.map((o) => `${o.type}:${o.name}`), ["1:add", "1:remove", "1:list", "1:all", "2:temp", "2:access"]);
+  assert.deepEqual(role.options.map((o) => `${o.type}:${o.name}`), ["1:add", "1:remove", "1:list", "1:history", "1:all", "2:temp", "2:access"]);
   assert.deepEqual(role.options.find((o) => o.name === "temp").options.map((o) => o.name), ["add", "remove", "list"]);
   assert.deepEqual(role.options.find((o) => o.name === "temp").options[0].options.map((o) => o.name), ["membre", "role", "duree"], "options de /roletemp donner gardées");
   assert.deepEqual(suck.commands.map((c) => c.name).sort(), ["role", "tipeu"]);

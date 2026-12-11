@@ -407,6 +407,15 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "rolehistory",
+    description: "Derniers rôles donnés ou retirés à un membre (journal d'audit Discord, 45 jours au plus)",
+    usage: "/role history membre",
+    category: "SYS+",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [opt(6, "membre", "Membre dont tu veux l'historique des rôles", { required: true })],
+  },
+  {
     name: "rolelist",
     description: "Rôles d'un membre, ou membres d'un rôle (OWNER, SYS+, ADMIN+ autorisés)",
     usage: "/role list membre|role",
