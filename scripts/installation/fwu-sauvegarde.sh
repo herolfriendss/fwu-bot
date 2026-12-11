@@ -43,14 +43,16 @@ fail() { echo "❌ $1"; write_status false "$1"; rm -rf "${DEST:-/nonexistent-fw
 
 env_value() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d= -f2- | sed -e 's/^["'"'"']//' -e 's/["'"'"']$//' | tr -d '\r'; }
 
-# Node >= 22 pour la copie en ligne de SQLite (nvm n'est pas sur le PATH de cron).
-NODE="$(command -v node || true)"
-node_major() { "$1" -e 'process.stdout.write(String(process.versions.node.split(".")[0]))' 2>/dev/null || echo 0; }
-if [[ -z "$NODE" || "$(node_major "$NODE")" -lt 22 ]]; then
-  for candidate in "$H"/.nvm/versions/node/*/bin/node; do
-    [[ -x "$candidate" && "$(node_major "$candidate")" -ge 22 ]] && NODE="$candidate"
-  done
-fi
+# Node avec node:sqlite et backup() (22.16+ / 24) pour la copie en ligne de SQLite. Sous cron, le
+# Node du système peut être trop ancien (v20 constaté le 11/12) et nvm n'est pas sur le PATH : on
+# essaie le PATH, FWU_NODE, le Node qui fait tourner les bots (/proc), nvm et les dossiers usuels.
+node_can_backup() { [[ -x "$1" ]] && [[ "$("$1" --no-warnings -e 'try { process.stdout.write(typeof require("node:sqlite").backup === "function" ? "1" : "0"); } catch { process.stdout.write("0"); }' 2>/dev/null)" == "1" ]]; }
+NODE=""
+for candidate in "$(command -v node || true)" "${FWU_NODE:-}" \
+  $(for pid in $(pgrep -u "$(id -u)" -x node 2>/dev/null); do readlink -f "/proc/$pid/exe" 2>/dev/null; done | sort -u) \
+  "$H"/.nvm/versions/node/*/bin/node /usr/local/bin/node /opt/*/bin/node "$H"/.local/bin/node; do
+  [[ -n "$candidate" ]] && node_can_backup "$candidate" && { NODE="$candidate"; break; }
+done
 
 DATA_DIR="$(env_value PND_DATA_DIR)"; [[ -n "$DATA_DIR" ]] || DATA_DIR="$H/her-v5-production/bot/data"
 SQLITE="$(env_value HER_DB_PATH)"; [[ -n "$SQLITE" ]] || SQLITE="$DATA_DIR/economy.sqlite"
@@ -73,16 +75,23 @@ DEST="$LOCAL_DIR/$STAMP"
 mkdir -p "$DEST"
 
 echo "==> economy.sqlite"
+copied=false
 if [[ -n "$NODE" ]]; then
+  echo "Node utilisé : $("$NODE" --version)"
   "$NODE" --no-warnings -e '
     const { DatabaseSync, backup } = require("node:sqlite");
     const src = new DatabaseSync(process.argv[1], { readOnly: true });
     backup(src, process.argv[2]).then(() => { src.close(); }).catch((e) => { console.error(e.message); process.exit(1); });
-  ' "$SQLITE" "$DEST/economy.sqlite" || fail "Copie de economy.sqlite impossible."
-elif command -v sqlite3 >/dev/null 2>&1; then
-  sqlite3 "$SQLITE" ".backup '$DEST/economy.sqlite'" || fail "Copie de economy.sqlite impossible."
-else
-  fail "Ni Node 22+ ni sqlite3 : copie de economy.sqlite impossible."
+  ' "$SQLITE" "$DEST/economy.sqlite" && copied=true
+fi
+if [[ "$copied" != true ]] && command -v sqlite3 >/dev/null 2>&1; then
+  rm -f "$DEST/economy.sqlite"
+  echo "Copie par sqlite3."
+  sqlite3 "$SQLITE" ".backup '$DEST/economy.sqlite'" && copied=true
+fi
+if [[ "$copied" != true ]]; then
+  [[ -n "$NODE" ]] || fail "Ni Node 22.16+ (node:sqlite) ni sqlite3 : copie de economy.sqlite impossible. Indique le Node des bots avec FWU_NODE=... ou installe sqlite3."
+  fail "Copie de economy.sqlite impossible."
 fi
 gzip -9 "$DEST/economy.sqlite" || fail "Compression de economy.sqlite impossible."
 

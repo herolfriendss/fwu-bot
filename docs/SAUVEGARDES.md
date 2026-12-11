@@ -7,6 +7,8 @@ Le script `~/fwu-sauvegarde.sh` (posé par `/maj`) sauvegarde chaque nuit, **san
 Il garde **3 jours sur le VPS** (le disque est presque plein) et **14 jours hors du VPS**.
 Le résultat s'affiche dans `/sysp diagnostic bots`, et la surveillance prévient si une sauvegarde échoue.
 
+**Node utilisé (11/12).** La copie en ligne de SQLite demande Node 22.16+ (module `node:sqlite`). Sous cron, le Node du système peut être trop ancien (v20 constaté). Le script essaie donc, dans l'ordre : le `node` du PATH, `FWU_NODE`, le Node qui fait tourner les bots, nvm, puis `/usr/local/bin` et `/opt`. Sinon, il utilise `sqlite3`. Le journal indique la ligne `Node utilisé : …`.
+
 ## Installation (à taper sur le VPS, une seule fois)
 
 ### 1. La copie hors du VPS (recommandé : stockage objet Oracle, 20 Go gratuits)

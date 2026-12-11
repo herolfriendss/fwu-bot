@@ -141,6 +141,40 @@ class BackupRestoreTest(unittest.TestCase):
         self.assertFalse((local[0] / ".chiffre").exists())
 
 
+@unittest.skipUnless(all(shutil.which(t) for t in ("flock", "gzip")) and node_ok(), "flock, gzip ou Node 22+ absents")
+class OldSystemNodeTest(unittest.TestCase):
+    """11/12 : sous cron, le Node du système était v20 (pas de node:sqlite) et la sauvegarde échouait."""
+
+    def run_backup(self, extra_env):
+        tmp = Path(tempfile.mkdtemp(prefix="fwu-oldnode-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        home = tmp / "home"
+        (home / "her-v5-production" / "bot").mkdir(parents=True)
+        (home / "fwu-data").mkdir(parents=True)
+        sqlite = home / "fwu-data" / "economy.sqlite"
+        subprocess.run(["node", "--no-warnings", "-e", "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('CREATE TABLE t(x)'); db.exec('INSERT INTO t VALUES (1)'); db.close();", str(sqlite)], check=True)
+        (home / "her-v5-production" / "bot" / ".env").write_text(f"HER_DB_PATH={sqlite}\n")
+        fake_bin = tmp / "bin"
+        fake_bin.mkdir()
+        # Faux Node v20 : répond à --version, n'a pas node:sqlite. sqlite3 masqué.
+        (fake_bin / "node").write_text("#!/usr/bin/env bash\n[[ \"$1\" == --version ]] && { echo v20.20.2; exit 0; }\necho \"Error [ERR_UNKNOWN_BUILTIN_MODULE]: No such built-in module: node:sqlite\" >&2; exit 1\n")
+        (fake_bin / "node").chmod(0o755)
+        (fake_bin / "sqlite3").write_text("#!/usr/bin/env bash\nexit 127\n")
+        (fake_bin / "sqlite3").chmod(0o755)
+        env = {**os.environ, "FWU_HOME": str(home), "PATH": f"{fake_bin}:{os.environ['PATH']}", **extra_env}
+        run = subprocess.run(["bash", str(BACKUP)], env=env, capture_output=True, text=True)
+        log = (home / "fwu-data" / "sauvegarde.log").read_text()
+        status = json.loads((home / "fwu-data" / "sauvegarde-status.json").read_text())
+        return run.returncode, status, log
+
+    def test_an_old_system_node_is_skipped_for_a_capable_one(self):
+        code, status, log = self.run_backup({"FWU_NODE": shutil.which("node")})
+        self.assertNotIn("Copie de economy.sqlite impossible", log)
+        self.assertNotEqual(status["step"], "Copie de economy.sqlite impossible.", log)
+        self.assertIn("Node utilisé : v", log)
+        self.assertNotIn("Node utilisé : v20", log)
+
+
 class RestoreDocTest(unittest.TestCase):
     def test_documented_restore_uses_the_tested_commands(self):
         doc = (ROOT / "docs" / "SAUVEGARDES.md").read_text()
