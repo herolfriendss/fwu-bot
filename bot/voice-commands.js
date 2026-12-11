@@ -22,7 +22,7 @@ import { isMenotteExpired, parseMenotteDuration } from "./menotte-policy.js";
 import { evaluateTargetHierarchy } from "./target-hierarchy-policy.js";
 import { claimWakeup, eligibleWakeupChannels, formatWakeupSummary, normalizeWakeupConfig, parseWakeupIntensity, runWakeupSequence, sanitizeWakeupMessage, wakeupIntensity } from "./wakeup.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
-import { HIERARCHY_MESSAGES, checkTargetHierarchy } from "./hierarchy-guard.js";
+import { tier0Flags, HIERARCHY_MESSAGES, checkTargetHierarchy } from "./hierarchy-guard.js";
 import { deactivatePrivateVoiceChannel, handleVoiceAccessRequestInteraction, handleVoiceAccessRequestMessage, publishVoiceAccessEntryPoint, registerPrivateVoiceChannel } from "./voice-access-requests.js";
 import { handleVoicePresenceMessage } from "./voice-audit.js";
 import { withVoiceChannelLock } from "./voice-channel-lock.js";
@@ -271,6 +271,7 @@ async function handleMenotteMessage(message, command, rawSettings) {
     guildOwnerId: message.guild.ownerId,
     pndOwnerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID),
     enforceActorRank: command === "=menotte" || !actorIsSysPlus,
+    ...(await tier0Flags(message.guild.id, member, target)),
   });
   if (!hierarchy.allowed) throw new Error(hierarchy.reason);
 

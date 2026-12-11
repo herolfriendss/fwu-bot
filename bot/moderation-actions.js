@@ -6,6 +6,7 @@
 //   3. action Discord ; en cas d'échec, l'usage est rendu ;
 //   4. dossier local (appels), historique central, MP au membre, logs.
 import { EmbedBuilder, PermissionFlagsBits } from "discord.js";
+import { tier0Flags } from "./hierarchy-guard.js";
 import { sendCentralLog } from "./logs.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { evaluateTargetHierarchy } from "./target-hierarchy-policy.js";
@@ -61,7 +62,7 @@ export async function assertCanTarget({ guild, actor, actorTier, targetId, targe
   if (!targetMember) return;
   const bot = guild.members.me ?? await guild.members.fetchMe();
   const fullAccess = actor.id === guild.ownerId || actor.id === pndOwnerId;
-  const decision = evaluateTargetHierarchy({ actor, target: targetMember, bot, guildOwnerId: guild.ownerId, pndOwnerId, enforceActorRank: !fullAccess });
+  const decision = evaluateTargetHierarchy({ actor, target: targetMember, bot, guildOwnerId: guild.ownerId, pndOwnerId, enforceActorRank: !fullAccess, ...(await tier0Flags(guild.id, actor, targetMember)) });
   if (!decision.allowed) throw new ModerationRefusal(decision.reason);
   if (!fullAccess) {
     let targetTier;

@@ -1,4 +1,5 @@
 import { dataPath } from "./data-dir.js";
+import { tier0Flags } from "./hierarchy-guard.js";
 import { readFile, writeFile, rename, mkdir, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -627,7 +628,7 @@ async function handleDogAll(message, actor, guildSettings) {
     const done = [];
     const skipped = [];
     for (const target of candidates) {
-      const hierarchy = evaluateTargetHierarchy({ actor, target, bot: botMember, guildOwnerId: message.guild.ownerId, pndOwnerId, enforceActorRank: true, allowSelf: false });
+      const hierarchy = evaluateTargetHierarchy({ actor, target, bot: botMember, guildOwnerId: message.guild.ownerId, pndOwnerId, enforceActorRank: true, allowSelf: false, ...(await tier0Flags(message.guild.id, actor, target)) });
       if (!hierarchy.allowed) { skipped.push(`<@${target.id}> (${String(hierarchy.reason).slice(0, 80)})`); continue; }
       const result = await leashMember({ guild: message.guild, actor, author: message.author, target, guildSettings });
       if (result.ok) done.push(`<@${target.id}>`);
@@ -807,6 +808,7 @@ export async function handleDogCommand(message, guildSettings = null) {
     pndOwnerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID),
     enforceActorRank: command === "=dog",
     allowSelf: true, // self-target is refused earlier, except for =doginfo
+    ...(await tier0Flags(message.guild.id, actor, target)),
   });
   if (!hierarchy.allowed) {
     await message.reply({ content: `❌ ${hierarchy.reason}`, allowedMentions: { parse: [] } });

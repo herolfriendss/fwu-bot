@@ -153,3 +153,15 @@ test("missing or unreadable hierarchy data fails closed", () => {
     HIERARCHY_CODES.UNREADABLE,
   );
 });
+
+test("décision 182 : palier 0 % au-dessus de tous sauf l'OWNER (DOG, MENOTTE, blacklist, modération)", async () => {
+  const { evaluateTargetHierarchy, HIERARCHY_CODES } = await import("./target-hierarchy-policy.js");
+  const m = (id, position) => ({ id, roles: { highest: { position } } });
+  const bot = m("bot", 100);
+  const base = { bot, guildOwnerId: "go", pndOwnerId: "owner" };
+  assert.equal(evaluateTargetHierarchy({ ...base, actor: m("a", 5), target: m("t", 50), actorTier0: true }).allowed, true, "0 % au rôle placé bas");
+  assert.equal(evaluateTargetHierarchy({ ...base, actor: m("a", 90), target: m("t", 5), targetTier0: true }).code, HIERARCHY_CODES.TARGET_TIER0);
+  assert.equal(evaluateTargetHierarchy({ ...base, actor: m("owner", 1), target: m("t", 5), targetTier0: true }).allowed, true, "l'OWNER passe");
+  assert.equal(evaluateTargetHierarchy({ ...base, actor: m("a", 5), target: m("t", 100), actorTier0: true }).code, HIERARCHY_CODES.BOT_BELOW_TARGET, "le bot doit rester au-dessus");
+  assert.equal(evaluateTargetHierarchy({ ...base, actor: m("a", 90), target: m("t", 5), targetTier0: true, enforceActorRank: false }).allowed, true, "lever une laisse reste possible");
+});
