@@ -157,7 +157,7 @@ test("detection join: no action for authorized members, waiting mode, same-chann
   assert.equal(other.calls.disconnect, 0);
 });
 
-test("décision 170 : en détection, un administrateur Discord visé par un refus reste et c'est journalisé ; non-admin, rôle ADMIN+ et palier 0 sans accès sont sortis", async () => {
+test("décision 170 : en détection, un administrateur Discord visé par un refus reste et c'est journalisé ; non-admin et rôle ADMIN+ sont sortis (palier 0 : décision 171)", async () => {
   register("detection");
   const ADMIN_PLUS_ROLE = "650001";
   const TIER0_ROLE = "650002";
@@ -166,11 +166,11 @@ test("décision 170 : en détection, un administrateur Discord visé par un refu
     "660000": overwrite({ deny: [P.Connect] }), // administrateur Discord bloqué à la main
     "660001": overwrite({ deny: [P.Connect] }), // non-administrateur bloqué
     "660002": overwrite({ deny: [P.Connect] }), // rôle ADMIN+ (FWU) sans permission native
-    "660003": overwrite({ deny: [P.Connect] }), // membre au palier 0, sans permission native
+    "660003": overwrite({ deny: [P.Connect] }), // rôle nommé comme un palier, sans association palier 0 réelle
   });
   const events = [];
   const audits = [];
-  const opts = { env, now: 1_000, record: (e) => events.push(e), audit: (guild, title, description) => audits.push([guild.id, title, description]), requestAccess: () => {} };
+  const opts = { env, now: 1_000, record: (e) => events.push(e), audit: (guild, title, description) => audits.push([guild.id, title, description]), requestAccess: () => {}, isTier0: async () => false };
   const admin = member("660000", { admin: true });
   assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: admin }, opts), false);
   assert.equal(admin.calls.disconnect, 0, "Administrator natif : jamais déconnecté par la détection");
@@ -195,4 +195,51 @@ test("décision 170 : en détection, un administrateur Discord visé par un refu
   // L'exemption n'accorde aucun droit de décision sur la vocale.
   assert.equal(pv.canDecidePrivateVoice("660000", pv.privateVoiceRow(GUILD, CHANNEL), env), false);
   assert.deepEqual(ch.edits, [], "aucune permission Discord modifiée");
+});
+
+test("décision 171 : en détection, un palier 0 non autorisé n'est pas déconnecté, sans droit ni permission en plus ; journalisé seulement quand cela change le résultat", async () => {
+  pv.resetDetectionNotices();
+  register("detection");
+  const TIER0_ROLE = "670009";
+  const ch = channel({ [GUILD]: overwrite({ allow: [P.Connect] }), "670001": overwrite({ deny: [P.Connect] }) });
+  const events = [];
+  const audits = [];
+  const requests = [];
+  const tier0Ids = new Set(["670000", "670001", "670003"]);
+  const opts = {
+    env, now: 5_000, record: (e) => events.push(e), requestAccess: (m) => requests.push(m.id),
+    audit: (guild, title, description) => audits.push(title + description),
+    isTier0: async (m) => tier0Ids.has(m.id),
+  };
+  const t0 = member("670000", { roles: [TIER0_ROLE] });
+  assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: t0 }, opts), false);
+  assert.equal(t0.calls.disconnect, 0, "palier 0 : jamais déconnecté par la détection");
+  const blockedT0 = member("670001", { roles: [TIER0_ROLE] });
+  assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: blockedT0 }, opts), false);
+  assert.equal(blockedT0.calls.disconnect, 0, "même visé par un refus individuel");
+  assert.deepEqual(events, ["private_voice_detection_tier0_exempt", "private_voice_detection_tier0_exempt"]);
+  assert.equal(audits.length, 2);
+  assert.doesNotMatch(audits.join(""), /FWU/);
+  assert.deepEqual(requests, [], "aucune demande d'accès envoyée pour le palier 0");
+  // Aucun accès ni droit accordé : il reste non autorisé et ne décide pas.
+  const row = pv.privateVoiceRow(GUILD, CHANNEL);
+  assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: t0, row, env }), false);
+  assert.equal(pv.canDecidePrivateVoice("670000", row, env), false);
+  assert.deepEqual(ch.edits, [], "aucune permission Discord modifiée");
+
+  // Membre ordinaire : déconnecté comme avant.
+  const plain = member("670002");
+  assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: plain }, opts), true);
+  assert.equal(plain.calls.disconnect, 1);
+  // Palier 0 déjà autorisé (propriétaire de la vocale) : rien à journaliser, le résultat ne change pas.
+  const ownerT0 = member(OWNER, { roles: [TIER0_ROLE] });
+  const before = audits.length;
+  assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: ownerT0 }, { ...opts, isTier0: async () => true }), false);
+  assert.equal(ownerT0.calls.disconnect, 0);
+  assert.equal(audits.length, before, "palier 0 déjà autorisé : aucun journal");
+  // Erreur de lecture du palier : comportement normal (déconnexion), pas d'exemption.
+  const unreadable = member("670004");
+  const out = await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: unreadable }, { ...opts, isTier0: async () => { throw new Error("db"); } });
+  assert.equal(out, true);
+  assert.equal(unreadable.calls.disconnect, 1);
 });

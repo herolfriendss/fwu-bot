@@ -127,12 +127,14 @@ Aucun doublon : chaque PR touche des fichiers distincts, et #272 ne contient que
   3. *Refus oublié.* Un refus manuel ancien peut viser un membre du staff devenu administrateur, sans que personne s'en souvienne.
 - **Recommandation.** Aligner sur Discord en traitant l'administrateur comme le propriétaire du serveur (toujours autorisé en détection). Le changement est petit et testable, mais il modifie une règle : il attend votre accord.
 
+**Palier 0 en mode détection (décision 171, 11/12)** : un membre au palier 0 n'est jamais déconnecté par la détection. Il ne reçoit aucune permission ni aucun accès en plus, et ne peut pas décider de la vocale. L'exemption est journalisée seulement quand elle change le résultat. Tests : `bot/private-voice-access.test.js`.
+
 ## 6. Plan de finalisation
 
 | Priorité | Lot | Qui | Contenu |
 |---|---|---|---|
 | **P0** | A. Fusions | OWNER (accord) puis moi | Ordre du §4. Aucun bug bloquant connu dans le code. |
-| **P0** | B. Sécurité de production | OWNER | Rotation **préventive** des secrets (aucune fuite trouvée dans l'historique ; procédure §B). Identifiant Supabase sur le VPS. Application de la migration `bot_ai_memory_audit` (par `/maj`). |
+| **P0** | B. Sécurité de production | OWNER | Aucune rotation générale (décision du 11/12) : uniquement un secret ciblé si justifié ; migration et retour arrière pour les clés de chiffrement (procédure §B). Identifiant Supabase sur le VPS. Application de la migration `bot_ai_memory_audit` (par `/maj`). |
 | **P1** | C. Serveur de test (§35) et recettes | OWNER crée l'application et le serveur ; moi : procédures et corrections | Les 3 recettes de `docs/recettes/`, plus les vérifications par bot et la console. Seul moyen de passer du 🟡 au ✅. |
 | **P1** | D. Déploiement | OWNER (`/maj lancer`) puis moi (contrôle) | Vérification : 11 bots en ligne, version = `main`, migration appliquée, Render à jour, compte à rebours `/pndevent` démarré. |
 | **P2** | E. Fiabilité et cohérence | Moi, avec accès OWNER pour le VPS | Corrections issues de C. Matrice des capacités du §13 (documentation). Test réel de restauration d'une sauvegarde. Webhook d'alerte et destination de sauvegarde (OWNER). |

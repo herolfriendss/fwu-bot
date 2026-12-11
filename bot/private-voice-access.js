@@ -11,6 +11,7 @@
 import { PermissionFlagsBits as P } from "discord.js";
 import { db } from "./database.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
+import { isTier0Protected } from "./tier0-shield.js";
 
 export const MAX_COHOSTS = 5;
 export const DETECTION_NOTICE_MS = 2 * 60_000;
@@ -131,7 +132,7 @@ const lastNotice = new Map();
  * `requestAccess(member, channel)` publie la demande (le flux existant, avec ses délais anti-spam) ;
  * il n'est appelé qu'une fois par personne et par vocale toutes les DETECTION_NOTICE_MS.
  */
-export async function handlePrivateVoiceJoin(oldState, newState, { requestAccess, env = process.env, now = Date.now(), record = () => {}, audit = () => {} } = {}) {
+export async function handlePrivateVoiceJoin(oldState, newState, { requestAccess, env = process.env, now = Date.now(), record = () => {}, audit = () => {}, isTier0 = isTier0Protected } = {}) {
   const channel = newState?.channel;
   const member = newState?.member;
   if (!channel || !member || oldState?.channelId === newState.channelId) return false;
@@ -144,6 +145,15 @@ export async function handlePrivateVoiceJoin(oldState, newState, { requestAccess
       await Promise.resolve().then(() => audit(channel.guild, "🛡️ Vocale privée : administrateur laissé en place",
         `Membre : <@${member.id}>\nVocale : <#${channel.id}>\nUn refus individuel « Se connecter » le vise, mais la permission Discord Administrator l'emporte (mode détection). Aucun autre droit n'est accordé, la hiérarchie du serveur est inchangée.`, 0xf59e0b)).catch(() => {});
     }
+    return false;
+  }
+  // Palier 0 intouchable par les actions automatiques assimilables à une exclusion (décision 171) :
+  // il n'est pas déconnecté, sans recevoir aucun droit ; seul ce cas (qui change le résultat) est journalisé.
+  // Une erreur de lecture du palier laisse le comportement normal (déconnexion).
+  if (await Promise.resolve().then(() => isTier0(member, env)).catch(() => false)) {
+    record("private_voice_detection_tier0_exempt");
+    await Promise.resolve().then(() => audit(channel.guild, "🛡️ Vocale privée : palier 0 laissé en place",
+      `Membre : <@${member.id}>\nVocale : <#${channel.id}>\nNon autorisé dans cette vocale, mais le palier 0 n'est jamais exclu automatiquement (mode détection). Aucune permission n'est modifiée ni accordée, aucun accès aux autres vocales.`, 0xf59e0b)).catch(() => {});
     return false;
   }
   const disconnected = await member.voice?.disconnect?.("Vocale privée : accès non autorisé, demande envoyée au propriétaire")

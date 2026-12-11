@@ -4,52 +4,32 @@ Deux procédures pour l'OWNER. **Aucun secret ne transite par un chat, un ticket
 
 ---
 
-## A. Application Discord et serveur de test
+## A. Environnement de test : PRIME seul (mis à jour le 11/12)
 
-### Principe de sécurité
+Aucun lien avec le serveur principal, aucun secret de production. Les deux autres applications (SUCK ME, FDPDLAVOC) seront ajoutées plus tard, uniquement pour les tests inter-bots.
 
-L'application de test ne doit **jamais** rejoindre le serveur principal. Trois barrières l'en empêchent :
+1. **Serveur** : créez un serveur Discord vide « Test ». Activez le mode développeur et copiez son identifiant.
+2. **Application** (portail développeur Discord → *New Application*, nom de test) :
+   - Onglet *Bot* : désactivez *Public Bot* et activez les trois intents privilégiés.
+   - *Reset Token* : collez le jeton **uniquement** dans le `.env` de la machine de test.
+3. **Invitation** (*OAuth2 → URL Generator*) : portées `bot` et `applications.commands`, permission Administrator. Sur la page d'autorisation, choisissez **le serveur Test uniquement**.
+4. **Serveur Test** :
+   - Placez le rôle du bot en haut de la liste.
+   - Créez `SYS+`, `ADMIN+`, `WHITELIST`, un rôle « palier 0 » et deux rôles ordinaires.
+   - Préparez trois comptes : vous, un staff, un membre.
+5. **`.env` de test** (machine de test, jamais le VPS) :
+   - `DISCORD_TOKEN` : le jeton de l'étape 2 ;
+   - `V4_ALLOWED_GUILD_IDS` : l'identifiant du serveur Test **seul** ;
+   - `PND_OWNER_DISCORD_ID` : votre identifiant ;
+   - `SHARED_DATABASE_URL` : une base PostgreSQL de test ;
+   - un dossier de données neuf ;
+   - `BOT_SYNC_SECRET` et `SITE_URL` vides.
+6. **Démarrage** : `npm --prefix bot start` sur la machine de test.
+   - Dans Test : `/sysp config admin-role`, puis `/quota palier` pour le rôle palier 0.
+   - Suivez ensuite les recettes `docs/recettes/vocal-prive-roles-perso-familles.md`, `fisc-event.md` et `musique-radio-discord.md`.
+7. **Retour** : envoyez-moi pour chaque ligne OK / KO, le message affiché et une capture **sans jeton**. Je corrige chaque écart avec un test.
 
-1. On ne génère le lien d'invitation que pour le serveur de test.
-2. La liste blanche de serveurs du bot de test ne contient **que** l'identifiant du serveur de test. La porte centrale (`bot/interaction-gate.js`) refuse tout autre serveur, même si l'application y est invitée par erreur.
-3. Jetons, base de données et secret de synchronisation sont tous distincts de la production.
-
-### Étapes
-
-1. **Serveur.** Sur Discord, créez un serveur vide, par exemple « Test ». Activez le mode développeur (Paramètres → Avancés), puis copiez l'identifiant du serveur.
-2. **Application.** Sur <https://discord.com/developers/applications>, cliquez sur *New Application* et donnez-lui un nom de test.
-   - Onglet *Bot* : cliquez sur *Reset Token*, puis collez **directement** le jeton dans le `.env` de test, jamais ailleurs.
-   - Désactivez *Public Bot*, pour que vous seul puissiez l'inviter.
-   - Activez les **trois intents privilégiés** : *Server Members*, *Message Content* et *Presence*. Le bot utilise les deux premiers ; le troisième évite les refus de connexion si un profil le demande.
-3. **Invitation.** Onglet *OAuth2 → URL Generator* :
-   - Portées : `bot` et `applications.commands`.
-   - Permissions : **Administrator** sur le serveur de test seulement. C'est le plus simple pour la recette, et ce serveur ne contient rien de réel. Pour vérifier les refus de permissions, une seconde passe se fera sans Administrator, avec les droits précis (Gérer les rôles, les salons et les événements, Déplacer, Rendre muet, Exclure temporairement, Bannir, Expulser, Voir les logs).
-   - Dans la page d'autorisation, choisissez **le serveur de test uniquement**.
-4. **Rôles du serveur de test.** Faites glisser le rôle du bot tout en haut, puis créez les rôles suivants :
-   - `SYS+`, `ADMIN+` (configuré par identifiant avec `/sysp config admin-role`), `WHITELIST` ;
-   - un rôle « palier 0 » (configuré avec `/quota palier`) ;
-   - quelques rôles ordinaires de rangs différents.
-5. **Comptes.** Il faut au moins **trois comptes Discord** : vous (OWNER), un compte « staff » et un compte « membre ». C'est le seul moyen de tester les refus de hiérarchie et les vocaux à plusieurs.
-6. **Configuration du bot de test** (`.env` de la machine de test, jamais du VPS de production) :
-
-   | Variable | Valeur |
-   |---|---|
-   | Jeton du profil testé (`DISCORD_TOKEN` pour PRIME) | Le jeton de l'étape 2 |
-   | `V4_ALLOWED_GUILD_IDS` | L'identifiant du serveur de test **seul** |
-   | `PND_OWNER_DISCORD_ID` | Votre identifiant Discord (ce n'est pas un secret) |
-   | `BOT_SYNC_SECRET` et `SITE_URL` | Ceux d'un site de test distinct, ou laisser vides si la recette se passe de la console |
-   | `SHARED_DATABASE_URL` | Une base PostgreSQL de test, jamais celle de production |
-   | Dossier de données SQLite | Un dossier neuf, jamais une copie des données de production |
-
-7. **Ordre conseillé.**
-   - **Phase 1 : une seule application, profil PRIME (`fwu`).** PRIME reprend tous les domaines qu'aucun autre bot n'occupe : une seule application suffit donc à tester l'essentiel. Recettes : `docs/recettes/vocal-prive-roles-perso-familles.md`, `fisc-event.md`, `musique-radio-discord.md`.
-   - **Phase 2 : deux applications supplémentaires (SUCK ME et FDPDLAVOC).** Elles servent aux communications entre bots : baux de domaine, relais IA, relais de logs, retour automatique d'un bot.
-
-### Ce que je ferai ensuite
-
-- Fournir la liste de contrôle à cocher pour chaque recette.
-- Analyser vos retours, corriger chaque écart avec un test.
-- Je ne me connecte à aucun Discord : vous exécutez les actions, je prépare et j'analyse.
+La porte centrale (`bot/interaction-gate.js`) refuse tout serveur absent de `V4_ALLOWED_GUILD_IDS`, même en cas d'invitation par erreur.
 
 ---
 
@@ -59,7 +39,7 @@ L'application de test ne doit **jamais** rejoindre le serveur principal. Trois b
 
 L'historique complet a été analysé : **2 063 commits, toutes branches**, avec recherche de jetons Discord, JWT Supabase, URL PostgreSQL avec mot de passe, clés Anthropic, OpenAI, GitHub et Google, webhooks Discord et clés privées. Résultat : **aucun secret réel**. Les seules correspondances sont de fausses clés écrites dans des tests et des mots de passe génériques sur `127.0.0.1` dans les `.env.example`. Cela confirme l'audit du 05/12 (`docs/AUDIT_MISSION_2026-12-05.md`).
 
-**Aucune rotation n'est donc imposée par l'historique Git.** Ce contrôle ne couvre pas les secrets qui auraient pu fuiter hors du dépôt : capture d'écran, chat, ancien serveur. Si vous en connaissez, renouvelez-les. Sinon, la rotation ci-dessous est **préventive** et peut se faire en une fois avant le déploiement.
+**Aucune rotation générale n'est donc justifiée** (décision OWNER du 11/12). On ne renouvelle un secret que pour une raison précise : fuite connue hors du dépôt (capture, chat, ancien serveur), départ d'une personne qui y avait accès, ou exigence d'un service. Dans ce cas, on renouvelle **uniquement le secret concerné**.
 
 ### Inventaire et dépendances
 
@@ -78,16 +58,43 @@ Les noms de variables viennent du code ; les valeurs ne sont ni connues ni affic
 | Clé de chiffrement des sauvegardes (`docs/SAUVEGARDES.md`) | Vous | Script de sauvegarde (VPS) | ⚠️ **Conserver l'ancienne clé** : sans elle, les anciennes sauvegardes ne se restaurent plus |
 | `DISCORD_INTERACTIONS_PUBLIC_KEY`, `SUPABASE_PUBLISHABLE_KEY` | — | — | Publics par nature : aucune rotation |
 
-### Procédure (environ 30 minutes, en une fenêtre calme)
+### Procédure pour un secret ciblé (uniquement si justifié)
 
-1. **Préparer** : générer les nouvelles valeurs aléatoires (au moins 32 octets) pour `BOT_SYNC_SECRET*` et `SESSION_SECRET`, dans un gestionnaire de mots de passe, jamais dans un chat.
-2. **Site d'abord** (Render → *Environment*) : `BOT_SYNC_SECRET*`, `SESSION_SECRET`, `DISCORD_CLIENT_SECRET` (après *Reset Secret*), `SUPABASE_SERVICE_ROLE_KEY`, clés IA. Le site redémarre.
-3. **VPS ensuite** (`.env` de chaque bot, droits 600) :
-   - jetons Discord (*Reset Token* un par un) ;
-   - `BOT_SYNC_SECRET_<PROFIL>` identiques à ceux du site ;
-   - mots de passe PostgreSQL (`ALTER ROLE`, puis URL mise à jour).
-4. **Redémarrer** les bots (`pm2 restart`). Cette étape demande votre accord, comme tout redémarrage de production.
-5. **Contrôler** : les 11 bots sont en ligne, `/status` répond, la console affiche un rapport de moins de 2 minutes et une connexion OWNER fonctionne.
-6. **Révoquer** les anciennes valeurs si le service ne l'a pas fait seul, puis noter la date de rotation dans `DECISIONS.md`, sans aucune valeur.
+Suivez ces étapes avec votre accord, dans une fenêtre calme ; je ne renouvelle rien moi-même.
 
-À faire **avant** `/maj lancer`. Je ne renouvelle rien moi-même.
+1. Générez la nouvelle valeur dans un gestionnaire de mots de passe, jamais dans un chat.
+2. Mettez-la à jour **du côté du site d'abord** (Render), puis sur le VPS si le secret est partagé (`BOT_SYNC_SECRET*`).
+3. Redémarrez le bot concerné. C'est un redémarrage de production : il demande votre accord.
+4. Contrôlez : le bot est en ligne, `/status` répond, la console affiche un rapport récent.
+5. Retour arrière possible tant que l'ancienne valeur n'est pas révoquée : remettez-la et redémarrez. Ne révoquez qu'après le contrôle.
+6. Notez la date dans `DECISIONS.md`, sans valeur.
+
+### Clés de chiffrement : garder les données existantes lisibles
+
+**`WEBHOOK_ENCRYPTION_KEY` (webhooks gérés par SUCK ME, table `managed_webhooks`)**
+
+Le code ne connaît qu'**une** clé (`bot/webhooks-crypto.js`, AES-256-GCM). La remplacer seule rendrait illisibles tous les jetons déjà chiffrés. Rotation déconseillée sauf compromission. Si elle devient nécessaire :
+
+1. **Préparer.**
+   - Écrire et tester un script de migration dédié : il lit chaque ligne avec l'ancienne clé, la rechiffre avec la nouvelle et vérifie la relecture **avant** d'écrire.
+   - Ce script n'existe pas encore. Je l'écrirai avec des tests uniquement sur votre décision.
+2. **Sauvegarder.** Faire une sauvegarde vérifiée de la base SQLite de SUCK ME, puis arrêter SUCK ME (avec votre accord).
+3. **Migrer.** Lancer le script avec les deux clés fournies par variables d'environnement, jamais en argument visible.
+   - S'il trouve une seule ligne illisible ou en échec, il annule la transaction et n'écrit rien.
+4. **Basculer.** Remplacer la clé dans le `.env`, redémarrer, puis tester l'envoi d'un webhook.
+5. **Retour arrière.** Remettre l'ancienne clé et restaurer la sauvegarde de l'étape 2.
+   - Conservez l'ancienne clé hors du VPS tant que la nouvelle n'est pas validée.
+
+**Clé des sauvegardes (`~/fwu-data/.sauvegarde-cle`, `docs/SAUVEGARDES.md`)**
+
+Chaque sauvegarde reste lisible **uniquement** avec la clé qui l'a chiffrée. Aucune donnée n'est rechiffrée.
+
+1. **Archiver.** Copiez l'ancienne clé sous `~/fwu-data/.sauvegarde-cle.AAAAMMJJ` (droits 600) **et** dans le gestionnaire de mots de passe.
+   - Gardez-la tant qu'il existe des sauvegardes plus anciennes que la rotation.
+2. **Générer** la nouvelle clé : `umask 077; openssl rand -base64 48 > ~/fwu-data/.sauvegarde-cle`.
+3. **Contrôler.**
+   - Lancez `bash ~/fwu-sauvegarde.sh` : le statut doit indiquer `"ok":true` et `"encrypted":true`.
+   - Faites une restauration d'essai d'une **ancienne** copie avec la clé archivée (commande `openssl enc -d … -pass file:…cle.AAAAMMJJ`).
+4. **Retour arrière.** Remettez le fichier archivé à la place de `.sauvegarde-cle`.
+
+À faire, si c'est justifié, **avant** `/maj lancer`.
