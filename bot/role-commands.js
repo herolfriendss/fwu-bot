@@ -12,7 +12,7 @@ import { canUseAdminPlusScope, getAdminPlusScope } from "./systems/sysplus/admin
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
 import { recordSysPlusAudit } from "./systems/sysplus/audit.js";
 import { roleAssignmentDecision } from "./role-policy.js";
-import { assertRoleGrantable } from "./role-grant-guard.js";
+import { assertRoleGrantable, guildRoleKind } from "./role-grant-guard.js";
 import { blrGrantRefusal } from "./blr.js";
 import { systemLogEmbed, sendCentralLog } from "./logs.js";
 import { herBotAvatar, themePanelEmbed } from "./theme.js";
@@ -61,7 +61,33 @@ function hierarchyError(actor, target, role, botMember) {
   }).reason;
 }
 
-export const RANK_DENIED = "⛔ /rank : réservé à l'OWNER, aux ADMIN+ autorisés, au palier 0 % et aux membres autorisés par l'OWNER (/rankacces). Un SYS+ peut donner son propre rôle perso.";
+// Décision 178 : commande → [chemin, ajout ?].
+const ROLE_SLASH = Object.freeze({ rank: ["rank", true], unrank: ["rank", false], roleadd: ["decorative", true], removerole: ["decorative", false] });
+const ROLE_SLASH_COMMANDS = new Set(["rank", "unrank", "roleadd", "removerole"]);
+
+export const RANK_DENIED = "⛔ /rank : réservé à l'OWNER et au palier 0 %.";
+export const ROLE_ADD_DENIED = "⛔ /role add : réservé à l'OWNER, aux ADMIN+ autorisés, au palier 0 % et aux membres autorisés par l'OWNER (/role access). Un SYS+ peut donner son propre rôle perso.";
+export const NOT_A_RANK = "Ce rôle n'est pas un rang (palier déclaré avec /quota palier, SYS+ ou ADMIN+) : pour un rôle décoratif, utilise /role add.";
+export const IS_A_RANK = "Ce rôle est un rang : utilise /rank (OWNER et palier 0 %).";
+export const NOT_DECORATIVE = "Ce rôle n'est pas décoratif (permissions sensibles ou rôle réservé) : /role add ne donne que des rôles décoratifs.";
+
+/**
+ * Pure (décision 178) : quelle commande sert à quel rôle. `want` : "rank" (/rank, /unrank),
+ * "decorative" (/role add, /role remove) ou "auto" (panneau). Retourne le chemin à appliquer
+ * ("rank" ou "decorative") ou lève une Error lisible.
+ */
+export function rolePathFor(want, kind) {
+  if (want === "rank") {
+    if (kind !== "rank") throw new Error(NOT_A_RANK);
+    return "rank";
+  }
+  if (want === "decorative") {
+    if (kind === "rank") throw new Error(IS_A_RANK);
+    if (kind !== "decorative") throw new Error(NOT_DECORATIVE);
+    return "decorative";
+  }
+  return kind === "rank" ? "rank" : "decorative";
+}
 
 function roleIdsOf(member) {
   const cache = member?.roles?.cache;
@@ -115,10 +141,8 @@ async function applyPersonalRole({ guild, actor, target, role, add, settings }) 
   return { changed: true, target, role };
 }
 
-async function applyRole({ guild, actor, targetId, roleId, add, settings }) {
+async function applyRole({ guild, actor, targetId, roleId, add, settings, want = "auto" }) {
   const freshActor = await guild.members.fetch({ user: actor.id, force: true });
-  const mode = await rankAccess(guild, freshActor, settings, roleId);
-  if (!mode) throw new Error(RANK_DENIED.replace(/^⛔ /, ""));
   const [target, role, botMember] = await Promise.all([
     guild.members.fetch({ user: targetId, force: true }).catch(() => null),
     guild.roles.fetch(roleId, { force: true }).catch(() => null),
@@ -126,6 +150,17 @@ async function applyRole({ guild, actor, targetId, roleId, add, settings }) {
   ]);
   if (!target) throw new Error("Membre introuvable sur ce serveur.");
   if (!role) throw new Error("Rôle introuvable.");
+  // Décision 178 : /rank pour les rangs (OWNER, palier 0 %), /role add pour les rôles décoratifs.
+  const ownsRole = ownerOfPersonalRole(guild.id, roleId) === freshActor.id;
+  const path = ownsRole && want !== "rank" ? "decorative" : rolePathFor(want, await guildRoleKind(guild, role, { settings }));
+  let mode;
+  if (path === "rank") {
+    if (!(isPndOwner(freshActor.id) || await hasTier0Role(freshActor))) throw new Error(RANK_DENIED.replace(/^⛔ /, ""));
+    mode = "full";
+  } else {
+    mode = await rankAccess(guild, freshActor, settings, roleId);
+    if (!mode) throw new Error(ROLE_ADD_DENIED.replace(/^⛔ /, ""));
+  }
   if (!botMember.permissions.has(P.ManageRoles)) throw new Error("Je dois avoir la permission Gérer les rôles.");
   if (role.position >= botMember.roles.highest.position) throw new Error("Le rôle demandé est au-dessus ou au même niveau que le rôle du bot.");
   // Rôle perso du SYS+ : placé à son niveau, sans permission ; la garde centrale (BLR, permissions)
@@ -384,14 +419,16 @@ export async function handleRoleMessage(message, settings = {}) {
     }
     return true;
   }
-  if (name !== "=rank" && name !== "=addrole" && name !== "=removerole") return false;
+  if (!["=rank", "=unrank", "=addrole", "=removerole"].includes(name)) return false;
+  const prefixWant = name === "=rank" || name === "=unrank" ? "rank" : "decorative";
+  const prefixAdd = name === "=rank" || name === "=addrole";
   if (!message.guild || !message.member) return true;
   try {
     const target = message.mentions.members.first();
     const role = message.mentions.roles.first();
     if (!target || !role) throw new Error(`Utilisation : \`${name} @membre @rôle\`.`);
-    const result = await applyRole({ guild: message.guild, actor: message.member, targetId: target.id, roleId: role.id, add: name !== "=removerole", settings });
-    await message.reply({ content: result.changed ? `✅ Rôle **${role.name}** ${name !== "=removerole" ? "ajouté à" : "retiré à"} **${target.displayName}**.` : "ℹ️ Aucun changement nécessaire.", allowedMentions: { parse: [] } });
+    const result = await applyRole({ guild: message.guild, actor: message.member, targetId: target.id, roleId: role.id, add: prefixAdd, settings, want: prefixWant });
+    await message.reply({ content: result.changed ? `✅ Rôle **${role.name}** ${prefixAdd ? "ajouté à" : "retiré à"} **${target.displayName}**.` : "ℹ️ Aucun changement nécessaire.", allowedMentions: { parse: [] } });
   } catch (error) {
     await message.reply({ content: `❌ ${error instanceof Error ? error.message : "Action impossible."}`, allowedMentions: { parse: [] } });
   }
@@ -513,7 +550,7 @@ export async function handleRoleInteraction(interaction, settings = {}) {
   const isRolePanelManage = interaction.isChatInputCommand()
     && interaction.commandName === "rolepanel"
     && interaction.options.getSubcommand(false) === "manage";
-  if (interaction.isChatInputCommand() && (["rank", "removerole"].includes(interaction.commandName) || isRolePanelManage)) {
+  if (interaction.isChatInputCommand() && (ROLE_SLASH_COMMANDS.has(interaction.commandName) || isRolePanelManage)) {
     if (!interaction.guild) {
       await interaction.reply({ content: "Cette commande doit être utilisée dans un serveur.", ephemeral: true });
       return true;
@@ -536,8 +573,9 @@ export async function handleRoleInteraction(interaction, settings = {}) {
       return true;
     }
     try {
-      const result = await applyRole({ guild: interaction.guild, actor, targetId: target.id, roleId: role.id, add: interaction.commandName !== "removerole", settings });
-      await replyResult(interaction, interaction.commandName !== "removerole", result);
+      const [want, add] = ROLE_SLASH[interaction.commandName];
+      const result = await applyRole({ guild: interaction.guild, actor, targetId: target.id, roleId: role.id, add, settings, want });
+      await replyResult(interaction, add, result);
     } catch (error) {
       await interaction.reply({ content: `❌ ${error instanceof Error ? error.message : "Action impossible."}`, ephemeral: true });
     }

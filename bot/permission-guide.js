@@ -143,7 +143,7 @@ export function buildHierarchyEmbed({ roles = {}, now = Date.now() } = {}) {
       `${tiers}. Le palier 0 % est intouchable. Un palier est attribué par l'OWNER avec \`/quota palier\`, jamais d'après un nom de rôle.`,
       "",
       "**Règles**",
-      "• **Rangs et dérangs : uniquement avec les commandes du bot** (`/rank`, `/removerole`, `/roletemp`, `/staff`). Un rôle ajouté ou retiré au clic droit est annulé aussitôt et signalé ; seuls l'OWNER et le propriétaire du serveur en sont exemptés.",
+      "• **Rangs et dérangs : uniquement avec les commandes du bot** (`/rank` et `/unrank` pour les rangs, `/role add` et `/role remove` pour les rôles décoratifs, `/roletemp`, `/staff`). Un rôle ajouté ou retiré au clic droit est annulé aussitôt et signalé ; seuls l'OWNER et le propriétaire du serveur en sont exemptés.",
       "• **Clic droit = même quota que la commande** : micro coupé, casque coupé ou exclusion temporaire comptent dans `/tempmute` ; déconnexion ou déplacement dans `/mv`. Au-delà du quota, l'action est annulée (une déconnexion est signalée).",
       "• On n'agit jamais sur quelqu'un de son rang ou au-dessus.",
       "• Les commandes de staff sont invisibles pour les membres qui n'y ont pas accès.",

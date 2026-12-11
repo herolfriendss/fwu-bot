@@ -116,6 +116,31 @@ export function protectedRoleReason({ role, guildId, tiers = new Map(), access =
 }
 
 /**
+ * Pur (décision 178) : nature d'un rôle. « rank » = rôle déclaré comme palier (`/quota palier`), SYS+
+ * ou ADMIN+ ; « decorative » = aucune permission sensible et rien de réservé ; « protected » = le reste
+ * (@everyone, rôle d'intégration, WHITELIST, rôle à permissions sensibles). Jamais déduit d'un nom.
+ */
+export function roleKind({ role, guildId, tiers = new Map(), access = {} }) {
+  if (!role?.id || role.id === guildId || role.managed) return "protected";
+  if (role.id === access.sysPlus || role.id === access.adminPlus) return "rank";
+  if (tiers instanceof Map && tiers.has(role.id)) return "rank";
+  if (role.id === access.whitelist) return "protected";
+  if (privilegedPermissionNames(role.permissions).length) return "protected";
+  return "decorative";
+}
+
+/** Nature d'un rôle sur un serveur ; lève une Error si les paliers sont illisibles (refus par sécurité). */
+export async function guildRoleKind(guild, role, { settings = null, env = process.env } = {}) {
+  let tiers;
+  try {
+    tiers = await loadRoleTiersStrict(guild.id, env);
+  } catch {
+    throw new Error("Paliers illisibles (base centrale indisponible) : attribution refusée par sécurité.");
+  }
+  return roleKind({ role, guildId: guild.id, tiers, access: accessRoleIds(guild.id, settings) });
+}
+
+/**
  * Raison de refus pour donner `role` sur `guild`, ou null.
  * `actorId` : membre derrière l'action ; seul l'OWNER configuré passe outre (sauf `automatic`).
  * Si les paliers sont illisibles (base centrale en panne, sans cache), on refuse par sécurité.

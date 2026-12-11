@@ -827,7 +827,7 @@ Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice 
 
 Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
-52 commandes.
+54 commandes.
 
 ### /annonce
 
@@ -1117,15 +1117,15 @@ Catégorie : SYS+ · Utilisation : `/pseudo changer membre nom · reset membre`
 
 ### /rank
 
-Attribue un rôle à un membre (ADMIN+, palier 0 %, autorisés ; SYS+ : son rôle perso)  
+Donne un rang (palier déclaré, SYS+, ADMIN+) : OWNER et palier 0 %  
 Catégorie : SYS+ · Utilisation : `/rank membre rôle`
 
 - `membre` (membre, obligatoire) — Membre à promouvoir
-- `role` (rôle, obligatoire) — Rôle à attribuer
+- `role` (rôle, obligatoire) — Rang à attribuer
 
 ### /rankacces
 
-OWNER : autorise un membre à utiliser /rank (rôles ordinaires seulement)  
+OWNER : autorise un membre à utiliser /role add (rôles décoratifs seulement)  
 Catégorie : SYS+ · Utilisation : `/rankacces donner membre · retirer membre · liste`
 
 - `/rankacces donner` — Autorise ce membre à utiliser /rank sur ce serveur · préfixe `=rankacces donner`<br>`membre` (membre, obligatoire) — Membre à autoriser
@@ -1150,11 +1150,19 @@ Catégorie : Utilitaires · Utilisation : `/rappel creer dans message · liste �
 
 ### /removerole
 
-Retire un rôle à un membre (SYS+ / ADMIN+)  
+Retire un rôle décoratif à un membre (pour un rang : /unrank)  
 Catégorie : SYS+ · Utilisation : `/removerole membre rôle`
 
 - `membre` (membre, obligatoire) — Membre à modifier
 - `role` (rôle, obligatoire) — Rôle à retirer
+
+### /roleadd
+
+Donne un rôle décoratif (sans permission, pas un rang) ; SYS+ : son rôle perso  
+Catégorie : SYS+ · Utilisation : `/role add membre rôle`
+
+- `membre` (membre, obligatoire) — Membre concerné
+- `role` (rôle, obligatoire) — Rôle décoratif à donner
 
 ### /rolehistory
 
@@ -1310,6 +1318,14 @@ Libère un membre du système MENOTTE
 Catégorie : Vocal & DOG · Utilisation : `/unmenotte membre`
 
 - `membre` (membre, obligatoire) — Membre à libérer
+
+### /unrank
+
+Retire un rang (palier déclaré, SYS+, ADMIN+) : OWNER et palier 0 %  
+Catégorie : SYS+ · Utilisation : `/unrank membre rôle`
+
+- `membre` (membre, obligatoire) — Membre concerné
+- `role` (rôle, obligatoire) — Rang à retirer
 
 ### /untipeu
 

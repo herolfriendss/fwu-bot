@@ -369,12 +369,12 @@ test("prefix =rankall goes through the same preview", async () => {
 // ── Sécurité : rôles protégés ──────────────────────────────────────────────
 const { setRoleTiersForTests, forgetTierCache } = await import("./shared/tiers.js");
 
-function rankMessage(guild, actor, target, role) {
+function rankMessage(guild, actor, target, role, command = "=rank") {
   const replies = [];
   return {
     replies,
     message: {
-      content: "=rank @m @r",
+      content: `${command} @m @r`,
       guild,
       member: actor,
       author: { id: actor.id },
@@ -392,9 +392,13 @@ test("sécurité : un ADMIN+ ne peut pas donner un rôle de palier ; l'OWNER oui
   const settings = { adminPlus: { roleId: "adm" } };
   setRoleTiersForTests(guildId, [[roleId, 10]]);
   try {
+    // Décision 178 : un rang ne se donne qu'avec /rank, réservé à l'OWNER et au palier 0 %.
     const denied = rankMessage(guild, adminPlus, target, guild.role);
     await handleRoleMessage(denied.message, settings);
-    assert.match(denied.replies[0].content, /palier 10/);
+    assert.match(denied.replies[0].content, /réservé à l'OWNER et au palier 0 %/);
+    const viaRoleAdd = rankMessage(guild, adminPlus, target, guild.role, "=addrole");
+    await handleRoleMessage(viaRoleAdd.message, settings);
+    assert.match(viaRoleAdd.replies[0].content, /est un rang : utilise \/rank/);
     assert.equal(target.has(roleId), false, "aucun rôle donné");
 
     const owner = guild.map.get(ownerId);
@@ -416,8 +420,41 @@ test("sécurité : un ADMIN+ ne peut pas donner un rôle à permission « Dépla
   const target = makeMember("400000000000000031", 2);
   const guild = makeGuild({ rolePermissions: 1n << 24n, members: [adminPlus, target] });
   adminPlus.guild = guild;
+  // Décision 178 : ni un rang (refus de /rank) ni un rôle décoratif (refus de /role add).
   const { replies, message } = rankMessage(guild, adminPlus, target, guild.role);
   await handleRoleMessage(message, { adminPlus: { roleId: "adm" } });
-  assert.match(replies[0].content, /MoveMembers/);
+  assert.match(replies[0].content, /n'est pas un rang/);
+  const viaRoleAdd = rankMessage(guild, adminPlus, target, guild.role, "=addrole");
+  await handleRoleMessage(viaRoleAdd.message, { adminPlus: { roleId: "adm" } });
+  assert.match(viaRoleAdd.replies[0].content, /n'est pas décoratif/);
   assert.equal(target.has(roleId), false);
+});
+
+test("décision 178 : rôle décoratif par /role add (ADMIN+), refusé par /rank ; un palier 0 % donne un rang sans pouvoir de modération", async () => {
+  const adminPlus = makeMember("400000000000000040", 40, { roles: ["adm"] });
+  const target = makeMember("400000000000000041", 2);
+  const guild = makeGuild({ members: [adminPlus, target] });
+  adminPlus.guild = guild;
+  const settings = { adminPlus: { roleId: "adm" } };
+  const asRank = rankMessage(guild, adminPlus, target, guild.role);
+  await handleRoleMessage(asRank.message, settings);
+  assert.match(asRank.replies[0].content, /n'est pas un rang/);
+  assert.equal(target.has(roleId), false);
+  const asDeco = rankMessage(guild, adminPlus, target, guild.role, "=addrole");
+  await handleRoleMessage(asDeco.message, settings);
+  assert.equal(target.has(roleId), true, "rôle décoratif donné par /role add");
+
+  const tier0 = makeMember("400000000000000042", 45, { roles: ["t0"] });
+  tier0.roles.cache.keys = () => ["t0"].values();
+  const target2 = makeMember("400000000000000043", 2);
+  const guild2 = makeGuild({ members: [tier0, target2] });
+  tier0.guild = guild2;
+  setRoleTiersForTests(guildId, [["t0", 0], [roleId, 100]]);
+  try {
+    const rank = rankMessage(guild2, tier0, target2, guild2.role);
+    await handleRoleMessage(rank.message, {});
+    assert.equal(target2.has(roleId), true, `palier 0 % : rang 100 % donné (${rank.replies[0]?.content})`);
+  } finally {
+    forgetTierCache();
+  }
 });

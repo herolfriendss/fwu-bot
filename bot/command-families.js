@@ -65,9 +65,9 @@ export const COMMAND_FAMILIES = Object.freeze([
   }),
   Object.freeze({
     root: "role",
-    description: "Rôles : donner, retirer, voir, à tous, temporaires, autorisations",
+    description: "Rôles décoratifs : donner, retirer, voir, historique, à tous, temporaires, autorisations",
     members: Object.freeze([
-      m("add", "rank"), m("remove", "removerole"), m("list", "rolelist"), m("history", "rolehistory"), m("all", "rankall"),
+      m("add", "roleadd"), m("remove", "removerole"), m("list", "rolelist"), m("history", "rolehistory"), m("all", "rankall"),
       m("add", "roletemp", { group: "temp", legacySub: "donner" }), m("remove", "roletemp", { group: "temp", legacySub: "retirer" }), m("list", "roletemp", { group: "temp", legacySub: "liste" }),
       m("add", "rankacces", { group: "access", legacySub: "donner" }), m("remove", "rankacces", { group: "access", legacySub: "retirer" }), m("list", "rankacces", { group: "access", legacySub: "liste" }),
     ]),
