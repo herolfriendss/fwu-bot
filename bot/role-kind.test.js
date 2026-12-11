@@ -38,3 +38,15 @@ test("décision 178 : /rank pour les rangs, /role add pour les décoratifs, le p
   assert.equal(rolePathFor("auto", "rank"), "rank");
   assert.equal(rolePathFor("auto", "protected"), "decorative", "le panneau garde la garde centrale (OWNER seul)");
 });
+
+test("décision 179 : règle pure de /rank pour les non-OWNER (jusqu'au palier 1 %)", async () => {
+  const { rankGrantRefusal } = await import("./role-grant-guard.js");
+  const role = (id, permissions = 0n) => ({ id, permissions });
+  assert.equal(rankGrantRefusal({ role: role("t0"), tier: 0, access, actorIsOwner: true }), null, "l'OWNER donne tout");
+  assert.match(rankGrantRefusal({ role: role("t0"), tier: 0, access }), /palier 0 % ne se donne que par l'OWNER/);
+  assert.equal(rankGrantRefusal({ role: role("t1", P.MoveMembers | P.MuteMembers), tier: 1, access }), null, "palier 1 % avec permissions de modération : autorisé");
+  assert.equal(rankGrantRefusal({ role: role("t100"), tier: 100, access }), null);
+  assert.match(rankGrantRefusal({ role: role("sys"), tier: null, access }), /SYS\+ ne se donne que par l'OWNER/);
+  assert.match(rankGrantRefusal({ role: role("adm"), tier: null, access }), /ADMIN\+ ne se donne que par l'OWNER/);
+  assert.match(rankGrantRefusal({ role: role("t5", P.Administrator), tier: 5, access }), /Administrateur/);
+});

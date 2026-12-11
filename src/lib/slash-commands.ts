@@ -484,7 +484,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "rank",
-    description: "Donne un rang (palier déclaré, SYS+, ADMIN+) : OWNER et palier 0 %",
+    description: "Donne un rang : OWNER ; palier 0 % et membres autorisés jusqu'au palier 1 %",
     usage: "/rank membre rôle",
     category: "SYS+",
     dmPermission: false,
@@ -496,7 +496,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "unrank",
-    description: "Retire un rang (palier déclaré, SYS+, ADMIN+) : OWNER et palier 0 %",
+    description: "Retire un rang : OWNER ; palier 0 % et membres autorisés jusqu'au palier 1 %",
     usage: "/unrank membre rôle",
     category: "SYS+",
     dmPermission: false,
@@ -520,7 +520,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "rankacces",
-    description: "OWNER : autorise un membre à utiliser /role add (rôles décoratifs seulement)",
+    description: "OWNER : autorise un membre à /rank (jusqu'au palier 1 %) et à /role add",
     usage: "/rankacces donner membre · retirer membre · liste",
     category: "SYS+",
     dmPermission: false,

@@ -129,15 +129,39 @@ export function roleKind({ role, guildId, tiers = new Map(), access = {} }) {
   return "decorative";
 }
 
+/** Palier le plus haut qu'un membre autorisé (palier 0 %, `/role access`) peut donner avec /rank (décision 179). */
+export const RANK_DELEGATE_MAX_TIER = 1;
+
+/**
+ * Pur (décision 179) : refus pour donner ou retirer le rang `role` (palier `tier`) avec /rank, ou null.
+ * L'OWNER donne tout. Les autres (palier 0 %, membres autorisés) donnent les paliers 1 % et en dessous,
+ * jamais le palier 0 %, SYS+, ADMIN+ ni un rôle Administrateur.
+ */
+export function rankGrantRefusal({ role, tier = null, access = {}, actorIsOwner = false }) {
+  if (actorIsOwner) return null;
+  if (role?.id === access.sysPlus) return "Le rôle SYS+ ne se donne que par l'OWNER.";
+  if (role?.id === access.adminPlus) return "Le rôle ADMIN+ ne se donne que par l'OWNER.";
+  if (tier == null) return "Ce rôle n'est pas un rang déclaré.";
+  if (Number(tier) < RANK_DELEGATE_MAX_TIER) return `Le palier ${tier} % ne se donne que par l'OWNER : tu peux donner jusqu'au palier ${RANK_DELEGATE_MAX_TIER} %.`;
+  if (privilegedPermissionNames(role?.permissions).includes("Administrator")) return "Ce rang porte la permission Administrateur : seul l'OWNER peut le donner.";
+  return null;
+}
+
 /** Nature d'un rôle sur un serveur ; lève une Error si les paliers sont illisibles (refus par sécurité). */
 export async function guildRoleKind(guild, role, { settings = null, env = process.env } = {}) {
+  return (await guildRoleInfo(guild, role, { settings, env })).kind;
+}
+
+/** Nature, palier et rôles d'accès d'un rôle ; lève une Error si les paliers sont illisibles. */
+export async function guildRoleInfo(guild, role, { settings = null, env = process.env } = {}) {
   let tiers;
   try {
     tiers = await loadRoleTiersStrict(guild.id, env);
   } catch {
     throw new Error("Paliers illisibles (base centrale indisponible) : attribution refusée par sécurité.");
   }
-  return roleKind({ role, guildId: guild.id, tiers, access: accessRoleIds(guild.id, settings) });
+  const access = accessRoleIds(guild.id, settings);
+  return { kind: roleKind({ role, guildId: guild.id, tiers, access }), tier: tiers.has(role?.id) ? tiers.get(role.id) : null, access };
 }
 
 /**
