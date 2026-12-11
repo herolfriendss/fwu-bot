@@ -42,7 +42,7 @@ et des réponses d'interaction sans écart, tests Python de l'archive OK.
 | 14 | `/role history` | oui | oui (175, journal d'audit Discord, échantillon borné) | oui (`role-list.test.js`) | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR #276, fusion OWNER, `/maj` |
 | 15 | `/warn remove` | oui | oui (174) | oui (`moderation-unwarn.test.js`) | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR, fusion OWNER, `/maj` |
 | 16 | `/sanction add|remove|history` + `/sanction type` | oui | oui (176 ; existant : historique tous bots, sanctions prédéfinies) | oui | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR #276, fusion OWNER, `/maj` |
-| 17 | `/malus` (ajout, arrêt, édition) | oui | partiel (`/malus stop`, décision 168) | oui (partie existante) | non | main | EN COURS | `edit` à ajouter |
+| 17 | `/malus` (poser, arrêter, modifier, liste) | oui | oui (168 : `stop` ; 177 : `modifier`) | oui (`systems/malus/runtime.test.js`) | non | non (branche) | TESTÉE AUTOMATIQUEMENT | PR #276, fusion OWNER, `/maj` |
 | 18 | Rôles temporaires et rôles perso (modèles, palette, GIF, expiration) | oui | oui (156, `/roletemp`) | oui | non | main | TESTÉE AUTOMATIQUEMENT | Recette `docs/recettes/vocal-prive-roles-perso-familles.md` |
 | 19 | `/access all` (membres présents seulement, jamais @everyone, annulation de ses propres accès) | oui | oui (133, 167) | oui (`voice-pv-audit.test.js`) | non | main | TESTÉE AUTOMATIQUEMENT | Recette staging |
 | **Les 11 bots (mission 05)** |

@@ -1700,6 +1700,11 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
         opt(6, "membre", "Membre", { required: true }),
         opt(3, "type", "Un seul malus (vide = tous)", { choices: MALUS_STOP_CHOICES }),
       ]),
+      sub("modifier", "Change la durée restante d'un malus actif", [
+        opt(6, "membre", "Membre", { required: true }),
+        opt(3, "type", "Malus à modifier", { required: true, choices: MALUS_STOP_CHOICES }),
+        opt(4, "minutes", "Nouvelle durée à partir de maintenant (1 à 60 min)", { required: true, min_value: 1, max_value: 60 }),
+      ]),
       sub("liste", "Malus actifs sur le serveur"),
     ],
   },

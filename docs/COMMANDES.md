@@ -1052,6 +1052,7 @@ Catégorie : SYS+ · Utilisation : `/malus <type> membre [minutes] | stop membre
 - `/malus cible` — Chaque membre qui le mentionne gagne 25 PND · préfixe `=malus cible`<br>`membre` (membre, obligatoire) — Membre visé<br>`minutes` (nombre entier, facultatif) — Durée (1 à 60 min, 10 par défaut)
 - `/malus payer-rancon` — Paie la rançon d'un membre pour le libérer · préfixe `=malus payer-rancon`<br>`membre` (membre, obligatoire) — Otage à libérer
 - `/malus stop` — Lève les malus d'un membre · préfixe `=malus stop`<br>`membre` (membre, obligatoire) — Membre<br>`type` (texte, facultatif, choix : perroquet, fantome, mime, clown, robot, bebe, yoda, chuchote, sablier, malediction, sourdine-folle, exil, bouffon, taxe, rancon, cible) — Un seul malus (vide = tous)
+- `/malus modifier` — Change la durée restante d'un malus actif · préfixe `=malus modifier`<br>`membre` (membre, obligatoire) — Membre<br>`type` (texte, obligatoire, choix : perroquet, fantome, mime, clown, robot, bebe, yoda, chuchote, sablier, malediction, sourdine-folle, exil, bouffon, taxe, rancon, cible) — Malus à modifier<br>`minutes` (nombre entier, obligatoire) — Nouvelle durée à partir de maintenant (1 à 60 min)
 - `/malus liste` — Malus actifs sur le serveur · préfixe `=malus liste`
 
 ### /menotte
