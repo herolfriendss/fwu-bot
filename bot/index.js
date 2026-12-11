@@ -20,6 +20,9 @@ const EXTRA_SLASH_COMMANDS = slashCommandsModule.EXTRA_SLASH_COMMANDS ?? [];
 const sharedMonobot = new URL("../src/lib/monobot-slash.ts", import.meta.url);
 const monobotModule = await import((existsSync(sharedMonobot) ? sharedMonobot : new URL("./monobot-slash.ts", import.meta.url)).href);
 import { isMonobotEnabled } from "./monobot-runtime.js";
+import { handlePrivateVoiceJoin } from "./private-voice-access.js";
+import { sweepExpiredPersonalRoles } from "./systems/sysplus/personal-role-style.js";
+import { requestPrivateVoiceAccessFor } from "./voice-access-requests.js";
 import { handleMenotteVoiceState, reconcileVoiceMenottes, expireVoiceMenottes, reconcilePrivateVoiceLocks, unlockPrivateVoiceChannel } from "./voice-commands.js";
 import { handleAntiMoveVoiceState } from "./anti-move.js";
 import { createVoiceDropGuard, nextRegion } from "./voice-drop-guard.js";
@@ -892,6 +895,9 @@ function checkOwnPermissions() {
 setInterval(guardedJob("permission_check_error", checkOwnPermissions, (code) => record(code)), 10 * 60_000).unref?.();
 // Accès vocaux temporaires (/access durée, décision 122) : retirés à l'échéance, chaque minute.
 setInterval(guardedJob("voice_access_expiry_error", () => (client?.isReady?.() ? sweepVoiceAccessExpiries(client) : undefined), (code) => record(code)), 60_000).unref?.();
+// Rôles perso temporaires (décision 156) : supprimés à l'échéance par SUCK ME, qui porte le panneau.
+setInterval(guardedJob("personal_role_expiry_error", () => (client?.isReady?.() && serves("suckme")
+  ? sweepExpiredPersonalRoles(client, { record, allowedGuild: (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id) }) : undefined), (code) => record(code)), 5 * 60_000).unref?.();
 // Santé du VPS (bot principal seulement, un seul message pour tout le VPS).
 const vpsHealthWatch = createHealthWatch();
 let lastVpsHealth = null;
@@ -985,6 +991,14 @@ client.on("voiceStateUpdate", (oldState, newState) => {
   }
   if (serves("guard") && VOICE_DROP_GUARD_ON) void handleVoiceDrop(oldState, newState).catch(() => record("voice_drop_guard_error"));
   if (serves("fdpdlavoc")) void handleWaitingVoiceState(oldState, newState).catch(() => record("support_waiting_error"));
+  // Vocale privée en mode détection (décision 155) : non autorisé → déconnecté, demande au propriétaire.
+  if (serves("fdpdlavoc")) {
+    void handlePrivateVoiceJoin(oldState, newState, {
+      record,
+      audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color),
+      requestAccess: (member, channel) => requestPrivateVoiceAccessFor(member, channel, settings[guildIdForVoice] ?? {}),
+    }).catch(() => record("private_voice_detection_error"));
+  }
   const suckme = serves("suckme");
   if (suckme) void handleExileVoiceState(oldState, newState).catch(() => record("malus_error"));
   if (suckme) {
@@ -1197,7 +1211,7 @@ startStaffAbuseAlerts({ client, bot: RUNTIME.profile, getSettings: (guildId) => 
 await sync();
 setInterval(sync, 20_000);
 setInterval(reportStatus, 20_000);
-startGamesScheduler(client, record, () => carriesDomain("event"));
+startGamesScheduler(client, record, () => carriesDomain("event"), (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id));
 startAutomationScheduler(client, record, () => serves("suckme"));
 // Silent-crash guard: a failed login or a long disconnection stops the process with an
 // error, so PM2 restarts it and counts it instead of showing a dead bot as "online".

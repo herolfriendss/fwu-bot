@@ -7,6 +7,8 @@ import * as C from "./clans.js";
 export const CLAN_COMMANDS = new Set(["clan", "saison"]);
 const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral });
 const pnd = (value) => `${Number(value ?? 0).toLocaleString("fr-FR")} PND`;
+// Le classement EVENT forme sa propre catégorie (décision 166), séparée des clans, des membres et du casino.
+const BOARD_TITLES = { clans: "Clans", membres: "Membres", casino: "Casino", evenements: "🎯 Événements (points de saison)", evenements_vainqueurs: "🎯 Vainqueurs des événements" };
 const medal = (index) => ["🥇", "🥈", "🥉"][index] ?? `**${index + 1}.**`;
 const ROLE_MARK = { chef: "👑", officier: "⭐", membre: "•" };
 
@@ -150,7 +152,9 @@ async function handleSeason(interaction) {
     for (const row of rows) {
       const key = `Saison ${row.season_number}${row.season_name ? ` — ${row.season_name}` : ""}`;
       if (!byseason.has(key)) byseason.set(key, []);
-      byseason.get(key).push(`${medal(row.rank - 1)} ${row.board} · ${row.label ?? `<@${row.subject_id}>`} — ${Number(row.score).toLocaleString("fr-FR")}`);
+      byseason.get(key).push(row.board === "evenements_vainqueurs"
+        ? `🏅 ${BOARD_TITLES[row.board]} · ${row.label}`
+        : `${medal(row.rank - 1)} ${BOARD_TITLES[row.board] ?? row.board} · ${row.label ?? `<@${row.subject_id}>`} — ${Number(row.score).toLocaleString("fr-FR")}`);
     }
     const card = embed("👑 Palmarès", "classement");
     if (!byseason.size) card.setDescription("Aucune saison n'est encore terminée.");
@@ -169,15 +173,16 @@ async function handleSeason(interaction) {
     return true;
   }
   if (sub === "cloturer") {
-    const { season, boards } = C.closeSeason({ guildId });
+    const { season, boards, eventWinners } = C.closeSeason({ guildId });
     const card = embed(`🏆 Saison ${season.number} terminée`, "classement");
     for (const [name, rows] of Object.entries(boards)) {
       if (!rows.length) continue;
       card.addFields({
-        name: name === "clans" ? "Clans" : name === "membres" ? "Membres" : "Casino",
-        value: rows.map((row, i) => `${medal(i)} ${row.label ?? `<@${row.subjectId}>`} — ${row.score.toLocaleString("fr-FR")}`).join("\n"),
+        name: BOARD_TITLES[name] ?? name,
+        value: rows.map((row, i) => `${medal(i)} ${row.label ?? `<@${row.subjectId}>`} — ${row.score.toLocaleString("fr-FR")}${name === "evenements" ? ` pts${row.wins ? ` · ${row.wins} victoire(s)` : ""}` : ""}`).join("\n"),
       });
     }
+    if (eventWinners?.length) card.addFields({ name: "🎯 Vainqueurs des événements", value: eventWinners.map((row) => `🏅 ${row.label}`).join("\n").slice(0, 1024) });
     card.setDescription("Les podiums sont inscrits au palmarès pour toujours. Les compteurs de saison repartent de zéro.");
     await interaction.reply({ embeds: [card] });
     return true;

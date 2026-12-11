@@ -46,6 +46,11 @@ export const HIERARCHY_TARGETS = Object.freeze({
   // /bl remplace /blacklist add (décision 114) : même contrôle de hiérarchie.
   bl: "membre",
   "rolepanel membre": "membre",
+  // Audit §13 (décision 168) : programmer la suppression du rôle perso d'un membre, lever ses
+  // malus ou l'exclure d'un jeu agit sur lui ; jamais sur un supérieur ni sur l'OWNER.
+  "rolepanel duree": "membre",
+  "malus stop": "membre",
+  "smash retirer": "membre",
   "quarantaine ajouter": "membre",
   "quarantaine retirer": "membre",
   "roletemp donner": "membre",

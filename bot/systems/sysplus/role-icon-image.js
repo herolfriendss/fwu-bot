@@ -44,7 +44,7 @@ function webpSize(b) {
   return null;
 }
 
-/** Pur : type réel et dimensions d'après les octets ; null si ce n'est pas un PNG, JPEG ou WebP lisible. */
+/** Pur : type réel et dimensions d'après les octets ; null si ce n'est pas un PNG, JPEG, WebP ou GIF lisible. */
 export function detectImage(buffer) {
   const b = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer ?? []);
   let type = null;
@@ -52,6 +52,8 @@ export function detectImage(buffer) {
   if (b.length >= 8 && b[0] === 0x89 && b.toString("ascii", 1, 4) === "PNG" && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) { type = "png"; size = pngSize(b); }
   else if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) { type = "jpeg"; size = jpegSize(b); }
   else if (b.length >= 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") { type = "webp"; size = webpSize(b); }
+  // GIF (décision 156) : en-tête « GIF87a » ou « GIF89a », largeur et hauteur en petit-boutiste.
+  else if (b.length >= 10 && /^GIF8[79]a$/.test(b.toString("ascii", 0, 6))) { type = "gif"; size = { width: b[6] | (b[7] << 8), height: b[8] | (b[9] << 8) }; }
   if (!type || !size || !size.width || !size.height) return null;
   return { type, ...size };
 }
@@ -62,7 +64,7 @@ export function validateRoleIconImage(buffer) {
   if (!length) throw new Error("Fichier vide.");
   if (length > ROLE_ICON_MAX_BYTES) throw new Error("Image trop lourde : 256 Ko maximum.");
   const info = detectImage(buffer);
-  if (!info) throw new Error("Format refusé : envoie une image PNG, JPEG ou WebP.");
+  if (!info) throw new Error("Format refusé : envoie une image PNG, JPEG, WebP ou GIF.");
   if (info.width < ROLE_ICON_MIN_SIDE || info.height < ROLE_ICON_MIN_SIDE) throw new Error(`Image trop petite : ${ROLE_ICON_MIN_SIDE}×${ROLE_ICON_MIN_SIDE} pixels minimum.`);
   if (info.width > ROLE_ICON_MAX_SIDE || info.height > ROLE_ICON_MAX_SIDE) throw new Error(`Image trop grande : ${ROLE_ICON_MAX_SIDE} pixels maximum par côté.`);
   return info;

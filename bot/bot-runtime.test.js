@@ -1,3 +1,4 @@
+import { familySlashPath } from "./command-families.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -110,10 +111,19 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   for (const id of BOT_PROFILE_IDS) {
     const plan = slashRegistrationPlan({ profile: id, delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
     const names = new Set(plan.register.map((c) => c.name));
-    for (const name of slashCommandNamesForProfile(id)) assert.ok(names.has(name), `${id} doit enregistrer /${name}`);
+    // Familles (décision 157) : /dogall est enregistrée comme /dog all.
+    const leaves = new Set(plan.register.flatMap((c) => (c.options ?? []).filter((o) => o.type === 1).map((o) => `/${c.name} ${o.name}`)));
+    for (const name of slashCommandNamesForProfile(id)) assert.ok(names.has(name) || leaves.has(familySlashPath(name)), `${id} doit enregistrer /${name}`);
     for (const name of ["aide", "status", "menu"]) assert.ok(names.has(name), `${id} : /${name}`);
   }
-  for (const name of ["wakeup", "doginfo", "menotte", "malus", "logs", "lockname", "dogall"]) assert.ok(suckme.register.some((c) => c.name === name), `SUCK ME : /${name}`);
+  for (const name of ["wakeup", "menotte", "malus", "logs", "lockname", "dog"]) assert.ok(suckme.register.some((c) => c.name === name), `SUCK ME : /${name}`);
+  // Familles (décision 157) : /dog et /menotte portent les sous-commandes ; les anciennes racines sont retirées.
+  const dogRoot = suckme.register.find((c) => c.name === "dog");
+  assert.deepEqual(dogRoot.options.map((o) => [o.type, o.name]), [[1, "add"], [1, "all"], [1, "remove"], [1, "removeall"], [1, "info"]]);
+  assert.deepEqual(suckme.register.find((c) => c.name === "menotte").options.map((o) => o.name), ["add", "remove", "info"]);
+  for (const name of ["dogall", "undog", "undogall", "doginfo", "unmenotte", "menotteinfo"]) {
+    assert.ok(!suckme.register.some((c) => c.name === name) && suckme.retire.includes(name), `ancienne racine /${name} retirée`);
+  }
   const guard = slashRegistrationPlan({ profile: "guard", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   for (const name of ["antinuke", "blacklist", "casier", "nuit", "purge", "clear", "bl", "unbl", "wet"]) assert.ok(guard.register.some((c) => c.name === name), `GUARD : /${name}`);
   const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
@@ -508,6 +518,6 @@ test("flotte : SUCK ME et LE FISC hébergent les nouveaux bots tant qu'ils ne so
   assert.match(source, /if \(owner && owner !== (?:ctx\.)?RUNTIME\.profile && !(?:ctx\.)?HOSTED\.has\(owner\) && !(?:ctx\.)?MONOBOT\)/);
   assert.match(source, /HOSTED = new Set\(next\);[\s\S]{0,200}void registerSlashCommands\(\);/);
   // La fin d'un giveaway modifie le message publié par /giveaway : même bot que la commande.
-  assert.match(source, /startGamesScheduler\(client, record, \(\) => carriesDomain\("event"\)\);/);
+  assert.match(source, /startGamesScheduler\(client, record, \(\) => carriesDomain\("event"\), \(id\) => guildAllowed\(id, ALLOWED_GUILDS\) && !isLogsHub\(id\)\);/);
   assert.match(source, /!carriesDomain\("authority"\)/);
 });

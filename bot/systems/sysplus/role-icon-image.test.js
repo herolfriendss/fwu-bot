@@ -14,11 +14,16 @@ const webpX = (w, h) => {
   b.writeUIntLE(w - 1, 24, 3); b.writeUIntLE(h - 1, 27, 3); return b;
 };
 
-test("type réel lu dans les octets : PNG, JPEG, WebP ; le reste refusé quel que soit le nom", () => {
+const gif = (w, h, version = "89a") => { const b = Buffer.alloc(13); b.write(`GIF${version}`, 0, "ascii"); b.writeUInt16LE(w, 6); b.writeUInt16LE(h, 8); return b; };
+
+test("type réel lu dans les octets : PNG, JPEG, WebP, GIF ; le reste refusé quel que soit le nom", () => {
   assert.deepEqual(detectImage(png(128, 96)), { type: "png", width: 128, height: 96 });
   assert.deepEqual(detectImage(jpeg(300, 200)), { type: "jpeg", width: 300, height: 200 });
   assert.deepEqual(detectImage(webpX(256, 256)), { type: "webp", width: 256, height: 256 });
-  assert.equal(detectImage(Buffer.from("GIF89a……")), null, "GIF refusé");
+  assert.deepEqual(detectImage(gif(128, 64)), { type: "gif", width: 128, height: 64 }, "GIF accepté (décision 156)");
+  assert.deepEqual(detectImage(gif(96, 96, "87a")), { type: "gif", width: 96, height: 96 });
+  assert.equal(detectImage(Buffer.from("GIF89a")), null, "GIF tronqué");
+  assert.equal(detectImage(Buffer.from("GIF90a\x80\x00\x80\x00")), null, "fausse signature GIF");
   assert.equal(detectImage(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>")), null, "SVG refusé");
   assert.equal(detectImage(Buffer.from([0x89, 0x50, 0x4e, 0x47])), null, "PNG tronqué");
   assert.equal(detectImage(Buffer.alloc(0)), null);
@@ -29,7 +34,8 @@ test("taille et dimensions bornées", () => {
   assert.throws(() => validateRoleIconImage(png(128, 128, ROLE_ICON_MAX_BYTES)), /256 Ko/);
   assert.throws(() => validateRoleIconImage(png(32, 128)), /trop petite/);
   assert.throws(() => validateRoleIconImage(png(4096, 128)), /trop grande/);
-  assert.throws(() => validateRoleIconImage(Buffer.from("not an image at all")), /PNG, JPEG ou WebP/);
+  assert.throws(() => validateRoleIconImage(Buffer.from("not an image at all")), /PNG, JPEG, WebP ou GIF/);
+  assert.equal(validateRoleIconImage(gif(64, 64)).type, "gif");
   assert.equal(validateRoleIconImage(png(64, 64)).type, "png");
 });
 

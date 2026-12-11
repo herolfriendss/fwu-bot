@@ -102,8 +102,8 @@ test("a sanction freezes one capability and lifts on its own", () => {
 
 test("the longest sanction wins and lifting is explicit", () => {
   const guild = "100000000000000003";
-  applySanction({ guildId: guild, userId: USER, scope: "casino", durationMs: 600_000 });
-  const shorter = applySanction({ guildId: guild, userId: USER, scope: "casino", durationMs: 1000 });
+  applySanction({ guildId: guild, userId: USER, scope: "casino", durationMs: 600_000, reason: "Décision staff documentée" });
+  const shorter = applySanction({ guildId: guild, userId: USER, scope: "casino", durationMs: 1000, reason: "Décision staff documentée" });
   assert.ok(sanctionUntil(guild, USER, "casino") > shorter - 1, "une sanction courte ne raccourcit pas une longue");
   assert.equal(liftSanction(guild, USER, "casino"), 1);
   assert.equal(sanctionUntil(guild, USER, "casino"), null);
@@ -111,7 +111,7 @@ test("the longest sanction wins and lifting is explicit", () => {
 
 test("expiry reports what was lifted, once", () => {
   const guild = "100000000000000004";
-  applySanction({ guildId: guild, userId: USER, scope: "dj", durationMs: 1000, now: Date.now() - 10_000 });
+  applySanction({ guildId: guild, userId: USER, scope: "dj", durationMs: 1000, reason: "Décision staff documentée", now: Date.now() - 10_000 });
   const lifted = expireSanctions();
   assert.ok(lifted.some((row) => row.guildId === guild && row.scope === "dj"));
   assert.equal(expireSanctions().filter((row) => row.guildId === guild).length, 0);
@@ -159,4 +159,12 @@ test("only an explicit scoped sanction can freeze a capability", () => {
   assert.equal(after.allowed, false);
   assert.match(after.reason, /sanction explicite/);
   assert.throws(() => permissionFor(guild, member, "unknown"), /Domaine de permission inconnu/);
+});
+
+// Commits restés hors de main après la fusion de la PR #125 (repris le 10/12, décision 166) : une sanction de
+// capacité sans motif n'est plus enregistrée, pour que chaque restriction reste traçable.
+test("sanction de capacité : motif de 3 à 300 caractères obligatoire", () => {
+  for (const reason of [undefined, null, "", "  ", "ab", "x".repeat(301)]) {
+    assert.throws(() => applySanction({ guildId: "900000000000000901", userId: "900000000000000902", scope: "casino", durationMs: 1000, reason }), /raison de sanction/);
+  }
 });

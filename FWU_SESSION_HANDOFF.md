@@ -4,6 +4,17 @@
 
 `/maj lancer` est complet : sauvegarde vérifiée, migrations Supabase sûres (147), santé de la flotte (148), rapport VPS/Render (149), tâches planifiées (153). Sécurité commune aux six bots et `/wl` réservé à l'OWNER (150), contrôle d'accès du site (151), RLS (152). CI 8/8 verte. Avant le premier `/maj lancer`, deux interventions : fusionner la PR #268 dans `main` (accord OWNER), et déposer la chaîne de connexion Supabase dans `/home/opc/fwu-data/.supabase-db-url` (mode 600).
 
+## Audit de finalisation (10/12/2026, décision 165)
+
+Rapport : `docs/FWU_AUDIT_FINALISATION_2026-12-10.md`. État par chantier : `docs/FWU_FINALIZATION_TRACKER.md`.
+- Ordre recommandé, **tout sur accord OWNER** : #270 (vite), puis #271 (`bun.lock`, à régénérer après #270), puis #269, puis recettes staging, puis `/maj lancer`.
+- #269 contient une copie identique du commit de #270 : aucun conflit, mais fusionner #270 d'abord.
+- Les six questions ont été tranchées par l'OWNER et appliquées (décision 166) : expiration des factures à 7 jours, pas d'acceptation pendant une faillite, palmarès EVENT distinct, `/pndevent` retiré 30 jours après la mise en service réelle, abandon documenté de `agents-superviseur-observateur`, liste de nettoyage des branches (`docs/BRANCHES_NETTOYAGE_2026-12-10.md`, **aucune suppression sans validation finale**).
+- Audit /pv et protection vocale (§11, décision 167) : 8 failles corrigées (blocage qui rendait visible une vocale masquée, blocage et retrait d'accès sans hiérarchie, OWNER déconnecté par un refus individuel, transfert qui ouvrait une vocale en détection, annulation `=accessall` qui effaçait un blocage ultérieur, fiche de demande, journal). Branche `claude/pv-voice-audit-1765411200`, PR en brouillon basée sur `claude/zealous-knuth-i0c39p`. Deux points attendent l'OWNER (rapport §14.3).
+- Audit hiérarchie (§13, décision 168) : `/rolepanel duree`, `/malus stop`, `/smash retirer` ajoutés à la table centrale ; `=undo` de masse limité à l'auteur ou à un rang supérieur. Même PR #272. Reste du §13 : matrice des capacités (rapport §15).
+- État global et plan de finalisation (11/12) : `docs/FWU_ETAT_GLOBAL_2026-12-11.md`. Campagne complète verte sur l'état fusionné simulé ; avancement estimé ≈ 78 % (le reste est surtout la validation réelle). Décision 169 appliquée.
+- Cahier des charges §11 à §38 reçu en entier : l'ordre des missions et leur journal sont dans `docs/FWU_MISSIONS_PLAN.md`. Prochaine étape : fusion progressive #270 → #271 → #269, **sur accord OWNER**.
+
 ## Session du 10/12/2026 — mission 01 (audit), branche `claude/zealous-knuth-i0c39p`
 
 **Reprendre ici.** `main` = `6fa1091` (inchangé depuis le 07/12). Aucun code applicatif modifié, aucune action en production.
@@ -51,14 +62,14 @@
 - Bot 1918/1918, Vitest 403/403, tsc, ESLint, build et smoke propres sur le dernier commit.
 
 **Questions ouvertes à l'OWNER (mises à jour)**
-1. SYS+ : retirer la configuration GUARD et l'approbation des déplacements de masse ? (Les capacités d'outil sont déjà retirables : `/sysp config capacites`.)
+1. ~~SYS+ et GUARD~~ : tranché par l'OWNER le 10/12, fait (décision 154).
 2. ~~Dérogations~~ : tranché de façon réversible, AUTHORITY garde le moteur (décision 132).
 3. ~~Fermer les PR intégrées~~ : fait (#242, #243, #244, #263, #264 fermées, renvoi vers #268).
-4. `/pv` : ajouter le mode « on entre, on est déconnecté, la demande part » (vocale laissée ouverte, moins confidentiel) en plus de la salle d'attente actuelle ?
+4. ~~`/pv` mode détection~~ : tranché par l'OWNER le 10/12, fait (décision 155). À valider sur le serveur staging : `/voice private mode detection`, arrivée d'un non autorisé, Accepter 1 h, `/voice private revoquer`.
 5. Vérifications VPS (runbook §2) : version déployée, PM2, sauvegardes.
-6. Rôles perso : faut-il des modèles (styles prêts) et une expiration automatique (rôle retiré ou supprimé après X jours d'inactivité) ? Rien n'est fait sans accord.
-7. Commandes : regrouper les familles (ex. `/dog add · remove · all · info` au lieu de 5 commandes, `bl`/`blacklist`) ? Change ce que voient les membres et demande de réenregistrer les commandes sur Discord.
-8. LE FISC et EVENT : préciser les règles avant tout code — factures (qui émet, échéance, pénalité), faillite (seuil, effet sur le solde et les entreprises), journal comptable (qui le voit) ; EVENT : équipes, résultats, calendrier, réservations.
+6. ~~Rôles perso~~ : tranché par l'OWNER le 10/12, fait (décision 156). Expiration par date (7, 30, 90 jours), pas par inactivité. À valider sur le staging, dont l'affichage d'une icône GIF.
+7. ~~Familles de commandes~~ : tranché par l'OWNER le 10/12. Première vague faite (`/dog`, `/menotte`, décision 157) ; les suivantes (`/bl`, `/tipeu`, `/muteall`, `/wet`) par vagues. Prend effet sur Discord au prochain démarrage de SUCK ME (déploiement avec accord OWNER).
+8. ~~LE FISC et EVENT~~ : tranché par l'OWNER le 10/12 (décision 159). LE FISC fait : `/facture` et journal (lot 1), `/faillite` (lot 2, décision 161 ; compensation par la caisse désactivée, activable par l'OWNER seul). EVENT lot 1 fait (décision 162 : `/event` unique, calendrier, événements programmés, rappels). Équipes faites (décision 163, `/equipe`), puis résultats, classement saisonnier et récompenses (décision 164). Tout LE FISC et EVENT est codé ; reste la recette staging `docs/recettes/fisc-event.md`. Le bot doit avoir « Gérer les rôles » au-dessus du rôle de vainqueur. Le bot doit avoir « Gérer les événements » pour l'onglet Événements (permission non sensible, à accorder par l'OWNER). À valider sur le staging : `/facture emettre`, boutons, `/facture payer`, recouvrement à l'échéance, `/faillite declarer` et confirmation, refus des mises pendant la faillite.
 9. ~~Relais IA de SUCK ME~~ : accordé par l'OWNER sous conditions strictes, fait (décision 146). Avant mise en service : appliquer la migration `202612100001_bot_ai_memory_audit.sql` (accord OWNER), puis déployer le site, puis le bot.
 
 **Prochaine étape.** Missions de fond restantes (06 musique, 08 rôles perso, 10 console, 09/11–17) : chacune mérite sa propre session ; la 06 est close côté code (validation staging : `/play` ambigu, `/playlist ajouter/voir/retirer`) ; 08 faite pour la partie image (staging : serveur boosté niveau 2, envoyer PNG valide, GIF, fichier > 256 Ko) ; 10 entamée (écran quotas) ; staging : bot principal avec base partagée → section remplie sur `/statut` en moins de 30 s.
@@ -119,7 +130,8 @@ Les dernières informations consolidées sont dans `FWU_V3_V4_MASTER_TRACKER.md`
 3. **LOGS V2** : créer l’application Discord du bot installateur dédié. Le serveur de logs existant doit être conservé ; ne pas créer un second serveur.
 4. **Quotas 6+** : définir les valeurs basses souhaitées avec `/quota action`. Aucune limite numérique n’est imposée par le code.
 5. **Secrets** : planifier la rotation des secrets qui ont été exposés dans l’historique, sans jamais demander, afficher ou committer leurs valeurs.
-6. **TypeScript 7** : PR #159 toujours à évaluer séparément ; ne pas fusionner une mise à jour majeure sans validation complète.
+6. **Dependabot** (B-30) : #262 remplacée par vite 8.4.1 + rolldown 1.3.4 (décision 158) ; #256 recharts 3 = lot de migration dédié ; #159 TypeScript 7 bloquée par `typescript-eslint`. `bun.lock` conservé : Lovable installe avec Bun (`bunfig.toml`, décision 160) ; régénéré depuis `package-lock.json` dans la PR #271 (décision 165).
+7. **Recette staging** des décisions 155, 156 et 157 : `docs/recettes/vocal-prive-roles-perso-familles.md` (dont la limite de confidentialité du mode détection `/pv`).
 
 ## Recette réelle encore nécessaire
 

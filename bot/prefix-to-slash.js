@@ -2,6 +2,8 @@
 // Used to translate help texts written for "=" into slash commands, and by the
 // parity test that guarantees every former command has a slash equivalent.
 
+import { familySlashPath } from "./command-families.js";
+
 /** Former prefix → slash path ("root", "root sub" or "root group sub"). */
 export const SLASH_FOR_PREFIX = Object.freeze({
   ticket: "ticket", candidature: "candidature", candidatures: "candidature liste", ia: "ia", pndia: "ia demande",
@@ -45,12 +47,19 @@ function slashFor(token, args) {
   if (!path) return null;
   const rest = args.trim();
   if (path.split(" ")[0] === token && !path.includes(" ")) {
-    if (DEFAULT_SUB[token] && !/^(liste|retirer|historique|history|activer|donner)\b/i.test(rest)) return `/${token} ${DEFAULT_SUB[token]}${rest ? ` ${rest}` : ""}`;
+    if (DEFAULT_SUB[token] && !/^(liste|retirer|historique|history|activer|donner|mode|cohotes?|revoquer)\b/i.test(rest)) return `/${token} ${DEFAULT_SUB[token]}${rest ? ` ${rest}` : ""}`;
     return `/${token}${rest ? ` ${rest}` : ""}`;
   }
   if (token === "guardian-review") return /^resolve\b/i.test(rest) ? `/guildguard resolve${rest.replace(/^resolve/i, "")}` : "/guildguard review";
   if (token === "pv") {
     if (/^liste\b/i.test(rest)) return "/voice private liste";
+    if (/^(mode|revoquer|historique)\b/i.test(rest)) return `/voice private ${rest}`;
+    if (/^cohotes\b/i.test(rest)) return "/voice private cohote action:liste";
+    if (/^cohote\b/i.test(rest)) {
+      const removing = /^cohote\s+retirer\b/i.test(rest);
+      const target = rest.replace(/^cohote\s*(retirer\s*)?/i, "");
+      return `/voice private cohote action:${removing ? "retirer" : "ajouter"}${target ? ` membre:${target}` : ""}`;
+    }
     return `/${path}${rest ? ` ${rest}` : ""}`;
   }
   if (token === "rep") {
@@ -60,11 +69,19 @@ function slashFor(token, args) {
   return `/${path}${rest ? ` ${rest}` : ""}`;
 }
 
+/** Familles (décision 157) : `/dogall` s'affiche `/dog all`, le chemin réellement enregistré. */
+function familyDisplay(path) {
+  if (!path) return path;
+  const [head, ...rest] = path.slice(1).split(" ");
+  const family = familySlashPath(head);
+  return family ? `${family}${rest.length ? ` ${rest.join(" ")}` : ""}` : path;
+}
+
 /** Rewrites every `=command …` mention of a text into its slash equivalent. */
 export function slashifyText(text) {
   if (typeof text !== "string" || !text.includes("`=")) return text;
   return text.replace(/`=([a-z][a-z0-9-]*)([^`\n]*)`/gi, (whole, token, args) => {
-    const replacement = slashFor(token.toLowerCase(), args);
+    const replacement = familyDisplay(slashFor(token.toLowerCase(), args));
     return replacement ? `\`${replacement}\`` : whole;
   });
 }

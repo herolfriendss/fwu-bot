@@ -1,6 +1,7 @@
 // Routeur des interactions Discord (slash, boutons, menus, fenêtres) : écouteur interactionCreate.
 // Extrait de bot/index.js sans changement de comportement (mission 04, B-12) par extraction outillée :
 // les noms importés par index.js sont importés ici, les autres sont lus à l'usage via ctx (getters).
+import { familyInteractionFacade } from "../command-families.js";
 import { handleAutomationInteraction } from "../automation.js";
 import { handleBlacklistInteraction } from "../blacklist.js";
 import { handleBlrInteraction } from "../blr-commands.js";
@@ -23,6 +24,8 @@ import { handleConfessionInteraction } from "../features/confessions-commands.js
 import { handleCountdownInteraction } from "../features/event-countdown.js";
 import { handleFamilyInteraction } from "../features/family.js";
 import { handleFiscInteraction } from "../features/fisc.js";
+import { handleInvoiceInteraction } from "../features/fisc-invoices.js";
+import { handleBankruptcyInteraction } from "../features/fisc-bankruptcy.js";
 import { handleFwuPlusInteraction } from "../features/fwu-plus.js";
 import { handleHeistInteraction } from "../features/heist.js";
 import { handleHelpComponent } from "../features/help-panel.js";
@@ -50,6 +53,8 @@ import { handleVersusInteraction } from "../features/versus.js";
 import { handleVoicePlusInteraction } from "../features/voice-plus.js";
 import { handleWelcomeConfigInteraction } from "../features/welcome-config.js";
 import { handleGamesInteraction } from "../games.js";
+import { handleEventInteraction } from "../features/events.js";
+import { handleTeamInteraction } from "../features/event-teams.js";
 import { handleAltInteraction } from "../guard/alt-detect.js";
 import { handleChannelAuditButton } from "../guard/channel-audit.js";
 import { handleGuardInteraction } from "../guard/commands.js";
@@ -124,6 +129,8 @@ client.on("interactionCreate", (rawInteraction) => {
   if (ctx.MONOBOT && (rawInteraction.isChatInputCommand?.() || rawInteraction.isAutocomplete?.())) {
     ({ interaction, refusal: monobotRefusal } = routeMonobotInteraction(rawInteraction, ctx.MONOBOT_DEPS));
   }
+  // Familles (décision 157) : `/dog all` est présenté aux handlers comme `dogall` (mêmes contrôles).
+  if (!ctx.MONOBOT) interaction = familyInteractionFacade(interaction);
   unwrapSyntheticGroup(interaction);
   // Désarmé par settle() à la fin du traitement : jamais de deferReply après un refus ou une sortie anticipée.
   const watchdog = armSlowCommandWatchdog(interaction);
@@ -323,6 +330,8 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleGuardInteraction(interaction, ctx.settings[interaction.guildId], { report: ctx.guardReport })) { ctx.auditSlashUsage(interaction, "GUARD"); return; }
     if (await handleCommunityInteraction(interaction, ctx.settings[interaction.guildId])) { ctx.auditSlashUsage(interaction, "Communauté"); return; }
     if (await handleFiscInteraction(interaction)) { ctx.auditSlashUsage(interaction, "LE FISC"); return; }
+    if (await handleInvoiceInteraction(interaction)) { ctx.auditSlashUsage(interaction, "LE FISC"); return; }
+    if (await handleBankruptcyInteraction(interaction)) { ctx.auditSlashUsage(interaction, "LE FISC"); return; }
     if (await handleHeistInteraction(interaction)) { ctx.auditSlashUsage(interaction, "LE FISC"); return; }
     if (await handleBlindtestInteraction(interaction)) { ctx.auditSlashUsage(interaction, "Blind test"); return; }
     if (await handleTtsInteraction(interaction, { busy: isBlindTestRunning })) { ctx.auditSlashUsage(interaction, "Lecture vocale"); return; }
@@ -424,6 +433,8 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleAnimationInteraction(interaction)) { ctx.auditSlashUsage(interaction, "Animation"); return; }
     if (await handleCasinoInteraction(interaction)) { ctx.auditSlashUsage(interaction, "PND Casino"); return; }
     if (await handlePerkInteraction(interaction)) { ctx.auditSlashUsage(interaction, "Avantages"); return; }
+    if (await handleEventInteraction(interaction, { record: ctx.record })) { ctx.auditSlashUsage(interaction, "Jeux & événements"); return; }
+    if (await handleTeamInteraction(interaction)) { ctx.auditSlashUsage(interaction, "Jeux & événements"); return; }
     if (await handleGamesInteraction(interaction, ctx.settings[interaction.guildId], ctx.record)) { ctx.auditSlashUsage(interaction, "Jeux & événements"); return; }
     if (interaction.isChatInputCommand?.() && interaction.commandName === "ia" && interaction.options.getSubcommand(false) === "question") {
       if (await handleHelpAssistantInteraction(interaction, { apiUrl: ctx.API, secret: ctx.BOT_SYNC_CREDENTIAL, ...ctx.buildAiHelpContext(interaction.guildId) })) {

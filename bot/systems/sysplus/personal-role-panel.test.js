@@ -73,6 +73,10 @@ test("member view: buttons for the four features, honest about permissions", () 
   assert.match(d, /jamais de permission/);
   assert.match(d, /Membres qui l'ont : 3/);
   const ids = v.components.flatMap((row) => row.toJSON().components.map((c) => c.custom_id));
-  assert.deepEqual(ids, ["prole:style", "prole:icon", "prole:image", "prole:protect", "prole:give", "prole:take"]);
+  assert.deepEqual(ids, ["prole:style", "prole:palette", "prole:icon", "prole:image", "prole:noicon", "prole:tpl", "prole:give", "prole:take", "prole:protect", "prole:duration", "prole:delete"]);
+  assert.ok(v.components.length <= 5, "Discord: 5 rows at most");
+  assert.match(d, /Durée : permanent/);
+  const temp = p.memberView({ id: "role1", name: "r" }, { expiry: { expiresAt: 86_400_000, setBy: "1" } }).embeds[0].toJSON().description;
+  assert.match(temp, /temporaire, supprimé <t:86400:R>/);
   assert.match(p.memberView(null, { canCreate: "Demande au staff." }).content, /Demande au staff/);
 });

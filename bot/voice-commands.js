@@ -22,6 +22,7 @@ import { isMenotteExpired, parseMenotteDuration } from "./menotte-policy.js";
 import { evaluateTargetHierarchy } from "./target-hierarchy-policy.js";
 import { claimWakeup, eligibleWakeupChannels, formatWakeupSummary, normalizeWakeupConfig, parseWakeupIntensity, runWakeupSequence, sanitizeWakeupMessage, wakeupIntensity } from "./wakeup.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
+import { HIERARCHY_MESSAGES, checkTargetHierarchy } from "./hierarchy-guard.js";
 import { deactivatePrivateVoiceChannel, handleVoiceAccessRequestInteraction, handleVoiceAccessRequestMessage, publishVoiceAccessEntryPoint, registerPrivateVoiceChannel } from "./voice-access-requests.js";
 import { handleVoicePresenceMessage } from "./voice-audit.js";
 import { withVoiceChannelLock } from "./voice-channel-lock.js";
@@ -29,6 +30,7 @@ import { handleAntiMoveMessage } from "./anti-move.js";
 import { runWithActionQuota } from "./shared/action-quotas.js";
 import { listRoleTiers, memberTier } from "./shared/tiers.js";
 import { accessExpiriesFor, applyVoiceFriends, clearAccessExpiry, formatAccessList, individualAccessIds, parseAccessDuration, scheduleAccessExpiry, voiceFriendsReply } from "./voice-access-extras.js";
+import { addCohost, canDecidePrivateVoice, isAuthorizedInPrivateVoice, listCohosts, privateVoiceHistory, privateVoiceRow, removeCohost, setPrivateVoiceMode } from "./private-voice-access.js";
 
 const enforcingMenottes = new Set();
 // PV/UNPV snapshots now live in SQLite (voice-lock-store.js). The legacy
@@ -561,6 +563,10 @@ export async function handleVoiceMessage(message, rawSettings) {
       await progress?.edit?.({ content: formatWakeupSummary(targetId, summary), allowedMentions: { parse: [] } }).catch((error) => console.error("WAKEUP summary edit failed:", error.message));
       return true;
     }
+    if (command === "=pv" && PV_MANAGE_ACTIONS.has((message.content.trim().split(/\s+/)[1] ?? "").toLowerCase())) {
+      await message.reply({ ...(await handlePrivateVoiceManagement(message, process.env, settings)), allowedMentions: { parse: [] } });
+      return true;
+    }
     if (command === "=pv" && /^(liste|list|statut)$/i.test(message.content.trim().split(/\s+/)[1] ?? "")) {
       const viewer = await message.guild.members.fetch({ user: message.author.id, force: true }).catch(() => null);
       if (!viewer || !canUseAdminPlusScope(viewer, settings.sysPlus?.roleId ?? null, configuredAdminPlusRoleId(message.guild.id, settings), "voice", getAdminPlusScope(message.guild.id, "voice"))) {
@@ -596,8 +602,11 @@ export async function handleVoiceMessage(message, rawSettings) {
         else clearAccessExpiry(key);
         await message.reply({ content: `✅ <@${target.id}> peut maintenant rejoindre **${channel.name}**${expiresAt ? `, jusqu'à <t:${Math.floor(expiresAt / 1000)}:t> (fin <t:${Math.floor(expiresAt / 1000)}:R>)` : ""}.`, allowedMentions: { users: [target.id] } });
       } else {
+        const refusal = await voiceTargetRefusal(message.guild, message.author.id, target.id);
+        if (refusal) throw new Error(refusal);
         clearAccessExpiry(key);
         await channel.permissionOverwrites.edit(target, { ViewChannel: null, Connect: null }, `Accès vocal retiré par ${message.author.tag} avec =unaccess`);
+        logVoiceAccessChange(message.guild, settings, "🎙️ Accès vocal retiré (=unaccess)", { actorId: message.author.id, targetId: target.id, channelId: channel.id });
         await message.reply({ content: `✅ L’accès individuel de <@${target.id}> à **${channel.name}** a été retiré.`, allowedMentions: { users: [target.id] } });
       }
     } else if (command === "=unpv") {
@@ -627,6 +636,81 @@ export async function handleVoiceMessage(message, rawSettings) {
     }).catch(() => {});
   }
   return true;
+}
+
+/**
+ * Retirer l'accès individuel d'un membre (=unaccess, panneau, =pv revoquer) agit sur ce membre :
+ * la hiérarchie FWU s'applique (OWNER intouchable, jamais un supérieur, lecture impossible = refus).
+ * Un membre parti du serveur n'a plus de rang : nettoyer son ancien accès reste permis.
+ */
+/** Journal central des retraits et blocages d'accès vocal (identifiants seulement, aucun contenu). */
+function logVoiceAccessChange(guild, settings, title, { actorId, targetId, channelId, detail = null }) {
+  if (!guild || !settings) return;
+  const description = `Acteur : <@${actorId}>\nCible : <@${targetId}>\nVocale : <#${channelId}>${detail ? `\n${detail}` : ""}`;
+  void sendCentralLog(guild, settings, systemLogEmbed({ category: "voice", title, description })).catch(() => {});
+}
+
+export async function voiceTargetRefusal(guild, actorId, targetId, env = process.env) {
+  const refusal = await checkTargetHierarchy(guild, actorId, targetId, { pndOwnerId: parsePndOwnerId(env.PND_OWNER_DISCORD_ID) })
+    .catch(() => HIERARCHY_MESSAGES.unreadable);
+  return refusal === HIERARCHY_MESSAGES.targetMissing ? null : refusal;
+}
+
+// Gestion d'une vocale privée par son propriétaire et ses co-hôtes (décision OWNER Q4, 155).
+const PV_MANAGE_ACTIONS = new Set(["mode", "cohote", "cohotes", "revoquer", "historique"]);
+const STATUS_LABEL = { accepted: "acceptée", rejected: "refusée", blocked: "bloquée", expired: "expirée", cancelled: "annulée", pending: "en attente", processing: "en cours" };
+
+async function handlePrivateVoiceManagement(message, env = process.env, settings = null) {
+  const parts = message.content.trim().split(/\s+/);
+  const sub = parts[1].toLowerCase();
+  const actor = await message.guild.members.fetch({ user: message.author.id, force: true }).catch(() => null);
+  const channel = actor?.voice?.channel ?? null;
+  if (!channel) throw new Error("Rejoins d'abord la vocale privée concernée.");
+  const row = privateVoiceRow(message.guild.id, channel.id);
+  if (!row) throw new Error("Cette vocale n'est pas privée : utilise d'abord `=pv`.");
+  const targetId = message.mentions?.members?.first?.()?.id ?? parts.find((part) => /^<@!?\d{5,25}>$/.test(part))?.match(/\d{5,25}/)?.[0] ?? null;
+  if (sub === "mode") {
+    const mode = (parts[2] ?? "").toLowerCase().replace("détection", "detection");
+    const changed = await setPrivateVoiceMode({ channel, row, mode, actorId: actor.id, env });
+    return { content: !changed ? `La vocale est déjà en mode **${mode}**.`
+      : mode === "detection"
+        ? `🛰️ **${channel.name}** passe en mode détection : toute personne non autorisée est déconnectée aussitôt et une demande Accepter / Refuser t'est envoyée. Seuls toi et tes co-hôtes décidez.`
+        : `🚪 **${channel.name}** repasse en mode salle d'attente : l'entrée est fermée, on demande l'accès avec le bouton du chat de la vocale.` };
+  }
+  if (sub === "cohotes") {
+    const list = listCohosts(row.guild_id, row.channel_id);
+    return { content: list.length ? `👥 **Co-hôtes de ${channel.name}** : ${list.map((c) => `<@${c.user_id}>`).join(", ")}` : `Aucun co-hôte pour **${channel.name}**. Ajoute-en avec \`=pv cohote @membre\`.` };
+  }
+  if (sub === "cohote") {
+    const removing = /^(retirer|remove)$/i.test(parts[2] ?? "");
+    if (!targetId) throw new Error("Utilisation : `=pv cohote @membre` ou `=pv cohote retirer @membre`.");
+    if (removing) return { content: removeCohost({ row, actorId: actor.id, targetId, env }) ? `✅ <@${targetId}> n'est plus co-hôte de **${channel.name}**.` : "Ce membre n'était pas co-hôte." };
+    const target = await message.guild.members.fetch({ user: targetId, force: true }).catch(() => null);
+    addCohost({ row, actorId: actor.id, target, env });
+    return { content: `✅ <@${targetId}> est co-hôte de **${channel.name}** : il peut accepter, refuser et révoquer les accès.` };
+  }
+  if (!canDecidePrivateVoice(actor.id, row, env)) throw new Error("⛔ Réservé au propriétaire de la vocale et à ses co-hôtes.");
+  if (sub === "historique") {
+    const rows = privateVoiceHistory(row.guild_id, row.channel_id, 10);
+    if (!rows.length) return { content: `Aucune demande enregistrée pour **${channel.name}**.` };
+    return { content: `🗂️ **Dernières demandes pour ${channel.name}**\n${rows.map((r) => `• <@${r.requester_id}> — ${STATUS_LABEL[r.status] ?? r.status}${r.decided_by ? ` par <@${r.decided_by}>` : ""} · <t:${Math.floor(Number(r.created_at) / 1000)}:R>`).join("\n")}` };
+  }
+  // revoquer : retire l'accès individuel, efface l'échéance et déconnecte la personne si elle est présente.
+  if (!targetId) throw new Error("Utilisation : `=pv revoquer @membre`.");
+  if (targetId === row.owner_user_id) throw new Error("Le propriétaire de la vocale ne peut pas être révoqué.");
+  const refusal = await voiceTargetRefusal(message.guild, actor.id, targetId, env);
+  if (refusal) throw new Error(refusal);
+  clearAccessExpiry({ guildId: row.guild_id, channelId: row.channel_id, memberId: targetId });
+  // Seuls Voir et Connecter sont retirés : un blocage éventuel (Connect refusé) reste en place.
+  const overwrite = channel.permissionOverwrites?.cache?.get?.(targetId);
+  if (overwrite?.allow?.has?.(PermissionFlagsBits.Connect)) {
+    await channel.permissionOverwrites.edit(targetId, { ViewChannel: null, Connect: null }, `Accès vocal révoqué par ${actor.id}`);
+  }
+  const target = channel.members?.get?.(targetId) ?? null;
+  const stillAllowed = target ? isAuthorizedInPrivateVoice({ channel, member: target, row, env }) : false;
+  if (target && !stillAllowed) await target.voice?.disconnect?.(`Accès vocal révoqué par ${actor.id}`).catch(() => null);
+  logVoiceAccessChange(message.guild, settings, "🎙️ Accès vocal révoqué (=pv revoquer)", { actorId: actor.id, targetId, channelId: channel.id, detail: target && !stillAllowed ? "Membre déconnecté de la vocale" : null });
+  return { content: `✅ Accès de <@${targetId}> à **${channel.name}** révoqué${target && !stillAllowed ? " ; déconnecté de la vocale" : ""}${stillAllowed ? " (il garde un accès par rôle ou en tant que co-hôte)" : ""}.` };
 }
 
 export async function handleVoiceInteraction(interaction, rawSettings) {
@@ -679,8 +763,11 @@ export async function handleVoiceInteraction(interaction, rawSettings) {
       } else if (action === "unallow" && interaction.isUserSelectMenu()) {
         const targetId = interaction.values[0];
         if (!targetId || targetId === bot.id || targetId === member.id) throw new Error("Choisis une autre personne.");
+        const refusal = await voiceTargetRefusal(interaction.guild, member.id, targetId);
+        if (refusal) throw new Error(refusal);
         clearAccessExpiry({ guildId: interaction.guild.id, channelId: channel.id, memberId: targetId });
         await channel.permissionOverwrites.edit(targetId, { ViewChannel: null, Connect: null }, `Accès vocal retiré depuis le panneau par ${interaction.user.tag}`);
+        logVoiceAccessChange(interaction.guild, settings, "🎙️ Accès vocal retiré (panneau)", { actorId: member.id, targetId, channelId: channel.id });
       } else if (action === "lock" || action === "unlock") {
         const canUsePv = canUseVoiceCommand("=pv", memberPermissions, roles, settings.voiceAccess, interaction.guild.ownerId === member.id, adminPlusRoleId, sysPlusRoleId);
         if (!canUsePv) throw new Error("Le verrouillage demande aussi l'accès à =pv.");
@@ -701,6 +788,11 @@ export async function handleVoiceInteraction(interaction, rawSettings) {
         if (action === "block" && !rankAllows({ actorId: member.id, targetId: target.id, actorPosition: member.roles.highest.position, targetPosition: target.roles.highest.position, guildOwnerId: interaction.guild.ownerId })) {
           throw new Error(RANK_SHIELD_MESSAGE.replace(/^⛔ /, ""));
         }
+        // Règle FWU complète (rangs relus, OWNER configuré intouchable, fail-closed) en plus du contrôle local.
+        if (action === "block") {
+          const refusal = await voiceTargetRefusal(interaction.guild, member.id, target.id);
+          if (refusal) throw new Error(refusal);
+        }
         if (action === "block" && target.voice.channelId === channel.id && !botPermissions.has(PermissionFlagsBits.MoveMembers)) {
           throw new Error("Le bot doit avoir « Déplacer les membres » pour sortir cette personne du vocal.");
         }
@@ -708,6 +800,7 @@ export async function handleVoiceInteraction(interaction, rawSettings) {
         if (action === "allow") clearAccessExpiry({ guildId: interaction.guild.id, channelId: channel.id, memberId: target.id });
         await channel.permissionOverwrites.edit(target, action === "allow" ? { ViewChannel: true, Connect: true } : { Connect: false }, `Accès vocal depuis le panneau par ${interaction.user.tag}`);
         if (action === "block" && target.voice.channelId === channel.id) await target.voice.disconnect("Bloqué depuis le panneau vocal");
+        if (action === "block") logVoiceAccessChange(interaction.guild, settings, "🚫 Membre bloqué sur une vocale (panneau)", { actorId: member.id, targetId: target.id, channelId: channel.id });
       } else {
         throw new Error("Action inconnue.");
       }

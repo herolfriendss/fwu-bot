@@ -71,6 +71,23 @@ test("/access et /unaccess directes (06/12) : même chemin que =access et =unacc
   assert.equal(buildPlan(make("unaccess")).content, "=unaccess <@300000000000000001>");
 });
 
+test("/voice private mode|cohote|revoquer|historique (Q4) se traduisent en =pv, en réponse privée", async () => {
+  const { buildPlan } = await import("./v4-commands.js");
+  const target = { id: "300000000000000001" };
+  const make = (subcommand, strings = {}, user = target) => ({ commandName: "voice", options: {
+    getSubcommandGroup: () => "private", getSubcommand: () => subcommand,
+    getString: (name) => strings[name] ?? null, getUser: () => user,
+  } });
+  assert.equal(buildPlan(make("mode", { mode: "detection" })).content, "=pv mode detection");
+  assert.equal(buildPlan(make("historique")).content, "=pv historique");
+  assert.equal(buildPlan(make("revoquer")).content, "=pv revoquer <@300000000000000001>");
+  assert.equal(buildPlan(make("cohote", { action: "ajouter" })).content, "=pv cohote <@300000000000000001>");
+  assert.equal(buildPlan(make("cohote", { action: "retirer" })).content, "=pv cohote retirer <@300000000000000001>");
+  assert.equal(buildPlan(make("cohote", { action: "liste" })).content, "=pv cohotes");
+  assert.equal(buildPlan(make("cohote", { action: "ajouter" }, null)).content, "=pv cohote");
+  for (const sub of ["mode", "historique", "revoquer", "cohote"]) assert.equal(buildPlan(make(sub, { mode: "attente", action: "liste" })).ephemeral, true);
+});
+
 test("=access donne voir + rejoindre au seul membre visé ; =unaccess retire les deux", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("./voice-commands.js", import.meta.url), "utf8");

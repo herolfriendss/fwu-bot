@@ -5,14 +5,14 @@ Ordre des missions du programme (§41 du cahier des charges), une seule mission 
 | Mission | Objet | État au 10/12 |
 |---|---|---|
 | 01 | Audit intégral | **Fait** — `docs/FWU_AUDIT_2026-12-10.md` (+ #267) |
-| 02 | Sécurité fondamentale | **Faite** (PR #268, décisions 128–131) ; reste Q1 : config GUARD / déplacements de masse pour SYS+ |
+| 02 | Sécurité fondamentale | **Faite** (PR #268, décisions 128–131) ; Q1 tranchée et faite (décision 154) |
 | 03 | Dérogations | **Faite** (décision 132) — AUTHORITY conservé comme moteur |
 | 04 | CORE | #244 et #245 intégrées (registre affiché, 138) ; B-12 découpage `index.js` fait (143) ; B-13 : contrats bot-sync (144) et Logs Hub (145) testés, relais IA de SUCK ME (146) ; mission close |
-| 05 | Commandes | B-17 fait (205 = 202 + 3 communes), 202/202 commandes testées ; regroupement des familles = 🔒 Q7 |
+| 05 | Commandes | B-17 fait (205 = 202 + 3 communes), 202/202 commandes testées ; familles : `/dog` et `/menotte` faits (157), autres familles par vagues |
 | 06 | Musique et radio | Livré : choix des résultats `/play` (134), favoris `/playlist ajouter/voir/retirer` (135). Radio non modifiée. |
-| 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` a déjà sa demande d'accès (salle d'attente) ; mode déconnexion = 🔒 Q4 |
-| 08 | Personal Role Studio | Image d'icône validée + aperçu livrés (136) ; modèles/expiration en attente OWNER |
-| 09 | Complétude des 11 bots | Simulateur `/quota simuler` (142) ; restent FISC (B-23), EVENT (B-24), Invest+ 🔒 |
+| 07 | Vocaux | `=accessall annuler` ciblé fait (133) ; `/pv` : salle d'attente et mode détection avec co-hôtes, accès 1 h, révocation, historique (155) ; reste la validation staging |
+| 08 | Personal Role Studio | Image d'icône (136), puis modèles, palette, GIF, durée et suppression (156) ; reste la validation staging |
+| 09 | Complétude des 11 bots | Simulateur `/quota simuler` (142) ; FISC (B-23 : factures et faillite faites, recette staging à faire) et EVENT (B-24 : `/event` unique, calendrier, rappels, équipes, résultats et récompenses faits ; recette staging à faire), règles tranchées (décision 159) —, Invest+ 🔒 |
 | 10 | Console | Écrans quotas (137), sanctions (141) et registre d'état (138) sur `/statut` ; AUTHORITY déjà dans `/console/` |
 | 11–13 | Communauté, intelligence, automatisation | — |
 | 14 | Infrastructure | Accès VPS OWNER requis |

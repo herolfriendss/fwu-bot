@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { db, transaction } from "./database.js";
+import { assertNotBankrupt } from "./features/fisc-bankruptcy-state.js";
 
 const MAX_BET = 1_000_000_000;
 const MAX_BALANCE = 1_000_000_000_000;
@@ -95,6 +96,8 @@ export function setCasinoDailyWagerLimit({ guildId, userId, limit, now = Date.no
 export function assertCasinoCanStart({ guildId, userId, bet, now = Date.now() }) {
   if (!validContextId(guildId) || !validContextId(userId)) throw new Error("Serveur ou membre invalide.");
   validateBet(bet);
+  // Faillite (décision 159) : aucune mise au casino pendant 7 jours.
+  assertNotBankrupt(guildId, userId, "toute mise", now);
   const controls = getCasinoControls(guildId, userId);
   if (controls.selfExcludedUntil && controls.selfExcludedUntil > now) {
     const until = controls.selfExcludedUntil === Number.MAX_SAFE_INTEGER

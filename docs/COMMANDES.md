@@ -797,13 +797,17 @@ Catégorie : Vocal & DOG · Utilisation : `/vocal-plus classement | preset-sauve
 ### /voice
 
 Gère les accès et la confidentialité des salons vocaux  
-Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice private activer|liste|retirer`
+Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice private activer|liste|retirer|mode|cohote|revoquer|historique`
 
 - `/voice access grant` — Autorise un membre à rejoindre ton salon vocal · préfixe `;voice access grant`<br>`membre` (membre, obligatoire) — Membre à autoriser
 - `/voice access revoke` — Retire l’accès d’un membre à ton salon vocal · préfixe `;voice access revoke`<br>`membre` (membre, obligatoire) — Membre à retirer de la liste d’accès
 - `/voice private activer` — Rend ton salon vocal actuel privé · préfixe `;voice private activer`
 - `/voice private liste` — Liste les salons privatisés du serveur · préfixe `;voice private liste`
 - `/voice private retirer` — Rétablit les permissions d’origine de ton salon vocal · préfixe `;voice private retirer`
+- `/voice private mode` — Choisit comment on entre dans ta vocale privée · préfixe `;voice private mode`<br>`mode` (texte, obligatoire, choix : Salle d'attente (entrée fermée, demande par bouton), Détection (déconnexion immédiate et demande Accepter / Refuser)) — Mode d'entrée
+- `/voice private cohote` — Gère les co-hôtes qui décident des demandes avec toi · préfixe `;voice private cohote`<br>`action` (texte, obligatoire, choix : Ajouter, Retirer, Liste) — Action<br>`membre` (membre, facultatif) — Membre concerné (ajouter ou retirer)
+- `/voice private revoquer` — Retire l'accès individuel d'un membre et le déconnecte · préfixe `;voice private revoquer`<br>`membre` (membre, obligatoire) — Membre à révoquer
+- `/voice private historique` — Dernières demandes d'accès à ta vocale privée · préfixe `;voice private historique`
 
 ## SUCK ME (préfixe `=`)
 
@@ -1140,11 +1144,12 @@ Catégorie : SYS+ · Utilisation : `/removerole membre rôle`
 ### /rolepanel
 
 Panneau SYS+ de rôles personnalisés et gestion des rôles membres  
-Catégorie : SYS+ · Utilisation : `/rolepanel panel | espace | membre | create | rename | color | delete | list | manage`
+Catégorie : SYS+ · Utilisation : `/rolepanel panel | espace | membre | duree | create | rename | color | delete | list | manage`
 
 - `/rolepanel panel` — Ouvre le panneau interactif des rôles personnalisés · préfixe `=rolepanel panel`
 - `/rolepanel espace` — Publie ici le panneau « Rôles personnels — Espace membres » · préfixe `=rolepanel espace`<br>`eligible1` (rôle, facultatif) — Rôle autorisé à créer son rôle perso (vide = création par le staff seulement)<br>`eligible2` (rôle, facultatif) — Autre rôle autorisé<br>`eligible3` (rôle, facultatif) — Autre rôle autorisé
 - `/rolepanel membre` — Crée ou modifie le rôle perso d'un membre (nom, couleur) · préfixe `=rolepanel membre`<br>`membre` (membre, obligatoire) — Membre concerné
+- `/rolepanel duree` — Rend le rôle perso d'un membre permanent ou temporaire · préfixe `=rolepanel duree`<br>`membre` (membre, obligatoire) — Membre concerné<br>`duree` (texte, obligatoire, choix : Permanent, 7 jours, 30 jours, 90 jours) — Durée
 - `/rolepanel manage` — Ouvre l'ancien panneau d'attribution de rôles aux membres · préfixe `=rolepanel manage`
 - `/rolepanel create` — Crée un rôle sans permissions Discord · préfixe `=rolepanel create`<br>`nom` (texte, obligatoire, 32 caractères max) — Nom (2 à 32 caractères)<br>`couleur` (texte, obligatoire, 7 caractères max) — Couleur hexadécimale #RRGGBB
 - `/rolepanel rename` — Renomme un rôle personnalisé · préfixe `=rolepanel rename`<br>`role` (rôle, obligatoire) — Rôle personnalisé<br>`nom` (texte, obligatoire, 32 caractères max) — Nouveau nom (2 à 32 caractères)
@@ -1333,7 +1338,7 @@ Catégorie : Vocal & DOG · Utilisation : `/wouaf canal-ajouter|activer|stop|sta
 
 Économie, casino, jeux et cartes
 
-30 commandes.
+32 commandes.
 
 ### /avantage
 
@@ -1446,6 +1451,30 @@ Catégorie : Économie · Utilisation : `/duel membre mise [jeu]`
 - `membre` (membre, obligatoire) — Adversaire
 - `mise` (nombre entier, obligatoire) — Mise de chaque joueur
 - `jeu` (texte, facultatif, choix : Pile ou face, Dés) — Jeu
+
+### /facture
+
+LE FISC : factures entre membres (acceptées avant d'être dues)  
+Catégorie : Économie · Utilisation : `/facture emettre membre montant motif [jours] · accepter|refuser|payer|annuler id · liste · journal [membre] · bloquer|debloquer membre`
+
+- `/facture emettre` — Envoie une facture à un membre · préfixe `-facture emettre`<br>`membre` (membre, obligatoire) — Membre à facturer<br>`montant` (nombre entier, obligatoire) — Montant (1 à 50 000 PND)<br>`motif` (texte, obligatoire, 200 caractères max) — Motif de la facture<br>`jours` (nombre entier, facultatif) — Échéance après acceptation (1 à 14 jours, 7 par défaut)
+- `/facture accepter` — Accepte une facture reçue · préfixe `-facture accepter`<br>`id` (nombre entier, obligatoire) — Numéro de la facture
+- `/facture refuser` — Refuse une facture reçue · préfixe `-facture refuser`<br>`id` (nombre entier, obligatoire) — Numéro de la facture
+- `/facture payer` — Paie une facture acceptée · préfixe `-facture payer`<br>`id` (nombre entier, obligatoire) — Numéro de la facture<br>`montant` (nombre entier, facultatif) — Montant (tout par défaut)
+- `/facture annuler` — Annule une facture que tu as émise, encore en attente · préfixe `-facture annuler`<br>`id` (nombre entier, obligatoire) — Numéro de la facture
+- `/facture liste` — Tes factures en cours · préfixe `-facture liste`
+- `/facture journal` — Tes mouvements et le journal public anonyme · préfixe `-facture journal`<br>`membre` (membre, facultatif) — Membre (staff uniquement)
+- `/facture bloquer` — Empêche un membre de te facturer · préfixe `-facture bloquer`<br>`membre` (membre, obligatoire) — Membre à bloquer
+- `/facture debloquer` — Autorise de nouveau un membre à te facturer · préfixe `-facture debloquer`<br>`membre` (membre, obligatoire) — Membre à débloquer
+
+### /faillite
+
+LE FISC : faillite (dettes effacées, 7 jours sans prêt, facture ni mise)  
+Catégorie : Économie · Utilisation : `/faillite etat · declarer · compensation actif (OWNER)`
+
+- `/faillite etat` — Ta situation : dettes, faillite en cours, prochaine possible · préfixe `-faillite etat`
+- `/faillite declarer` — Déclare ta faillite (confirmation demandée) · préfixe `-faillite declarer`
+- `/faillite compensation` — OWNER : la caisse compense-t-elle les créanciers ? · préfixe `-faillite compensation`<br>`actif` (oui/non, obligatoire) — Activer la compensation
 
 ### /history
 
@@ -1801,7 +1830,7 @@ Catégorie : Social & cartes · Utilisation : `/toprep`
 
 Calendrier, inscriptions, événements et saisons
 
-14 commandes.
+15 commandes.
 
 ### /academy
 
@@ -1852,14 +1881,38 @@ Catégorie : Jeux & événements · Utilisation : `/decompte demarrer id salon �
 - `/decompte demarrer` — Publie un message qui se met à jour jusqu'au début de l'événement · préfixe `!decompte demarrer`<br>`id` (nombre entier, obligatoire) — Identifiant de l'événement (/event liste)<br>`salon` (salon, obligatoire) — Salon du compte à rebours
 - `/decompte arreter` — Arrête le compte à rebours d'un événement · préfixe `!decompte arreter`<br>`id` (nombre entier, obligatoire) — Identifiant de l'événement
 
+### /equipe
+
+Équipes des événements : libres ou tirées au sort  
+Catégorie : Jeux & événements · Utilisation : `/equipe regler | creer | inviter | quitter | capitaine | tirer | liste`
+
+- `/equipe regler` — Organisateur : mode et taille des équipes d’un événement · préfixe `!equipe regler`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement<br>`mode` (texte, obligatoire, choix : Sans équipes, Équipes libres, Tirage au sort) — Mode<br>`taille` (nombre entier, facultatif) — Membres par équipe (2 à 10)
+- `/equipe creer` — Crée ton équipe (tu en es le capitaine) · préfixe `!equipe creer`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement<br>`nom` (texte, obligatoire, 32 caractères max) — Nom de l’équipe
+- `/equipe inviter` — Capitaine : invite un membre (il doit accepter) · préfixe `!equipe inviter`<br>`equipe` (nombre entier, obligatoire) — Numéro de l’équipe<br>`membre` (membre, obligatoire) — Membre à inviter
+- `/equipe quitter` — Quitte ton équipe (tu restes inscrit) · préfixe `!equipe quitter`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement
+- `/equipe capitaine` — Capitaine : passe la main à un coéquipier · préfixe `!equipe capitaine`<br>`equipe` (nombre entier, obligatoire) — Numéro de l’équipe<br>`membre` (membre, obligatoire) — Nouveau capitaine
+- `/equipe tirer` — Organisateur : tire les équipes au sort parmi les inscrits · préfixe `!equipe tirer`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement
+- `/equipe liste` — Équipes d’un événement · préfixe `!equipe liste`<br>`evenement` (nombre entier, obligatoire) — Numéro de l’événement
+
 ### /event
 
-Crée et consulte les événements du serveur  
-Catégorie : Jeux & événements · Utilisation : `/event creer | liste | supprimer`
+Événements du serveur : création, inscriptions, calendrier, rappels  
+Catégorie : Jeux & événements · Utilisation : `/event creer | liste | calendrier | infos | rejoindre | quitter | annuler | rappels | resultats | contester | trancher | classement | recompense`
 
-- `/event creer` — Crée un événement · préfixe `!event creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre de l’événement<br>`date` (texte, obligatoire, 40 caractères max) — Date : JJ/MM/AAAA HH:mm ou ISO<br>`description` (texte, facultatif, 1000 caractères max) — Description (facultative)
+- `/event creer` — Crée un événement (staff : Gérer le serveur ou les événements) · préfixe `!event creer`<br>`titre` (texte, obligatoire, 100 caractères max) — Titre de l’événement<br>`date` (texte, obligatoire, 40 caractères max) — Date : JJ/MM/AAAA HH:mm ou ISO<br>`description` (texte, facultatif, 1000 caractères max) — Description (facultative)
 - `/event liste` — Liste les prochains événements · préfixe `!event liste`
-- `/event supprimer` — Supprime un événement · préfixe `!event supprimer`<br>`id` (nombre entier, obligatoire) — Identifiant de l’événement
+- `/event calendrier` — Calendrier des 30 prochains jours, par semaine · préfixe `!event calendrier`
+- `/event infos` — Détails et inscrits d’un événement · préfixe `!event infos`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/event rejoindre` — Inscris-toi à un événement · préfixe `!event rejoindre`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/event quitter` — Désinscris-toi d’un événement · préfixe `!event quitter`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/event annuler` — Annule un événement (organisateur ou staff) · préfixe `!event annuler`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement
+- `/event supprimer` — Ancien nom de annuler : annule l’événement · préfixe `!event supprimer`<br>`id` (nombre entier, obligatoire) — Identifiant de l’événement
+- `/event rappels` — Active ou coupe tes rappels privés (24 h et 1 h avant) · préfixe `!event rappels`<br>`actif` (oui/non, obligatoire) — Recevoir les rappels
+- `/event resultats` — Organisateur : saisit le podium (ou l’importe d’un tournoi) · préfixe `!event resultats`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement<br>`premier` (membre, facultatif) — 1er (événement sans équipes)<br>`deuxieme` (membre, facultatif) — 2e<br>`troisieme` (membre, facultatif) — 3e<br>`equipe1` (nombre entier, facultatif) — Équipe 1re (événement en équipes)<br>`equipe2` (nombre entier, facultatif) — Équipe 2e<br>`equipe3` (nombre entier, facultatif) — Équipe 3e<br>`tournoi` (nombre entier, facultatif) — Numéro d’un tournoi terminé : podium calculé par le bot
+- `/event contester` — Conteste un résultat (inscrits, 24 h) · préfixe `!event contester`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement<br>`motif` (texte, obligatoire, 300 caractères max) — Pourquoi
+- `/event trancher` — Staff : tranche une contestation · préfixe `!event trancher`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement<br>`decision` (texte, obligatoire, choix : Confirmer les résultats, Annuler les résultats) — Décision
+- `/event classement` — Classement des événements de la saison · préfixe `!event classement`
+- `/event recompense` — Staff : récompense depuis la caisse (10 000 PND max) et rôle de vainqueur · préfixe `!event recompense`<br>`id` (nombre entier, obligatoire) — Numéro de l’événement<br>`montant` (nombre entier, obligatoire) — PND pris dans la caisse (0 à 10 000)<br>`role` (rôle, facultatif) — Rôle sans permission donné au vainqueur 7 jours
 
 ### /giveaway
 
@@ -1887,8 +1940,8 @@ Catégorie : Automatisation · Utilisation : `/live etat|activer|desactiver|salo
 
 ### /pndevent
 
-Gère les événements de la communauté PND  
-Catégorie : Jeux & événements · Utilisation : `/pndevent liste | creer | join | leave | cancel`
+Ancien nom de /event (mêmes événements), sera retiré  
+Catégorie : Jeux & événements · Utilisation : `/pndevent liste | creer | join | leave | cancel — utilise plutôt /event`
 
 - `/pndevent liste` — Liste les prochains événements · préfixe `!pndevent liste`
 - `/pndevent creer` — Crée un événement · préfixe `!pndevent creer`<br>`date` (texte, obligatoire, 40 caractères max) — Date ISO avec fuseau, ex. 2026-12-01T20:00:00+01:00<br>`titre` (texte, obligatoire, 100 caractères max) — Titre<br>`description` (texte, facultatif, 1000 caractères max) — Description
@@ -1915,7 +1968,7 @@ Saison en cours, classements et palmarès
 Catégorie : Communauté · Utilisation : `/saison etat | palmares | demarrer | cloturer`
 
 - `/saison etat` — Saison en cours et classement des clans · préfixe `!saison etat`
-- `/saison palmares` — Palmarès des saisons passées · préfixe `!saison palmares`<br>`tableau` (texte, facultatif, choix : Clans, Membres, Casino) — Tableau à consulter
+- `/saison palmares` — Palmarès des saisons passées · préfixe `!saison palmares`<br>`tableau` (texte, facultatif, choix : Clans, Membres, Casino, Événements (points), Vainqueurs des événements) — Tableau à consulter
 - `/saison demarrer` — Lance une saison (staff) · préfixe `!saison demarrer`<br>`nom` (texte, facultatif, 40 caractères max) — Nom de la saison<br>`semaines` (nombre entier, facultatif) — Durée en semaines (13 par défaut)
 - `/saison cloturer` — Clôture la saison et inscrit les podiums (staff) · préfixe `!saison cloturer`
 

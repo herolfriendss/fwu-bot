@@ -173,3 +173,17 @@ test("prefix hierarchy refuses a higher target and fails closed on read errors",
   assert.equal(await checkPrefixHierarchy(message(), "=ban 999999999999999999", { pndOwnerId: OWNER }), null, "absent → allowed (ban by ID)");
   assert.equal(await checkPrefixHierarchy(message(), "=dog 999999999999999999", { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.targetMissing, "absent → refused for member-only action");
 });
+
+test("audit §13 (décision 168) : durée de rôle perso, levée de malus et retrait du jeu passent par la hiérarchie", async () => {
+  for (const path of ["rolepanel duree", "malus stop", "smash retirer"]) assert.equal(HIERARCHY_TARGETS[path], "membre", path);
+  const members = new Map([["2", { roles: { highest: { position: 10 } } }], ["3", { roles: { highest: { position: 50 } } }], [OWNER, { roles: { highest: { position: 1 } } }]]);
+  const guild = { ownerId: GUILD_OWNER, members: { fetch: async ({ user }) => { const m = members.get(user); if (!m) throw Object.assign(new Error("x"), { code: 10007 }); return m; } } };
+  const interaction = (sub, group, targetId) => ({
+    commandName: group ? "rolepanel" : sub === "stop" ? "malus" : "smash", guild, user: { id: "2" }, isChatInputCommand: () => true,
+    options: { getSubcommandGroup: () => null, getSubcommand: () => sub, getUser: (name) => (name === "membre" ? { id: targetId } : null), get: (name) => (name === "membre" ? { value: targetId } : null), getMember: () => null },
+  });
+  for (const [sub, isRolepanel] of [["duree", true], ["stop", false], ["retirer", false]]) {
+    assert.equal(await checkInteractionHierarchy(interaction(sub, isRolepanel, "3"), { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.notLower, `${sub} sur un supérieur`);
+    assert.equal(await checkInteractionHierarchy(interaction(sub, isRolepanel, OWNER), { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.owner, `${sub} sur l'OWNER`);
+  }
+});

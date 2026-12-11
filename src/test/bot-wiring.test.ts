@@ -65,7 +65,7 @@ describe("bot wiring", () => {
   });
 
   it("starts the scheduled loops and registers real handlers", () => {
-    expect(indexSrc).toContain("startGamesScheduler(client, record, () => carriesDomain(\"event\"))");
+    expect(indexSrc).toContain("startGamesScheduler(client, record, () => carriesDomain(\"event\"), (id) => guildAllowed(id, ALLOWED_GUILDS) && !isLogsHub(id))");
     expect(indexSrc).toContain("startAutomationScheduler(client, record, () => serves(\"suckme\"))");
     expect(indexSrc).toContain("recoverBlackjackGames()");
     expect(indexSrc).toContain("handleAutomationJoin(member, s, record)");
@@ -133,6 +133,10 @@ describe("bot wiring", () => {
       read("bot/features/tools-commands.js"),
       read("bot/features/animation-commands.js"),
       read("bot/features/fisc.js"),
+      read("bot/features/fisc-invoices.js"),
+      read("bot/features/fisc-bankruptcy.js"),
+      read("bot/features/events.js"),
+      read("bot/features/event-teams.js"),
       read("bot/features/investplus-commands.js"),
       read("bot/features/versus.js"),
       read("bot/features/tournament.js"),

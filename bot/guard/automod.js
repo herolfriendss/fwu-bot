@@ -1,7 +1,7 @@
 // FWU GUARD — automod: links, Discord invites, banned words, excessive caps, flood.
 // Each rule has its own action: delete, delete + warning, or delete + timeout.
 // Never applies to: the OWNER, the server owner, staff (Manage Messages / Administrator),
-// exempt channels and exempt roles. Config: /automod (staff with Manage Server, SYS+, OWNER).
+// exempt channels and exempt roles. Config: /automod (OWNER, guild owner, Administrator or Manage Server; not SYS+, décision 154).
 import { PermissionFlagsBits as P } from "discord.js";
 import { db } from "../database.js";
 import { parsePndOwnerId } from "../pnd-owner-policy.js";

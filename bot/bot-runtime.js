@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { db, transaction } from "./database.js";
+import { applyCommandFamilies } from "./command-families.js";
 import { listGatewayFailures } from "./gateway-watchdog.js";
 
 const sharedProfiles = new URL("../src/lib/bot-profiles.ts", import.meta.url);
@@ -390,8 +391,10 @@ export function slashRegistrationPlan(runtime, catalog, extras = [], maxRoot = 1
     if (register.length >= maxRoot) skipped.push(command.name);
     else register.push(command);
   }
-  const retire = [...new Set([...slashCommandNamesOwnedElsewhere(runtime.profile, hosted), ...slashCommandNamesForProfile(runtime.profile, hosted).filter((name) => !wanted.has(name)), ...RETIRED_SLASH_COMMANDS])];
-  return { register, retire, skipped };
+  // Familles (décision 157) : /dog add · all · remove… remplace les anciennes racines, retirées de Discord.
+  const families = applyCommandFamilies(register);
+  const retire = [...new Set([...slashCommandNamesOwnedElsewhere(runtime.profile, hosted), ...slashCommandNamesForProfile(runtime.profile, hosted).filter((name) => !wanted.has(name)), ...RETIRED_SLASH_COMMANDS, ...families.retired])];
+  return { register: families.commands, retire, skipped };
 }
 
 export function pendingRelayedLogs() {

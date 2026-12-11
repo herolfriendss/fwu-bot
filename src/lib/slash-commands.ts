@@ -408,7 +408,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "rolepanel",
     description: "Panneau SYS+ de rôles personnalisés et gestion des rôles membres",
-    usage: "/rolepanel panel | espace | membre | create | rename | color | delete | list | manage",
+    usage: "/rolepanel panel | espace | membre | duree | create | rename | color | delete | list | manage",
     category: "SYS+",
     dmPermission: false,
     requiresBotProcess: true,
@@ -421,6 +421,12 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       ]),
       sub("membre", "Crée ou modifie le rôle perso d'un membre (nom, couleur)", [
         opt(6, "membre", "Membre concerné", { required: true }),
+      ]),
+      sub("duree", "Rend le rôle perso d'un membre permanent ou temporaire", [
+        opt(6, "membre", "Membre concerné", { required: true }),
+        opt(3, "duree", "Durée", { required: true, choices: [
+          { name: "Permanent", value: "permanent" }, { name: "7 jours", value: "7j" }, { name: "30 jours", value: "30j" }, { name: "90 jours", value: "90j" },
+        ] }),
       ]),
       sub("manage", "Ouvre l'ancien panneau d'attribution de rôles aux membres"),
       sub("create", "Crée un rôle sans permissions Discord", [
@@ -1230,21 +1236,35 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   },
   {
     name: "event",
-    description: "Crée et consulte les événements du serveur",
-    usage: "/event creer | liste | supprimer",
+    description: "Événements du serveur : création, inscriptions, calendrier, rappels",
+    usage: "/event creer | liste | calendrier | infos | rejoindre | quitter | annuler | rappels | resultats | contester | trancher | classement | recompense",
     category: "Jeux & événements",
     dmPermission: false,
     requiresBotProcess: true,
     options: [
-      sub("creer", "Crée un événement", [
+      sub("creer", "Crée un événement (staff : Gérer le serveur ou les événements)", [
         opt(3, "titre", "Titre de l’événement", { required: true, max_length: 100 }),
         opt(3, "date", "Date : JJ/MM/AAAA HH:mm ou ISO", { required: true, max_length: 40 }),
         opt(3, "description", "Description (facultative)", { max_length: 1000 }),
       ]),
       sub("liste", "Liste les prochains événements"),
-      sub("supprimer", "Supprime un événement", [
-        opt(4, "id", "Identifiant de l’événement", { required: true, min_value: 1 }),
+      sub("calendrier", "Calendrier des 30 prochains jours, par semaine"),
+      sub("infos", "Détails et inscrits d’un événement", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("rejoindre", "Inscris-toi à un événement", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("quitter", "Désinscris-toi d’un événement", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("annuler", "Annule un événement (organisateur ou staff)", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("supprimer", "Ancien nom de annuler : annule l’événement", [opt(4, "id", "Identifiant de l’événement", { required: true, min_value: 1 })]),
+      sub("rappels", "Active ou coupe tes rappels privés (24 h et 1 h avant)", [opt(5, "actif", "Recevoir les rappels", { required: true })]),
+      sub("resultats", "Organisateur : saisit le podium (ou l’importe d’un tournoi)", [
+        opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 }),
+        opt(6, "premier", "1er (événement sans équipes)"), opt(6, "deuxieme", "2e"), opt(6, "troisieme", "3e"),
+        opt(4, "equipe1", "Équipe 1re (événement en équipes)", { min_value: 1 }), opt(4, "equipe2", "Équipe 2e", { min_value: 1 }), opt(4, "equipe3", "Équipe 3e", { min_value: 1 }),
+        opt(4, "tournoi", "Numéro d’un tournoi terminé : podium calculé par le bot", { min_value: 1 }),
       ]),
+      sub("contester", "Conteste un résultat (inscrits, 24 h)", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 }), opt(3, "motif", "Pourquoi", { required: true, min_length: 5, max_length: 300 })]),
+      sub("trancher", "Staff : tranche une contestation", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 }), opt(3, "decision", "Décision", { required: true, choices: [{ name: "Confirmer les résultats", value: "confirmer" }, { name: "Annuler les résultats", value: "annuler" }] })]),
+      sub("classement", "Classement des événements de la saison"),
+      sub("recompense", "Staff : récompense depuis la caisse (10 000 PND max) et rôle de vainqueur", [opt(4, "id", "Numéro de l’événement", { required: true, min_value: 1 }), opt(4, "montant", "PND pris dans la caisse (0 à 10 000)", { required: true, min_value: 0, max_value: 10000 }), opt(8, "role", "Rôle sans permission donné au vainqueur 7 jours")]),
     ],
   },
 
@@ -1313,9 +1333,30 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "equipe",
+    description: "Équipes des événements : libres ou tirées au sort",
+    usage: "/equipe regler | creer | inviter | quitter | capitaine | tirer | liste",
+    category: "Jeux & événements",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("regler", "Organisateur : mode et taille des équipes d’un événement", [
+        opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 }),
+        opt(3, "mode", "Mode", { required: true, choices: [{ name: "Sans équipes", value: "aucune" }, { name: "Équipes libres", value: "libres" }, { name: "Tirage au sort", value: "tirage" }] }),
+        opt(4, "taille", "Membres par équipe (2 à 10)", { min_value: 2, max_value: 10 }),
+      ]),
+      sub("creer", "Crée ton équipe (tu en es le capitaine)", [opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 }), opt(3, "nom", "Nom de l’équipe", { required: true, min_length: 2, max_length: 32 })]),
+      sub("inviter", "Capitaine : invite un membre (il doit accepter)", [opt(4, "equipe", "Numéro de l’équipe", { required: true, min_value: 1 }), opt(6, "membre", "Membre à inviter", { required: true })]),
+      sub("quitter", "Quitte ton équipe (tu restes inscrit)", [opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("capitaine", "Capitaine : passe la main à un coéquipier", [opt(4, "equipe", "Numéro de l’équipe", { required: true, min_value: 1 }), opt(6, "membre", "Nouveau capitaine", { required: true })]),
+      sub("tirer", "Organisateur : tire les équipes au sort parmi les inscrits", [opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 })]),
+      sub("liste", "Équipes d’un événement", [opt(4, "evenement", "Numéro de l’événement", { required: true, min_value: 1 })]),
+    ],
+  },
+  {
     name: "pndevent",
-    description: "Gère les événements de la communauté PND",
-    usage: "/pndevent liste | creer | join | leave | cancel",
+    description: "Ancien nom de /event (mêmes événements), sera retiré",
+    usage: "/pndevent liste | creer | join | leave | cancel — utilise plutôt /event",
     category: "Jeux & événements",
     dmPermission: false,
     requiresBotProcess: true,
@@ -1696,7 +1737,7 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   {
     name: "voice",
     description: "Gère les accès et la confidentialité des salons vocaux",
-    usage: "/voice access grant|revoke · /voice private activer|liste|retirer",
+    usage: "/voice access grant|revoke · /voice private activer|liste|retirer|mode|cohote|revoquer|historique",
     category: "Vocal & DOG",
     dmPermission: false,
     requiresBotProcess: true,
@@ -1706,9 +1747,23 @@ const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("activer", "Rend ton salon vocal actuel privé"),
       sub("liste", "Liste les salons privatisés du serveur"),
       sub("retirer", "Rétablit les permissions d’origine de ton salon vocal"),
+      sub("mode", "Choisit comment on entre dans ta vocale privée", [
+        opt(3, "mode", "Mode d'entrée", { required: true, choices: [
+          { name: "Salle d'attente (entrée fermée, demande par bouton)", value: "attente" },
+          { name: "Détection (déconnexion immédiate et demande Accepter / Refuser)", value: "detection" },
+        ] }),
+      ]),
+      sub("cohote", "Gère les co-hôtes qui décident des demandes avec toi", [
+        opt(3, "action", "Action", { required: true, choices: [
+          { name: "Ajouter", value: "ajouter" }, { name: "Retirer", value: "retirer" }, { name: "Liste", value: "liste" },
+        ] }),
+        opt(6, "membre", "Membre concerné (ajouter ou retirer)"),
+      ]),
+      sub("revoquer", "Retire l'accès individuel d'un membre et le déconnecte", [opt(6, "membre", "Membre à révoquer", { required: true })]),
+      sub("historique", "Dernières demandes d'accès à ta vocale privée"),
     ], [
       { group: "access", description: "Gère les autorisations d’accès", members: ["grant", "revoke"] },
-      { group: "private", description: "Gère les salons vocaux privés", members: ["activer", "liste", "retirer"] },
+      { group: "private", description: "Gère les salons vocaux privés", members: ["activer", "liste", "retirer", "mode", "cohote", "revoquer", "historique"] },
     ]),
   },
   // Raccourcis rétablis le 27/11 (demande de l'owner) : /pv et /unpv, comme ;pv et ;unpv.
@@ -2640,7 +2695,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     requiresBotProcess: true,
     options: [
       sub("etat", "Saison en cours et classement des clans"),
-      sub("palmares", "Palmarès des saisons passées", [opt(3, "tableau", "Tableau à consulter", { choices: [{ name: "Clans", value: "clans" }, { name: "Membres", value: "membres" }, { name: "Casino", value: "casino" }] })]),
+      sub("palmares", "Palmarès des saisons passées", [opt(3, "tableau", "Tableau à consulter", { choices: [{ name: "Clans", value: "clans" }, { name: "Membres", value: "membres" }, { name: "Casino", value: "casino" }, { name: "Événements (points)", value: "evenements" }, { name: "Vainqueurs des événements", value: "evenements_vainqueurs" }] })]),
       sub("demarrer", "Lance une saison (staff)", [
         opt(3, "nom", "Nom de la saison", { max_length: 40 }),
         opt(4, "semaines", "Durée en semaines (13 par défaut)", { min_value: 1, max_value: 52 }),
@@ -3094,6 +3149,38 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("demander", "Demande un prêt (10 % d'intérêts)", [opt(4, "montant", "Montant", { required: true, min_value: 100, max_value: 50000 }), opt(4, "jours", "Durée (1 à 14 jours, 7 par défaut)", { min_value: 1, max_value: 14 })]),
       sub("rembourser", "Rembourse ton prêt", [opt(4, "montant", "Montant (tout par défaut)", { min_value: 1 })]),
       sub("etat", "Ton prêt en cours"),
+    ],
+  },
+  {
+    name: "facture",
+    description: "LE FISC : factures entre membres (acceptées avant d'être dues)",
+    usage: "/facture emettre membre montant motif [jours] · accepter|refuser|payer|annuler id · liste · journal [membre] · bloquer|debloquer membre",
+    category: "Économie",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("emettre", "Envoie une facture à un membre", [opt(6, "membre", "Membre à facturer", { required: true }), opt(4, "montant", "Montant (1 à 50 000 PND)", { required: true, min_value: 1, max_value: 50000 }), opt(3, "motif", "Motif de la facture", { required: true, min_length: 3, max_length: 200 }), opt(4, "jours", "Échéance après acceptation (1 à 14 jours, 7 par défaut)", { min_value: 1, max_value: 14 })]),
+      sub("accepter", "Accepte une facture reçue", [opt(4, "id", "Numéro de la facture", { required: true, min_value: 1 })]),
+      sub("refuser", "Refuse une facture reçue", [opt(4, "id", "Numéro de la facture", { required: true, min_value: 1 })]),
+      sub("payer", "Paie une facture acceptée", [opt(4, "id", "Numéro de la facture", { required: true, min_value: 1 }), opt(4, "montant", "Montant (tout par défaut)", { min_value: 1 })]),
+      sub("annuler", "Annule une facture que tu as émise, encore en attente", [opt(4, "id", "Numéro de la facture", { required: true, min_value: 1 })]),
+      sub("liste", "Tes factures en cours"),
+      sub("journal", "Tes mouvements et le journal public anonyme", [opt(6, "membre", "Membre (staff uniquement)")]),
+      sub("bloquer", "Empêche un membre de te facturer", [opt(6, "membre", "Membre à bloquer", { required: true })]),
+      sub("debloquer", "Autorise de nouveau un membre à te facturer", [opt(6, "membre", "Membre à débloquer", { required: true })]),
+    ],
+  },
+  {
+    name: "faillite",
+    description: "LE FISC : faillite (dettes effacées, 7 jours sans prêt, facture ni mise)",
+    usage: "/faillite etat · declarer · compensation actif (OWNER)",
+    category: "Économie",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("etat", "Ta situation : dettes, faillite en cours, prochaine possible"),
+      sub("declarer", "Déclare ta faillite (confirmation demandée)"),
+      sub("compensation", "OWNER : la caisse compense-t-elle les créanciers ?", [opt(5, "actif", "Activer la compensation", { required: true })]),
     ],
   },
   {
