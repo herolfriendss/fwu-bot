@@ -6,10 +6,19 @@
 //   ... --pack fleches,reseaux                                              (seulement certains packs)
 // Idempotent : un emoji dont le nom existe déjà sur le serveur est ignoré, rien n'est supprimé
 // ni remplacé. Les places libres (selon le niveau de boost) sont vérifiées avant l'envoi.
+//
+// Tri des emojis ANIMÉS et remplacement par le pack néon (public/emojis-neon/) :
+//   node --env-file=.env scripts/import-emojis.mjs --guild <id> --neon                (simulation)
+//   node --env-file=.env scripts/import-emojis.mjs --guild <id> --neon --confirm      (supprime puis ajoute)
+//   ... --garder nom1,nom2   (garde aussi ces animés)   ... --retirer nom1,nom2   (supprime quand même)
+// Garde les animés chats / mèmes (voir isMemeEmoji), ceux du thème des réponses des bots et les néon
+// déjà présents ; supprime les autres animés, puis ajoute les GIF néon dans l'ordre des catégories
+// tant qu'il reste de la place. Les emojis fixes ne sont jamais touchés.
 // Le bot doit avoir la permission « Gérer les expressions ». Le token n'est jamais affiché.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BOT_SUCCESS_THEME, EMOJI_THEME } from "../emoji-theme.js";
 
 export const EMOJI_MAX_BYTES = 256 * 1024;
 const SLOTS_BY_TIER = [50, 100, 150, 250];
@@ -49,6 +58,55 @@ export function planEmojiImport(files, existing, premiumTier) {
   return { plan, limit, used };
 }
 
+/** Mots qui désignent un emoji « mème » (chats, animaux, personnages) à garder lors du tri. */
+export const MEME_PATTERNS = Object.freeze([
+  "cat", "kitt", "chat", "meow", "neko", "pepe", "meme", "peach", "goma", "dog", "doge", "panda",
+  "bunny", "cow", "frog", "bear", "awesomeface", "huh", "freakout", "yapping", "crazy", "jigglin",
+  "plink", "ragey", "popper", "snoop", "mymelody",
+]);
+
+/** Noms d'emojis utilisés par le thème des réponses des bots (jamais supprimés). */
+export const THEME_NAMES = Object.freeze(new Set([...Object.values(EMOJI_THEME), ...Object.values(BOT_SUCCESS_THEME)].flat()));
+
+/** Pur : l'emoji ressemble-t-il à un mème (chat, animal, personnage) ? */
+export function isMemeEmoji(name, extraMemeNames = new Set()) {
+  const lower = String(name ?? "").toLowerCase();
+  return extraMemeNames.has(lower) || MEME_PATTERNS.some((word) => lower.includes(word));
+}
+
+/**
+ * Pur : tri des emojis ANIMÉS puis ajout du pack néon.
+ * existing : [{ id, name, animated }] · files : [{ pack, name, file, bytes }] (GIF)
+ * options : { keep, remove, memeNames } (ensembles de noms, en minuscules)
+ * Renvoie { keep: [{ emoji, reason }], remove: [emoji], plan, limit }.
+ */
+export function planNeonReplacement(existing, files, premiumTier, options = {}) {
+  const keepNames = options.keep ?? new Set();
+  const removeNames = options.remove ?? new Set();
+  const memeNames = options.memeNames ?? new Set();
+  const neonNames = new Set(files.map((entry) => entry.name.toLowerCase()));
+  const keep = [];
+  const remove = [];
+  for (const emoji of existing) {
+    if (!emoji?.animated) continue;
+    const lower = String(emoji.name ?? "").toLowerCase();
+    let reason = null;
+    if (removeNames.has(lower)) reason = null;
+    else if (keepNames.has(lower)) reason = "demandé";
+    else if (neonNames.has(lower)) reason = "néon déjà présent";
+    else if (THEME_NAMES.has(emoji.name)) reason = "thème des bots";
+    else if (isMemeEmoji(lower, memeNames)) reason = "mème";
+    if (reason) keep.push({ emoji, reason });
+    else remove.push(emoji);
+  }
+  const removedIds = new Set(remove.map((emoji) => emoji.id));
+  const remaining = existing.filter((emoji) => !removedIds.has(emoji.id));
+  const { plan, limit } = planEmojiImport(files.filter((entry) => isAnimatedFile(entry.file)), remaining, premiumTier);
+  return { keep, remove, plan, limit };
+}
+
+const nameSet = (value) => new Set(String(value ?? "").split(",").map((name) => name.trim().toLowerCase()).filter(Boolean));
+
 export function listEmojiFiles(root, packs = null) {
   if (!existsSync(root)) return [];
   const out = [];
@@ -74,7 +132,8 @@ async function discord(token, method, path, body, retry = true) {
     method,
     headers: {
       Authorization: `Bot ${token}`,
-      ...(body ? { "Content-Type": "application/json", "X-Audit-Log-Reason": encodeURIComponent("Import d'emojis demandé par l'OWNER") } : {}),
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(method !== "GET" ? { "X-Audit-Log-Reason": encodeURIComponent(method === "DELETE" ? "Tri des emojis animés demandé par l'OWNER" : "Import d'emojis demandé par l'OWNER") } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -83,6 +142,7 @@ async function discord(token, method, path, body, retry = true) {
     await new Promise((resolve) => setTimeout(resolve, wait * 1000 + 300));
     return discord(token, method, path, body, false);
   }
+  if (response.status === 204) return null;
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
     throw new Error(`HTTP ${response.status}${detail?.message ? ` (${String(detail.message).slice(0, 120)})` : ""}`);
@@ -107,6 +167,54 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(0);
   }
   if (!/^\d{17,20}$/.test(guildId)) { console.log("--guild attend un identifiant Discord."); process.exit(1); }
+
+  if (args.includes("--neon")) {
+    const files = listEmojiFiles(fileURLToPath(new URL("../../public/emojis-neon/", import.meta.url)));
+    if (!files.length) { console.log("Aucun emoji trouvé dans public/emojis-neon."); process.exit(1); }
+    const memeNames = new Set(listEmojiFiles(fileURLToPath(new URL("../../public/emojis/", import.meta.url)), new Set(["chats"]))
+      .map((entry) => entry.name.toLowerCase()));
+    const guild = await discord(token, "GET", `/guilds/${guildId}`);
+    const existing = await discord(token, "GET", `/guilds/${guildId}/emojis`);
+    const result = planNeonReplacement(existing, files, guild.premium_tier, {
+      keep: nameSet(valueOf("--garder")), remove: nameSet(valueOf("--retirer")), memeNames,
+    });
+    console.log(`${guild.name} : ${result.limit} emplacements animés (boost niveau ${guild.premium_tier ?? 0}).`);
+    console.log(`\nAnimés gardés (${result.keep.length}) :`);
+    for (const { emoji, reason } of result.keep) console.log(`= ${emoji.name} (${reason})`);
+    console.log(`\nAnimés supprimés (${result.remove.length}) :`);
+    for (const emoji of result.remove) console.log(`- ${emoji.name}`);
+    console.log("\nPack néon :");
+    for (const entry of result.plan) console.log(`${entry.action === "create" ? "+" : "·"} ${entry.pack}/${entry.name} : ${ACTION_TEXT[entry.action]}`);
+    const todo = result.plan.filter((entry) => entry.action === "create");
+    const full = result.plan.filter((entry) => entry.action === "full").length;
+    if (full) console.log(`\nAttention : ${full} néon n'ont pas de place (${result.keep.length} animés gardés sur ${result.limit}). Retire des animés gardés avec --retirer ou augmente le boost.`);
+    if (!confirm) {
+      console.log(`\n${result.remove.length} suppression(s), ${todo.length} ajout(s). Simulation : ajoute --confirm pour appliquer.`);
+      console.log("Pour garder un animé en plus : --garder nom1,nom2 ; pour en supprimer un gardé : --retirer nom1,nom2.");
+      process.exit(0);
+    }
+    let failures = 0;
+    for (const emoji of result.remove) {
+      try {
+        await discord(token, "DELETE", `/guilds/${guildId}/emojis/${emoji.id}`, null);
+        console.log(`✗ supprimé ${emoji.name}`);
+      } catch (error) {
+        failures++;
+        console.log(`! ${emoji.name} non supprimé : ${error instanceof Error ? error.message : "échec"}`);
+      }
+    }
+    for (const entry of todo) {
+      try {
+        await discord(token, "POST", `/guilds/${guildId}/emojis`, { name: entry.name, image: `data:image/gif;base64,${readFileSync(entry.file).toString("base64")}` });
+        console.log(`✓ ajouté ${entry.name}`);
+      } catch (error) {
+        failures++;
+        console.log(`! ${entry.name} non ajouté : ${error instanceof Error ? error.message : "échec"}`);
+      }
+    }
+    console.log(`\nTerminé : ${failures} échec(s).`);
+    process.exit(failures ? 1 : 0);
+  }
 
   const files = listEmojiFiles(fileURLToPath(new URL("../../public/emojis/", import.meta.url)), packs);
   if (!files.length) { console.log("Aucun emoji trouvé dans public/emojis."); process.exit(1); }

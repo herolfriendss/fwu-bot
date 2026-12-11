@@ -7,10 +7,10 @@
 
 /** Préférences par type de réponse (le premier présent sur le serveur est utilisé). */
 export const EMOJI_THEME = Object.freeze({
-  success: ["verify", "lightpurplecheck", "red_check", "minecraft_accept"],
-  refusal: ["cat_disagreeing", "minecraft_deny"],
-  warning: ["animated_arrow_yellow", "animated_arrow_orange", "huh"],
-  info: ["animated_arrow_white", "animated_arrow_bluelite"],
+  success: ["neon_check", "verify", "lightpurplecheck", "red_check", "minecraft_accept"],
+  refusal: ["neon_cross", "cat_disagreeing", "minecraft_deny"],
+  warning: ["neon_warning", "animated_arrow_yellow", "animated_arrow_orange", "huh"],
+  info: ["neon_info", "animated_arrow_white", "animated_arrow_bluelite"],
 });
 
 /** Ton propre à certains bots pour les succès (sinon le thème commun). */
