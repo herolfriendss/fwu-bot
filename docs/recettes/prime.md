@@ -11,7 +11,7 @@ Pour chaque ligne, notez **OK** ou **KO**. Pour un KO, recopiez le message exact
 
 | # | Action | Attendu |
 |---|---|---|
-| D1 | `npm --prefix bot start` | Le bot passe en ligne dans Test ; le journal ne montre ni jeton ni erreur au démarrage |
+| D1 | Dans `bot` : `node --env-file=.env scripts/test-sync-server.mjs`, puis dans un second terminal `npm start` | Le bot passe en ligne dans Test ; le journal ne montre ni jeton ni erreur au démarrage |
 | D2 | Taper `/` dans Test | Les commandes de PRIME apparaissent (`/setup`, `/sysp`, `/quota`, `/tempmute`, `/wl`…) |
 | D3 | Arrêter le bot, puis le relancer | Il revient en ligne sans doublon de commandes |
 
@@ -20,8 +20,8 @@ Pour chaque ligne, notez **OK** ou **KO**. Pour un KO, recopiez le message exact
 | # | Action | Attendu |
 |---|---|---|
 | C1 | `/setup` | Parcours à boutons et menus ; chaque étape répond. Un clic de S ou M sur le panneau de O est refusé en privé |
-| C2 | `/sysp role` (rôle SYS+), `/sysp admin-role` (rôle ADMIN+), `/sysp whitelist-role` (rôle WHITELIST) | Chaque rôle est enregistré et confirmé |
-| C3 | S tente `/sysp admin-role` | Refus privé |
+| C2 | `/sysp config role` (rôle SYS+), `/sysp config admin-role` (rôle ADMIN+), `/sysp config whitelist-role` (rôle WHITELIST) | Chaque rôle est enregistré et confirmé |
+| C3 | S tente `/sysp config admin-role` | Refus privé |
 | C4 | `/quota palier role:<palier 0> palier:0 %`, puis `/quota paliers` | Association affichée |
 
 ## 2. Hiérarchie, sanctions, palier 0
@@ -60,7 +60,4 @@ Donnez à S le rôle SYS+ et à M un rôle ordinaire. Mettez le rôle palier 0 s
 
 ## Après la phase 1
 
-Les recettes `vocal-prive-roles-perso-familles.md`, `fisc-event.md` et `musique-radio-discord.md` demandent les commandes des autres bots. Deux voies existent :
-
-- **Voie a.** Créer les applications de test des bots concernés (FDPDLAVOC, SUCK ME, …), comme pour PRIME.
-- **Voie b.** Activer `FWU_MONOBOT=1` **sur l'application de test seulement**. Une seule application publie alors toutes les commandes, regroupées sous au plus 100 commandes principales. Cela ne change rien à la production.
+Phase 2 (décision du 11/12, voie b) : `docs/recettes/phase2-monobot.md`.
