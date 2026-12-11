@@ -312,6 +312,16 @@ let lastHubFailure = null;
 export const lastLogsHubFailure = () => lastHubFailure;
 const hubFailed = (reason) => { lastHubFailure = { reason, at: Date.now() }; return false; };
 
+/**
+ * Pur : texte de l'alerte « Erreurs répétées ». Pour un log central non livré, la dernière cause
+ * connue (salon manquant, bot absent du Logs Hub, refus de Discord…) : jamais le contenu d'un log.
+ */
+export function repeatedErrorDetails(label, code, count, failure = null) {
+  const base = `${label} : code \`${code}\` ${count} fois en 5 minutes.`;
+  const reason = String(failure?.reason ?? "").replace(/[`\r\n]+/g, " ").trim().slice(0, 200);
+  return reason ? `${base}\nCause : ${reason}.` : base;
+}
+
 export async function sendToLogsHub(client, sourceGuild, embed, title = "", components = [], allowedUserIds = [], { category = null, mentionRoleIds = [] } = {}) {
   const hubId = logsHubGuildId();
   if (!client || !sourceGuild || sourceGuild.id === hubId) return false;

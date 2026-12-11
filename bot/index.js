@@ -91,7 +91,7 @@ import { previewGuildAutomationRules, buildAutomationEventFromMember } from "./a
 import { trackVoiceStateUpdate } from "./voice-audit.js";
 import { captureGuildInviteSnapshot } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
-import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, resolveBotRuntime, slashCommandOwner, currentHostedProfiles, FLEET_HOSTS, botSyncBase } from "./bot-runtime.js";
+import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, discordBotLabel, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, resolveBotRuntime, slashCommandOwner, currentHostedProfiles, FLEET_HOSTS, botSyncBase } from "./bot-runtime.js";
 
 
 import { SLASH_FOR_PREFIX, menuifyPayload, prefixifyPayload } from "./prefix-to-slash.js";
@@ -190,7 +190,7 @@ import { createSlashLayer } from "./routers/slash-layer.js";
 import { registerGuardEvents } from "./routers/guard-events.js";
 import { registerMemberEvents } from "./routers/member-events.js";
 import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
-import { filterInactiveSourceGuilds, isLogsHub } from "./logs-hub.js";
+import { filterInactiveSourceGuilds, isLogsHub, lastLogsHubFailure, repeatedErrorDetails } from "./logs-hub.js";
 
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
 installDiscordCompat();
@@ -231,7 +231,8 @@ try { BOT_PREFIXES = loadBotPrefixes(process.env); } catch (error) {
 }
 const OWN_PREFIX = BOT_PREFIXES[RUNTIME.profile];
 console.log(`[bot] ${RUNTIME.config.label} : ${OWN_PREFIX ? `préfixe « ${OWN_PREFIX} »` : "commandes slash uniquement"} (réglage : ${botsConfigPath(process.env)}).`);
-const BOT_LABEL = RUNTIME.config.label;
+// Nom affiché dans Discord (« Bot principal » pour le profil central, jamais le nom du produit).
+const BOT_LABEL = discordBotLabel(RUNTIME.profile);
 // One gate per process: serves(domain) says whether this process handles that
 // domain right now. With no dedicated bot running, FWU serves everything.
 const gate = createDomainGate({ profile: RUNTIME.profile });
@@ -439,7 +440,7 @@ const repeatedErrorWatch = createErrorWatch({
   onAlert: (code, count) => {
     for (const guild of client.guilds.cache.values()) {
       if (isLogsHub(guild.id) || !guildAllowed(guild.id, ALLOWED_GUILDS)) continue;
-      void logEvent(guild, settings[guild.id], { category: "errors", action: "repeated_errors", severity: "critical", details: `${BOT_LABEL} : code \`${code}\` ${count} fois en 5 minutes.`, bot: RUNTIME.profile }).catch(() => {});
+      void logEvent(guild, settings[guild.id], { category: "errors", action: "repeated_errors", severity: "critical", details: repeatedErrorDetails(BOT_LABEL, code, count, code === "central_log_error" ? lastLogsHubFailure() : null), bot: RUNTIME.profile }).catch(() => {});
     }
   },
 });

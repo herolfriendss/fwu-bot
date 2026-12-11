@@ -11,7 +11,7 @@ import { addMinutes, cancelMeeting, createMission, finishMission, listMeetings, 
 import { answerExercise, certify, formatExercise, startExercise, trainingRecord } from "../staff-training.js";
 import { getAcademyProgress, listAcademyTracks } from "../organization.js";
 import { commandCenterData, formatCommandCenter } from "../staff-command-center.js";
-import { BOT_PROFILES } from "../bot-runtime.js";
+import { BOT_PROFILES, discordBotLabel } from "../bot-runtime.js";
 import { activeOnCall, addHandover, availabilityOf, endOnCall, expireOnCall, formatCoverage, formatSlots, parseSlots, reachableStaff, recentHandovers, saveAvailability, startOnCall, weeklyCoverage } from "../staff-availability.js";
 import { fetchAllMembers } from "../member-cache.js";
 
@@ -230,7 +230,7 @@ async function staffCenter(interaction, settings, sub, guild) {
   }
   if (sub === "centre") {
     const absentIds = new Set(db.prepare("SELECT user_id FROM suckme_staff_absences WHERE guild_id=? AND (until_at IS NULL OR until_at > ?)").all(guild.id, Date.now()).map((a) => a.user_id));
-    const profiles = Object.entries(BOT_PROFILES).map(([id, profile]) => ({ id, label: profile.label, optional: Boolean(profile.optional) }));
+    const profiles = Object.entries(BOT_PROFILES).map(([id, profile]) => ({ id, label: discordBotLabel(id), optional: Boolean(profile.optional) }));
     return formatCommandCenter(commandCenterData(guild.id, { staffIds: [...staffIds], absentIds, profiles }));
   }
   // disponibles

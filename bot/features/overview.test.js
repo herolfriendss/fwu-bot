@@ -98,10 +98,10 @@ test("presence lists the eleven bots and marks a stale lease offline", () => {
 test("the panel names every bot and warns about the ones that are down", () => {
   const view = panelView();
   const json = JSON.stringify(view.embeds[0].toJSON());
-  for (const label of ["FWU PRIME", "GUARD", "FDPDLAVOC", "SUCK ME", "LE FISC"]) assert.ok(json.includes(label), label);
+  for (const label of ["Bot principal", "GUARD", "FDPDLAVOC", "SUCK ME", "LE FISC"]) assert.ok(json.includes(label), label);
   assert.match(json, /Hors ligne/);
   for (const fleet of ["SOCIAL", "EVENT", "DISPATCH", "ARCADE", "AUTHORITY"]) assert.ok(json.includes(fleet), fleet);
-  assert.match(json, /FWU PRIME/);
+  assert.doesNotMatch(json, /\bFWU\b/, "jamais le nom du produit dans Discord");
   assert.equal(view.components.length, 1);
 });
 
