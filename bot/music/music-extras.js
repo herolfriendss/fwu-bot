@@ -106,6 +106,31 @@ export function addToPlaylist(guildId, userId, name, track) {
   const saved = savePlaylist(guildId, userId, clean, [...list, entry]);
   return { ...saved, added: true };
 }
+// « Titres likés » (comme Spotify) : le bouton ❤️ du lecteur ajoute ou retire le titre en cours.
+export const LIKED_PLAYLIST = "Titres likés";
+export const LIKED_MAX = 100;
+/** Ajoute le titre s'il n'y est pas, le retire sinon. Retour : { liked, count }. */
+export function toggleLike(guildId, userId, track) {
+  if (!track?.url) throw new Error("Aucune musique en cours à liker.");
+  const entry = storable(track);
+  const row = db.prepare("SELECT tracks_json FROM music_playlists WHERE guild_id=? AND user_id=? AND name=?").get(guildId, userId, LIKED_PLAYLIST);
+  const list = row ? JSON.parse(row.tracks_json) : [];
+  const index = list.findIndex((t) => t.url === entry.url);
+  if (index >= 0) {
+    list.splice(index, 1);
+    if (!list.length) { deletePlaylist(guildId, userId, LIKED_PLAYLIST); return { liked: false, count: 0 }; }
+    return { liked: false, count: savePlaylist(guildId, userId, LIKED_PLAYLIST, list).count };
+  }
+  if (list.length >= LIKED_MAX) throw new Error(`Tes Titres likés sont pleins (${LIKED_MAX}). Retire-en avec \`/playlist retirer\`.`);
+  return { liked: true, count: savePlaylist(guildId, userId, LIKED_PLAYLIST, [entry, ...list]).count };
+}
+/** Le titre est-il dans les Titres likés de ce membre ? */
+export function isLiked(guildId, userId, track) {
+  if (!track?.url) return false;
+  const row = db.prepare("SELECT tracks_json FROM music_playlists WHERE guild_id=? AND user_id=? AND name=?").get(guildId, userId, LIKED_PLAYLIST);
+  const url = storable(track).url;
+  return Boolean(row && JSON.parse(row.tracks_json).some((t) => t.url === url));
+}
 /** Retire le titre n° `position` (1 = premier) d'une playlist ; la playlist vidée est supprimée. */
 export function removeFromPlaylist(guildId, userId, name, position) {
   const list = loadPlaylist(guildId, userId, name);

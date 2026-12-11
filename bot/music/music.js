@@ -1,7 +1,6 @@
 import { DATA_DIR, dataPath } from "../data-dir.js";
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
-  PermissionFlagsBits, ChannelType
+  EmbedBuilder, PermissionFlagsBits, ChannelType
 } from "discord.js";
 import {
   joinVoiceChannel, createAudioPlayer, createAudioResource,
@@ -25,7 +24,8 @@ import { normalizeAudioHost, validateAudioUrl } from "./audio-source-policy.js";
 import { brandEmbed } from "../theme.js";
 import { isBlindTestRunning } from "../features/blindtest.js";
 import { isTtsRunning } from "../features/tts.js";
-import { AUDIO_FILTERS, DJ_COMMANDS, FILTER_LABELS, addToPlaylist, createVoteSkip, deletePlaylist, djRoleId, isDj, listPlaylists, loadPlaylist, savePlaylist, removeFromPlaylist, setDjRole } from "./music-extras.js";
+import { AUDIO_FILTERS, DJ_COMMANDS, FILTER_LABELS, LIKED_PLAYLIST, addToPlaylist, createVoteSkip, deletePlaylist, djRoleId, isDj, listPlaylists, loadPlaylist, savePlaylist, removeFromPlaylist, setDjRole, toggleLike } from "./music-extras.js";
+import { LOOP_LABELS, buildMusicPanel, plain, playlistMenus, queueText } from "./music-panel.js";
 
 const voteSkip = createVoteSkip();
 
@@ -48,7 +48,6 @@ function enforceMusicCooldown(guildId, userId) {
   }
 }
 
-const LOOP_LABELS = { off: "Désactivée", track: "Titre", queue: "File", auto: "Auto (titres proches)" };
 
 function stateFor(guildId) {
   if (!queues.has(guildId)) {
@@ -61,7 +60,7 @@ function stateFor(guildId) {
     player.on(AudioPlayerStatus.Idle, () => { void advance(state); });
     player.on("error", (error) => {
       console.error("[music] Erreur de lecture:", error.message);
-      void state.textChannel?.send("⚠️ Une erreur est survenue pendant la lecture. Je passe au titre suivant.").catch(() => {});
+      if (!state.radio) void state.textChannel?.send("⚠️ Une erreur est survenue pendant la lecture. Je passe au titre suivant.").catch(() => {});
       void advance(state);
     });
     queues.set(guildId, state);
@@ -88,13 +87,6 @@ async function saveRadioConfigs() {
   await write;
 }
 
-function formatDuration(seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "Durée inconnue";
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60).toString().padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
-}
 
 async function allowedAudioHosts(guildId) {
   const configs = await loadRadioConfigs();
@@ -116,12 +108,34 @@ export function radioQueueFromPlaylist(tracks, { shuffle = false, random = Math.
   return queue;
 }
 
+// Dernière liste de titres lue avec succès, par playlist de radio. Si YouTube refuse de relire la
+// playlist (blocage passager du serveur), la radio rejoue cette liste au lieu de s'arrêter.
+const radioPlaylistCache = new Map();
+
+/**
+ * Pur (dépendances injectées) : relit la playlist ; en cas d'échec, reprend la dernière liste connue
+ * (remélangée si demandé). Sans liste connue, l'erreur remonte.
+ */
+export async function loadRadioPlaylist(config, { load, cache = radioPlaylistCache, random = Math.random } = {}) {
+  const key = String(config?.playlistUrl ?? "");
+  try {
+    const collection = await load(key);
+    if (!collection?.tracks?.length) throw new Error("La playlist de la radio est vide ou privée.");
+    cache.set(key, collection.tracks);
+    return { tracks: radioQueueFromPlaylist(collection.tracks, { shuffle: Boolean(config.shuffle), random }), fromCache: false };
+  } catch (error) {
+    const known = cache.get(key);
+    if (!known?.length) throw error;
+    return { tracks: radioQueueFromPlaylist(known, { shuffle: Boolean(config.shuffle), random }), fromCache: true };
+  }
+}
+
 /** Titres de la radio : flux HTTPS direct, ou playlist relue à chaque tour (nouveaux titres pris en compte). */
 async function radioTracks(config) {
   if (config.playlistUrl) {
-    const collection = await resolveMusicCollection(config.playlistUrl);
-    if (!collection?.tracks?.length) throw new Error("La playlist de la radio est vide ou privée.");
-    return radioQueueFromPlaylist(collection.tracks, { shuffle: Boolean(config.shuffle) });
+    const { tracks, fromCache } = await loadRadioPlaylist(config, { load: (url) => resolveMusicCollection(url) });
+    if (fromCache) console.error("[radio] playlist_reload_failed_using_cache");
+    return tracks;
   }
   return resolveInput(config.streamUrl, config.allowedHosts).map((track) => ({ ...track, requesterId: "radio" }));
 }
@@ -177,28 +191,23 @@ function resolveInput(input, allowedHosts = []) {
   }];
 }
 
+/** Vue du panneau : position atteinte comprise (reprise après volume ou effet). */
+function panelView(state) {
+  const resource = state?.player?.state?.resource;
+  return {
+    track: state?.current ?? null,
+    queue: state?.queue ?? [],
+    volume: state?.volume ?? 0.5,
+    loop: state?.loop ?? "off",
+    filterLabel: state?.filterKey && state.filterKey !== "aucun" ? FILTER_LABELS[state.filterKey] : null,
+    paused: state?.player?.state?.status === AudioPlayerStatus.Paused,
+    radio: Boolean(state?.radio),
+    elapsed: (state?.currentOffset ?? 0) + (resource?.playbackDuration ?? 0) / 1000,
+  };
+}
+
 function buildPanel(state) {
-  const track = state.current;
-  const embed = brandEmbed(new EmbedBuilder()
-    .setColor(0xe21d2f)
-    .setTitle("🎵 Musique")
-    .setDescription(track
-      ? `**${track.title}**\n${track.artist ? `Artiste : ${track.artist}\n` : ""}Durée : ${formatDuration(track.duration)}\nDemandé par : ${track.requesterId === "radio" ? "Radio PND" : `<@${track.requesterId}>`}`
-      : "Aucune musique en cours.")
-    .addFields(
-      { name: "File d'attente", value: `${state.queue.length} titre(s)`, inline: true },
-      { name: "Volume", value: `${Math.round(state.volume * 100)} %`, inline: true },
-      { name: "Répétition", value: LOOP_LABELS[state.loop] ?? "Désactivée", inline: true },
-    ));
-  if (track?.thumbnail) embed.setThumbnail(track.thumbnail);
-  const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("music:pause").setEmoji("⏯️").setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId("music:skip").setEmoji("⏭️").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("music:stop").setEmoji("⏹️").setStyle(ButtonStyle.Danger),
-    new ButtonBuilder().setCustomId("music:loop").setEmoji("🔁").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("music:shuffle").setEmoji("🔀").setStyle(ButtonStyle.Secondary),
-  );
-  return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
+  return buildMusicPanel(panelView(state));
 }
 
 async function updatePanel(state) {
@@ -247,7 +256,11 @@ async function connectChannel(guild, channel, textChannel) {
             });
           }, 10_000).unref?.();
         } else {
+          // Bot sorti du vocal (déconnecté ou expulsé) : la file ne doit pas défiler dans le vide.
+          state.queue = [];
+          state.current = null;
           state.player.stop(true);
+          void updatePanel(state);
         }
       }
     });
@@ -299,7 +312,9 @@ async function advance(state) {
     notify: async (event, track, error = null) => {
       if (event === "track_started") {
         state.radioFailures = 0;
-        await state.textChannel?.send({ content: `▶️ Lecture : **${track.title}**`, allowedMentions: { parse: [] } }).catch(() => {});
+        // Radio : le panneau affiche le titre en cours (pas un message par titre, 24 h sur 24).
+        if (state.radio) return;
+        await state.textChannel?.send({ content: `▶️ Lecture : **${plain(track.title, 200)}**`, allowedMentions: { parse: [] } }).catch(() => {});
       } else if (event === "track_failed") {
         state.radioFailures = (state.radioFailures ?? 0) + 1;
         if (state.radio && state.radioFailures > RADIO_FAILURE_PAUSE.consecutive) return;
@@ -347,6 +362,10 @@ async function startRadio(guild, config, preloadedPlaylist = null) {
   state.current = null;
   state.radioFailures = 0;
   await advance(state);
+  // Un seul panneau radio (❤️ J'aime, playlists, à suivre), réutilisé aux reconnexions.
+  if (!state.panelMessage && state.textChannel) {
+    state.panelMessage = await state.textChannel.send(buildPanel(state)).catch(() => null);
+  }
   return state;
 }
 
@@ -527,6 +546,16 @@ function ensureSameVoice(message, state) {
   assertSameVoice(userChannel, botChannel);
 }
 
+/** Le volume est appliqué par FFmpeg : on relance le titre à la position atteinte. */
+async function applyVolume(state, volume) {
+  state.volume = Math.min(1, Math.max(0, Math.round(volume * 100) / 100));
+  if (state.current && state.connection) {
+    const elapsed = (state.currentOffset ?? 0) + (state.player.state.resource?.playbackDuration ?? 0) / 1000;
+    await playTrack(state, state.current, { seekSeconds: resumePosition(elapsed, state.current.duration) });
+  }
+  await updatePanel(state);
+}
+
 function parseVolume(value) {
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error("Le volume doit être compris entre 0 et 100.");
@@ -635,24 +664,18 @@ export async function handleMusicMessage(message) {
       state.player.stop(true);
       await message.reply("⏭️ Musique passée.");
     } else if (command === "=queue") {
-      const lines = state.queue.slice(0, 15).map((t, i) => `**${i + 1}.** ${t.title} — ${formatDuration(t.duration)}`);
       await message.reply({
         embeds: [brandEmbed(new EmbedBuilder().setColor(0xe21d2f).setTitle("📜 File d'attente")
-          .setDescription(lines.length ? lines.join("\n") : "La file d'attente est vide.")
+          .setDescription(queueText(panelView(state)))
           .setFooter({ text: `${state.queue.length} titre(s) en attente` }))],
+        allowedMentions: { parse: [] },
       });
     } else if (command === "=nowplaying" || command === "=np") {
       if (!state.current) throw new Error("Aucune musique en cours.");
       await message.reply({ embeds: [buildPanel(state).embeds[0]] });
     } else if (command === "=volume" || command === "=vol") {
       if (!input) throw new Error("Utilisation : `=volume 50` (0 à 100).");
-      state.volume = parseVolume(input);
-      // Le volume est appliqué par FFmpeg : on relance le titre à la position atteinte.
-      if (state.current && state.connection) {
-        const elapsed = (state.currentOffset ?? 0) + (state.player.state.resource?.playbackDuration ?? 0) / 1000;
-        await playTrack(state, state.current, { seekSeconds: resumePosition(elapsed, state.current.duration) });
-      }
-      await updatePanel(state);
+      await applyVolume(state, parseVolume(input));
       await message.reply(`🔊 Volume réglé à **${Math.round(state.volume * 100)} %**.`);
     } else if (command === "=loop") {
       const modes = ["off", "track", "queue", "auto"];
@@ -735,8 +758,107 @@ export async function handleMusicPick(interaction) {
   return true;
 }
 
+/** Charge une playlist enregistrée du membre dans la file (et lance la lecture si rien ne joue). */
+async function queueSavedPlaylist(member, textChannel, name) {
+  const state = queues.get(member.guild.id);
+  if (state?.radio) throw new Error("La radio 24/7 est active : un administrateur doit l'arrêter avant de lancer une playlist.");
+  const tracks = loadPlaylist(member.guild.id, member.id, name);
+  const ready = await connectMember(member, textChannel);
+  const room = MAX_TRACKS_PER_GUILD - ready.queue.length - (ready.current ? 1 : 0);
+  const added = tracks.slice(0, Math.max(0, room)).map((t) => ({ ...t, requesterId: member.id }));
+  if (!added.length) throw new Error("La file d'attente est pleine.");
+  ready.queue.push(...added);
+  if (ready.player.state.status !== AudioPlayerStatus.Playing && ready.player.state.status !== AudioPlayerStatus.Paused && !ready.current) await advance(ready);
+  else await updatePanel(ready);
+  if (!ready.panelMessage && textChannel?.send) ready.panelMessage = await textChannel.send(buildPanel(ready)).catch(() => null);
+  return added.length;
+}
+
+const PERSONAL_ACTIONS = new Set(["like", "playlists", "queue"]);
+const NEW_PLAYLIST_MODAL = Object.freeze({
+  title: "Nouvelle playlist",
+  custom_id: "musicpl:new",
+  components: [{ type: 1, components: [{ type: 4, custom_id: "name", label: "Nom de la playlist", style: 1, min_length: 1, max_length: 40, required: true, placeholder: "Ex. : Soirée, Chill, Sport…" }] }],
+});
+
+/** Menus éphémères « Playlists » et fenêtre « Nouvelle playlist ». */
+async function handleMusicPlaylistInteraction(interaction) {
+  const id = String(interaction.customId ?? "");
+  if (!interaction.guild) {
+    await interaction.reply({ content: "Cette action s'utilise sur un serveur.", ephemeral: true }).catch(() => {});
+    return true;
+  }
+  const choice = interaction.isStringSelectMenu?.() ? String(interaction.values?.[0] ?? "") : "";
+  if (id === "musicpl:add" && choice === "new") {
+    await interaction.showModal(NEW_PLAYLIST_MODAL).catch(() => {});
+    return true;
+  }
+  await interaction.deferReply({ ephemeral: true });
+  try {
+    const guildId = interaction.guild.id;
+    const userId = interaction.user.id;
+    const state = queues.get(guildId);
+    let text;
+    if (id === "musicpl:new") {
+      if (!state?.current) throw new Error("Plus aucune musique en cours à ajouter.");
+      const added = addToPlaylist(guildId, userId, interaction.fields.getTextInputValue("name"), state.current);
+      text = `✨ Playlist **${plain(added.name, 40)}** : **${plain(state.current.title, 80)}** ${added.added ? "ajouté" : "y était déjà"} (${added.count} titre(s)).`;
+    } else {
+      const name = choice.startsWith("pl:") ? choice.slice(3) : "";
+      if (!name) throw new Error("Choix inconnu.");
+      if (id === "musicpl:add") {
+        if (!state?.current) throw new Error("Plus aucune musique en cours à ajouter.");
+        const added = addToPlaylist(guildId, userId, name, state.current);
+        text = added.added ? `➕ **${plain(state.current.title, 80)}** ajouté à **${plain(added.name, 40)}** (${added.count} titre(s)).` : `Déjà dans **${plain(added.name, 40)}**.`;
+      } else if (id === "musicpl:play") {
+        enforceMusicCooldown(guildId, userId);
+        const member = await interaction.guild.members.fetch(userId);
+        const count = await queueSavedPlaylist(member, interaction.channel, name);
+        text = `▶️ **${plain(name, 40)}** : ${count} titre(s) ajouté(s) à la file.`;
+      } else throw new Error("Menu inconnu.");
+    }
+    await interaction.editReply({ content: text, allowedMentions: { parse: [] } });
+  } catch (error) {
+    await interaction.editReply({ content: `❌ ${error.message}`, allowedMentions: { parse: [] } }).catch(() => {});
+  }
+  return true;
+}
+
+/** ❤️ J'aime, 📂 Playlists, 📜 File : pour chacun, sans être dans le vocal, radio comprise. */
+async function handlePersonalMusicAction(interaction, action) {
+  await interaction.deferReply({ ephemeral: true });
+  try {
+    const state = queues.get(interaction.guildId);
+    if (action === "like") {
+      if (!state?.current) throw new Error("Aucune musique en cours.");
+      const result = toggleLike(interaction.guildId, interaction.user.id, state.current);
+      await interaction.editReply({
+        content: result.liked
+          ? `❤️ **${plain(state.current.title, 80)}** ajouté à tes **${LIKED_PLAYLIST}** (${result.count}). Relance-les avec 📂 Playlists.`
+          : `💔 **${plain(state.current.title, 80)}** retiré de tes **${LIKED_PLAYLIST}** (${result.count} restant(s)).`,
+        allowedMentions: { parse: [] },
+      });
+    } else if (action === "queue") {
+      await interaction.editReply({ content: `📜 **File d'attente**\n${queueText(panelView(state))}`, allowedMentions: { parse: [] } });
+    } else {
+      await interaction.editReply(playlistMenus(listPlaylists(interaction.guildId, interaction.user.id), { canAdd: Boolean(state?.current), liked: LIKED_PLAYLIST }));
+    }
+  } catch (error) {
+    await interaction.editReply({ content: `❌ ${error.message}`, allowedMentions: { parse: [] } }).catch(() => {});
+  }
+  return true;
+}
+
 export async function handleMusicInteraction(interaction) {
-  if (!interaction.isButton() || !interaction.customId.startsWith("music:")) return false;
+  const id = String(interaction.customId ?? "");
+  if (id.startsWith("musicpl:") && (interaction.isStringSelectMenu?.() || interaction.isModalSubmit?.())) return handleMusicPlaylistInteraction(interaction);
+  if (!interaction.isButton?.() || !id.startsWith("music:")) return false;
+  const requested = id.split(":")[1];
+  if (!interaction.guildId) {
+    await interaction.reply({ content: "Ce bouton s'utilise sur un serveur.", ephemeral: true }).catch(() => {});
+    return true;
+  }
+  if (PERSONAL_ACTIONS.has(requested)) return handlePersonalMusicAction(interaction, requested);
   await interaction.deferReply({ ephemeral: true });
   try {
     enforceMusicCooldown(interaction.guildId, interaction.user.id);
@@ -758,7 +880,7 @@ export async function handleMusicInteraction(interaction) {
         return true;
       }
       state.player.stop(true);
-    } else if (["stop", "loop", "shuffle"].includes(action) && !isDj(member)) {
+    } else if (["stop", "loop", "shuffle", "volup", "voldown"].includes(action) && !isDj(member)) {
       throw new Error("Ce bouton est réservé au rôle DJ (ou au staff).");
     } else if (action === "stop") {
       state.queue = [];
@@ -773,6 +895,10 @@ export async function handleMusicInteraction(interaction) {
         const j = Math.floor(Math.random() * (i + 1));
         [state.queue[i], state.queue[j]] = [state.queue[j], state.queue[i]];
       }
+    } else if (action === "volup" || action === "voldown") {
+      await applyVolume(state, state.volume + (action === "volup" ? 0.1 : -0.1));
+      await interaction.editReply(`🔊 Volume : **${Math.round(state.volume * 100)} %**.`);
+      return true;
     } else throw new Error("Bouton inconnu.");
     await updatePanel(state);
     await interaction.editReply("✅ Commande exécutée.");
@@ -856,15 +982,8 @@ export async function handleMusicExtrasInteraction(interaction) {
         const saved = savePlaylist(guild.id, member.id, interaction.options.getString("nom", true), [state.current, ...state.queue].filter(Boolean));
         text = `💾 Playlist **${saved.name}** enregistrée (${saved.count} titre(s)).`;
       } else {
-        if (state.radio) throw new Error("La radio 24/7 est active.");
-        const tracks = loadPlaylist(guild.id, member.id, interaction.options.getString("nom", true));
-        const ready = await connectMember(member, interaction.channel);
-        const room = MAX_TRACKS_PER_GUILD - ready.queue.length - (ready.current ? 1 : 0);
-        const added = tracks.slice(0, Math.max(0, room)).map((t) => ({ ...t, requesterId: member.id }));
-        if (!added.length) throw new Error("La file d'attente est pleine.");
-        ready.queue.push(...added);
-        if (ready.player.state.status !== AudioPlayerStatus.Playing && ready.player.state.status !== AudioPlayerStatus.Paused && !ready.current) await advance(ready);
-        text = `▶️ Playlist chargée : **${added.length}** titre(s) ajouté(s).`;
+        const count = await queueSavedPlaylist(member, interaction.channel, interaction.options.getString("nom", true));
+        text = `▶️ Playlist chargée : **${count}** titre(s) ajouté(s).`;
       }
     }
     await interaction.editReply({ content: text, allowedMentions: { parse: [] } });

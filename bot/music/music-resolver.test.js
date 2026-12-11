@@ -237,3 +237,60 @@ test("yt-dlp : chemin réglé, sinon l'exécutable tenu à jour par /maj, sinon 
   assert.equal(ytDlpBinary({ HOME: "/home/opc" }, (p) => p === "/home/opc/.local/bin/yt-dlp"), "/home/opc/.local/bin/yt-dlp");
   assert.equal(ytDlpBinary({ HOME: "/home/opc" }, () => false), "yt-dlp");
 });
+
+function routedSpawn(routes, calls = []) {
+  return (_binary, args) => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    calls.push(args);
+    const target = args[args.length - 1];
+    const route = routes.find(([prefix]) => target.startsWith(prefix))?.[1] ?? { code: 1, stderr: "ERROR: nothing" };
+    process.nextTick(() => {
+      if (route.stderr) child.stderr.write(route.stderr);
+      child.stdout.end(route.json ? JSON.stringify(route.json) : "");
+      child.emit("close", route.code ?? 0);
+    });
+    return child;
+  };
+}
+
+test("recherche : YouTube bloqué → mêmes mots sur SoundCloud, seuls les liens publics sont gardés", async () => {
+  const calls = [];
+  const results = await searchMusic("Daft Punk One More Time", { spawn: routedSpawn([
+    ["ytsearch5:", { code: 1, stderr: "ERROR: Sign in to confirm you're not a bot" }],
+    ["scsearch5:", { json: { entries: [
+      { title: "One More Time", uploader: "daftpunk", duration: 320.4, url: "https://api.soundcloud.com/tracks/123", webpage_url: "https://soundcloud.com/daftpunk/one-more-time" },
+      { title: "API only", url: "https://api.soundcloud.com/tracks/456" },
+      { title: "Piège", webpage_url: "https://evil.example/daftpunk/x" },
+    ] } }],
+  ], calls) });
+  assert.deepEqual(results, [{ url: "https://soundcloud.com/daftpunk/one-more-time", title: "One More Time", channel: "daftpunk", duration: 320, source: "SoundCloud" }]);
+  assert.equal(calls.length, 2);
+});
+
+test("recherche : YouTube et SoundCloud en échec → l'erreur reste claire ; yt-dlp absent → pas de second essai", async () => {
+  await assert.rejects(searchMusic("titre", { spawn: routedSpawn([]) }), /Recherche impossible/);
+  const calls = [];
+  const missing = (_b, args) => { calls.push(args); const c = new EventEmitter(); c.stdout = new PassThrough(); c.stderr = new PassThrough(); c.kill = () => {}; process.nextTick(() => c.emit("error", Object.assign(new Error("x"), { code: "ENOENT" }))); return c; };
+  await assert.rejects(searchMusic("titre", { spawn: missing }), /n'est pas installé/);
+  assert.equal(calls.length, 1);
+});
+
+test("cookies YouTube (décision 115) : aussi pour la recherche et la lecture des playlists", async () => {
+  const { resolveYoutubePlaylist } = await import("./music-resolver.js");
+  const env = { PND_YTDLP_COOKIES: "/home/opc/fwu-data/youtube-cookies.txt", PATH: "/usr/bin" };
+  const calls = [];
+  const spawn = routedSpawn([
+    ["ytsearch5:", { json: { entries: [{ id: "dQw4w9WgXcQ", title: "T" }] } }],
+    ["https://www.youtube.com/playlist", { json: { title: "L", entries: [{ id: "dQw4w9WgXcQ", title: "T" }] } }],
+  ], calls);
+  await searchMusic("titre", { env, spawn, fileExists: () => true });
+  await resolveYoutubePlaylist("https://www.youtube.com/playlist?list=PL0123456789", { env, spawn, fileExists: () => true });
+  for (const args of calls) {
+    assert.equal(args[args.indexOf("--cookies") + 1], "/home/opc/fwu-data/youtube-cookies.txt");
+    assert.ok(args.indexOf("--cookies") < args.indexOf("--"), "option avant la cible");
+  }
+  assert.equal(calls.length, 2);
+});

@@ -91,3 +91,22 @@ test("favoris : 100 titres au plus par playlist", () => {
   for (let i = 0; i < 100; i += 1) x.addToPlaylist("g", "full", "max", { title: `T${i}`, url: `https://t/${i}` });
   assert.throws(() => x.addToPlaylist("g", "full", "max", { title: "trop", url: "https://t/x" }), /pleine/);
 });
+
+test("❤️ Titres likés : le bouton ajoute puis retire, le plus récent en tête, isolé par serveur et membre", () => {
+  assert.equal(x.LIKED_PLAYLIST, "Titres likés");
+  assert.throws(() => x.toggleLike("g", "liker", null), /Aucune musique/);
+  const a = { title: "A", url: "https://rr1.googlevideo.com/a?sig=1", webpageUrl: "https://www.youtube.com/watch?v=aaaaaaaaaaa" };
+  const b = { title: "B", url: "https://rr1.googlevideo.com/b?sig=2", webpageUrl: "https://www.youtube.com/watch?v=bbbbbbbbbbb" };
+  assert.deepEqual(x.toggleLike("g", "liker", a), { liked: true, count: 1 });
+  assert.deepEqual(x.toggleLike("g", "liker", b), { liked: true, count: 2 });
+  assert.equal(x.isLiked("g", "liker", a), true);
+  assert.equal(x.isLiked("h", "liker", a), false, "autre serveur");
+  assert.equal(x.isLiked("g", "autre", a), false, "autre membre");
+  const saved = x.loadPlaylist("g", "liker", "Titres likés");
+  assert.deepEqual(saved.map((t) => t.title), ["B", "A"], "dernier like en premier");
+  assert.equal(saved[0].url, "https://www.youtube.com/watch?v=bbbbbbbbbbb", "lien de page, jamais le flux signé");
+  assert.ok(saved.every((t) => t.resolveOnPlay));
+  assert.deepEqual(x.toggleLike("g", "liker", { ...a, url: "https://autre-flux" }), { liked: false, count: 1 }, "même page = même titre");
+  assert.deepEqual(x.toggleLike("g", "liker", b), { liked: false, count: 0 });
+  assert.throws(() => x.loadPlaylist("g", "liker", "Titres likés"), /introuvable/, "liste vide supprimée");
+});

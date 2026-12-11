@@ -26,7 +26,24 @@ Si les exécutables ne sont pas dans le PATH du processus PM2, définir `PND_FFM
 - `/music player play recherche: lien YouTube ou titre`
 - `=play lien YouTube ou titre`
 
-Les liens YouTube et SoundCloud HTTPS sont pris en charge. Une recherche textuelle est effectuée sur YouTube. Les URL audio directes déjà autorisées restent disponibles pour les radios et les flux compatibles. Les liens Spotify ne donnent pas accès au flux audio Spotify : ils ne sont pas lus directement.
+Les liens YouTube et SoundCloud HTTPS sont pris en charge. Une recherche textuelle est effectuée sur YouTube, puis sur SoundCloud si YouTube bloque ou ne trouve rien. Les URL audio directes déjà autorisées restent disponibles pour les radios et les flux compatibles. Les liens Spotify ne donnent pas accès au flux audio Spotify : ils ne sont pas lus directement.
+
+### Lecteur (décision 180)
+
+Le panneau du lecteur montre le titre en cours (cliquable), la progression, les titres à suivre, le volume, la répétition et l'effet. Boutons : ⏸️/▶️, ⏭️, ⏹️, 🔁, 🔀 (arrêt, répétition, mélange et volume réservés au rôle DJ s'il existe), ❤️ J'aime, 📂 Playlists, 📜 File, 🔉/🔊.
+
+- ❤️ ajoute le titre en cours à tes **Titres likés** (ou l'en retire). Ils se relancent depuis 📂 Playlists.
+- 📂 ouvre deux menus visibles de toi seul : ajouter le titre à une de tes playlists (ou en créer une), et lancer une playlist.
+- La radio 24/7 garde un seul panneau (❤️, playlists, file) et ne poste plus un message par titre.
+
+### Quand YouTube bloque le serveur
+
+Les serveurs d'hébergement (Oracle…) reçoivent parfois « Sign in to confirm you're not a bot ». Le bot :
+
+1. cherche alors les mêmes mots sur SoundCloud (recherche et lecture d'un titre) ;
+2. pour la radio sur playlist, rejoue la dernière liste lue avec succès au lieu de s'arrêter.
+
+Pour réduire ces blocages, l'OWNER peut, sur le VPS uniquement, déposer le fichier de cookies d'un **compte YouTube dédié** (jamais un compte personnel) au format Netscape, avec l'accès `600`, puis indiquer son chemin dans `PND_YTDLP_COOKIES` (décision 115). Ces cookies servent à la lecture, à la recherche et aux playlists. Ne jamais les mettre dans le dépôt, un message ou un journal. Garder yt-dlp à jour (`/maj` le met à jour).
 
 Les vidéos privées, géobloquées, soumises à restriction ou nécessitant une connexion ne sont pas garanties. Le bot ne contourne pas les protections d'accès. Respecter les conditions des plateformes et les droits sur les contenus.
 
