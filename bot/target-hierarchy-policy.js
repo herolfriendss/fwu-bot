@@ -53,7 +53,7 @@ export function evaluateTargetHierarchy({
   pndOwnerId = null,
   enforceActorRank = true,
   allowSelf = false,
-  // Décision 182 : palier 0 % (association explicite) au-dessus de tous sauf l'OWNER.
+  // Décision 183 : palier 0 % (association explicite) au-dessus de tous sauf l'OWNER.
   actorTier0 = false,
   targetTier0 = false,
 }) {

@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { discord, discordWrite, invalidateCache, requireOwner, snowflake } from "@/lib/discord.server";
+import { discord, discordWrite, invalidateCache, requireConsoleAccess, snowflake } from "@/lib/discord.server";
 import { EXTRA_SLASH_COMMANDS, SLASH_COMMANDS, toDiscordCommand } from "@/lib/slash-commands";
 import { commandFormSchema } from "@/lib/custom-commands";
 import { parseDelegatedProfiles, slashCommandNamesDelegatedAway } from "@/lib/bot-profiles";
@@ -8,7 +8,7 @@ import { listCustomCommands } from "@/lib/custom-commands.server";
 type RegisteredCommand = { id: string; name: string; description: string; type?: number; default_member_permissions?: string | null };
 
 export const getSlashStatus = createServerFn({ method: "GET" }).handler(async () => {
-  await requireOwner();
+  await requireConsoleAccess();
   const app = await discord<{ id: string; verify_key?: string; interactions_endpoint_url?: string | null; bot_require_code_grant?: boolean; bot?: { username?: string } }>("applications/@me");
   const registered = await discord<RegisteredCommand[]>(`applications/${app.id}/commands`);
   const custom = await listCustomCommands(app.id);
@@ -36,7 +36,7 @@ export const getSlashStatus = createServerFn({ method: "GET" }).handler(async ()
 // rejected by the Discord gateway proxy, so new commands can take up to an hour
 // to appear everywhere; updates to already-registered names show up immediately.
 export const registerSlashCommands = createServerFn({ method: "POST" }).handler(async () => {
-  await requireOwner();
+  await requireConsoleAccess();
   const app = await discord<{ id: string }>("applications/@me");
   const existing = await discord<RegisteredCommand[]>(`applications/${app.id}/commands`);
   const ours = new Set(SLASH_COMMANDS.map((c) => c.name));
@@ -58,7 +58,7 @@ export const registerSlashCommands = createServerFn({ method: "POST" }).handler(
 export const saveSlashCommand = createServerFn({ method: "POST" })
   .validator((input: unknown) => commandFormSchema.parse(input))
   .handler(async ({ data }) => {
-    await requireOwner();
+    await requireConsoleAccess();
     const app = await discord<{ id: string }>("applications/@me");
     const existing = await discord<RegisteredCommand[]>(`applications/${app.id}/commands`);
     const current = data.id ? existing.find((c) => c.id === data.id) : undefined;
@@ -91,7 +91,7 @@ export const saveSlashCommand = createServerFn({ method: "POST" })
 export const deleteSlashCommand = createServerFn({ method: "POST" })
   .validator((d: { id: string }) => ({ id: snowflake(d.id) }))
   .handler(async ({ data }) => {
-    await requireOwner();
+    await requireConsoleAccess();
     const app = await discord<{ id: string }>("applications/@me");
     await discordWrite(`applications/${app.id}/commands/${data.id}`, "DELETE");
     invalidateCache(`applications/${app.id}/commands`);

@@ -11,9 +11,9 @@ export const Route = createFileRoute("/api/incident")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Owner-only: verified Discord OAuth session; shared dashboard passwords are not accepted.
-        const { isOwner } = await import("@/lib/discord.server");
-        if (!(await isOwner())) return json(401, "Session expirée : reconnectez-vous.");
+        // OWNER or authorised co-admin: verified Discord OAuth session; shared dashboard passwords are not accepted.
+        const { hasConsoleAccess } = await import("@/lib/discord.server");
+        if (!(await hasConsoleAccess())) return json(401, "Session expirée : reconnectez-vous.");
 
         let input;
         try {

@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireOwner, discord, snowflake, cache } from "./discord.server";
+import { requireConsoleAccess, discord, snowflake, cache } from "./discord.server";
 import { readRuntimeStatus } from "./bot-status.server";
 
 // Dashboard owner authentication is exclusively Discord OAuth2 (identify + PKCE).
@@ -22,7 +22,7 @@ export type Message = {
 };
 
 export const getOverview = createServerFn({ method: "GET" }).handler(async () => {
-  await requireOwner();
+  await requireConsoleAccess();
   const [bot, runtime] = await Promise.all([
     discord<BotUser>("users/@me"),
     readRuntimeStatus(),
@@ -40,7 +40,7 @@ export const getOverview = createServerFn({ method: "GET" }).handler(async () =>
 export const getChannels = createServerFn({ method: "GET" })
   .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
-    await requireOwner();
+    await requireConsoleAccess();
     const chans = await discord<Channel[]>(`guilds/${data.guildId}/channels`);
     return chans
       .filter((c) => c.type === 0 || c.type === 5)
@@ -51,7 +51,7 @@ export const getChannels = createServerFn({ method: "GET" })
 export const getMessages = createServerFn({ method: "GET" })
   .validator((d: { channelId: string }) => ({ channelId: snowflake(d.channelId) }))
   .handler(async ({ data }) => {
-    await requireOwner();
+    await requireConsoleAccess();
     const msgs = await discord<Message[]>(`channels/${data.channelId}/messages?limit=30`);
     return msgs.map((m) => ({
       id: m.id,
@@ -68,7 +68,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     return { channelId: snowflake(d.channelId), content };
   })
   .handler(async ({ data }) => {
-    await requireOwner();
+    await requireConsoleAccess();
     const m = await discord<Message>(`channels/${data.channelId}/messages`, {
       method: "POST",
       body: JSON.stringify({ content: data.content }),

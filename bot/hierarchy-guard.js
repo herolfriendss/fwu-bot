@@ -112,7 +112,7 @@ export function decideHierarchy({ actorId, targetId, actorPosition, targetPositi
   if (pndOwnerId && targetId === pndOwnerId) return HIERARCHY_MESSAGES.owner;
   if (guildOwnerId && targetId === guildOwnerId && actorId !== pndOwnerId) return HIERARCHY_MESSAGES.guildOwner;
   if (hasFullAccess(actorId, { guildOwnerId, pndOwnerId })) return null;
-  // Décision 182 : le palier 0 % (association explicite /quota palier, jamais un nom de rôle) est
+  // Décision 183 : le palier 0 % (association explicite /quota palier, jamais un nom de rôle) est
   // au-dessus de tout le monde sauf l'OWNER, quelle que soit la place des rôles dans Discord.
   // Entre deux paliers 0 %, aucun n'est au-dessus de l'autre.
   if (targetTier0) return HIERARCHY_MESSAGES.tier0;

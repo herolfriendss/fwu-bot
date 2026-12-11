@@ -188,7 +188,7 @@ test("audit §13 (décision 168) : durée de rôle perso, levée de malus et ret
   }
 });
 
-test("décision 182 : le palier 0 % est au-dessus de tous sauf l'OWNER, quelle que soit la place des rôles", async () => {
+test("décision 183 : le palier 0 % est au-dessus de tous sauf l'OWNER, quelle que soit la place des rôles", async () => {
   const d = (extra) => decideHierarchy({ ...base, actorId: "2", targetId: "3", ...extra });
   assert.equal(d({ actorPosition: 1, targetPosition: 99, actorTier0: true }), null, "0 % avec un rôle placé plus bas agit quand même");
   assert.equal(d({ actorPosition: 99, targetPosition: 1, targetTier0: true }), HIERARCHY_MESSAGES.tier0, "personne d'autre ne vise un 0 %");

@@ -154,7 +154,7 @@ test("missing or unreadable hierarchy data fails closed", () => {
   );
 });
 
-test("décision 182 : palier 0 % au-dessus de tous sauf l'OWNER (DOG, MENOTTE, blacklist, modération)", async () => {
+test("décision 183 : palier 0 % au-dessus de tous sauf l'OWNER (DOG, MENOTTE, blacklist, modération)", async () => {
   const { evaluateTargetHierarchy, HIERARCHY_CODES } = await import("./target-hierarchy-policy.js");
   const m = (id, position) => ({ id, roles: { highest: { position } } });
   const bot = m("bot", 100);

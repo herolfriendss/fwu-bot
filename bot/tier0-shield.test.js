@@ -158,7 +158,7 @@ test("bannissement d'un membre protégé : débanni aussitôt ; expulsion : sign
   assert.ok(w.logs.some((l) => /expulsion/.test(l) && l.includes(ATTACKER)));
 });
 
-test("décision 181 : micro coupé par l'OWNER sur un palier 0 % → la coupure est remise et reste", async () => {
+test("décision 182 : micro coupé par l'OWNER sur un palier 0 % → la coupure est remise et reste", async () => {
   const w = world({ auditEntries: [muteEntry(OWNER)] });
   const m = w.member(PROTECTED, ["zero"]);
   const first = await handleTier0VoiceState(w.voice(m, {}), w.voice(m, { serverMute: true }), w);

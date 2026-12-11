@@ -233,7 +233,7 @@ export async function handleTier0VoiceState(oldState, newState, { audit = () => 
   // Instantané : on rétablit d'abord, l'auteur est retrouvé ensuite pour le journal.
   for (const change of changes) {
     if (!newState.channelId) continue; // sorti du vocal entre-temps : Discord rétablira à la prochaine connexion
-    // Décision 181 : coupure remise par le bot pour l'OWNER juste après une annulation → on la laisse.
+    // Décision 182 : coupure remise par le bot pour l'OWNER juste après une annulation → on la laisse.
     if (takeOwnerKeep(guild.id, member.id, change.key)) continue;
     let actorId = null;
     const lookup = async () => (actorId = await findMemberUpdateActor(guild, member.id, [change.key]));
