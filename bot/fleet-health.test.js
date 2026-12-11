@@ -1,8 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { evaluateFleet, runFleetHealth } from "./fleet-health.js";
+
+// Faux programmes (curl, crontab, node) pour tester des morceaux de /maj. Ils sont créés à côté du
+// bot, pas dans /tmp : sur le VPS, /tmp peut être monté « noexec » (11/12) et le shell prenait alors
+// les VRAIS curl et crontab. Chaque appel vérifie d'abord que ce sont bien les faux qui répondent.
+async function fakeBin(prefix) {
+  const path = await import("node:path");
+  const root = fileURLToPath(new URL("./.tmp-tests/", import.meta.url));
+  fs.mkdirSync(root, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(root, prefix));
+  const assertFakes = (env, names) => {
+    for (const name of names) {
+      const found = spawnSync("bash", ["-c", `command -v ${name}`], { env, encoding: "utf8" }).stdout.trim();
+      assert.equal(found, path.join(dir, name), `${name} doit être le faux programme du test, jamais le vrai`);
+    }
+  };
+  return { dir, assertFakes, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
 
 const row = (name, status = "online", restarts = 0) => ({ name, pm2_env: { status, restart_time: restarts } });
 
@@ -51,17 +69,19 @@ test("/maj pipeline: the version is recorded only after the fleet health check p
   assert.match(script, /\[\[ "\$HEALTH_RC" == 0 \]\] \|\| fail "Santé après mise à jour/);
 });
 
-test("/maj report: the Render line compares the published commit, never assumes Render followed the VPS", async () => {
+test("/maj report: the Render line compares the published commit, never assumes Render followed the VPS", async (t) => {
   const { execFileSync } = await import("node:child_process");
-  const os = await import("node:os");
   const path = await import("node:path");
   const script = fs.readFileSync(fileURLToPath(new URL("../scripts/installation/fwu-auto-update.sh", import.meta.url)), "utf8");
   const block = script.slice(script.indexOf('RENDER_URL="${FWU_RENDER_URL'), script.indexOf('echo "$RENDER_NOTE"'));
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fwu-render-"));
+  const { dir, assertFakes, cleanup } = await fakeBin("fwu-render-");
+  t.after(cleanup);
   const sha = "0123456789abcdef0123456789abcdef01234567";
   const run = (body, target) => {
     fs.writeFileSync(path.join(dir, "curl"), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
-    return execFileSync("bash", ["-c", `${block}\nprintf '%s' "$RENDER_NOTE"`], { env: { PATH: `${dir}:/usr/bin:/bin`, TARGET_COMMIT: target }, encoding: "utf8" });
+    const env = { PATH: `${dir}:/usr/bin:/bin`, TARGET_COMMIT: target };
+    assertFakes(env, ["curl"]);
+    return execFileSync("bash", ["-c", `${block}\nprintf '%s' "$RENDER_NOTE"`], { env, encoding: "utf8" });
   };
   assert.equal(run(`echo '{"commit":"${sha}","host":"render"}'`, sha), "Render : même version");
   assert.match(run(`echo '{"commit":"${"f".repeat(40)}"}'`, sha), /^Render : autre version \(fffffff\), il se déploie seul depuis main$/);
@@ -71,19 +91,20 @@ test("/maj report: the Render line compares the published commit, never assumes 
   assert.match(script, /status "done" "Terminée .*· VPS à jour · \$RENDER_NOTE"/);
 });
 
-test("/maj schedules backup and monitoring once, never twice, and keeps the OWNER's own lines", async () => {
+test("/maj schedules backup and monitoring once, never twice, and keeps the OWNER's own lines", async (t) => {
   const { execFileSync } = await import("node:child_process");
-  const os = await import("node:os");
   const path = await import("node:path");
   const script = fs.readFileSync(fileURLToPath(new URL("../scripts/installation/fwu-auto-update.sh", import.meta.url)), "utf8");
   const block = script.slice(script.indexOf("cron_once() {"), script.indexOf("# Synchronisation locale (04/12)"));
   assert.ok(script.indexOf("cron_once() {") > script.indexOf('if [[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]]; then echo "Essai à blanc'), "never in a dry run");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fwu-cron-"));
+  const { dir, assertFakes, cleanup } = await fakeBin("fwu-cron-");
+  t.after(cleanup);
   const tab = path.join(dir, "tab");
   fs.writeFileSync(tab, "5 5 * * * bash /home/opc/fwu-sauvegarde.sh --custom\n");
   fs.writeFileSync(path.join(dir, "crontab"), `#!/bin/bash\nif [[ "$1" == "-l" ]]; then cat "${tab}"; else cat > "${tab}.new" && mv "${tab}.new" "${tab}"; fi\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(dir, "node"), "#!/bin/bash\n", { mode: 0o755 });
-  const run = () => execFileSync("bash", ["-c", block], { env: { PATH: `${dir}:/usr/bin:/bin`, H: "/home/opc", DATA: dir }, encoding: "utf8" });
+  const env = { PATH: `${dir}:/usr/bin:/bin`, H: "/home/opc", DATA: dir };
+  const run = () => { assertFakes(env, ["crontab", "node"]); return execFileSync("bash", ["-c", block], { env, encoding: "utf8" }); };
   run();
   assert.equal(fs.readFileSync(tab, "utf8"), "5 5 * * * bash /home/opc/fwu-sauvegarde.sh --custom\n", "the OWNER's backup line is kept, no duplicate; no webhook, no monitoring");
   fs.writeFileSync(path.join(dir, ".alerte-webhook"), "https://discord.com/api/webhooks/1/x");

@@ -59,3 +59,4 @@ bot/.session-wait
 # Simulateur de recette (bot/scripts/test-sync-server.mjs)
 bot/test-sync-settings.json
 bot/test-sync-settings.json.tmp
+bot/.tmp-tests/
