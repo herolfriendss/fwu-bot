@@ -55,7 +55,7 @@ Couverture par thème (fichiers de test du bot, approximatif) :
 | 5 | Communications inter-bots | 🟡 | Baux de domaine, relais IA (146), relais de logs borné : testés. Jamais vus avec 11 processus réels depuis #268. |
 | 6 | Économie | 🟡 | LE FISC complet (registre en ajout seul, factures, faillite). Invest + 🔒. |
 | 7 | Vocal | 🟡 | `/pv`, `=accessall`, actions de masse, anti-move, mute natif : audités et corrigés (167, 168). Recette `docs/recettes/vocal-prive-roles-perso-familles.md` à faire. |
-| 8 | Sécurité et modération | 🟡 (✅ pour l'existant du 05/12) | GUARD, automod, anti-raid, anti-nuke, quarantaine, palier 0. **Rotation des secrets exposés dans l'historique : 🔒 non faite.** |
+| 8 | Sécurité et modération | 🟡 (✅ pour l'existant du 05/12) | GUARD, automod, anti-raid, anti-nuke, quarantaine, palier 0. Historique Git sans aucun secret réel (2 063 commits, toutes branches, revérifié le 11/12) ; rotation préventive avant déploiement : procédure dans `docs/PROCEDURES_FINALISATION_2026-12-11.md` §B. |
 | 9 | Site et console | 🟡 | Accès OWNER vérifié par mutation (151), build OK. Déploiement Render automatique non constaté d'ici. |
 | 10 | Bases de données | 🟡 / 🔒 | SQLite : migrations additives au démarrage, testées. PostgreSQL partagé : 7 migrations, privilèges minimaux. Supabase : RLS partout (lu le 10/12). **Migration `202612100001_bot_ai_memory_audit.sql` non appliquée** et identifiant Supabase absent du VPS : 🔒. |
 | 11 | Sauvegardes | 🟠 / 🔒 | Sauvegarde avant `/maj` vérifiée dans le code. Destination distante (rclone) et clé de chiffrement non configurées : la sauvegarde reste locale. **Aucune restauration réelle testée.** |
@@ -119,7 +119,7 @@ Aucun doublon : chaque PR touche des fichiers distincts, et #272 ne contient que
 - /pv n'en est pas affecté : ses demandes, co-hôtes, blocages et échéances vivent dans ses propres tables, que `=accessall` ne lit ni n'écrit.
 - Garanties testées : `pv-accessall-separation.test.js` (aucune référence croisée de code ou de table, jamais @everyone) et `voice-accessall-undo.test.js` (conséquence figée par un test).
 
-**Administrateurs Discord en mode détection : comportement inchangé.**
+**Administrateurs Discord en mode détection** : comportement décrit ci-dessous, **modifié le 11/12 sur accord de l'OWNER (décision 170)** : la permission native Administrator n'est plus déconnectée, l'exemption est journalisée.
 - **Fonctionnement.** En mode détection, @everyone peut se connecter et le bot déconnecte toute personne non autorisée. L'OWNER configuré et le propriétaire du serveur passent toujours. Ensuite, un refus individuel de « Se connecter » posé sur un membre l'emporte, **même s'il est administrateur Discord**. Sans refus individuel, un administrateur est autorisé. Les boutons du bot (« Bloquer » d'une demande, blocage par panneau) refusent de viser un administrateur : ce refus ne peut donc venir que d'une modification manuelle des permissions du salon.
 - **Risques.**
   1. *Incohérence selon le mode.* En salle d'attente, Discord laisse entrer l'administrateur malgré le refus. En détection, le bot le sort.
@@ -132,7 +132,7 @@ Aucun doublon : chaque PR touche des fichiers distincts, et #272 ne contient que
 | Priorité | Lot | Qui | Contenu |
 |---|---|---|---|
 | **P0** | A. Fusions | OWNER (accord) puis moi | Ordre du §4. Aucun bug bloquant connu dans le code. |
-| **P0** | B. Sécurité de production | OWNER | Rotation des secrets exposés dans l'historique. Identifiant Supabase sur le VPS. Application de la migration `bot_ai_memory_audit` (par `/maj`). |
+| **P0** | B. Sécurité de production | OWNER | Rotation **préventive** des secrets (aucune fuite trouvée dans l'historique ; procédure §B). Identifiant Supabase sur le VPS. Application de la migration `bot_ai_memory_audit` (par `/maj`). |
 | **P1** | C. Serveur de test (§35) et recettes | OWNER crée l'application et le serveur ; moi : procédures et corrections | Les 3 recettes de `docs/recettes/`, plus les vérifications par bot et la console. Seul moyen de passer du 🟡 au ✅. |
 | **P1** | D. Déploiement | OWNER (`/maj lancer`) puis moi (contrôle) | Vérification : 11 bots en ligne, version = `main`, migration appliquée, Render à jour, compte à rebours `/pndevent` démarré. |
 | **P2** | E. Fiabilité et cohérence | Moi, avec accès OWNER pour le VPS | Corrections issues de C. Matrice des capacités du §13 (documentation). Test réel de restauration d'une sauvegarde. Webhook d'alerte et destination de sauvegarde (OWNER). |

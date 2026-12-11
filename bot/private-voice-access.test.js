@@ -77,7 +77,7 @@ test("co-hosts: owner-only, no bots, not the owner, at most MAX_COHOSTS", () => 
   assert.equal(pv.listCohosts(GUILD, CHANNEL).length, 0);
 });
 
-test("authorization: individual deny wins, @everyone never authorizes, role and member allows do", () => {
+test("authorization: individual deny wins (except native Administrator), @everyone never authorizes, role and member allows do", () => {
   const row = register("detection");
   const ch = channel({
     [GUILD]: overwrite({ allow: [P.Connect] }),
@@ -88,7 +88,7 @@ test("authorization: individual deny wins, @everyone never authorizes, role and 
   });
   assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("500000"), row, env }), false, "@everyone allow is not access");
   assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("510000"), row, env }), true);
-  assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("520000", { admin: true }), row, env }), false, "a block beats Administrator");
+  assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("520000", { admin: true }), row, env }), true, "décision 170 : la permission Administrator passe avant un refus individuel");
   assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("540000", { roles: ["530000"] }), row, env }), true);
   assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("550000", { roles: [GUILD] }), row, env }), false);
   assert.equal(pv.isAuthorizedInPrivateVoice({ channel: ch, member: member("560000", { admin: true }), row, env }), true);
@@ -155,4 +155,44 @@ test("detection join: no action for authorized members, waiting mode, same-chann
   const other = member("640000");
   assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: other }, { env }), false);
   assert.equal(other.calls.disconnect, 0);
+});
+
+test("décision 170 : en détection, un administrateur Discord visé par un refus reste et c'est journalisé ; non-admin, rôle ADMIN+ et palier 0 sans accès sont sortis", async () => {
+  register("detection");
+  const ADMIN_PLUS_ROLE = "650001";
+  const TIER0_ROLE = "650002";
+  const ch = channel({
+    [GUILD]: overwrite({ allow: [P.Connect] }),
+    "660000": overwrite({ deny: [P.Connect] }), // administrateur Discord bloqué à la main
+    "660001": overwrite({ deny: [P.Connect] }), // non-administrateur bloqué
+    "660002": overwrite({ deny: [P.Connect] }), // rôle ADMIN+ (FWU) sans permission native
+    "660003": overwrite({ deny: [P.Connect] }), // membre au palier 0, sans permission native
+  });
+  const events = [];
+  const audits = [];
+  const opts = { env, now: 1_000, record: (e) => events.push(e), audit: (guild, title, description) => audits.push([guild.id, title, description]), requestAccess: () => {} };
+  const admin = member("660000", { admin: true });
+  assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: admin }, opts), false);
+  assert.equal(admin.calls.disconnect, 0, "Administrator natif : jamais déconnecté par la détection");
+  assert.deepEqual(events, ["private_voice_detection_admin_exempt"]);
+  assert.equal(audits.length, 1);
+  assert.match(audits[0][2], /<@660000>/);
+  assert.doesNotMatch(audits[0][1] + audits[0][2], /FWU/);
+
+  const plain = member("660001");
+  const adminPlus = member("660002", { roles: [ADMIN_PLUS_ROLE] });
+  const tier0 = member("660003", { roles: [TIER0_ROLE] });
+  for (const m of [plain, adminPlus, tier0]) {
+    assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: m }, opts), true);
+    assert.equal(m.calls.disconnect, 1, `${m.id} : aucune exemption sans la permission native`);
+  }
+  assert.equal(audits.length, 1, "seule l'exemption est journalisée comme telle");
+
+  // Un administrateur sans refus individuel entre sans bruit (pas de journal à chaque arrivée).
+  const quietAdmin = member("660004", { admin: true });
+  assert.equal(await pv.handlePrivateVoiceJoin({}, { channel: ch, channelId: CHANNEL, member: quietAdmin }, opts), false);
+  assert.equal(audits.length, 1);
+  // L'exemption n'accorde aucun droit de décision sur la vocale.
+  assert.equal(pv.canDecidePrivateVoice("660000", pv.privateVoiceRow(GUILD, CHANNEL), env), false);
+  assert.deepEqual(ch.edits, [], "aucune permission Discord modifiée");
 });

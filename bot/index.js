@@ -995,6 +995,7 @@ client.on("voiceStateUpdate", (oldState, newState) => {
   if (serves("fdpdlavoc")) {
     void handlePrivateVoiceJoin(oldState, newState, {
       record,
+      audit: (guild, title, description, color) => auditLog(guild, settings[guild.id], title, description, color),
       requestAccess: (member, channel) => requestPrivateVoiceAccessFor(member, channel, settings[guildIdForVoice] ?? {}),
     }).catch(() => record("private_voice_detection_error"));
   }
