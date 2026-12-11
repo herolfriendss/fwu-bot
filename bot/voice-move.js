@@ -47,12 +47,25 @@ export function recordAccessAllGrants(channelId, memberIds) {
   db.prepare("UPDATE voice_accessall_snapshots SET granted_json = ? WHERE channel_id = ?").run(JSON.stringify(granted), String(channelId));
 }
 /** Pur : overwrites après annulation, en ne revenant en arrière que pour les membres accordés. */
+// Ce que =accessall pose : Voir + Se connecter autorisés, rien de refusé sur ces deux droits.
+const VIEW_CONNECT = BigInt(PermissionFlagsBits.ViewChannel) | BigInt(PermissionFlagsBits.Connect);
+function stillAsGranted(overwrite) {
+  return (BigInt(overwrite.allow) & VIEW_CONNECT) === VIEW_CONNECT && (BigInt(overwrite.deny) & VIEW_CONNECT) === 0n;
+}
 export function overwritesAfterUndo(current, snapshot) {
   if (!snapshot.granted) return snapshot.overwrites;
   const granted = new Set(snapshot.granted);
   const before = new Map(snapshot.overwrites.map((o) => [o.id, o]));
+  const currentById = new Map(current.map((o) => [o.id, o]));
   const kept = current.filter((o) => !granted.has(o.id));
-  const restored = [...granted].map((id) => before.get(id)).filter(Boolean);
+  // Audit §11 : un membre dont l'accès a été modifié APRÈS =accessall (blocage, refus) garde ce
+  // changement ; l'annulation ne revient en arrière que sur ce que =accessall a réellement posé.
+  const restored = [...granted].flatMap((id) => {
+    const now = currentById.get(id);
+    if (now && !stillAsGranted(now)) return [now];
+    const previous = before.get(id);
+    return previous ? [previous] : [];
+  });
   return [...kept, ...restored];
 }
 /** Annule =accessall : seuls les accès qu'il a donnés reviennent à leur état d'avant. */

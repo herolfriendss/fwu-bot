@@ -198,7 +198,7 @@ async function transferOwnership(channel, previousOwnerId, nextOwnerId, reason) 
   // Salon verrouillé : les demandes d'accès vont désormais au nouveau propriétaire.
   const active = db.prepare("SELECT active FROM voice_private_channels WHERE guild_id=? AND channel_id=?").get(channel.guild.id, channel.id);
   if (active?.active) {
-    try { registerPrivateVoiceChannel({ guildId: channel.guild.id, channelId: channel.id, ownerUserId: nextOwnerId, source: "temp_voice" }); } catch { /* ids invalides en test */ }
+    try { registerPrivateVoiceChannel({ guildId: channel.guild.id, channelId: channel.id, ownerUserId: nextOwnerId, source: "temp_voice", keepMode: true }); } catch { /* ids invalides en test */ }
   }
   renameHistory.delete(channel.id);
 }

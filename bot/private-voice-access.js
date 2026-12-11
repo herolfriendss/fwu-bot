@@ -11,6 +11,7 @@
 import { PermissionFlagsBits as P } from "discord.js";
 import { db } from "./database.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
+import { isTier0Protected } from "./tier0-shield.js";
 
 export const MAX_COHOSTS = 5;
 export const DETECTION_NOTICE_MS = 2 * 60_000;
@@ -76,14 +77,29 @@ function overwriteConnect(overwrite) {
  * l'emporte toujours, comme dans Discord. @everyone ne compte jamais : en mode détection il laisse
  * entrer, ce n'est pas une autorisation.
  */
+/** Permission Discord native Administrator (jamais déduite d'un nom ou d'un rôle FWU). */
+export function hasNativeAdministrator(member) {
+  return Boolean(member?.permissions?.has?.(P.Administrator));
+}
+
+/** L'exemption Administrator change-t-elle le résultat ? (administrateur visé par un refus individuel) */
+export function adminDetectionExemption({ channel, member }) {
+  return hasNativeAdministrator(member) && overwriteConnect(channel?.permissionOverwrites?.cache?.get?.(member?.id)) === false;
+}
+
 export function isAuthorizedInPrivateVoice({ channel, member, row, env = process.env }) {
   if (!channel || !member || !row) return false;
   const cache = channel.permissionOverwrites?.cache;
+  // L'OWNER configuré et le propriétaire du serveur sont intouchables (hiérarchie FWU) : ils passent
+  // avant tout refus individuel, un Connect refusé ne doit jamais les faire déconnecter.
+  if (member.id === parsePndOwnerId(env.PND_OWNER_DISCORD_ID) || member.id === channel.guild?.ownerId) return true;
+  // Décision 170 : la permission Discord native Administrator passe aussi avant un refus individuel,
+  // comme Discord le fait déjà en salle d'attente. Les rôles ADMIN / ADMIN+ de FWU n'en bénéficient pas.
+  if (hasNativeAdministrator(member)) return true;
   const own = overwriteConnect(cache?.get?.(member.id));
   if (own === false) return false;
   if (member.user?.bot) return true;
-  if (member.id === row.owner_user_id || member.id === parsePndOwnerId(env.PND_OWNER_DISCORD_ID)) return true;
-  if (member.id === channel.guild?.ownerId || member.permissions?.has?.(P.Administrator)) return true;
+  if (member.id === row.owner_user_id) return true;
   if (isCohost(row.guild_id, row.channel_id, member.id)) return true;
   if (own === true) return true;
   for (const roleId of member.roles?.cache?.keys?.() ?? []) {
@@ -116,13 +132,30 @@ const lastNotice = new Map();
  * `requestAccess(member, channel)` publie la demande (le flux existant, avec ses délais anti-spam) ;
  * il n'est appelé qu'une fois par personne et par vocale toutes les DETECTION_NOTICE_MS.
  */
-export async function handlePrivateVoiceJoin(oldState, newState, { requestAccess, env = process.env, now = Date.now(), record = () => {} } = {}) {
+export async function handlePrivateVoiceJoin(oldState, newState, { requestAccess, env = process.env, now = Date.now(), record = () => {}, audit = () => {}, isTier0 = isTier0Protected } = {}) {
   const channel = newState?.channel;
   const member = newState?.member;
   if (!channel || !member || oldState?.channelId === newState.channelId) return false;
   const row = privateVoiceRow(channel.guild.id, channel.id);
   if (!row || row.mode !== "detection") return false;
-  if (isAuthorizedInPrivateVoice({ channel, member, row, env })) return false;
+  if (isAuthorizedInPrivateVoice({ channel, member, row, env })) {
+    if (adminDetectionExemption({ channel, member })) {
+      // Journalisé : un refus individuel existe mais la permission Administrator l'emporte (décision 170).
+      record("private_voice_detection_admin_exempt");
+      await Promise.resolve().then(() => audit(channel.guild, "🛡️ Vocale privée : administrateur laissé en place",
+        `Membre : <@${member.id}>\nVocale : <#${channel.id}>\nUn refus individuel « Se connecter » le vise, mais la permission Discord Administrator l'emporte (mode détection). Aucun autre droit n'est accordé, la hiérarchie du serveur est inchangée.`, 0xf59e0b)).catch(() => {});
+    }
+    return false;
+  }
+  // Palier 0 intouchable par les actions automatiques assimilables à une exclusion (décision 171) :
+  // il n'est pas déconnecté, sans recevoir aucun droit ; seul ce cas (qui change le résultat) est journalisé.
+  // Une erreur de lecture du palier laisse le comportement normal (déconnexion).
+  if (await Promise.resolve().then(() => isTier0(member, env)).catch(() => false)) {
+    record("private_voice_detection_tier0_exempt");
+    await Promise.resolve().then(() => audit(channel.guild, "🛡️ Vocale privée : palier 0 laissé en place",
+      `Membre : <@${member.id}>\nVocale : <#${channel.id}>\nNon autorisé dans cette vocale, mais le palier 0 n'est jamais exclu automatiquement (mode détection). Aucune permission n'est modifiée ni accordée, aucun accès aux autres vocales.`, 0xf59e0b)).catch(() => {});
+    return false;
+  }
   const disconnected = await member.voice?.disconnect?.("Vocale privée : accès non autorisé, demande envoyée au propriétaire")
     .then(() => true).catch(() => false);
   record(disconnected ? "private_voice_detection_disconnect" : "private_voice_detection_disconnect_failed");

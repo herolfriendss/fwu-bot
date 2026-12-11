@@ -54,6 +54,8 @@ Catégories : terminé · développé non testé staging · testé staging · en
 | Branche `agents-superviseur-observateur` | Abandonné (décision 166), suppression après étiquette d'archive, sur validation | Rapport §12 |
 | Alias `/pndevent` (166) | Développé non testé staging ; les 30 jours démarrent à la mise en service réelle | `bot/features/pndevent-retirement.js` |
 | Nettoyage des branches (166) | Préparé, attend validation finale | `docs/BRANCHES_NETTOYAGE_2026-12-10.md` |
+| Audit /pv, `/access all` et protection vocale (167) | Développé non testé staging · PR dédiée en brouillon | Rapport d'audit §14 ; `bot/voice-pv-audit.test.js` ; 2 points à trancher (§14.3) |
+| Audit hiérarchie (168) : `/rolepanel duree`, `/malus stop`, `/smash retirer`, `=undo` de masse | Développé non testé staging · PR #272 | Rapport d'audit §15 |
 | Dependabot #256 (recharts 3), #159 (TypeScript 7) | Bloqué (migration dédiée, `typescript-eslint`) | — |
 
 ## Procédure `/maj lancer` (une fois les interventions faites)

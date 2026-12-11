@@ -14,6 +14,7 @@ import { isAntiMoveProtected } from "./anti-move.js";
 import { withVoiceChannelLock } from "./voice-channel-lock.js";
 import { logEvent } from "./log-events.js";
 import { doubleValidationEnabled } from "./systems/sysplus/double-validation.js";
+import { readMemberState } from "./hierarchy-guard.js";
 
 db.exec(`CREATE TABLE IF NOT EXISTS voice_mass_undo (
   guild_id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL
@@ -138,10 +139,28 @@ export async function undoLastMass(guild, actor, { env = process.env, now = Date
   const last = lastUndo(guild.id, now);
   if (!last) return "ℹ️ Aucune action de masse à annuler (30 minutes au plus).";
   if (!canUseMassVoice(actor, last.kind, env, settings)) return "⛔ Permission insuffisante pour annuler.";
+  // Audit §11 (conflits entre modérateurs) : annuler l'action d'un autre revient à agir contre sa
+  // décision. Permis à l'auteur, à l'OWNER, au propriétaire du serveur, ou à un rang strictement
+  // supérieur à celui de l'auteur ; rang de l'auteur illisible = refus (un auteur parti n'a plus de rang).
+  const full = actor.id === parsePndOwnerId(env.PND_OWNER_DISCORD_ID) || actor.id === guild.ownerId;
+  if (!full && last.actorId !== actor.id) {
+    if (last.actorId === parsePndOwnerId(env.PND_OWNER_DISCORD_ID) || last.actorId === guild.ownerId) {
+      return "⛔ Cette action de masse a été faite par l'OWNER ou le propriétaire du serveur : toi seul ne peux pas l'annuler.";
+    }
+    const author = await readMemberState(guild, last.actorId).catch(() => ({ state: "unreadable" }));
+    if (author.state === "unreadable") return "⛔ Rang de l'auteur illisible : annulation refusée par sécurité.";
+    const authorPosition = author.state === "member" ? author.member.roles?.highest?.position : null;
+    if (author.state === "member" && !((actor.roles?.highest?.position ?? 0) > (authorPosition ?? Infinity))) {
+      return `⛔ Seul <@${last.actorId}>, un rang au-dessus du sien ou l'OWNER peut annuler cette action.`;
+    }
+  }
   let done = 0;
+  let skipped = 0;
   for (const entry of last.payload) {
     const member = guild.members?.cache?.get?.(entry.memberId) ?? await guild.members?.fetch?.(entry.memberId).catch(() => null);
     if (!member?.voice?.channelId) continue;
+    // Jamais un membre au-dessus de celui qui annule (même règle que l'action elle-même).
+    if (!eligibleMembers([member], actor, { guildId: guild.id, env, protectedCheck: () => false }).eligible.length) { skipped += 1; continue; }
     try {
       if (last.kind === "mvall" || last.kind === "mvrole" || last.kind === "swap") {
         const back = entry.channelId ? guild.channels.cache.get(entry.channelId) : null;
@@ -153,7 +172,7 @@ export async function undoLastMass(guild, actor, { env = process.env, now = Date
     if (stepMs) await pause(stepMs);
   }
   db.prepare("DELETE FROM voice_mass_undo WHERE guild_id = ?").run(String(guild.id));
-  return `↩️ Annulation : ${done} membre(s) remis dans leur état précédent.`;
+  return `↩️ Annulation : ${done} membre(s) remis dans leur état précédent${skipped ? ` ; ${skipped} ignoré(s), au-dessus de toi` : ""}.`;
 }
 
 function previewText(plan) {
@@ -180,7 +199,7 @@ export function previewPayload(guild, actor, plan, now = Date.now()) {
 /** =swap @a @b : échange les salons de deux membres (pas d'aperçu, annulable). */
 export async function swapMembers(guild, actor, aId, bId, { env = process.env, protectedCheck = isAntiMoveProtected, now = Date.now(), settings = null } = {}) {
   if (!canUseMassVoice(actor, "swap", env, settings)) return "⛔ Il te faut « Déplacer des membres ».";
-  const [a, b] = await Promise.all([aId, bId].map((id) => guild.members.fetch(id).catch(() => null)));
+  const [a, b] = await Promise.all([aId, bId].map((id) => guild.members.fetch({ user: id, force: true }).catch(() => null)));
   if (!a?.voice?.channel || !b?.voice?.channel) return "⚠️ Les deux membres doivent être en vocal.";
   const { eligible } = eligibleMembers([a, b], actor, { guildId: guild.id, env, protectedCheck });
   if (eligible.length !== 2) return "⛔ Un des membres est au-dessus de toi ou protégé par l'Anti-Move.";
@@ -195,7 +214,7 @@ export async function swapMembers(guild, actor, aId, bId, { env = process.env, p
 export async function pullMember(guild, actor, targetId, { env = process.env, protectedCheck = isAntiMoveProtected, settings = null } = {}) {
   if (!canUseMassVoice(actor, "pull", env, settings)) return "⛔ Il te faut « Déplacer des membres ».";
   if (!actor.voice?.channel) return "⚠️ Rejoins d'abord un salon vocal.";
-  const target = await guild.members.fetch(targetId).catch(() => null);
+  const target = await guild.members.fetch({ user: targetId, force: true }).catch(() => null);
   if (!target?.voice?.channel) return "⚠️ Ce membre n'est pas en vocal.";
   if (!eligibleMembers([target], actor, { guildId: guild.id, env, protectedCheck }).eligible.length) return "⛔ Ce membre est au-dessus de toi ou protégé par l'Anti-Move.";
   await target.voice.setChannel(actor.voice.channel, `pull par ${actor.id}`);

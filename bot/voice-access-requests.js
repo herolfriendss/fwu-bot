@@ -15,6 +15,8 @@ import { chooseVoiceRequestDestination, isVoiceAccessEntryPointContext } from ".
 import { removeVoiceAccessBlock } from "./voice-access-store.js";
 import { canDecidePrivateVoice, clearCohosts, isAuthorizedInPrivateVoice, privateVoiceRow } from "./private-voice-access.js";
 import { scheduleAccessExpiry } from "./voice-access-extras.js";
+import { checkTargetHierarchy } from "./hierarchy-guard.js";
+import { parsePndOwnerId } from "./pnd-owner-policy.js";
 
 const P = PermissionFlagsBits;
 const REQUEST_TTL_MS = 10 * 60_000;
@@ -23,6 +25,22 @@ const BLOCK_COOLDOWN_MS = 24 * 60 * 60_000;
 
 function isSnowflake(value) {
   return typeof value === "string" && /^\d{5,25}$/.test(value);
+}
+
+/** Nom affiché du demandeur, nettoyé (pas de mention ni de mise en forme Markdown). */
+export function requestDisplayName(member, user) {
+  const raw = member?.displayName ?? user?.globalName ?? user?.username ?? "";
+  const clean = String(raw).replace(/[\\`*_~|<>@#]/g, "").replace(/\s+/g, " ").trim().slice(0, 64);
+  return clean || null;
+}
+
+/** Avatar du demandeur (avatar de serveur s'il existe), ou null si Discord ne le fournit pas. */
+export function requestAvatarUrl(member, user) {
+  try {
+    return member?.displayAvatarURL?.({ size: 128 }) ?? user?.displayAvatarURL?.({ size: 128 }) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function requestButtons(requestId) {
@@ -84,13 +102,23 @@ function logAccessEvent(client, guild, title, description, color = 0xe21d2f) {
 }
 
 /** Called when =pv locks a channel. Temp-voice ownership is preferred over the actor who pressed the lock. */
-export function registerPrivateVoiceChannel({ guildId, channelId, ownerUserId, source = "pv", now = Date.now() }) {
+// Audit §11 : `=pv` réapplique les permissions de la salle d'attente, donc repasse en « attente ».
+// Un transfert (`keepMode`) ne touche pas au salon : une vocale déjà verrouillée garde alors son mode
+// (en détection, @everyone peut se connecter et seule la déconnexion protège ; repasser en « attente »
+// dans la base l'ouvrirait à tous). Un changement de propriétaire retire les co-hôtes de l'ancien.
+export function registerPrivateVoiceChannel({ guildId, channelId, ownerUserId, source = "pv", now = Date.now(), keepMode = false }) {
   if (![guildId, channelId, ownerUserId].every(isSnowflake)) throw new Error("Identifiants vocaux invalides.");
-  db.prepare(`INSERT INTO voice_private_channels(guild_id,channel_id,owner_user_id,source,active,created_at,updated_at)
-    VALUES(?,?,?,?,1,?,?)
-    ON CONFLICT(guild_id,channel_id) DO UPDATE SET owner_user_id=excluded.owner_user_id,
-      source=excluded.source,active=1,mode='attente',updated_at=excluded.updated_at`)
-    .run(guildId, channelId, ownerUserId, source, now, now);
+  transaction(() => {
+    const previous = db.prepare("SELECT owner_user_id,active FROM voice_private_channels WHERE guild_id=? AND channel_id=?").get(guildId, channelId);
+    db.prepare(`INSERT INTO voice_private_channels(guild_id,channel_id,owner_user_id,source,active,created_at,updated_at)
+      VALUES(?,?,?,?,1,?,?)
+      ON CONFLICT(guild_id,channel_id) DO UPDATE SET owner_user_id=excluded.owner_user_id,
+        source=excluded.source,
+        mode=CASE WHEN ? AND voice_private_channels.active=1 THEN voice_private_channels.mode ELSE 'attente' END,
+        active=1,updated_at=excluded.updated_at`)
+      .run(guildId, channelId, ownerUserId, source, now, now, keepMode ? 1 : 0);
+    if (previous && previous.owner_user_id !== ownerUserId) clearCohosts(guildId, channelId);
+  });
 }
 
 export function deactivatePrivateVoiceChannel({ guildId, channelId, now = Date.now() }) {
@@ -206,18 +234,22 @@ export async function handleVoiceAccessRequestMessage(message, rawSettings = {})
     VALUES(?,?,?,?,?,'pending',?,?,?)`)
     .run(requestId, message.guild.id, channel.id, requesterId, ownerId, requestChannel.id, now, expiresAt);
 
+  // Fiche demandée par la spécification §11 : avatar, nom, salon et date de la demande.
+  const requesterName = requestDisplayName(message.member, message.author);
+  const requesterAvatar = requestAvatarUrl(message.member, message.author);
   const embed = new EmbedBuilder()
     .setColor(0xf59e0b)
     .setTitle("🔔 Nouvelle demande d'accès vocal")
     .setDescription(`<@${requesterId}> souhaite rejoindre **${channel.name}**.`)
     .addFields(
-      { name: "Demandeur", value: `<@${requesterId}>`, inline: true },
+      { name: "Demandeur", value: `<@${requesterId}>${requesterName ? ` (${requesterName})` : ""}`, inline: true },
       { name: "Vocale", value: `<#${channel.id}>`, inline: true },
       { name: "Décision", value: `Seuls le propriétaire <@${ownerId}> et ses co-hôtes peuvent décider. L'accès accepté est individuel.` },
       { name: "Expiration", value: `<t:${Math.floor(expiresAt / 1000)}:R>`, inline: true },
     )
     .setFooter({ text: `PND Voice Access • Demande ${requestId} • Vocal ${channel.id}` })
     .setTimestamp(new Date(now));
+  if (requesterAvatar) embed.setThumbnail(requesterAvatar);
 
   try {
     const requestMessage = await requestChannel.send({
@@ -355,12 +387,24 @@ export async function handleVoiceAccessRequestInteraction(interaction, rawSettin
       await interaction.reply({ content: "Ce membre dispose déjà d'un accès prioritaire Discord ; aucune modification individuelle n'est nécessaire.", ephemeral: true });
       return true;
     }
+    if (action === "block") {
+      // Bloquer vise un membre : la hiérarchie s'applique (l'OWNER configuré n'est jamais bloqué,
+      // un membre ne bloque jamais un supérieur). Lecture impossible = refus (fail-closed).
+      const refusal = await checkTargetHierarchy(interaction.guild, actor.id, requester.id, { pndOwnerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID) })
+        .catch(() => "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.");
+      if (refusal) {
+        db.prepare("UPDATE voice_access_requests SET status='pending' WHERE request_id=? AND status='processing'").run(requestId);
+        await interaction.reply({ content: `${refusal} Tu peux seulement refuser cette demande.`, ephemeral: true });
+        return true;
+      }
+    }
     try {
       if (accepting) {
         await channel.permissionOverwrites.edit(requester, { ViewChannel: true, Connect: true }, `PND Voice Access accepté par ${actor.id}`);
         if (action === "accept1h") scheduleAccessExpiry({ guildId: row.guild_id, channelId: row.channel_id, memberId: requester.id, grantedBy: actor.id, expiresAt: Date.now() + 60 * 60_000 });
       } else {
-        await channel.permissionOverwrites.edit(requester, { ViewChannel: true, Connect: false }, `PND Voice Access bloqué par ${actor.id}`);
+        // Connect refusé seulement (ViewChannel inchangé) : bloquer ne rend jamais visible une vocale masquée.
+        await channel.permissionOverwrites.edit(requester, { Connect: false }, `PND Voice Access bloqué par ${actor.id}`);
       }
     } catch (error) {
       db.prepare("UPDATE voice_access_requests SET status='pending' WHERE request_id=? AND status='processing'").run(requestId);
