@@ -520,7 +520,7 @@ function deriveAlerts(d){
  S.alerts=out.map(a=>({...a,open:!ACK.has(a.id)})).sort((x,y)=>y.sev-x.sev||y.ts-x.ts)}
 
 function applyLive(d){
- L.data=d;const by=Object.fromEntries(d.bots.map(b=>[b.id,b]));
+ L.data=d;applyRole(d.viewer&&d.viewer.role);const by=Object.fromEntries(d.bots.map(b=>[b.id,b]));
  d.bots.forEach(a=>{if(UI_ID[a.id])return;API_ID[a.id]=a.id;UI_ID[a.id]=a.id;S.bots.push({id:a.id,name:a.label,prefix:a.prefix||'',st:'off',role:a.summary||'',pres:''})});
  S.bots.forEach(b=>{const a=by[API_ID[b.id]];b.real=a||null;if(!a){b.st='off';return}
   b.st=a.state==='online'?'on':'off';b.noSignal=a.state==='unknown';b.prefix=a.prefix||'';b.role=a.summary||b.role;b.name=a.label||b.name;b.pres='';b.mt='';b.lat=null;b.hist=[];b.up=null});
@@ -531,6 +531,14 @@ function applyLive(d){
   (a.commands.prefix||[]).forEach(n=>S.cmds.push({b:ui,n,d:(cat[n]&&cat[n].description)||'',g:(cat[n]&&cat[n].category)||'Préfixe',s:'actif',on:true,k:a.prefix||''}))});
  const now=Date.now();S.hours=Array(24).fill(0);S.logs.forEach(e=>{const h=Math.floor((now-e.ts)/HOUR);if(h>=0&&h<24)S.hours[23-h]++});
  deriveAlerts(d)}
+
+/* Co-gérant : QG et AUTHORITY disparaissent du menu (le serveur les refuse de toute façon). */
+function applyRole(role){
+ if(role!=='coadmin')return;let cut=false;
+ for(const id of OWNER_ONLY){const i=PANELS.findIndex(p=>p.id===id);if(i>=0){PANELS.splice(i,1);cut=true}}
+ if(!cut)return;
+ if(!PANELS.find(p=>p.id===S.panel)){S.panel='controle';try{history.replaceState(null,'','#controle')}catch(e){}if(mode==='s2')setTimeout(()=>renderPanel(false),0)}
+ renderRail()}
 
 function paintBadge(){const el=$('#demoBadge'),logout=$('#logout');if(logout)logout.hidden=L.mode!=='live';if(!el)return;
  if(L.mode==='live'){const sec=Math.max(0,Math.round((Date.now()-L.at)/1000));
@@ -546,7 +554,8 @@ function afterLive(){
  const p=S.panel;
  if(p==='controle'||p==='bots'||p==='reglages'||p==='analyse'||UNSYNCED.includes(p))renderPanel(false,true);
  else if(p==='journal'&&$('#logList'))$('#logList').innerHTML=logsHTML();
- else if(p==='commandes'&&$('#cmdList'))$('#cmdList').innerHTML=cmdsHTML()}
+ else if(p==='commandes'&&$('#cmdList'))$('#cmdList').innerHTML=cmdsHTML()
+ else if(p==='qg'){const m=$('#qgMsgs'),u=$('#qgSum');if(m)m.innerHTML=qgMsgsHTML();if(u)u.innerHTML=qgSumHTML()}}
 
 async function pull(){
  try{
@@ -591,6 +600,7 @@ function confirm2(btn,act){ /* double clic de sécurité */
 
 /* ---------- sections ---------- */
 const ICON={
+ qg:'<path d="M2 7.5L8 2.5l6 5V14H2z"/><path d="M6.5 14v-4h3v4"/>',
  controle:'<rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/>',
  bots:'<rect x="3" y="5" width="10" height="8" rx="1"/><path d="M8 2v3M6 9h.01M10 9h.01"/>',
  moderation:'<path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M8 6v4M6 8h4"/>',
@@ -606,6 +616,7 @@ const ICON={
 };
 const PANELS=[
  {id:'controle',label:'Contrôle',sub:'Alertes, état des bots, derniers événements.'},
+ {id:'qg',label:'QG',sub:'Ton espace à toi : messages des bots, tâches, aide-mémoire et accès au site.'},
  {id:'bots',label:'Bots',sub:'État, redémarrage et commandes de chaque bot.'},
  {id:'moderation',label:'Modération',sub:'Tempmute, sanctions, BLR, quotas par palier.'},
  {id:'roles',label:'Rôles',sub:'Hiérarchie, droits par palier, whitelist des bots.'},
@@ -844,6 +855,63 @@ function auHTML(){
  <div class="blk c12"><h3>Historique <small>${all.length} demandes</small></h3>${table(all.slice(0,40))}<p class="sm">Export : <button class="btn sm" data-act="au-csv">Copier en CSV</button></p></div>
  <div class="blk c12"><h3>Décisions envoyées depuis la console</h3>${dec?`<table class="tbl"><thead><tr><th>Date</th><th>Demande</th><th>Décision</th><th>État</th><th>Résultat</th></tr></thead><tbody>${dec}</tbody></table>`:'<div class="empty">Aucune.</div>'}<p class="sm">Chaque décision est appliquée par le bot dans la minute, avec les mêmes contrôles que sur Discord (OWNER seul, décision à usage unique, signature).</p></div>`;
 }
+/* --- QG : espace personnel de l'OWNER (messages des bots, tâches, aide-mémoire, accès au site) --- */
+/* Le serveur refuse /api/console/qg à tout autre que l'OWNER ; un co-gérant ne voit même pas l'onglet. */
+const QG={data:null,err:null,loading:false,q:''};
+const OWNER_ONLY=['qg','authority'];
+async function qgLoad(){
+ if(!isLive()||QG.loading)return;QG.loading=true;
+ try{const r=await fetch('/api/console/qg',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Erreur '+r.status));QG.data=j;QG.err=j.error||null}
+ catch(e){QG.err=e.message||'Lecture impossible.'}
+ QG.loading=false;if(S.panel==='qg')qgPaint()}
+async function qgPost(body){
+ try{const r=await fetch('/api/console/qg',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Console-Action':'qg'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(r.ok){if(j.message)toast(j.message)}else toast(j.error||('Erreur '+r.status),{err:1});
+  await qgLoad();return r.ok}
+ catch(e){toast('Réseau indisponible.',{err:1});return false}}
+function qgPaint(){[['#qgSum',qgSumHTML],['#qgMsgs',qgMsgsHTML],['#qgTasks',qgTasksHTML],['#qgAccess',qgAccessHTML]].forEach(([id,f])=>{const el=$(id);if(el)el.innerHTML=f()})}
+const qgWait=what=>!isLive()?`<div class="empty">Connecte-toi sur le site pour retrouver ${what}.</div>`:!QG.data?(QG.err?`<p class="nb"><b>Indisponible.</b> ${esc(QG.err)}</p>`:'<div class="empty">Chargement…</div>'):null;
+function qgSumHTML(){
+ const n=online(),al=S.alerts.filter(a=>a.open).length,t=QG.data&&QG.data.tasks?QG.data.tasks.filter(x=>!x.done).length:null;
+ const h=new Date().getHours(),hi=h<5||h>=18?'Bonsoir':'Bonjour';
+ return `<b>${hi}.</b> ${n} bot${n>1?'s':''} en ligne sur ${S.bots.length}, ${al?`${al} message${al>1?'s':''} à regarder`:'rien à signaler'}${t===null?'':`, ${t} tâche${t>1?'s':''} en cours`}.`}
+function qgMsgsHTML(){
+ const al=S.alerts.filter(a=>a.open),seen=new Set(al.map(a=>a.t));
+ const ev=S.logs.filter(e=>e.sev>=1&&Date.now()-e.ts<24*HOUR&&!seen.has(e.txt)).slice(0,8);
+ if(!al.length&&!ev.length)return '<div class="empty">Rien à signaler : aucun bot n’a remonté de problème ces dernières 24 h.</div>';
+ return al.map(a=>`<div class="alert sev v${a.sev}"><div><b>${esc(a.t)}</b><small>${esc(a.d)} · ${ago(a.ts)}</small></div><button type="button" class="btn sm" data-act="ack" data-id="${esc(a.id)}">Vu</button></div>`).join('')
+  +ev.map(e=>`<div class="log sev v${e.sev}" style="grid-template-columns:52px 1fr auto"><time title="${new Date(e.ts).toLocaleString('fr-FR')}">${hhmm(e.ts)}</time><p>${esc(e.txt)}</p><div class="meta"><span class="tag d">${esc(botN(e.bot)?.name||e.bot)}</span></div></div>`).join('')}
+function qgTasksHTML(){
+ const w=qgWait('tes tâches');if(w)return w;
+ const t=QG.data.tasks;if(!t)return `<p class="nb"><b>Tâches indisponibles.</b> ${esc(QG.err||'')}</p>`;
+ const open=t.filter(x=>!x.done),done=t.filter(x=>x.done).slice(0,8);
+ const row=x=>`<div class="tog"><div style="min-width:0"><b style="font-weight:500;overflow-wrap:anywhere;${x.done?'text-decoration:line-through;opacity:.55':''}">${esc(x.title)}</b><small>${x.done?'faite '+ago(Date.parse(x.doneAt||x.createdAt)):'ajoutée '+ago(Date.parse(x.createdAt))}</small></div><div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sm ${x.done?'':'pri'}" data-act="qg-task-toggle" data-id="${esc(x.id)}" data-done="${x.done?'0':'1'}">${x.done?'Rouvrir':'Fait'}</button><button type="button" class="btn sm" data-act="qg-task-del" data-id="${esc(x.id)}" aria-label="Supprimer : ${esc(x.title)}">Suppr.</button></div></div>`;
+ return (open.length?open.map(row).join(''):'<div class="empty">Aucune tâche en cours. Bien joué.</div>')+(done.length?`<p class="muted" style="margin:14px 0 2px">Terminées récemment</p>${done.map(row).join('')}`:'')}
+function qgAccessHTML(){
+ const w=qgWait('la liste des accès');if(w)return w;
+ const c=QG.data.coAdmins;if(!c)return `<p class="nb"><b>Accès indisponibles.</b> ${esc(QG.err||'')}</p>`;
+ return c.length?c.map(x=>`<div class="tog"><div style="min-width:0"><b style="font-weight:500">${esc(x.label||'Sans nom')}</b><small><code>${esc(x.discordId)}</code> · ${x.lastLoginAt?'dernière connexion '+ago(Date.parse(x.lastLoginAt)):'jamais connecté'}</small></div><button type="button" class="btn sm danger" data-act="qg-access-del" data-id="${esc(x.discordId)}">Retirer</button></div>`).join('')
+  :'<div class="empty">Personne d’autre que toi n’a accès au site.</div>'}
+function qgCmdsHTML(){
+ const q=QG.q.toLowerCase().trim(),rows=S.cmds.filter(c=>!q||(c.n+' '+c.d+' '+(c.g||'')).toLowerCase().includes(q));
+ if(!rows.length)return `<div class="empty">Aucune commande ne correspond à « ${esc(QG.q)} ».</div>`;
+ return S.bots.map(b=>{const l=rows.filter(c=>c.b===b.id);if(!l.length)return '';
+  return `<details ${q?'open':''} style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer"><b style="font-weight:500">${esc(b.name)}</b> <span class="muted">${l.length} commande${l.length>1?'s':''}</span></summary>${l.map(c=>{const full=(c.k!==undefined?c.k:b.prefix)+c.n;return `<div class="row" style="justify-content:space-between;flex-wrap:nowrap;padding:5px 0 5px 12px;gap:10px"><span style="min-width:0"><code>${esc(full)}</code> <span class="muted">${esc(c.d)}</span></span><button type="button" class="btn sm" data-act="copy-cmd" data-cmd="${esc(full)}">Copier</button></div>`}).join('')}</details>`}).join('')}
+R.qg=()=>`<div class="grid">
+ <div class="blk c12"><p id="qgSum" style="margin:0;font-size:15px">${qgSumHTML()}</p></div>
+ <div class="blk c7"><h3>Messages des bots <button class="btn sm" data-go="journal">Tout le journal</button></h3><div id="qgMsgs">${qgMsgsHTML()}</div></div>
+ <div class="blk c5"><h3>Mes tâches</h3>
+  <form id="fQgTask" class="row" style="margin-bottom:10px;flex-wrap:nowrap" autocomplete="off"><div class="fld" style="flex:1 1 auto"><label class="sr" for="qgT">Nouvelle tâche</label><input type="text" id="qgT" maxlength="200" placeholder="Ex. appliquer la migration Supabase"></div><button class="btn pri" type="submit">Ajouter</button></form>
+  <div id="qgTasks">${qgTasksHTML()}</div></div>
+ <div class="blk c7"><h3>Aide-mémoire des commandes <small>${S.cmds.length}</small></h3>
+  <div class="fld" style="margin-bottom:8px"><label class="sr" for="qgq">Chercher une commande</label><input type="search" id="qgq" placeholder="Ex. ban, radio, impôt…" value="${esc(QG.q)}" data-in="qgq"></div>
+  <div id="qgCmds">${qgCmdsHTML()}</div></div>
+ <div class="blk c5"><h3>Accès au site</h3>
+  <p class="muted" style="margin-bottom:10px">Un co-gérant voit et gère tout le site, sauf ce QG et AUTHORITY. Si son compte saute : retire l’ancien identifiant et ajoute le nouveau, sa session est coupée aussitôt. Pour trouver l’identifiant : mode développeur de Discord, clic droit sur son profil, « Copier l’identifiant ».</p>
+  <form id="fQgAccess" style="margin-bottom:10px" autocomplete="off"><div class="row"><div class="fld"><label for="qgAL">Nom (pour toi)</label><input type="text" id="qgAL" maxlength="40" placeholder="Ex. Nox"></div><div class="fld"><label for="qgAI">Identifiant Discord</label><input type="text" id="qgAI" inputmode="numeric" maxlength="25" placeholder="18 chiffres"></div></div><button class="btn pri" type="submit" style="margin-top:8px">Autoriser</button></form>
+  <div id="qgAccess">${qgAccessHTML()}</div></div>
+ </div>`;
 R.authority=()=>`<div class="grid" id="auBody">${auHTML()}</div>`;
 R.journal=()=>`<div class="grid"><div class="blk c12"><h3>Événements <small id="lcount"></small></h3>
  <div class="row" style="margin-bottom:12px">
@@ -989,6 +1057,7 @@ function afterRender(id){
  if(id==='commandes'){const k=$('#ccount');if(k)k.textContent=$$('#cmdList tbody tr').length+' commandes'}
  if(id==='journal'){logsHTML()}
  if(id==='authority'){auLoad()}
+ if(id==='qg'){qgLoad()}
 }
 function refreshGlobal(){
  const n=online();$('#pillt').textContent=`${n}/${S.bots.length} en ligne`;$('#pill .dot').className='dot '+(n===S.bots.length?'on':n?'mt':'off');
@@ -1108,6 +1177,9 @@ const A={
    catch(e){ko.push(b.name)}}
   toast(ko.length?`${ok} redémarrage(s) demandé(s). Refusé : ${ko.join(', ')}.`:`${ok} redémarrage(s) demandé(s).`,ko.length?{err:1}:undefined);
   el.disabled=false;await pull();if(mode==='s2')renderPanel(false,true)},
+ 'qg-task-toggle':el=>{el.disabled=true;qgPost({action:'task-toggle',id:el.dataset.id,done:el.dataset.done==='1'})},
+ 'qg-task-del':el=>{if(!confirm2(el))return;el.disabled=true;qgPost({action:'task-delete',id:el.dataset.id})},
+ 'qg-access-del':el=>{if(!confirm2(el))return;el.disabled=true;qgPost({action:'access-remove',discordId:el.dataset.id})},
  'copy-cmd':el=>{navigator.clipboard.writeText(el.dataset.cmd).then(()=>toast('Commande copiée.'),()=>toast('Copie refusée. Sélectionnez la commande et copiez-la à la main.',{err:1}))},
  'bot-open':el=>{S.bot=el.dataset.id;go('bots')},
  'bot-pick':el=>{S.bot=el.dataset.id;renderPanel(false)},
@@ -1146,6 +1218,7 @@ const A={
  'reset':el=>{if(!confirm2(el))return;try{localStorage.removeItem(STORE)}catch(e){}location.reload()}
 };
 const IN={
+ qgq:el=>{QG.q=el.value;const l=$('#qgCmds');if(l)l.innerHTML=qgCmdsHTML()},
  aq:el=>{admQ=el.value;const l=$('#arl');if(l)l.innerHTML=admRecent()},ag:el=>{admG=+el.value||0;renderPanel(false,true);refreshGlobal()},
  mtmsg:el=>{botN(el.dataset.id).mt=el.value},pres:el=>{botN(el.dataset.id).pres=el.value},pfx:el=>{botN(el.dataset.id).prefix=el.value.trim();refreshGlobal()},
  smin:el=>{S.sanctions[+el.dataset.i].min=Math.max(1,Math.min(1440,+el.value||1));save()},
@@ -1162,7 +1235,7 @@ const IN={
 function mvPrev(){const s=$('#mvS'),t=$('#mvT'),o=$('#mvPrev');if(!s||!o)return;const a=S.voice[+s.value],b=S.voice[+t.value];o.textContent=s.value===t.value?'Choisissez deux salons différents.':a.m.length?`${a.m.length} membre${a.m.length>1?'s':''} de ${a.n} iront dans ${b.n}.`:`${a.n} est vide.`}
 
 /* En mode réel, seules les actions branchées au site partent ; le reste (aperçu local) est refusé, jamais simulé. */
-const LIVE_OK=new Set(['au-decide','au-csv','restart-all','copy-cmd','bot-open','bot-pick','ack','restart','csv','tpl','emb-new','emb-edit','live']);
+const LIVE_OK=new Set(['qg-task-toggle','qg-task-del','qg-access-del','au-decide','au-csv','restart-all','copy-cmd','bot-open','bot-pick','ack','restart','csv','tpl','emb-new','emb-edit','live']);
 const NOT_WIRED='Pas encore relié au bot : rien n’a été envoyé à Discord.';
 document.addEventListener('click',ev=>{
  const g=ev.target.closest('[data-go]');if(g){ev.preventDefault();go(g.dataset.go);return}
@@ -1171,6 +1244,11 @@ document.addEventListener('click',ev=>{
 document.addEventListener('input',ev=>{const t=ev.target.closest('[data-in]');if(t&&IN[t.dataset.in])IN[t.dataset.in](t)});
 document.addEventListener('submit',ev=>{
  ev.preventDefault();const id=ev.target.id;
+ if(id==='fQgTask'||id==='fQgAccess'){
+  if(!isLive()){toast('Connecte-toi sur le site pour utiliser le QG.',{err:1});return}
+  if(id==='fQgTask'){const i=$('#qgT'),t=i.value.trim();if(!t){toast('Écris la tâche.',{err:1});return}qgPost({action:'task-add',title:t}).then(ok=>{if(ok){i.value='';i.focus()}});return}
+  const l=$('#qgAL'),i=$('#qgAI'),v=i.value.replace(/\D/g,'');if(!/^\d{5,25}$/.test(v)){toast('Identifiant Discord invalide : colle les 17 à 20 chiffres.',{err:1});return}
+  qgPost({action:'access-add',discordId:v,label:l.value.trim()}).then(ok=>{if(ok){i.value='';l.value=''}});return}
  if(isLive()){toast(NOT_WIRED,{err:1});return}
  if(id==='fTm'){const a=$('#tmA').value,t=$('#tmT').value.trim(),k=$('#tmS').value,r=$('#tmR').value.trim();
   if(!validTarget(t)){toast('Cible invalide : mentionnez le membre (@nom) ou collez son identifiant à 18 chiffres.',{err:1});return}

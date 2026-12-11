@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireOwner, discord } from "./discord.server";
+import { requireConsoleAccess, discord } from "./discord.server";
 import { voiceAccessSchema } from "./voice-access";
 
 const guildSchema = z.object({ guildId: z.string().regex(/^\d{5,25}$/) });
@@ -8,7 +8,7 @@ const guildSchema = z.object({ guildId: z.string().regex(/^\d{5,25}$/) });
 export const getVoiceAdmin = createServerFn({ method: "GET" })
   .validator((input: unknown) => guildSchema.parse(input))
   .handler(async ({ data }) => {
-    await requireOwner();
+    await requireConsoleAccess();
     const { readBotSettings } = await import("./bot-settings.server");
     const [settings, roles] = await Promise.all([
       readBotSettings(data.guildId),
@@ -20,7 +20,7 @@ export const getVoiceAdmin = createServerFn({ method: "GET" })
 export const saveVoiceAdmin = createServerFn({ method: "POST" })
   .validator((input: unknown) => guildSchema.extend({ access: voiceAccessSchema }).parse(input))
   .handler(async ({ data }) => {
-    await requireOwner();
+    await requireConsoleAccess();
     const roles = await discord<{ id: string }[]>(`guilds/${data.guildId}/roles`);
     const validIds = new Set(roles.filter((r) => r.id !== data.guildId).map((r) => r.id));
     for (const id of [...(data.access.panelRoleIds ?? []), ...(data.access.pvRoleIds ?? [])]) {

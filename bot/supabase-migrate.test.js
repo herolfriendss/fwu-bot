@@ -23,10 +23,10 @@ test("pending = not in the ledger, not shipped by the installed version, after t
   assert.deepEqual(pendingMigrations({ files, ledgerNames: [] }).map((m) => m.name), ["a", "b", "c", "d"]);
 });
 
-test("the real repository state: the AI memory audit and the admin snapshots are pending after ai_slots_server_only_policy", () => {
+test("the real repository state: the AI memory audit, the admin snapshots and the console access are pending after ai_slots_server_only_policy", () => {
   const plan = planMigrations({ directory: REPO_MIGRATIONS, ledgerNames: ["bot_authority_console", "ai_slots_server_only_policy"], baselineFiles: [] });
   assert.deepEqual(plan.invalid, []);
-  assert.deepEqual(plan.pending.map((m) => m.file), ["202612100001_bot_ai_memory_audit.sql", "202612110001_bot_admin_snapshots.sql"]);
+  assert.deepEqual(plan.pending.map((m) => m.file), ["202612100001_bot_ai_memory_audit.sql", "202612110001_bot_admin_snapshots.sql", "202612120001_console_access_and_qg.sql"]);
   assert.deepEqual(plan.refused, []);
   assert.match(plan.pending[0].sha256, /^[0-9a-f]{64}$/);
 });
