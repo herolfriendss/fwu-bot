@@ -13,13 +13,16 @@ async function fakeBin(prefix) {
   const root = fileURLToPath(new URL("./.tmp-tests/", import.meta.url));
   fs.mkdirSync(root, { recursive: true });
   const dir = fs.mkdtempSync(path.join(root, prefix));
+  // Le PATH est aussi fixé DANS le script : sur le VPS, bash ne gardait pas celui de l'environnement
+  // (« command -v crontab » donnait /bin/crontab alors que le faux était exécutable).
+  const prelude = `export PATH='${dir}:/usr/bin:/bin'\n`;
   const assertFakes = (env, names) => {
     for (const name of names) {
-      const found = spawnSync("bash", ["-c", `command -v ${name}`], { env, encoding: "utf8" }).stdout.trim();
+      const found = spawnSync("bash", ["-c", `${prelude}command -v ${name}`], { env, encoding: "utf8" }).stdout.trim();
       assert.equal(found, path.join(dir, name), `${name} doit être le faux programme du test, jamais le vrai`);
     }
   };
-  return { dir, assertFakes, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  return { dir, prelude, assertFakes, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 
 const row = (name, status = "online", restarts = 0) => ({ name, pm2_env: { status, restart_time: restarts } });
@@ -74,14 +77,14 @@ test("/maj report: the Render line compares the published commit, never assumes 
   const path = await import("node:path");
   const script = fs.readFileSync(fileURLToPath(new URL("../scripts/installation/fwu-auto-update.sh", import.meta.url)), "utf8");
   const block = script.slice(script.indexOf('RENDER_URL="${FWU_RENDER_URL'), script.indexOf('echo "$RENDER_NOTE"'));
-  const { dir, assertFakes, cleanup } = await fakeBin("fwu-render-");
+  const { dir, prelude, assertFakes, cleanup } = await fakeBin("fwu-render-");
   t.after(cleanup);
   const sha = "0123456789abcdef0123456789abcdef01234567";
   const run = (body, target) => {
     fs.writeFileSync(path.join(dir, "curl"), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
     const env = { PATH: `${dir}:/usr/bin:/bin`, TARGET_COMMIT: target };
     assertFakes(env, ["curl"]);
-    return execFileSync("bash", ["-c", `${block}\nprintf '%s' "$RENDER_NOTE"`], { env, encoding: "utf8" });
+    return execFileSync("bash", ["-c", `${prelude}${block}\nprintf '%s' "$RENDER_NOTE"`], { env, encoding: "utf8" });
   };
   assert.equal(run(`echo '{"commit":"${sha}","host":"render"}'`, sha), "Render : même version");
   assert.match(run(`echo '{"commit":"${"f".repeat(40)}"}'`, sha), /^Render : autre version \(fffffff\), il se déploie seul depuis main$/);
@@ -97,14 +100,14 @@ test("/maj schedules backup and monitoring once, never twice, and keeps the OWNE
   const script = fs.readFileSync(fileURLToPath(new URL("../scripts/installation/fwu-auto-update.sh", import.meta.url)), "utf8");
   const block = script.slice(script.indexOf("cron_once() {"), script.indexOf("# Synchronisation locale (04/12)"));
   assert.ok(script.indexOf("cron_once() {") > script.indexOf('if [[ "${FWU_UPDATE_DRY_RUN:-}" == "1" ]]; then echo "Essai à blanc'), "never in a dry run");
-  const { dir, assertFakes, cleanup } = await fakeBin("fwu-cron-");
+  const { dir, prelude, assertFakes, cleanup } = await fakeBin("fwu-cron-");
   t.after(cleanup);
   const tab = path.join(dir, "tab");
   fs.writeFileSync(tab, "5 5 * * * bash /home/opc/fwu-sauvegarde.sh --custom\n");
   fs.writeFileSync(path.join(dir, "crontab"), `#!/bin/bash\nif [[ "$1" == "-l" ]]; then cat "${tab}"; else cat > "${tab}.new" && mv "${tab}.new" "${tab}"; fi\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(dir, "node"), "#!/bin/bash\n", { mode: 0o755 });
   const env = { PATH: `${dir}:/usr/bin:/bin`, H: "/home/opc", DATA: dir };
-  const run = () => { assertFakes(env, ["crontab", "node"]); return execFileSync("bash", ["-c", block], { env, encoding: "utf8" }); };
+  const run = () => { assertFakes(env, ["crontab", "node"]); return execFileSync("bash", ["-c", `${prelude}${block}`], { env, encoding: "utf8" }); };
   run();
   assert.equal(fs.readFileSync(tab, "utf8"), "5 5 * * * bash /home/opc/fwu-sauvegarde.sh --custom\n", "the OWNER's backup line is kept, no duplicate; no webhook, no monitoring");
   fs.writeFileSync(path.join(dir, ".alerte-webhook"), "https://discord.com/api/webhooks/1/x");
