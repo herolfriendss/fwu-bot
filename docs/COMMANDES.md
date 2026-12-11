@@ -563,12 +563,17 @@ Catégorie : Modération · Utilisation : `/wet ajouter|lier|verifier|liste|role
 
 Musique, radio, vocaux temporaires, accès vocaux, vmv et vaccessall
 
-26 commandes.
+27 commandes.
 
 ### /accesliste
 
 Qui a un accès individuel à ton salon vocal (et jusqu'à quand)  
 Catégorie : Général · Utilisation : `/accesliste`
+
+### /accesreset
+
+Retire tous les accès individuels à ton salon vocal (membres protégés épargnés)  
+Catégorie : Administration & sécurité · Utilisation : `/access reset`
 
 ### /access
 
@@ -813,7 +818,7 @@ Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice 
 
 Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
-50 commandes.
+51 commandes.
 
 ### /annonce
 
@@ -1140,6 +1145,14 @@ Catégorie : SYS+ · Utilisation : `/removerole membre rôle`
 
 - `membre` (membre, obligatoire) — Membre à modifier
 - `role` (rôle, obligatoire) — Rôle à retirer
+
+### /rolelist
+
+Rôles d'un membre, ou membres d'un rôle (OWNER, SYS+, ADMIN+ autorisés)  
+Catégorie : Administration & sécurité · Utilisation : `/role list membre|role`
+
+- `membre` (membre, facultatif) — Membre dont tu veux voir les rôles
+- `role` (rôle, facultatif) — Rôle dont tu veux voir les membres
 
 ### /rolepanel
 

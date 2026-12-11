@@ -121,3 +121,27 @@ test("source : panneau vocal (donner, retirer, qui a accès), durée et amis bra
   const index = runtimeSource();
   assert.match(index, /guardedJob\("voice_access_expiry_error", .*sweepVoiceAccessExpiries\(client\)/);
 });
+
+test("/access reset (décision 173) : seuls les accès individuels, jamais le bot, l'auteur ni le propriétaire du vocal", () => {
+  const C = 1n << 20n;
+  const overwrites = [
+    { id: "everyone", type: 0, allow: { bitfield: 0n } },
+    { id: "role", type: 0, allow: { bitfield: C } },
+    { id: "bot", type: 1, allow: { bitfield: C } },
+    { id: "actor", type: 1, allow: { bitfield: C } },
+    { id: "owner", type: 1, allow: { bitfield: C } },
+    { id: "guest1", type: 1, allow: { bitfield: C } },
+    { id: "guest2", type: 1, allow: { bitfield: C | 1024n } },
+    { id: "denied", type: 1, allow: { bitfield: 1024n } },
+  ];
+  assert.deepEqual(extras.accessResetTargets(overwrites, { botId: "bot", actorId: "actor", ownerId: "owner" }), ["guest1", "guest2"]);
+  assert.deepEqual(extras.accessResetTargets([], { botId: "bot" }), []);
+  assert.deepEqual(extras.accessResetTargets(overwrites).sort(), ["actor", "bot", "guest1", "guest2", "owner"]);
+  const plan = buildPlan({ commandName: "accesreset", options: { getUser: () => null, getString: () => null, getSubcommandGroup: () => null, getSubcommand: () => null } });
+  assert.equal(plan.handler, "voice");
+  assert.equal(plan.content, "=accesreset");
+  assert.ok(voiceCommand("=accesreset"), "=accesreset est une commande vocale soumise aux droits =access");
+  const src = readFileSync(new URL("./voice-commands.js", import.meta.url), "utf8");
+  assert.match(src, /accessResetTargets\(/);
+  assert.match(src, /voiceTargetRefusal/);
+});

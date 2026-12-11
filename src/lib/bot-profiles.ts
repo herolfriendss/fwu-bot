@@ -137,7 +137,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
   suckme: {
     shortcuts: ["rank", "dog", "dogall", "undog", "lockname", "niveau", "ia", "maj"],
     categories: [
-      { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "rankacces", "removerole", "rankall", "roletemp", "rolepanel", "pseudo", "lockname", "tagserveur"] },
+      { id: "roles", label: "Rôles et pseudos", emoji: "🎭", description: "Donner ou retirer un rôle, rôles temporaires, pseudos protégés", commands: ["rank", "rankacces", "removerole", "rolelist", "rankall", "roletemp", "rolepanel", "pseudo", "lockname", "tagserveur"] },
       { id: "staff", label: "Staff", emoji: "👮", description: "Équipe, historique, charte, main courante, annonces", commands: ["staff", "staffhistory", "vocalpresence", "charte", "courante", "annonce", "dmall", "garde"] },
       { id: "laisse", label: "DOG et MENOTTE", emoji: "🐕", description: "Laisses, menottes, réveil, anti-déplacement", commands: ["dog", "dogall", "undog", "undogall", "doginfo", "menotte", "unmenotte", "menotteinfo", "wakeup", "anti-moove"] },
       { id: "malus", label: "Malus et jeux", emoji: "😈", description: "Malus temporaires, WOUAF, smash or pass", commands: ["malus", "wouaf", "smash"] },
@@ -159,7 +159,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
     shortcuts: ["music", "voc", "pv", "unpv", "mvall", "pull"],
     categories: [
       { id: "musique", label: "Musique et radio", emoji: "🎵", description: "Lecteur, playlists, effets, rôle DJ, radio, blind test", commands: ["music", "playlist", "effet", "dj", "radio", "blindtest"] },
-      { id: "monvocal", label: "Mon salon vocal", emoji: "🔊", description: "Vocal temporaire, préréglages, privé, ouverture, accès", commands: ["voc", "vocal-plus", "pv", "unpv", "access", "unaccess", "accesliste", "amis", "accessall", "voice"] },
+      { id: "monvocal", label: "Mon salon vocal", emoji: "🔊", description: "Vocal temporaire, préréglages, privé, ouverture, accès", commands: ["voc", "vocal-plus", "pv", "unpv", "access", "unaccess", "accesliste", "accesreset", "amis", "accessall", "voice"] },
       { id: "masse", label: "Déplacer et gérer les vocaux", emoji: "🚚", description: "Déplacements, échanges, sourdine, déconnexion, annulation", commands: ["mvall", "mvrole", "pull", "swap", "muteall", "unmuteall", "vclear", "undo"] },
       { id: "support", label: "Lecture et support", emoji: "🗣️", description: "Lecture du chat à voix haute, salle d'attente du support", commands: ["lecture", "attente"] },
     ],
@@ -283,7 +283,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "doublecompte", "medias", "nuit",
   ],
   fdpdlavoc: [
-    "voice", "voc", "music", "radio", "effet", "playlist", "dj", "pv", "unpv", "access", "unaccess", "accesliste", "amis",
+    "voice", "voc", "music", "radio", "effet", "playlist", "dj", "pv", "unpv", "access", "unaccess", "accesliste", "accesreset", "amis",
     // 27/11 : blind test vocal, lecture vocale pour les muets
     "blindtest", "lecture", "attente",
     // V2 (26/11) : vocal de masse
@@ -291,7 +291,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "vocal-plus",
   ],
   suckme: [
-    "panel", "knowledge", "rank", "rankacces", "rankall", "removerole", "rolepanel",
+    "panel", "knowledge", "rank", "rankacces", "rankall", "removerole", "rolelist", "rolepanel",
     "staffhistory", "vocalpresence", "lockname", "webhook", "automation",
     "anti-moove", "wakeup", "malus", "garde", "dog", "dogall", "undog", "doginfo", "wouaf", "menotte", "unmenotte", "menotteinfo",
     "dmall", "undogall", "roletemp", "annonce", "staff", "pseudo", "maj",
@@ -357,7 +357,7 @@ export const PREFIX_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "guardian-review", "verification", "piege", "raid", "scan", "panic", "doublecompte",
   ],
   fdpdlavoc: [
-    "pv", "unpv", "access", "unaccess", "panel", "demandevocal", "mv", "accessall",
+    "pv", "unpv", "access", "unaccess", "accesreset", "panel", "demandevocal", "mv", "accessall",
     "mvall", "moveall", "mvrole", "pull", "swap", "muteall", "unmuteall", "vclear", "undo",
     "play", "p", "pause", "resume", "skip", "stop", "queue", "nowplaying", "np", "volume", "vol",
     "loop", "shuffle", "clearqueue", "remove", "join", "leave", "musicpanel", "radio",

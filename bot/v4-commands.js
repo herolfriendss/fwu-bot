@@ -324,6 +324,8 @@ export function buildPlan(interaction) {
     }
     case "accesliste":
       return { handler: "voice", content: "=accesliste", mentions, ephemeral: true };
+    case "accesreset":
+      return { handler: "voice", content: "=accesreset", mentions, ephemeral: true };
     case "amis": {
       const subcommand = options.getSubcommand(false) ?? "liste";
       const user = subcommand === "liste" ? null : options.getUser("membre", true);

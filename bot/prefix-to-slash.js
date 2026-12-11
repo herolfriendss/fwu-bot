@@ -35,7 +35,7 @@ export const SLASH_FOR_PREFIX = Object.freeze({
   business: "business", invest: "invest",
   abonnement: "abonnement voir", abo: "abonnement voir",
   logs: "logs", dossier: "dossier", blr: "blr", tipeu: "tipeu", untipeu: "untipeu", piege: "piege", raid: "raid", scan: "scan", panic: "panic", guide: "guide voir", pourquoi: "pourquoi",
-  accessall: "accessall", mvall: "mvall", moveall: "mvall", mvrole: "mvrole", pull: "pull", swap: "swap", muteall: "muteall", unmuteall: "unmuteall", vclear: "vclear", undo: "undo",
+  accessall: "accessall", accesreset: "accesreset", mvall: "mvall", moveall: "mvall", mvrole: "mvrole", pull: "pull", swap: "swap", muteall: "muteall", unmuteall: "unmuteall", vclear: "vclear", undo: "undo",
 });
 
 // Same-name commands keep their arguments ("=casino roulette" → "/casino roulette").
@@ -73,6 +73,9 @@ function slashFor(token, args) {
 function familyDisplay(path) {
   if (!path) return path;
   const [head, ...rest] = path.slice(1).split(" ");
+  // `/roletemp donner …` → `/role temp add …` (sous-commande reprise), sinon `/dogall …` → `/dog all …`.
+  const withSub = rest.length ? familySlashPath(head, rest[0]) : null;
+  if (withSub) return `${withSub}${rest.length > 1 ? ` ${rest.slice(1).join(" ")}` : ""}`;
   const family = familySlashPath(head);
   return family ? `${family}${rest.length ? ` ${rest.join(" ")}` : ""}` : path;
 }
