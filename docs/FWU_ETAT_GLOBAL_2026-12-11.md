@@ -140,6 +140,8 @@ Aucun doublon : chaque PR touche des fichiers distincts, et #272 ne contient que
 | **P2** | E. Fiabilité et cohérence | Moi, avec accès OWNER pour le VPS | Corrections issues de C. Matrice des capacités du §13 (documentation). Test réel de restauration d'une sauvegarde. Webhook d'alerte et destination de sauvegarde (OWNER). |
 | **P3** | Reporté | — | Invest + (décision produit), recharts 3 et TypeScript 7, vagues suivantes de familles de commandes (`/bl`, `/tipeu`, `/muteall`, `/wet`), fonctions secondaires de SOCIAL, ARCADE et DISPATCH, nettoyage des branches (liste prête). |
 
+**Point au 11/12 (soir)** : A fait (#269 à #272 fusionnées). C : PRIME validé sur Discord (D, C, H) ; le reste des recettes est suspendu par l'OWNER. E : aucun bug trouvé. Voir `docs/FWU_RAPPORT_AVANT_PRODUCTION_2026-12-11.md`.
+
 **Missions restantes : 5 (A à E).** Ordre exact :
 - **1.** A — fusions.
 - **2.** C — serveur de test et recettes.
