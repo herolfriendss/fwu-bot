@@ -1,5 +1,6 @@
 import {
   ActionRowBuilder,
+  AuditLogEvent,
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
@@ -397,7 +398,100 @@ export async function handleRoleMessage(message, settings = {}) {
   return true;
 }
 
+/**
+ * Pur : texte de `/role list` (décision 173). Rôles d'un membre (du plus haut au plus bas, sans
+ * @everyone) ou membres d'un rôle. Les membres d'un rôle viennent du cache du bot : le texte le dit,
+ * pour qu'une liste partielle ne passe jamais pour complète.
+ */
+export function formatRoleList({ member = null, role = null, max = 40 }) {
+  if (member) {
+    const roles = (member.roles ?? []).filter((item) => item.id !== member.guildId).sort((a, b) => b.position - a.position);
+    if (!roles.length) return `**${member.displayName}** n'a aucun rôle.`;
+    const shown = roles.slice(0, max).map((item) => `<@&${item.id}>`).join(" ");
+    return `**Rôles de ${member.displayName}** (${roles.length}) : ${shown}${roles.length > max ? ` … et ${roles.length - max} autre(s).` : ""}`;
+  }
+  if (role) {
+    const members = role.members ?? [];
+    if (!members.length) return `Aucun membre connu du bot n'a <@&${role.id}> (liste tirée du cache du bot).`;
+    const shown = members.slice(0, max).map((item) => item.displayName).join(", ");
+    return `**Membres avec <@&${role.id}>** (${members.length}, connus du bot) : ${shown}${members.length > max ? ` … et ${members.length - max} autre(s).` : ""}`;
+  }
+  return "Choisis un membre ou un rôle.";
+}
+
+/**
+ * Pur : texte de /role history (décision 175). `entries` : entrées « mise à jour des rôles d'un membre »
+ * du journal d'audit Discord (au plus `scanned`), filtrées ici sur la cible. Échantillon borné et annoncé
+ * comme tel : Discord ne garde ce journal que 45 jours et seules les `scanned` dernières entrées sont lues.
+ */
+export function formatRoleHistory(entries, { targetId, targetName, scanned = 100, max = 15 }) {
+  const lines = [];
+  for (const entry of entries ?? []) {
+    if (entry?.targetId !== targetId) continue;
+    for (const change of entry.changes ?? []) {
+      if (change?.key !== "$add" && change?.key !== "$remove") continue;
+      const roles = (change.new ?? []).map((role) => `<@&${role.id}>`).join(" ");
+      if (!roles) continue;
+      const when = Math.floor(Number(entry.createdTimestamp ?? 0) / 1000);
+      lines.push(`• <t:${when}:f> ${change.key === "$add" ? "➕" : "➖"} ${roles} par ${entry.executorId ? `<@${entry.executorId}>` : "inconnu"}${entry.reason ? ` — ${String(entry.reason).slice(0, 80)}` : ""}`);
+    }
+  }
+  const scope = `parmi les ${scanned} dernières modifications de rôles du serveur (journal d'audit Discord, 45 jours au plus)`;
+  if (!lines.length) return `Aucun changement de rôle trouvé pour **${targetName}** ${scope}.`;
+  return [`**Historique des rôles de ${targetName}** (${lines.length}, ${scope})`, ...lines.slice(0, max), lines.length > max ? `… et ${lines.length - max} autre(s).` : null]
+    .filter(Boolean).join("\n");
+}
+
 export async function handleRoleInteraction(interaction, settings = {}) {
+  if (interaction.isChatInputCommand() && interaction.commandName === "rolehistory") {
+    if (!interaction.guild) {
+      await interaction.reply({ content: "Cette commande doit être utilisée dans un serveur.", ephemeral: true });
+      return true;
+    }
+    const actor = await interaction.guild.members.fetch({ user: interaction.user.id, force: true }).catch(() => null);
+    if (!actor || !(isPndOwner(interaction.user.id) || canManageRoles(actor, settings))) {
+      await interaction.reply({ content: "⛔ Accès réservé à l'OWNER, aux SYS+ et aux ADMIN+ autorisés sur les rôles.", ephemeral: true });
+      return true;
+    }
+    const user = interaction.options.getUser("membre", true);
+    await interaction.deferReply({ ephemeral: true });
+    const logs = await interaction.guild.fetchAuditLogs({ type: AuditLogEvent.MemberRoleUpdate, limit: 100 }).catch(() => null);
+    if (!logs) {
+      await interaction.editReply({ content: "❌ Je ne peux pas lire le journal d'audit : il me faut la permission « Voir les logs du serveur »." });
+      return true;
+    }
+    const entries = [...logs.entries.values()].map((entry) => ({
+      targetId: entry.targetId ?? entry.target?.id ?? null, executorId: entry.executorId ?? entry.executor?.id ?? null,
+      createdTimestamp: entry.createdTimestamp, reason: entry.reason ?? null, changes: entry.changes ?? [],
+    }));
+    const content = formatRoleHistory(entries, { targetId: user.id, targetName: user.username ?? user.id, scanned: 100 });
+    await interaction.editReply({ content: content.slice(0, 2000), allowedMentions: { parse: [] } });
+    return true;
+  }
+  if (interaction.isChatInputCommand() && interaction.commandName === "rolelist") {
+    if (!interaction.guild) {
+      await interaction.reply({ content: "Cette commande doit être utilisée dans un serveur.", ephemeral: true });
+      return true;
+    }
+    const actor = await interaction.guild.members.fetch({ user: interaction.user.id, force: true }).catch(() => null);
+    if (!actor || !(isPndOwner(interaction.user.id) || canManageRoles(actor, settings))) {
+      await interaction.reply({ content: "⛔ Accès réservé à l'OWNER, aux SYS+ et aux ADMIN+ autorisés sur les rôles.", ephemeral: true });
+      return true;
+    }
+    const user = interaction.options.getUser("membre", false);
+    const role = interaction.options.getRole("role", false);
+    const target = user ? await interaction.guild.members.fetch(user.id).catch(() => null) : null;
+    if (user && !target) {
+      await interaction.reply({ content: "Membre introuvable.", ephemeral: true });
+      return true;
+    }
+    const content = formatRoleList({
+      member: target ? { displayName: target.displayName, guildId: interaction.guild.id, roles: [...target.roles.cache.values()].map((item) => ({ id: item.id, position: item.position })) } : null,
+      role: !target && role ? { id: role.id, members: [...(role.members?.values?.() ?? [])].map((item) => ({ displayName: item.displayName })) } : null,
+    });
+    await interaction.reply({ content: content.slice(0, 2000), ephemeral: true, allowedMentions: { parse: [] } });
+    return true;
+  }
   if (interaction.isChatInputCommand() && interaction.commandName === "rankall") {
     if (!interaction.guild) {
       await interaction.reply({ content: "Cette commande doit être utilisée dans un serveur.", ephemeral: true });

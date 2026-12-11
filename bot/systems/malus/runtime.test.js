@@ -42,6 +42,20 @@ test("/malus perroquet then a message is reposted transformed; stop lifts it", a
   assert.equal(deleted, true);
   assert.equal(sent.at(-1), "**cible** : cba");
 
+  // Décision 177 : /malus modifier change la durée restante d'un malus actif seulement.
+  const edit = (kind, minutes) => ({ ...interaction("modifier"), options: { ...interaction("modifier").options, getString: () => kind, getInteger: () => minutes } });
+  const before = Date.now();
+  await handleMalusInteraction(edit("perroquet", 30), { sysPlus: { roleId: "sys-role" } });
+  assert.match(replies.at(-1), /fin <t:\d+:R> \(30 min\)/, replies.at(-1));
+  const row = db.prepare("SELECT expires_at FROM malus_active WHERE guild_id='g1' AND member_id='cible' AND kind='perroquet'").get();
+  assert.ok(row.expires_at >= before + 30 * 60_000 && row.expires_at <= Date.now() + 30 * 60_000);
+  await handleMalusInteraction(edit("clown", 5), { sysPlus: { roleId: "sys-role" } });
+  assert.match(replies.at(-1), /Aucun malus actif de ce type/);
+  await handleMalusInteraction(edit("perroquet", 61), { sysPlus: { roleId: "sys-role" } });
+  assert.match(replies.at(-1), /entre 1 et 60 minutes/);
+  await handleMalusInteraction({ ...edit("perroquet", 5), user: { id: "cible" } }, { sysPlus: { roleId: "sys-role" } });
+  assert.match(replies.at(-1), /réservés aux membres SYS\+/);
+
   await handleMalusInteraction(interaction("stop"), { sysPlus: { roleId: "sys-role" } });
   assert.match(replies.at(-1), /levé/);
   assert.deepEqual(activeKinds("g1", "cible"), []);

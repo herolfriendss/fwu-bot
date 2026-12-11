@@ -12,10 +12,10 @@ import { db, transaction } from "./database.js";
 import { sendCentralLog } from "./logs.js";
 import { LOGS_HUB_GUILD_ID, logSourceForGuild, sendToLogsHub } from "./logs-hub.js";
 import {
-  activeWarnings, sanitizeReason, verificationEligible, warningExpiry, warningExpiryDays,
+  activeWarnings, pickWarningToRemove, sanitizeReason, verificationEligible, warningExpiry, warningExpiryDays,
 } from "./moderation-policy.js";
 import { respondInPlaceSafe } from "./interaction-reply.js";
-import { hasDiscordPermission, refusalPayload, runModerationAction } from "./moderation-actions.js";
+import { assertWarnRemovalAllowed, hasDiscordPermission, refusalPayload, runModerationAction } from "./moderation-actions.js";
 import { publishEventSafe } from "./event-bus.js";
 import { clearTempban, parseTempbanDuration, scheduleTempban } from "./guard/tempban.js";
 import { formatDurationFr } from "./shared/quotas.js";
@@ -29,7 +29,7 @@ export function banProof({ proof = null, attachment = null, reason = "" } = {}) 
   return link(proof) ?? link(reason) ?? (String(proof ?? "").trim().length >= 10 ? String(proof).trim().slice(0, 300) : null);
 }
 
-const MODERATION_COMMANDS = new Set(["warn", "warnings", "unmute", "kick", "ban", "tempban", "purge", "slowmode", "lock", "unlock", "verify"]);
+const MODERATION_COMMANDS = new Set(["warn", "unwarn", "warnings", "unmute", "kick", "ban", "tempban", "purge", "slowmode", "lock", "unlock", "verify"]);
 const CASE_ACTIONS = new Set(["warn", "mute", "unmute", "kick", "ban"]);
 const APPEALABLE_ACTIONS = new Set(["warn", "mute", "kick", "ban"]);
 const APPEAL_WINDOW_MS = 7 * 86_400_000;
@@ -525,6 +525,32 @@ export async function handleModerationInteraction(interaction, guildSettings = {
         components: appealRows,
         allowedMentions: { parse: [] },
       });
+      return true;
+    }
+
+    if (command === "unwarn") {
+      // Décision 174 : l'avertissement est marqué expiré (jamais effacé) pour garder la trace.
+      const user = interaction.options.getUser("membre", true);
+      const target = await targetMember(guild, user);
+      await assertWarnRemovalAllowed({ guild, actor, targetId: user.id, targetMember: target });
+      const wanted = interaction.options.getInteger("avertissement", false);
+      const rows = db.prepare("SELECT * FROM moderation_warnings WHERE guild_id=? AND user_id=? ORDER BY id DESC LIMIT 50").all(guild.id, user.id);
+      const warning = pickWarningToRemove(rows, wanted);
+      if (!warning) throw new Error(wanted ? `Aucun avertissement actif n°${wanted} pour ce membre.` : "Ce membre n'a aucun avertissement actif.");
+      const now = Date.now();
+      db.prepare("UPDATE moderation_warnings SET expires_at=? WHERE id=? AND guild_id=? AND user_id=?").run(now, warning.id, guild.id, user.id);
+      const reason = sanitizeReason(interaction.options.getString("raison") ?? "") || "Non précisée";
+      const embed = new EmbedBuilder().setColor(0x22c55e).setTitle("🛡️ Modération — avertissement retiré")
+        .addFields(
+          { name: "Membre", value: `<@${user.id}> (${user.id})`, inline: true },
+          { name: "Modérateur", value: `<@${actor.id}> (${actor.id})`, inline: true },
+          { name: "Avertissement", value: `#${warning.id}`, inline: true },
+          { name: "Motif d'origine", value: String(warning.reason ?? "").slice(0, 300) || "Non précisé", inline: false },
+          { name: "Raison du retrait", value: reason.slice(0, 300), inline: false },
+        ).setTimestamp(new Date(now));
+      await sendCentralLog(guild, settings, embed, [settings?.moderation?.logChannelId], [], [], { category: "moderation" }).catch(() => {});
+      const left = activeWarnings(rows, now + 1).filter((item) => item.id !== warning.id).length;
+      await confirm(interaction, `✅ Avertissement #${warning.id} de <@${user.id}> retiré (${left} actif(s) restant(s)).`);
       return true;
     }
 

@@ -107,6 +107,15 @@ export function individualAccessIds(overwrites, { exclude = [] } = {}) {
   return ids;
 }
 
+/**
+ * Pur : membres dont `/access reset` retire l'accès individuel (décision 173). Ce sont les accès
+ * individuels du salon, sauf le bot, l'auteur et le propriétaire du vocal privé : on ne retire que
+ * « Voir » et « Se connecter », comme `/access remove`, sans toucher aux autres permissions.
+ */
+export function accessResetTargets(overwrites, { botId = null, actorId = null, ownerId = null } = {}) {
+  return individualAccessIds(overwrites, { exclude: [botId, actorId, ownerId] });
+}
+
 /** Pur : texte de /accesliste. `expiries` : Map(memberId → échéance en ms). */
 export function formatAccessList(channelName, ids, expiries = new Map()) {
   if (!ids.length) return `🔐 Personne n'a d'accès individuel à **${channelName}** pour l'instant. Donne-en un avec \`/access\`.`;

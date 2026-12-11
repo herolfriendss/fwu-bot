@@ -66,6 +66,16 @@ export function activeWarnings(warnings, now = Date.now()) {
   return warnings.filter((warning) => !warning.expires_at || Number(warning.expires_at) > now);
 }
 
+/**
+ * Pur : avertissement que `/warn remove` lève (décision 174). `rows` : avertissements du membre.
+ * Avec un numéro, seulement cet avertissement s'il est encore actif ; sinon le plus récent actif.
+ */
+export function pickWarningToRemove(rows, warningId = null, now = Date.now()) {
+  const active = activeWarnings(rows ?? [], now).sort((a, b) => Number(b.id) - Number(a.id));
+  if (warningId == null) return active[0] ?? null;
+  return active.find((warning) => Number(warning.id) === Number(warningId)) ?? null;
+}
+
 export function verificationEligible(createdAt, now, minAccountAgeDays) {
   const created = createdAt instanceof Date ? createdAt.getTime() : Date.parse(String(createdAt ?? ""));
   if (!Number.isFinite(created)) return { eligible: false, reason: "date de création inconnue" };

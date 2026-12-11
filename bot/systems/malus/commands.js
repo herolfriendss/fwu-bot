@@ -126,6 +126,19 @@ async function execute(interaction, guildSettings) {
     const stopped = await stopMalus({ guild, memberId: user.id, kind, actorId: actor.id, guildSettings });
     return stopped.length ? `🛑 Malus levé(s) pour <@${user.id}> : ${stopped.map((k) => KIND_LABELS[k] ?? k).join(", ")}.` : "Aucun malus actif pour ce membre.";
   }
+  if (sub === "modifier") {
+    // Décision 177 : mêmes protections que pour poser un malus (SYS+, cible protégée, palier 0).
+    const { actor, target } = await requireMalusTarget(interaction, guildSettings);
+    const kind = interaction.options.getString("type", true);
+    const minutes = parseMinutes(interaction.options.getInteger("minutes", true));
+    const now = Date.now();
+    if (!activeMalus(guild.id, target.id, kind, now)) throw new MalusError("Aucun malus actif de ce type pour ce membre.");
+    const expiresAt = now + minutes * 60_000;
+    db.prepare("UPDATE malus_active SET expires_at=? WHERE guild_id=? AND member_id=? AND kind=? AND expires_at>?").run(expiresAt, guild.id, target.id, kind, now);
+    try { recordSysPlusAudit(guild.id, actor.id, "malus.edit", target.id, { kind, minutes }); } catch { /* audit best effort */ }
+    await log(guild, guildSettings, `${KIND_LABELS[kind] ?? kind} — durée modifiée`, `Acteur SYS+ : <@${actor.id}>\nMembre : <@${target.id}>\nNouvelle fin : <t:${Math.floor(expiresAt / 1000)}:f> (${minutes} min)`);
+    return `⏱️ ${KIND_LABELS[kind] ?? kind} de <@${target.id}> : fin <t:${Math.floor(expiresAt / 1000)}:R> (${minutes} min).`;
+  }
   if (extraSubcommands.has(sub)) return extraSubcommands.get(sub)(interaction, guildSettings);
   if (!ALL_KINDS.includes(sub)) throw new MalusError("Sous-commande inconnue.");
   const { actor, target } = await requireMalusTarget(interaction, guildSettings);

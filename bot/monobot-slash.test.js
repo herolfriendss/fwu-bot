@@ -12,7 +12,9 @@ const allCommands = [...SLASH_COMMANDS, ...EXTRA_SLASH_COMMANDS];
 
 test("the monobot projection registers every command through at most 100 Discord roots", () => {
   assert.ok(MONOBOT_SLASH_COMMANDS.length <= 100);
-  assert.equal(MONOBOT_SLASH_COMMANDS.length, 30);
+  // Décision 174 : moderation, systeme et vocal dépassent 25 commandes et ont une racine « -2 ».
+  assert.equal(MONOBOT_SLASH_COMMANDS.length, 33);
+  for (const name of ["moderation-2", "systeme-2", "vocal-2"]) assert.ok(MONOBOT_SLASH_COMMANDS.some((root) => root.name === name), name);
   assert.equal(new Set(MONOBOT_SLASH_COMMANDS.map((command) => command.name)).size, MONOBOT_SLASH_COMMANDS.length);
   for (const root of MONOBOT_SLASH_COMMANDS) {
     assert.match(root.name, /^[a-z0-9_-]{1,32}$/);
@@ -111,4 +113,13 @@ test("unknown and malformed umbrella paths do not resolve to a legacy handler", 
     commandName: "economie-pnd",
     options: { getSubcommandGroup: () => "pay", getSubcommand: () => "not-a-route" },
   }), null);
+});
+
+test("décision 174 : une catégorie de plus de 25 commandes est répartie sans perte ni doublon", async () => {
+  const { buildMonobotSlashCatalog } = await import("../src/lib/monobot-slash.ts");
+  const many = Array.from({ length: 53 }, (_, i) => ({ name: `cmd${i}`, description: "d", usage: "/x", category: "Général", dmPermission: false, requiresBotProcess: true }));
+  const { commands, routes } = buildMonobotSlashCatalog(many, []);
+  assert.deepEqual(commands.map((root) => [root.name, root.options.length]), [["general", 25], ["general-2", 25], ["general-3", 3]]);
+  assert.equal([...routes.values()].filter((route) => route.grouped).length, 53);
+  assert.equal(routes.get("general-3\0cmd52\0run").canonicalName, "cmd52");
 });

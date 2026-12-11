@@ -158,9 +158,17 @@ export function buildMonobotSlashCatalog(
     groupedByCategory.set(command.category, categoryCommands);
   }
 
-  for (const [category, commands] of groupedByCategory) {
-    const registeredName = CATEGORY_ROOTS[category];
-    if (!registeredName) throw new Error(`Catégorie monobot sans racine définie : ${category}`);
+  // Discord accepte 25 groupes par racine : une catégorie plus grande est répartie, dans l'ordre du
+  // catalogue, sur `<racine>`, `<racine>-2`, `<racine>-3`… (décision 174). Aucun chemin n'est perdu.
+  const chunks: Array<[string, string, SlashCommandDef[]]> = [];
+  for (const [category, all] of groupedByCategory) {
+    const base = CATEGORY_ROOTS[category];
+    if (!base) throw new Error(`Catégorie monobot sans racine définie : ${category}`);
+    for (let index = 0; index * 25 < all.length; index += 1) {
+      chunks.push([category, index ? `${base}-${index + 1}` : base, all.slice(index * 25, index * 25 + 25)]);
+    }
+  }
+  for (const [category, registeredName, commands] of chunks) {
     if (commands.length > 25) throw new Error(`Groupe monobot ${registeredName} invalide : ${commands.length} commandes (maximum 25).`);
     if (rootNames.has(registeredName)) throw new Error(`Racine monobot dupliquée : ${registeredName}`);
 

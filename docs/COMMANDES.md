@@ -10,7 +10,7 @@ Commandes communes à tous les bots : `/aide`, `/status`, `/menu`.
 
 Centre général, OWNER, SYS+, permissions, supervision et outils staff — slash en priorité
 
-27 commandes.
+28 commandes.
 
 ### /accueil
 
@@ -162,7 +162,7 @@ Catégorie : Modération · Utilisation : `/sanction membre [page]`
 
 ### /sanction-type
 
-Admins : gère les sanctions prédéfinies de /tempmute et leurs durées  
+Admins : gère les sanctions prédéfinies de /sanction add et leurs durées  
 Catégorie : Modération · Utilisation : `/sanction-type liste · ajouter nom duree · modifier sanction [nom] [duree] · supprimer sanction`
 
 - `/sanction-type liste` — Affiche les sanctions prédéfinies et leurs durées
@@ -278,6 +278,15 @@ Catégorie : Modération · Utilisation : `/unmute membre [raison]`
 
 - `membre` (membre, obligatoire) — Membre à rendre muet
 - `raison` (texte, facultatif, 300 caractères max) — Raison
+
+### /unwarn
+
+Retire un avertissement actif (le plus récent, ou son numéro) ; la trace est gardée  
+Catégorie : Modération · Utilisation : `/warn remove membre [avertissement] [raison]`
+
+- `membre` (membre, obligatoire) — Membre concerné
+- `avertissement` (nombre entier, facultatif) — Numéro de l'avertissement (voir /warn list)
+- `raison` (texte, facultatif, 300 caractères max) — Pourquoi tu le retires
 
 ### /warn
 
@@ -563,12 +572,17 @@ Catégorie : Modération · Utilisation : `/wet ajouter|lier|verifier|liste|role
 
 Musique, radio, vocaux temporaires, accès vocaux, vmv et vaccessall
 
-26 commandes.
+27 commandes.
 
 ### /accesliste
 
 Qui a un accès individuel à ton salon vocal (et jusqu'à quand)  
 Catégorie : Général · Utilisation : `/accesliste`
+
+### /accesreset
+
+Retire tous les accès individuels à ton salon vocal (membres protégés épargnés)  
+Catégorie : Vocal & DOG · Utilisation : `/access reset`
 
 ### /access
 
@@ -813,7 +827,7 @@ Catégorie : Vocal & DOG · Utilisation : `/voice access grant|revoke · /voice 
 
 Outils membres et staff accessibles selon les droits effectifs, rôles, DOG, MENOTTE, LOCKNAME, communauté (tickets, social, giveaways, AFK, IA)
 
-50 commandes.
+52 commandes.
 
 ### /annonce
 
@@ -1038,6 +1052,7 @@ Catégorie : SYS+ · Utilisation : `/malus <type> membre [minutes] | stop membre
 - `/malus cible` — Chaque membre qui le mentionne gagne 25 PND · préfixe `=malus cible`<br>`membre` (membre, obligatoire) — Membre visé<br>`minutes` (nombre entier, facultatif) — Durée (1 à 60 min, 10 par défaut)
 - `/malus payer-rancon` — Paie la rançon d'un membre pour le libérer · préfixe `=malus payer-rancon`<br>`membre` (membre, obligatoire) — Otage à libérer
 - `/malus stop` — Lève les malus d'un membre · préfixe `=malus stop`<br>`membre` (membre, obligatoire) — Membre<br>`type` (texte, facultatif, choix : perroquet, fantome, mime, clown, robot, bebe, yoda, chuchote, sablier, malediction, sourdine-folle, exil, bouffon, taxe, rancon, cible) — Un seul malus (vide = tous)
+- `/malus modifier` — Change la durée restante d'un malus actif · préfixe `=malus modifier`<br>`membre` (membre, obligatoire) — Membre<br>`type` (texte, obligatoire, choix : perroquet, fantome, mime, clown, robot, bebe, yoda, chuchote, sablier, malediction, sourdine-folle, exil, bouffon, taxe, rancon, cible) — Malus à modifier<br>`minutes` (nombre entier, obligatoire) — Nouvelle durée à partir de maintenant (1 à 60 min)
 - `/malus liste` — Malus actifs sur le serveur · préfixe `=malus liste`
 
 ### /menotte
@@ -1140,6 +1155,21 @@ Catégorie : SYS+ · Utilisation : `/removerole membre rôle`
 
 - `membre` (membre, obligatoire) — Membre à modifier
 - `role` (rôle, obligatoire) — Rôle à retirer
+
+### /rolehistory
+
+Derniers rôles donnés ou retirés à un membre (journal d'audit Discord, 45 jours au plus)  
+Catégorie : SYS+ · Utilisation : `/role history membre`
+
+- `membre` (membre, obligatoire) — Membre dont tu veux l'historique des rôles
+
+### /rolelist
+
+Rôles d'un membre, ou membres d'un rôle (OWNER, SYS+, ADMIN+ autorisés)  
+Catégorie : SYS+ · Utilisation : `/role list membre|role`
+
+- `membre` (membre, facultatif) — Membre dont tu veux voir les rôles
+- `role` (rôle, facultatif) — Rôle dont tu veux voir les membres
 
 ### /rolepanel
 

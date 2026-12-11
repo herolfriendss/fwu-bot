@@ -1,4 +1,4 @@
-import { familySlashPath } from "./command-families.js";
+import { familySlashPath, familyHelpPath } from "./command-families.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -111,9 +111,11 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
   for (const id of BOT_PROFILE_IDS) {
     const plan = slashRegistrationPlan({ profile: id, delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
     const names = new Set(plan.register.map((c) => c.name));
-    // Familles (décision 157) : /dogall est enregistrée comme /dog all.
-    const leaves = new Set(plan.register.flatMap((c) => (c.options ?? []).filter((o) => o.type === 1).map((o) => `/${c.name} ${o.name}`)));
-    for (const name of slashCommandNamesForProfile(id)) assert.ok(names.has(name) || leaves.has(familySlashPath(name)), `${id} doit enregistrer /${name}`);
+    // Familles (décisions 157 et 173) : /dogall est enregistrée comme /dog all,
+    // /roletemp comme le groupe /role temp, /blacklist comme /bl list|check|remove.
+    const paths = new Set(plan.register.flatMap((c) => (c.options ?? []).flatMap((o) => o.type === 1 ? [`/${c.name} ${o.name}`]
+      : o.type === 2 ? [`/${c.name} ${o.name}`, ...(o.options ?? []).map((leaf) => `/${c.name} ${o.name} ${leaf.name}`)] : [])));
+    for (const name of slashCommandNamesForProfile(id)) assert.ok(names.has(name) || paths.has(familySlashPath(name)) || paths.has(familyHelpPath(name)) || (familyHelpPath(name) && names.has(familyHelpPath(name).slice(1))), `${id} doit enregistrer /${name}`);
     for (const name of ["aide", "status", "menu"]) assert.ok(names.has(name), `${id} : /${name}`);
   }
   for (const name of ["wakeup", "menotte", "malus", "logs", "lockname", "dog"]) assert.ok(suckme.register.some((c) => c.name === name), `SUCK ME : /${name}`);
@@ -125,7 +127,16 @@ test("every bot registers all its commands (no more skipped /afk) and retires th
     assert.ok(!suckme.register.some((c) => c.name === name) && suckme.retire.includes(name), `ancienne racine /${name} retirée`);
   }
   const guard = slashRegistrationPlan({ profile: "guard", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
-  for (const name of ["antinuke", "blacklist", "casier", "nuit", "purge", "clear", "bl", "unbl", "wet"]) assert.ok(guard.register.some((c) => c.name === name), `GUARD : /${name}`);
+  for (const name of ["antinuke", "casier", "nuit", "purge", "clear", "bl", "wet"]) assert.ok(guard.register.some((c) => c.name === name), `GUARD : /${name}`);
+  // Décision 173 : /bl add|remove|list|check remplace /bl, /unbl et /blacklist ; /wet porte ses six actions.
+  assert.deepEqual(guard.register.find((c) => c.name === "bl").options.map((o) => o.name), ["add", "remove", "list", "check"]);
+  for (const name of ["unbl", "blacklist", "unwet"]) assert.ok(!guard.register.some((c) => c.name === name) && guard.retire.includes(name), `GUARD retire /${name}`);
+  const suckRole = suckme.register.find((c) => c.name === "role");
+  assert.deepEqual(suckRole.options.map((o) => o.name), ["add", "remove", "list", "history", "all", "temp", "access"]);
+  for (const name of ["rank", "removerole", "rankall", "roletemp", "rankacces", "untipeu"]) assert.ok(suckme.retire.includes(name), `SUCK ME retire /${name}`);
+  const voc = slashRegistrationPlan({ profile: "fdpdlavoc", delegated: [] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
+  assert.deepEqual(voc.register.find((c) => c.name === "access").options.map((o) => o.name), ["add", "remove", "all", "list", "reset"]);
+  for (const name of ["pv", "unpv"]) assert.ok(voc.register.some((c) => c.name === name), `/${name} reste un raccourci`);
   const fwu = slashRegistrationPlan({ profile: "fwu", delegated: ["guard"] }, SLASH_COMMANDS, EXTRA_SLASH_COMMANDS);
   for (const name of ["quota", "embed", "agents", "accueil"]) assert.ok(fwu.register.some((c) => c.name === name), `Bot principal : /${name}`);
   assert.ok(fwu.retire.includes("afk") && fwu.retire.includes("ban") && fwu.retire.includes("play"), "FWU retire les commandes des autres bots");

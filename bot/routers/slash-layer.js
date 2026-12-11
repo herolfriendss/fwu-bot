@@ -1,7 +1,7 @@
 // Mission 04 B-12 : couche des commandes slash (enregistrement, aide, commandes cœur et
 // enregistrées, panneau) extraite de bot/index.js sans changement de comportement.
 // Les valeurs propres au processus arrivent par ctx ; les fonctions sont rendues à index.js.
-import { familySlashPath } from "../command-families.js";
+import { familyHelpPath } from "../command-families.js";
 import { ACTIVE_BOT_PROFILE_IDS, BOT_PROFILES, PANEL_LAYOUTS, RETIRED_SLASH_COMMANDS, formatRelayLossLine, isBridgedPrefixCommand, slashCommandNamesForProfile, slashCommandOwner, slashRegistrationBody, slashRegistrationPlan, staffCommandsHidden } from "../bot-runtime.js";
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "../command-panel-store.js";
 import { panelLayoutFor } from "../command-panel.js";
@@ -144,7 +144,7 @@ let helpCommands = null;
 function helpContext() {
   if (!helpCommands) {
     const paths = ctx.MONOBOT ? monobotSlashPaths(ctx.monobotModule.MONOBOT_SLASH_ROUTES) : null;
-    helpCommands = commandsByBot([...ctx.SLASH_COMMANDS, ...ctx.EXTRA_SLASH_COMMANDS], slashCommandOwner, { slashPathOf: paths ? (name) => paths.get(name) ?? null : familySlashPath });
+    helpCommands = commandsByBot([...ctx.SLASH_COMMANDS, ...ctx.EXTRA_SLASH_COMMANDS], slashCommandOwner, { slashPathOf: paths ? (name) => paths.get(name) ?? null : familyHelpPath });
   }
   // Jamais « FWU » dans Discord : le bot principal s'affiche « Bot principal ».
   const profiles = Object.fromEntries(Object.entries(BOT_PROFILES).map(([id, profile]) => [id, id === "fwu" ? { ...profile, label: "Bot principal", summary: String(profile.summary ?? "").replace(/FWU\s*/g, "") } : profile]));

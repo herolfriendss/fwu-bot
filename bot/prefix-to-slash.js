@@ -2,7 +2,7 @@
 // Used to translate help texts written for "=" into slash commands, and by the
 // parity test that guarantees every former command has a slash equivalent.
 
-import { familySlashPath } from "./command-families.js";
+import { familySlashPath, isFamilyPath } from "./command-families.js";
 
 /** Former prefix → slash path ("root", "root sub" or "root group sub"). */
 export const SLASH_FOR_PREFIX = Object.freeze({
@@ -35,7 +35,7 @@ export const SLASH_FOR_PREFIX = Object.freeze({
   business: "business", invest: "invest",
   abonnement: "abonnement voir", abo: "abonnement voir",
   logs: "logs", dossier: "dossier", blr: "blr", tipeu: "tipeu", untipeu: "untipeu", piege: "piege", raid: "raid", scan: "scan", panic: "panic", guide: "guide voir", pourquoi: "pourquoi",
-  accessall: "accessall", mvall: "mvall", moveall: "mvall", mvrole: "mvrole", pull: "pull", swap: "swap", muteall: "muteall", unmuteall: "unmuteall", vclear: "vclear", undo: "undo",
+  accessall: "accessall", accesreset: "accesreset", mvall: "mvall", moveall: "mvall", mvrole: "mvrole", pull: "pull", swap: "swap", muteall: "muteall", unmuteall: "unmuteall", vclear: "vclear", undo: "undo",
 });
 
 // Same-name commands keep their arguments ("=casino roulette" → "/casino roulette").
@@ -73,17 +73,34 @@ function slashFor(token, args) {
 function familyDisplay(path) {
   if (!path) return path;
   const [head, ...rest] = path.slice(1).split(" ");
+  // `/roletemp donner …` → `/role temp add …` (sous-commande reprise), sinon `/dogall …` → `/dog all …`.
+  const withSub = rest.length ? familySlashPath(head, rest[0]) : null;
+  if (withSub) return `${withSub}${rest.length > 1 ? ` ${rest.slice(1).join(" ")}` : ""}`;
   const family = familySlashPath(head);
   return family ? `${family}${rest.length ? ` ${rest.join(" ")}` : ""}` : path;
 }
 
-/** Rewrites every `=command …` mention of a text into its slash equivalent. */
+/**
+ * Rewrites every `=command …` mention of a text into its slash equivalent, and every
+ * `/ancienne-commande …` mention into the family path really registered (décision 176).
+ */
 export function slashifyText(text) {
-  if (typeof text !== "string" || !text.includes("`=")) return text;
-  return text.replace(/`=([a-z][a-z0-9-]*)([^`\n]*)`/gi, (whole, token, args) => {
-    const replacement = familyDisplay(slashFor(token.toLowerCase(), args));
-    return replacement ? `\`${replacement}\`` : whole;
-  });
+  if (typeof text !== "string") return text;
+  let out = text;
+  if (out.includes("`=")) {
+    out = out.replace(/`=([a-z][a-z0-9-]*)([^`\n]*)`/gi, (whole, token, args) => {
+      const replacement = familyDisplay(slashFor(token.toLowerCase(), args));
+      return replacement ? `\`${replacement}\`` : whole;
+    });
+  }
+  if (out.includes("`/")) {
+    out = out.replace(/`\/([a-z][a-z0-9-]*)((?: [^`\n]*)?)`/g, (whole, head, args) => {
+      if (isFamilyPath(head, args.trim().split(" ")[0])) return whole;
+      const replacement = familyDisplay(`/${head}${args}`);
+      return replacement !== `/${head}${args}` ? `\`${replacement}\`` : whole;
+    });
+  }
+  return out;
 }
 
 function slashifyEmbed(embed) {

@@ -29,7 +29,7 @@ import { withVoiceChannelLock } from "./voice-channel-lock.js";
 import { handleAntiMoveMessage } from "./anti-move.js";
 import { runWithActionQuota } from "./shared/action-quotas.js";
 import { listRoleTiers, memberTier } from "./shared/tiers.js";
-import { accessExpiriesFor, applyVoiceFriends, clearAccessExpiry, formatAccessList, individualAccessIds, parseAccessDuration, scheduleAccessExpiry, voiceFriendsReply } from "./voice-access-extras.js";
+import { accessExpiriesFor, accessResetTargets, applyVoiceFriends, clearAccessExpiry, formatAccessList, individualAccessIds, parseAccessDuration, scheduleAccessExpiry, voiceFriendsReply } from "./voice-access-extras.js";
 import { addCohost, canDecidePrivateVoice, isAuthorizedInPrivateVoice, listCohosts, privateVoiceHistory, privateVoiceRow, removeCohost, setPrivateVoiceMode } from "./private-voice-access.js";
 
 const enforcingMenottes = new Set();
@@ -578,7 +578,30 @@ export async function handleVoiceMessage(message, rawSettings) {
       return true;
     }
     // =accesliste : mêmes droits que =access (lecture des accès du vocal où l'on se trouve).
-    const { channel, member, bot } = await authorizedChannel(message.guild, message.author.id, undefined, command === "=accesliste" ? "=access" : command, settings);
+    const { channel, member, bot } = await authorizedChannel(message.guild, message.author.id, undefined, command === "=accesliste" || command === "=accesreset" ? "=access" : command, settings);
+    if (command === "=accesreset") {
+      // /access reset (décision 173) : retire chaque accès individuel comme =unaccess, avec les mêmes
+      // refus (OWNER, palier 0, hiérarchie) ; épargne le bot, l'auteur et le propriétaire du vocal privé.
+      const ownerId = listPrivateVoiceLocks(message.guild.id).find((lock) => lock.channelId === channel.id)?.ownerId ?? null;
+      const ids = accessResetTargets([...(channel.permissionOverwrites?.cache?.values?.() ?? [])], { botId: bot.id, actorId: message.author.id, ownerId });
+      const removed = [];
+      const kept = [];
+      for (const targetId of ids) {
+        const refusal = await voiceTargetRefusal(message.guild, message.author.id, targetId);
+        if (refusal) { kept.push(targetId); continue; }
+        clearAccessExpiry({ guildId: message.guild.id, channelId: channel.id, memberId: targetId });
+        await channel.permissionOverwrites.edit(targetId, { ViewChannel: null, Connect: null }, `Accès vocal retiré par ${message.author.tag} avec /access reset`);
+        removed.push(targetId);
+      }
+      if (removed.length) logVoiceAccessChange(message.guild, settings, "🎙️ Accès vocaux retirés (/access reset)", { actorId: message.author.id, targetId: removed[0], channelId: channel.id, detail: `Accès retirés : ${removed.length}` });
+      await message.reply({
+        content: !ids.length
+          ? `Aucun accès individuel à retirer sur **${channel.name}**.`
+          : `✅ ${removed.length} accès individuel(s) retiré(s) sur **${channel.name}**.${kept.length ? ` ${kept.length} gardé(s) : membre protégé (OWNER, palier 0 ou rang supérieur).` : ""}`,
+        allowedMentions: { parse: [] },
+      });
+      return true;
+    }
     if (command === "=accesliste") {
       const ids = individualAccessIds([...(channel.permissionOverwrites?.cache?.values?.() ?? [])], { exclude: [bot.id] });
       await message.reply({ content: formatAccessList(channel.name, ids, accessExpiriesFor(message.guild.id, channel.id)), allowedMentions: { parse: [] } });
