@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// LOGS V2 — bot installateur (décision 113). À lancer par l'OWNER sur le VPS, depuis le dossier
+// LOGS V2 — bot installateur (décisions 113 et 172). À lancer par l'OWNER sur le VPS, depuis le dossier
 // du bot principal (même base de données, donc même serveur de logs configuré) :
 //
-//   LOGS_INSTALLER_TOKEN=… node --env-file=.env scripts/logs-installer.mjs --ecrivain <ID du bot SUCK ME>
+//   LOGS_INSTALLER_TOKEN=… node --env-file=.env scripts/logs-installer.mjs --ecrivain <ID de PRIME> --ecrivain <ID de SUCK ME>
 //   … puis la même commande avec --appliquer
 //
 // Le token de l'installateur n'est jamais écrit dans le dépôt ni affiché. Options :
 //   --hub <id>        serveur de logs (par défaut : celui réglé avec /logs hub)
-//   --ecrivain <id>   bot qui publie les journaux (celui qui porte /logs)
+//   --ecrivain <id>   bot qui publie les journaux, à répéter (PRIME, qui relaie les journaux des
+//                     bots dédiés, et SUCK ME, qui porte /logs : décision 172)
 //   --appliquer       crée et répare (sinon simple aperçu)
 import { Client, GatewayIntentBits } from "discord.js";
 import { logsHubGuildId } from "../logs-config.js";
@@ -21,7 +22,7 @@ if (!token) {
   process.exit(1);
 }
 const hubId = value("--hub") ?? logsHubGuildId();
-const writerId = value("--ecrivain");
+const writerIds = args.flatMap((arg, i) => (arg === "--ecrivain" ? [args[i + 1]] : []));
 const apply = args.includes("--appliquer");
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
@@ -29,7 +30,7 @@ const timeout = setTimeout(() => { console.error("❌ Connexion à Discord trop 
 try {
   await client.login(token);
   await new Promise((resolve) => (client.isReady() ? resolve() : client.once("clientReady", resolve)));
-  const report = await runLogsInstaller({ client, hubId, writerId, apply });
+  const report = await runLogsInstaller({ client, hubId, writerIds: writerIds.length ? writerIds : [undefined], apply });
   console.log(formatInstallerReport(report));
   process.exitCode = report.blocking.length ? 2 : 0;
 } catch (error) {

@@ -17,16 +17,24 @@ Aucun lien avec le serveur principal, aucun secret de production. Les deux autre
    - Placez le rôle du bot en haut de la liste.
    - Créez `SYS+`, `ADMIN+`, `WHITELIST`, un rôle « palier 0 » et deux rôles ordinaires.
    - Préparez trois comptes : vous, un staff, un membre.
-5. **`.env` de test** (machine de test, jamais le VPS) :
+5. **`.env` de test** (fichier `bot/.env` de la machine de test, jamais le VPS) :
    - `DISCORD_TOKEN` : le jeton de l'étape 2 ;
    - `V4_ALLOWED_GUILD_IDS` : l'identifiant du serveur Test **seul** ;
    - `PND_OWNER_DISCORD_ID` : votre identifiant ;
    - `SHARED_DATABASE_URL` : une base PostgreSQL de test ;
    - un dossier de données neuf ;
-   - `BOT_SYNC_SECRET` et `SITE_URL` vides.
-6. **Démarrage** : `npm --prefix bot start` sur la machine de test.
-   - Dans Test : `/sysp config admin-role`, puis `/quota palier` pour le rôle palier 0.
-   - Suivez ensuite les recettes `docs/recettes/vocal-prive-roles-perso-familles.md`, `fisc-event.md` et `musique-radio-discord.md`.
+   - `SITE_URL=http://127.0.0.1:8787` ;
+   - `BOT_SYNC_SECRET` : une valeur **neuve, propre au test**, générée sur la machine avec `openssl rand -hex 32`. Jamais celle de production.
+
+   Le bot refuse de démarrer sans `SITE_URL` ni `BOT_SYNC_SECRET`. Il lit ses réglages (rôle SYS+, rôle WHITELIST, modules) auprès du site. Sur la machine de test, le **simulateur local** `bot/scripts/test-sync-server.mjs` remplace le site :
+   - il n'écoute que 127.0.0.1 et exige le même secret que le bot ;
+   - il garde les réglages dans `bot/test-sync-settings.json` ;
+   - il n'a pas d'IA : les réponses IA sont indisponibles pendant la recette.
+6. **Démarrage**, dans deux terminaux, depuis le dossier `bot` :
+   1. `node --env-file=.env scripts/test-sync-server.mjs` (le simulateur) ;
+   2. `npm start` (le bot).
+
+   Suivez ensuite `docs/recettes/prime.md` (phase 1), puis `docs/recettes/phase2-monobot.md` (phase 2).
 7. **Retour** : envoyez-moi pour chaque ligne OK / KO, le message affiché et une capture **sans jeton**. Je corrige chaque écart avec un test.
 
 La porte centrale (`bot/interaction-gate.js`) refuse tout serveur absent de `V4_ALLOWED_GUILD_IDS`, même en cas d'invitation par erreur.

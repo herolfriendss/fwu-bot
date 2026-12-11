@@ -55,7 +55,7 @@ Couverture par thème (fichiers de test du bot, approximatif) :
 | 5 | Communications inter-bots | 🟡 | Baux de domaine, relais IA (146), relais de logs borné : testés. Jamais vus avec 11 processus réels depuis #268. |
 | 6 | Économie | 🟡 | LE FISC complet (registre en ajout seul, factures, faillite). Invest + 🔒. |
 | 7 | Vocal | 🟡 | `/pv`, `=accessall`, actions de masse, anti-move, mute natif : audités et corrigés (167, 168). Recette `docs/recettes/vocal-prive-roles-perso-familles.md` à faire. |
-| 8 | Sécurité et modération | 🟡 (✅ pour l'existant du 05/12) | GUARD, automod, anti-raid, anti-nuke, quarantaine, palier 0. Historique Git sans aucun secret réel (2 063 commits, toutes branches, revérifié le 11/12) ; rotation préventive avant déploiement : procédure dans `docs/PROCEDURES_FINALISATION_2026-12-11.md` §B. |
+| 8 | Sécurité et modération | 🟡 (✅ pour l'existant du 05/12) | GUARD, automod, anti-raid, anti-nuke, quarantaine, palier 0. Historique Git sans aucun secret réel (2 063 commits, toutes branches, revérifié le 11/12) ; aucune rotation générale (décision du 11/12), procédure ciblée dans `docs/PROCEDURES_FINALISATION_2026-12-11.md` §B. |
 | 9 | Site et console | 🟡 | Accès OWNER vérifié par mutation (151), build OK. Déploiement Render automatique non constaté d'ici. |
 | 10 | Bases de données | 🟡 / 🔒 | SQLite : migrations additives au démarrage, testées. PostgreSQL partagé : 7 migrations, privilèges minimaux. Supabase : RLS partout (lu le 10/12). **Migration `202612100001_bot_ai_memory_audit.sql` non appliquée** et identifiant Supabase absent du VPS : 🔒. |
 | 11 | Sauvegardes | 🟠 / 🔒 | Sauvegarde avant `/maj` vérifiée dans le code. Destination distante (rclone) et clé de chiffrement non configurées : la sauvegarde reste locale. **Aucune restauration réelle testée.** |
@@ -139,6 +139,8 @@ Aucun doublon : chaque PR touche des fichiers distincts, et #272 ne contient que
 | **P1** | D. Déploiement | OWNER (`/maj lancer`) puis moi (contrôle) | Vérification : 11 bots en ligne, version = `main`, migration appliquée, Render à jour, compte à rebours `/pndevent` démarré. |
 | **P2** | E. Fiabilité et cohérence | Moi, avec accès OWNER pour le VPS | Corrections issues de C. Matrice des capacités du §13 (documentation). Test réel de restauration d'une sauvegarde. Webhook d'alerte et destination de sauvegarde (OWNER). |
 | **P3** | Reporté | — | Invest + (décision produit), recharts 3 et TypeScript 7, vagues suivantes de familles de commandes (`/bl`, `/tipeu`, `/muteall`, `/wet`), fonctions secondaires de SOCIAL, ARCADE et DISPATCH, nettoyage des branches (liste prête). |
+
+**Point au 11/12 (soir)** : A fait (#269 à #272 fusionnées). C : PRIME validé sur Discord (D, C, H) ; le reste des recettes est suspendu par l'OWNER. E : aucun bug trouvé. Voir `docs/FWU_RAPPORT_AVANT_PRODUCTION_2026-12-11.md`.
 
 **Missions restantes : 5 (A à E).** Ordre exact :
 - **1.** A — fusions.

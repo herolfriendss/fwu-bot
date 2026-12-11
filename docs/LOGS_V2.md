@@ -1,4 +1,4 @@
-# LOGS V2 — bot installateur du serveur de logs (décision 113)
+# LOGS V2 — bot installateur du serveur de logs (décisions 113 et 172)
 
 Le serveur privé de logs existe déjà : on ne le recrée jamais. L'installateur est une application
 Discord séparée, lancée **à la main par l'OWNER** sur le VPS, qui prépare ce serveur puis s'en va.
@@ -6,9 +6,10 @@ Il ne tourne pas sous PM2 et ne reste pas connecté.
 
 ## Comment les journaux arrivent
 
-Un seul bot écrit dans le serveur de logs : celui qui porte `/logs` (SUCK ME). Les 10 autres bots
-lui **relaient** leurs journaux (file `enqueueRelayedLog`, `bot/bot-runtime.js`) ; ils n'ont donc
-rien à faire sur le serveur de logs et l'installateur les signale s'ils y sont.
+Deux bots écrivent dans le serveur de logs (décision 172, qui amende 113) : **PRIME**, à qui les
+10 autres bots **relaient** leurs journaux (file `enqueueRelayedLog`, `bot/bot-runtime.js`, vidée
+par PRIME toutes les 2 s), et **SUCK ME**, qui porte `/logs`. Les autres bots n'ont rien à faire
+sur le serveur de logs et l'installateur les signale s'ils y sont.
 
 | Besoin du cahier des charges | Où c'est fait |
 |---|---|
@@ -29,27 +30,34 @@ bot-status…) y correspondent tous (ex. `bot-status` → `logs-bot`, `security-
 `economy-transactions` → `logs-pnd`, `errors-exceptions` → `logs-erreurs`). Les renommer aurait coupé
 le routage existant sans rien apporter.
 
-Chaque catégorie est fermée à `@everyone` ; seuls les rôles « Logs … » prévus pour elle et le bot qui
-écrit la voient. Ce bot reçoit 4 permissions (voir, envoyer, intégrer des liens, historique), jamais
-Administrateur. Rien n'est jamais supprimé : les anciens salons sont seulement signalés.
+Chaque catégorie est fermée à `@everyone` ; seuls les rôles « Logs … » prévus pour elle et les deux
+bots qui écrivent la voient. Chacun reçoit 4 permissions (voir, envoyer, intégrer des liens,
+historique), jamais Administrateur, par son **rôle géré** (le rôle à son nom que Discord crée quand on
+l'invite avec des permissions, porté par lui seul). Un rôle ordinaire, un membre humain ou une
+permission en trop sur une catégorie cassent l'isolation : les bots refusent alors d'y écrire. Rien n'est jamais supprimé : les anciens salons sont seulement signalés.
 
 ## Procédure OWNER (🔒)
 
+0. Les deux bots doivent d'abord tourner avec le code de la décision 172 (`/maj`) : l'ancien code
+   refuserait d'écrire dans une catégorie ouverte au rôle géré de l'autre bot.
 1. Developer Portal → ton application installateur → Bot → *Reset Token*, copie-le (ne le colle nulle part ailleurs).
 2. Sur le VPS :
 
    ```bash
    cd ~/her-v5-production/bot
    read -rs LOGS_INSTALLER_TOKEN && export LOGS_INSTALLER_TOKEN   # colle le token, rien ne s'affiche
-   node --env-file=.env scripts/logs-installer.mjs --ecrivain <ID de SUCK ME>
+   node --env-file=.env scripts/logs-installer.mjs --ecrivain <ID de PRIME> --ecrivain <ID de SUCK ME>
    ```
 
-   L'ID de SUCK ME : mode développeur Discord → clic droit sur SUCK ME → *Copier l'identifiant*.
+   Les ID : mode développeur Discord → clic droit sur le bot → *Copier l'identifiant*.
    Le rapport donne, si besoin, le lien pour inviter l'installateur (Administrateur, le temps du
-   passage) et celui pour inviter SUCK ME (4 permissions).
-3. Relance la même commande avec `--appliquer`. Le rapport doit finir par **PRÊT**.
+   passage) et ceux pour inviter PRIME ou SUCK ME (4 permissions). Un bot invité sans permissions
+   n'a pas de rôle géré : exclus-le et réinvite-le avec le lien du rapport.
+3. Relance la même commande avec `--appliquer`. Le rapport doit finir par **PRÊT**. L'ancien accès
+   direct de SUCK ME est remplacé par les rôles gérés des deux bots.
 4. Retire Administrateur à l'installateur ou exclus-le, puis `unset LOGS_INSTALLER_TOKEN`.
    Donne les rôles « Logs … » aux personnes qui doivent lire.
-5. Vérifie sur Discord : `/logs statut` et `/sysp diagnostic logs-couverture`.
+5. Vérifie sur Discord : `/logs statut`, `/sysp diagnostic logs-couverture` et, après quelques
+   minutes, `/sysp diagnostic bots` (les journaux relayés perdus ne doivent plus augmenter).
 
 Retour arrière : l'installateur ne supprime rien ; les rôles et salons créés peuvent être retirés à la main.
