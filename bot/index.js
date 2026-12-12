@@ -1,6 +1,7 @@
 // Bot Discord 24h/24 — à lancer sur ton VPS. Les réglages viennent du site (onglet « Bot 24h/24 »).
 
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, Partials, PermissionFlagsBits } from "discord.js";
+import { discordCacheOptions } from "./discord-cache.js";
 
 
 
@@ -802,6 +803,7 @@ const client = new Client({
   partials: [Partials.Channel, Partials.Message, Partials.Reaction],
   // Verrouille le défaut discord.js : users et rôles seulement, jamais @everyone / @here.
   allowedMentions: { parse: ["users", "roles"], repliedUser: true },
+  ...discordCacheOptions(),
 });
 
 let activityReporting = false;
