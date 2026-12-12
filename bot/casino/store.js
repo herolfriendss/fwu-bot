@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { db, transaction } from "../database.js";
 import { assertCasinoCanStart } from "../casino.js";
+import { jackpotAwardAmount } from "./jackpot-policy.js";
 
 const MAX_BALANCE = 1_000_000_000_000;
 const MAX_BET = 1_000_000_000;
@@ -89,19 +90,25 @@ function growJackpot(guildId, bet, now) {
   return share;
 }
 
-/** Empties the pot into the winner's wallet and reseeds it. Returns what was won. */
-export function awardJackpot({ guildId, userId, now = Date.now() }) {
+/**
+ * Pays the jackpot, capped at 500× the stake. A capped win leaves the rest in
+ * the pot. Taking the whole pot reseeds it, as before.
+ */
+export function awardJackpot({ guildId, userId, bet, now = Date.now() }) {
   requireIds(guildId, userId);
+  if (!Number.isSafeInteger(bet) || bet < 1) return 0;
   return transaction(() => {
     const amount = jackpotAmount(guildId);
-    if (amount <= 0) return 0;
-    credit(guildId, userId, amount, "casino_jackpot_payout", now);
+    const won = jackpotAwardAmount(amount, bet);
+    if (won <= 0) return 0;
+    credit(guildId, userId, won, "casino_jackpot_payout", now);
+    const nextPot = won < amount ? amount - won : JACKPOT_SEED;
     db.prepare(`INSERT INTO casino_jackpot(guild_id,amount,last_winner,last_win_amount,last_win_at,updated_at)
       VALUES(?,?,?,?,?,?) ON CONFLICT(guild_id) DO UPDATE SET
       amount=excluded.amount, last_winner=excluded.last_winner,
       last_win_amount=excluded.last_win_amount, last_win_at=excluded.last_win_at, updated_at=excluded.updated_at`)
-      .run(guildId, JACKPOT_SEED, userId, amount, now, now);
-    return amount;
+      .run(guildId, nextPot, userId, won, now, now);
+    return won;
   });
 }
 

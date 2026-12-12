@@ -8,6 +8,7 @@ import { COLOR_EMOJI } from "./roulette.js";
 import { TILES, SIZE, minesCashoutValue, minesCurrentMultiplier, minesNextMultiplier } from "./mines.js";
 import { crashMultiplierAt } from "./crash.js";
 import { BUCKETS } from "./plinko.js";
+import { JACKPOT_MAX_MULTIPLIER } from "./jackpot-policy.js";
 
 export const RED = 0xe21d2f;
 const WIN = 0x16a34a;
@@ -241,7 +242,7 @@ export function jackpotView(info) {
   return {
     embeds: [casinoEmbed({
       title: "🎉 Jackpot progressif",
-      description: `# ${pnd(info.amount)}\n1 % de chaque mise alimente la cagnotte.\nTrois 7️⃣ sur une ligne de la machine à sous et elle est à toi.\n\n${last}`,
+      description: `# ${pnd(info.amount)}\n1 % de chaque mise alimente la cagnotte.\nTrois 7️⃣ sur une ligne de la machine à sous la décrochent, dans la limite de ${JACKPOT_MAX_MULTIPLIER} fois la mise. Le surplus reste dans la cagnotte.\n\n${last}`,
     })],
   };
 }
