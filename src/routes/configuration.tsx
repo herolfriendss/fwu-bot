@@ -138,7 +138,8 @@ function Config() {
         <main className="console-main min-w-0">
           <div className="mb-8 flex items-center justify-between gap-4 border-b border-border pb-6"><div><p className="mb-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Configuration / {TABS.find((t) => t.id === tab)?.label}</p><h2 className="text-2xl font-semibold">{TABS.find((t) => t.id === tab)?.label}</h2></div><span className="hidden font-mono text-xs text-muted-foreground sm:block">{String(TABS.findIndex((t) => t.id === tab) + 1).padStart(2, "0")} / {String(TABS.length).padStart(2, "0")}</span></div>
           <div key={`${tab}-${guildId}`} className="console-content space-y-4">
-          {tab === "profil" && <Profile name={data.bot.username} guildId={guildId} />}
+          {!data.allowlistConfigured && <p className="text-sm text-destructive">Allowlist absente sur l'hôte du site : définis FWU_ALLOWED_GUILD_IDS (les mêmes identifiants de serveurs que le bot). Sans elle, la console ne peut agir sur aucun serveur.</p>}
+          {tab === "profil" && <Profile name={data.bot.username} guildId={guildId} owner={data.viewerRole === "owner"} />}
           {tab !== "profil" && !guildId && <p className="text-muted-foreground">Le bot n'est sur aucun serveur.</p>}
           {tab === "analyses" && guildId && <ServerAnalytics key={guildId} guildId={guildId} />}
           {tab === "activite" && guildId && <ActivityPanel key={guildId} guildId={guildId} />}
@@ -175,7 +176,7 @@ function Config() {
 
 type Admin = Awaited<ReturnType<typeof getGuildAdmin>>;
 
-function Profile({ name, guildId }: { name: string; guildId: string }) {
+function Profile({ name, guildId, owner }: { name: string; guildId: string; owner: boolean }) {
   const save = useServerFn(updateProfile);
   const nickFn = useServerFn(updateNickname);
   const { busy, run } = useAction();
@@ -194,14 +195,18 @@ function Profile({ name, guildId }: { name: string; guildId: string }) {
     <>
       <section className={card}>
         <h2 className="mb-4 font-semibold">Profil du bot</h2>
-        <label className="text-sm text-muted-foreground">Nom d'utilisateur</label>
-        <div className="mt-1 flex gap-2">
-          <input className={input} value={username} onChange={(e) => setUsername(e.target.value)} maxLength={32} />
-          <button className={btn} disabled={busy} onClick={() => run(() => save({ data: { username } }), "Nom mis à jour")}><Save className="h-4 w-4" /></button>
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">Discord limite le changement de nom à 2 fois par heure.</p>
-        <label className="mt-4 block text-sm text-muted-foreground">Avatar</label>
-        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={onAvatar} disabled={busy} className="mt-1 text-sm" />
+        {owner ? (
+          <>
+            <label className="text-sm text-muted-foreground">Nom d'utilisateur</label>
+            <div className="mt-1 flex gap-2">
+              <input className={input} value={username} onChange={(e) => setUsername(e.target.value)} maxLength={32} />
+              <button className={btn} disabled={busy} onClick={() => run(() => save({ data: { username } }), "Nom mis à jour")}><Save className="h-4 w-4" /></button>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">Discord limite le changement de nom à 2 fois par heure.</p>
+            <label className="mt-4 block text-sm text-muted-foreground">Avatar</label>
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={onAvatar} disabled={busy} className="mt-1 text-sm" />
+          </>
+        ) : <p className="text-sm text-muted-foreground">Le nom et l'avatar du bot sont réservés à l'OWNER.</p>}
       </section>
       {guildId && (
         <section className={card}>

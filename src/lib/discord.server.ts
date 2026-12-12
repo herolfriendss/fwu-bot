@@ -2,6 +2,7 @@ import { useOwnerSession, type SessionCookieConfig } from "./owner-session.serve
 import { redirect } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import { isCoAdmin } from "./console-access.server";
+import { CONSOLE_ALLOWLIST_MISSING, consoleAllowlistConfigured, isConsoleGuildAllowed } from "./console-discord-guard";
 import type { ConsoleRole, ConsoleViewer } from "./console-qg";
 
 export type GateSession = {
@@ -119,13 +120,18 @@ const DISCORD_API_URL = "https://discord.com/api/v10";
 
 export const cache = new Map<string, { value: unknown; exp: number }>();
 
-export async function discord<T>(path: string, init?: RequestInit): Promise<T> {
+type DiscordInit = RequestInit & { discordCache?: "default" | "no-store" };
+
+export async function discord<T>(path: string, init?: DiscordInit): Promise<T> {
   const token = process.env["DISCORD_BOT_TOKEN"];
   if (!token) throw new Error("DISCORD_BOT_TOKEN is not configured");
+  const fresh = init?.discordCache === "no-store";
+  const requestInit: RequestInit = { ...init };
+  delete (requestInit as DiscordInit).discordCache;
 
-  const method = init?.method?.toUpperCase() ?? "GET";
+  const method = requestInit.method?.toUpperCase() ?? "GET";
   const isGet = method === "GET";
-  if (isGet) {
+  if (isGet && !fresh) {
     const hit = cache.get(path);
     if (hit && hit.exp > Date.now()) return hit.value as T;
   }
@@ -135,7 +141,7 @@ export async function discord<T>(path: string, init?: RequestInit): Promise<T> {
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
 
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${DISCORD_API_URL}/${path.replace(/^\/+/, "")}`, { ...init, headers });
+    const res = await fetch(`${DISCORD_API_URL}/${path.replace(/^\/+/, "")}`, { ...requestInit, headers });
     if (res.status === 429 && attempt < 3) {
       let wait = Number(res.headers.get("retry-after")) || 1;
       try {
@@ -154,7 +160,7 @@ export async function discord<T>(path: string, init?: RequestInit): Promise<T> {
     }
     const text = await res.text();
     const value = text ? (JSON.parse(text) as T) : (undefined as T);
-    if (isGet) {
+    if (isGet && !fresh) {
       const now = Date.now();
       if (cache.size >= 500) {
         for (const [key, entry] of cache) if (entry.exp <= now) cache.delete(key);
@@ -174,6 +180,21 @@ export const snowflake = (v: unknown) => {
   if (typeof v !== "string" || !/^\d{5,25}$/.test(v)) throw new Error("Invalid id");
   return v;
 };
+
+/** La console ne parle qu'aux serveurs de l'allowlist (MZ reste éteint sans opt-in). */
+export function assertConsoleGuild(guildId: string) {
+  if (!consoleAllowlistConfigured()) throw new Error(CONSOLE_ALLOWLIST_MISSING);
+  if (!isConsoleGuildAllowed(guildId)) throw new Error("Ce serveur n'est pas autorisé.");
+}
+
+/** Refuse un salon sans serveur, ou hors allowlist. Lecture Discord non mise en cache. */
+export async function assertConsoleChannel(channelId: string) {
+  const channel = await discord<{ guild_id?: string }>(`channels/${channelId}`, { discordCache: "no-store" });
+  if (!channel?.guild_id || !isConsoleGuildAllowed(channel.guild_id)) {
+    throw new Error("Ce salon n'appartient pas à un serveur autorisé.");
+  }
+  return channel.guild_id;
+}
 
 export async function discordWrite(path: string, method: string, body?: unknown): Promise<void> {
   await discord(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

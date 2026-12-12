@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { discord, requireConsoleAccess, snowflake, cache } from "@/lib/discord.server";
+import { discord, requireConsoleAccess, snowflake, cache, assertConsoleChannel, assertConsoleGuild, consoleViewer, isOwner } from "@/lib/discord.server";
+import { dashboardAllowedMentions } from "@/lib/console-discord-guard";
 
 const str = (v: unknown, max: number, min = 0) => {
   const s = String(v ?? "").trim();
@@ -19,7 +20,19 @@ const write = async <T,>(path: string, method: string, body?: unknown, reason?: 
   });
   cache.clear();
   return r;
-};
+}
+
+/** Le bot FWU exécute l'ordre et revérifie hiérarchie, paliers, BLR et rôles protégés. */
+async function applyThroughBot(guildId: string, action: "guild.moderate" | "guild.member-role" | "guild.delete-role", params: Record<string, unknown>) {
+  const viewer = await consoleViewer();
+  if (!viewer) throw new Error("Session expirée : reconnectez-vous.");
+  const { queueConsoleAction, waitForConsoleAction } = await import("./console-actions.server");
+  const queued = await queueConsoleAction(viewer, { action, guildId, params, profile: "fwu" });
+  if (!queued.ok) throw new Error(queued.error);
+  const done = await waitForConsoleAction(queued.id);
+  if (done.status !== "done") throw new Error(done.result || "Action refusée.");
+  return { ok: true as const };
+}
 
 /* ---------- Profil ---------- */
 export const updateProfile = createServerFn({ method: "POST" })
@@ -35,6 +48,7 @@ export const updateProfile = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    if (!(await isOwner())) throw new Error("Seul l'OWNER peut modifier le profil du bot.");
     await write("users/@me", "PATCH", data);
     return { ok: true };
   });
@@ -43,6 +57,7 @@ export const updateNickname = createServerFn({ method: "POST" })
   .validator((d: { guildId: string; nick: string }) => ({ guildId: snowflake(d.guildId), nick: str(d.nick, 32) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    assertConsoleGuild(data.guildId);
     await write(`guilds/${data.guildId}/members/@me`, "PATCH", { nick: data.nick || null });
     return { ok: true };
   });
@@ -56,6 +71,7 @@ export const getGuildAdmin = createServerFn({ method: "GET" })
   .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    assertConsoleGuild(data.guildId);
     const g = data.guildId;
     const [roles, channels] = await Promise.all([
       discord<RawRole[]>(`guilds/${g}/roles`),
@@ -96,6 +112,7 @@ export const createChannel = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    assertConsoleGuild(data.guildId);
     await write(`guilds/${data.guildId}/channels`, "POST", {
       name: data.name, type: data.type, ...(data.topic && data.type !== 4 ? { topic: data.topic } : {}), ...(data.parentId && data.type !== 4 ? { parent_id: data.parentId } : {}),
     });
@@ -106,6 +123,7 @@ export const editChannel = createServerFn({ method: "POST" })
   .validator((d: { channelId: string; name: string; topic: string }) => ({ channelId: snowflake(d.channelId), name: str(d.name, 100, 1), topic: str(d.topic, 1024) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    await assertConsoleChannel(data.channelId);
     await write(`channels/${data.channelId}`, "PATCH", { name: data.name, topic: data.topic });
     return { ok: true };
   });
@@ -114,6 +132,7 @@ export const deleteChannel = createServerFn({ method: "POST" })
   .validator((d: { channelId: string }) => ({ channelId: snowflake(d.channelId) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    await assertConsoleChannel(data.channelId);
     await write(`channels/${data.channelId}`, "DELETE");
     return { ok: true };
   });
@@ -125,6 +144,7 @@ export const createRole = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    assertConsoleGuild(data.guildId);
     await write(`guilds/${data.guildId}/roles`, "POST", { name: data.name, color: data.color });
     return { ok: true };
   });
@@ -133,16 +153,17 @@ export const deleteRole = createServerFn({ method: "POST" })
   .validator((d: { guildId: string; roleId: string }) => ({ guildId: snowflake(d.guildId), roleId: snowflake(d.roleId) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
-    await write(`guilds/${data.guildId}/roles/${data.roleId}`, "DELETE");
-    return { ok: true };
+    assertConsoleGuild(data.guildId);
+    return applyThroughBot(data.guildId, "guild.delete-role", { roleId: data.roleId });
   });
 
 export const setMemberRole = createServerFn({ method: "POST" })
   .validator((d: { guildId: string; userId: string; roleId: string; add: boolean }) => ({ guildId: snowflake(d.guildId), userId: snowflake(d.userId), roleId: snowflake(d.roleId), add: !!d.add }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
-    await write(`guilds/${data.guildId}/members/${data.userId}/roles/${data.roleId}`, data.add ? "PUT" : "DELETE");
-    return { ok: true };
+    assertConsoleGuild(data.guildId);
+    if (data.roleId === data.guildId) throw new Error("Ce rôle ne peut pas être modifié.");
+    return applyThroughBot(data.guildId, "guild.member-role", { userId: data.userId, roleId: data.roleId, add: data.add });
   });
 
 /* ---------- Modération ---------- */
@@ -154,22 +175,17 @@ export const moderateMember = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
-    const base = `guilds/${data.guildId}`;
-    const r = data.reason || undefined;
-    if (data.action === "kick") await write(`${base}/members/${data.userId}`, "DELETE", undefined, r);
-    if (data.action === "ban") await write(`${base}/bans/${data.userId}`, "PUT", {}, r);
-    if (data.action === "unban") await write(`${base}/bans/${data.userId}`, "DELETE", undefined, r);
-    if (data.action === "timeout" || data.action === "untimeout") {
-      const until = data.action === "timeout" ? new Date(Date.now() + data.minutes * 60_000).toISOString() : null;
-      await write(`${base}/members/${data.userId}`, "PATCH", { communication_disabled_until: until }, r);
-    }
-    return { ok: true };
+    assertConsoleGuild(data.guildId);
+    return applyThroughBot(data.guildId, "guild.moderate", {
+      userId: data.userId, action: data.action, minutes: data.minutes, ...(data.reason ? { reason: data.reason } : {}),
+    });
   });
 
 export const getBans = createServerFn({ method: "GET" })
   .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    assertConsoleGuild(data.guildId);
     const bans = await discord<{ reason: string | null; user: { id: string; username: string } }[]>(`guilds/${data.guildId}/bans?limit=100`);
     return bans.map((b) => ({ id: b.user.id, username: b.user.username, reason: b.reason ?? "" }));
   });
@@ -178,6 +194,7 @@ export const purgeMessages = createServerFn({ method: "POST" })
   .validator((d: { channelId: string; count: number }) => ({ channelId: snowflake(d.channelId), count: Math.max(2, Math.min(100, Math.floor(Number(d.count) || 0))) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    await assertConsoleChannel(data.channelId);
     const msgs = await discord<{ id: string; timestamp: string }[]>(`channels/${data.channelId}/messages?limit=${data.count}`);
     const limit = Date.now() - 13.9 * 24 * 3600_000; // Discord refuses bulk delete for messages older than 14 days
     const ids = msgs.filter((m) => new Date(m.timestamp).getTime() > limit).map((m) => m.id);
@@ -190,6 +207,7 @@ export const deleteMessage = createServerFn({ method: "POST" })
   .validator((d: { channelId: string; messageId: string }) => ({ channelId: snowflake(d.channelId), messageId: snowflake(d.messageId) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    await assertConsoleChannel(data.channelId);
     await write(`channels/${data.channelId}/messages/${data.messageId}`, "DELETE");
     return { ok: true };
   });
@@ -204,6 +222,7 @@ export const getAuditLog = createServerFn({ method: "GET" })
   .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    assertConsoleGuild(data.guildId);
     const log = await discord<{ audit_log_entries: { id: string; action_type: number; user_id: string | null; target_id: string | null; reason?: string }[]; users: { id: string; username: string }[] }>(
       `guilds/${data.guildId}/audit-logs?limit=40`,
     );
@@ -223,7 +242,11 @@ export const sendAnnouncement = createServerFn({ method: "POST" })
   .validator((d: { channelId: string; content: string; title: string; description: string; color: string; footer: string; imageUrl: string }) => {
     if (!/^#[0-9a-f]{6}$/i.test(d.color)) throw new Error("Couleur invalide");
     const imageUrl = str(d.imageUrl, 500);
-    if (imageUrl && !/^https:\/\//.test(imageUrl)) throw new Error("L'image doit être un lien https");
+    if (imageUrl) {
+      let parsed: URL;
+      try { parsed = new URL(imageUrl); } catch { throw new Error("L'image doit être un lien https"); }
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("L'image doit être un lien https sans identifiant");
+    }
     const out = {
       channelId: snowflake(d.channelId), content: str(d.content, 2000), title: str(d.title, 256),
       description: str(d.description, 4000), color: parseInt(d.color.slice(1), 16), footer: str(d.footer, 2048), imageUrl,
@@ -233,9 +256,11 @@ export const sendAnnouncement = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    await assertConsoleChannel(data.channelId);
     const hasEmbed = data.title || data.description || data.imageUrl;
     await write(`channels/${data.channelId}/messages`, "POST", {
       content: data.content || undefined,
+      allowed_mentions: dashboardAllowedMentions(data.content),
       embeds: hasEmbed ? [{
         title: data.title || undefined, description: data.description || undefined, color: data.color,
         footer: data.footer ? { text: data.footer } : undefined, image: data.imageUrl ? { url: data.imageUrl } : undefined,

@@ -17,6 +17,7 @@ import {
   openRound, loadRound, saveRoundState, stakeMore, closeRound, openRoundOf,
   jackpotInfo, awardJackpot, vipStatus, cashbackDue, claimCashback, walletBalance, casinoLeaderboard,
 } from "./store.js";
+import { JACKPOT_MAX_MULTIPLIER } from "./jackpot-policy.js";
 import { permissionFor } from "../trust.js";
 import { perkActive } from "../features/perks.js";
 import {
@@ -188,7 +189,7 @@ async function playSlots(interaction, bet) {
   guardStake(interaction, bet);
   const round = openRound({ guildId: interaction.guildId, userId: interaction.user.id, game: "slots", bet, state: {} });
   const result = resolveSlots({ bet, grid: spinSlots(randomInt) });
-  const jackpotWon = result.jackpotWon ? awardJackpot({ guildId: interaction.guildId, userId: interaction.user.id }) : 0;
+  const jackpotWon = result.jackpotWon ? awardJackpot({ guildId: interaction.guildId, userId: interaction.user.id, bet }) : 0;
   const closed = closeRound({ id: round.id, payout: result.payout, outcome: { game: "slots", ...result, jackpotWon } });
   await interaction.editReply(slotsView({ result, bet, balance: closed.balance, userId: interaction.user.id, jackpotWon }));
   return true;
@@ -238,7 +239,7 @@ async function playPlinko(interaction, bet, risk) {
 const RULES = [
   "**🃏 Blackjack** — sabot de 6 jeux, le croupier reste à 17. Blackjack payé 3:2, assurance 2:1. Doubler, séparer (jusqu'à 4 mains) et abandonner sont disponibles.",
   "**🎡 Roulette** — roulette européenne à un seul zéro. Plein ×36, cheval ×18, transversale ×12, carré ×9, sixain ×6, douzaine et colonne ×3, chances simples ×2. Plusieurs mises par tour : `rouge:100, 17:50`.",
-  "**🎰 Machine à sous** — 5 lignes, joker qui remplace, scatters qui paient partout. Trois 7️⃣ sur une ligne décrochent le jackpot.",
+  `**🎰 Machine à sous** — 5 lignes, joker qui remplace, scatters qui paient partout. Trois 7️⃣ sur une ligne décrochent le jackpot, dans la limite de ${JACKPOT_MAX_MULTIPLIER} fois la mise.`,
   "**💣 Mines** — retourne des cases, le multiplicateur monte, encaisse avant la bombe.",
   "**📈 Crash** — la courbe monte, encaisse avant qu'elle lâche. 1 % des manches lâchent à ×1.00.",
   "**🎯 Plinko** — la bille tombe sur 16 rangées. Les bords paient, le centre prend.",

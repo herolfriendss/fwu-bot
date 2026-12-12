@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
+import { LazyMarkdown } from "@/components/lazy-markdown";
 import { Sparkles, Square, Copy, Check, ChevronDown, Loader2, RotateCcw, AlertTriangle } from "lucide-react";
 import { INCIDENT_MAX, INCIDENT_MIN, type IncidentEvent } from "@/lib/incident-shared";
 
@@ -199,7 +199,7 @@ export function IncidentAdvisor({ guildId }: { guildId: string }) {
             </button>
           )}
           <div className="pr-8">
-            <ReactMarkdown components={md}>{text}</ReactMarkdown>
+            <LazyMarkdown components={md} fallback={<p className="text-sm text-muted-foreground" role="status">Mise en forme de la recommandation…</p>}>{text}</LazyMarkdown>
           </div>
           {phase === "stopped" && <p className="mt-2 text-xs italic text-muted-foreground">Analyse arrêtée avant la fin.</p>}
         </div>

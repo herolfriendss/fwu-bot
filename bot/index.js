@@ -32,6 +32,8 @@ import { createRelayWatcher, degradedPlan, restorePlan } from "./relay-watch.js"
 import { handleTier0VoiceState } from "./tier0-shield.js";
 import { handleNativeVoiceModeration } from "./native-moderation-quota.js";
 import { getAdminPlusRoleId } from "./systems/sysplus/role-config.js";
+import { checkTargetHierarchy } from "./hierarchy-guard.js";
+import { roleGrantRefusal } from "./role-grant-guard.js";
 import { buildHealthReport, registerHealthProvider } from "./health-report.js";
 
 
@@ -421,6 +423,43 @@ async function consoleMemberFns() {
   return consoleMemberTools;
 }
 const CONSOLE_STATUS_TEXT = { done: "fait", refused: "refusé", failed: "échec" };
+const CONSOLE_ACTION_REASON = "depuis la console du site";
+// Les ordres de modération et de rôles du site sont exécutés ici, avec les mêmes gardes que les commandes.
+const consolePowers = {
+  hierarchy: (guild, actorId, targetId, opts) => checkTargetHierarchy(guild, actorId, targetId, opts),
+  roleGrant: (guild, role, opts) => roleGrantRefusal(guild, role, opts),
+  fetchRole: (guild, roleId) => guild.roles.fetch(roleId).catch(() => null),
+  roleIds: (member) => [...(member.roles?.cache?.keys?.() ?? [])],
+  moderate: async ({ guild, params }) => {
+    const reason = params.reason || CONSOLE_ACTION_REASON;
+    if (params.action === "kick") {
+      await (await guild.members.fetch(params.userId)).kick(reason);
+      return { status: "done", result: "Membre expulsé." };
+    }
+    if (params.action === "ban") {
+      await guild.members.ban(params.userId, { reason });
+      return { status: "done", result: "Membre banni." };
+    }
+    if (params.action === "unban") {
+      await guild.members.unban(params.userId, reason);
+      return { status: "done", result: "Bannissement levé." };
+    }
+    const member = await guild.members.fetch(params.userId);
+    const minutes = Number(params.minutes) || 10;
+    await member.timeout(params.action === "timeout" ? minutes * 60_000 : null, reason);
+    return { status: "done", result: params.action === "timeout" ? "Membre mis en sourdine." : "Sourdine retirée." };
+  },
+  setRole: async ({ guild, params }) => {
+    const target = await guild.members.fetch(params.userId);
+    if (params.add) await target.roles.add(params.roleId, CONSOLE_ACTION_REASON);
+    else await target.roles.remove(params.roleId, CONSOLE_ACTION_REASON);
+    return { status: "done", result: params.add ? "Rôle ajouté." : "Rôle retiré." };
+  },
+  deleteRole: async ({ role }) => {
+    await role.delete(CONSOLE_ACTION_REASON);
+    return { status: "done", result: "Rôle supprimé." };
+  },
+};
 let consoleActionsBusy = false;
 setInterval(() => {
   if (consoleActionsBusy || !client?.isReady?.() || process.env.PND_CONSOLE_ACTIONS === "off") return;
@@ -430,6 +469,7 @@ setInterval(() => {
     guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), state: consoleActionState, client,
     getSettings: (id) => settings[id] ?? {}, guard: RUNTIME.profile === "guard" ? await consoleGuardFns() : {}, reportAdmin,
     memberTools: RUNTIME.profile === "guard" || RUNTIME.profile === "suckme" ? await consoleMemberFns() : null,
+    powers: consolePowers,
     audit: (guild, action, out) => auditLog(guild, settings[guild.id], "🖥️ Action depuis la console du site",
       `Action : \`${action.action}\`\nPar : <@${action.requestedBy}> (\`${action.requestedBy}\`)\nRésultat : ${CONSOLE_STATUS_TEXT[out.status] ?? out.status}, ${String(out.result ?? "").slice(0, 200)}`, 0x6b7280),
   }))().catch(() => {}).finally(() => { consoleActionsBusy = false; });
@@ -725,6 +765,8 @@ const automod = createAutomod({ report: guardReport, record: (code) => record(co
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildInvites, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildWebhooks, GatewayIntentBits.DirectMessages, GatewayIntentBits.AutoModerationExecution, GatewayIntentBits.GuildIntegrations],
   partials: [Partials.Channel, Partials.Message, Partials.Reaction],
+  // Verrouille le défaut discord.js : users et rôles seulement, jamais @everyone / @here.
+  allowedMentions: { parse: ["users", "roles"], repliedUser: true },
   ...discordCacheOptions(),
 });
 
