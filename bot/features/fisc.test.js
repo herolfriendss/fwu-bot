@@ -77,7 +77,19 @@ test("duel resolution and payout", async () => {
 
 test("scratch card and race odds", () => {
   assert.deepEqual(f.scratchOutcome(10, () => 0), { symbol: "💎", payout: 200, win: true });
+  assert.equal(f.scratchOutcome(10, () => 1).symbol, "7️⃣");
+  assert.equal(f.scratchOutcome(10, () => 2).symbol, "7️⃣");
+  assert.equal(f.scratchOutcome(10, () => 3).symbol, "🍀");
+  assert.equal(f.scratchOutcome(10, () => 8).symbol, "🍀");
+  assert.equal(f.scratchOutcome(10, () => 9).symbol, "🍒");
+  assert.equal(f.scratchOutcome(10, () => 23).symbol, "🍒");
+  assert.equal(f.scratchOutcome(10, () => 24).symbol, "❌");
   assert.equal(f.scratchOutcome(10, () => 99).payout, 0);
+  let returned = 0;
+  const bet = 100;
+  for (let roll = 0; roll < 100; roll += 1) returned += f.scratchOutcome(bet, () => roll).payout;
+  assert.equal(returned, 9400, "RTP exact 94 % sur les 100 issues équiprobables");
+  assert.ok(returned < bet * 100);
   assert.equal(f.raceOutcome(10, 3, () => 2).payout, 40);
   assert.equal(f.raceOutcome(10, 3, () => 0).payout, 0);
 });

@@ -278,7 +278,9 @@ export async function handleDuelButton(interaction, { roll } = {}) {
 }
 
 // ---------------------------------------------------------------- Scratch card & horse race
-const SCRATCH = [["💎", 1, 20], ["7️⃣", 3, 10], ["🍀", 8, 4], ["🍒", 20, 2]];
+// Chances en % sur 100, puis multiplicateur. RTP exact : 1×20 + 2×10 + 6×4 + 15×2 = 94 %
+// (avant : 1 / 3 / 8 / 20 % aux mêmes multiplicateurs, soit 122 %).
+const SCRATCH = [["💎", 1, 20], ["7️⃣", 2, 10], ["🍀", 6, 4], ["🍒", 15, 2]];
 export function scratchOutcome(bet, roll = (n) => randomInt(n)) {
   const r = roll(100);
   let acc = 0;

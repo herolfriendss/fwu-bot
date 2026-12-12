@@ -10,6 +10,7 @@ const { db } = await import("./database.js");
 const {
   resolveRouletteOutcome,
   resolveSlotsOutcome,
+  SLOT_SYMBOLS,
   settleCasinoRound,
   playCasinoRoulette,
   playCasinoCoinflip,
@@ -32,7 +33,8 @@ test("roulette pays gross return correctly for red, green and straight number", 
 
 test("slots validate symbols and calculate a bounded payout", () => {
   assert.equal(resolveSlotsOutcome({ bet: 100, symbols: ["7️⃣", "7️⃣", "7️⃣"] }).payout, 1500);
-  assert.equal(resolveSlotsOutcome({ bet: 100, symbols: ["🍒", "🍋", "🍒"] }).payout, 200);
+  assert.equal(resolveSlotsOutcome({ bet: 100, symbols: ["🍒", "🍋", "🍒"] }).payout, 150);
+  assert.equal(resolveSlotsOutcome({ bet: 1, symbols: ["🍒", "🍋", "🍒"] }).payout, 1);
   assert.throws(() => resolveSlotsOutcome({ bet: 100, symbols: ["bad", "🍋", "🍒"] }), /invalide/);
 });
 
@@ -64,6 +66,27 @@ test("coinflip and dice outcomes use gross returns and the same PND ledger", () 
   assert.equal(coin.outcome.won, true);
   assert.equal(dice.payout, 600);
   assert.equal(casinoStats(guildId, userId).rounds, 3);
+});
+
+function enumeratedSlotsReturn(bet) {
+  let returned = 0n;
+  let wagered = 0n;
+  for (const a of SLOT_SYMBOLS) for (const b of SLOT_SYMBOLS) for (const c of SLOT_SYMBOLS) {
+    const weight = BigInt(a.weight * b.weight * c.weight);
+    const payout = resolveSlotsOutcome({ bet, symbols: [a.symbol, b.symbol, c.symbol] }).payout;
+    returned += BigInt(payout) * weight;
+    wagered += BigInt(bet) * weight;
+  }
+  return { returned, wagered };
+}
+
+test("prefix slots RTP is exactly 94.142% on an even stake and stays under 100%", () => {
+  const even = enumeratedSlotsReturn(100);
+  assert.equal(even.returned * 100000n / even.wagered, 94142n);
+  assert.ok(even.returned * 100n < even.wagered * 95n);
+  const tiny = enumeratedSlotsReturn(1);
+  assert.equal(tiny.returned * 1000000n / tiny.wagered, 698111n);
+  assert.ok(tiny.returned < tiny.wagered);
 });
 
 test.after(() => {

@@ -3,12 +3,12 @@
 export const WILD = "🃏";
 export const SCATTER = "💰";
 
-const REEL = Object.freeze([
+export const SLOT_REEL = Object.freeze([
   { symbol: "🍒", weight: 30 }, { symbol: "🍋", weight: 24 }, { symbol: "🍉", weight: 18 },
   { symbol: "🔔", weight: 13 }, { symbol: "⭐", weight: 8 }, { symbol: "💎", weight: 4 },
   { symbol: "7️⃣", weight: 2 }, { symbol: WILD, weight: 3 }, { symbol: SCATTER, weight: 3 },
 ]);
-const TOTAL_WEIGHT = REEL.reduce((sum, item) => sum + item.weight, 0);
+const TOTAL_WEIGHT = SLOT_REEL.reduce((sum, item) => sum + item.weight, 0);
 
 /** Per-line multiplier, applied to the stake of one line (total bet / 5). */
 const PAYTABLE = Object.freeze({
@@ -28,11 +28,11 @@ export const FREE_SPINS_AWARD = 10;
 
 function drawSymbol(rng) {
   let value = rng(TOTAL_WEIGHT);
-  for (const item of REEL) {
+  for (const item of SLOT_REEL) {
     value -= item.weight;
     if (value < 0) return item.symbol;
   }
-  return REEL[0].symbol;
+  return SLOT_REEL[0].symbol;
 }
 
 /** grid[column][row], three columns of three symbols. */

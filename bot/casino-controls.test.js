@@ -45,6 +45,22 @@ test("daily wager limit counts casino and legacy blackjack/roulette debit ledger
   assertCasinoCanStart({ guildId: guildA, userId: userB, bet: 1_000, now });
 });
 
+test("daily wager limit counts slash blackjack, mines, crash and plinko", () => {
+  const guildC = "1562643485981544561";
+  const userC = "12345678901234569";
+  const userD = "12345678901234570";
+  db.prepare("INSERT INTO wallets(guild_id,user_id,balance) VALUES(?,?,?)").run(guildC, userC, 50_000);
+  db.prepare("INSERT INTO wallets(guild_id,user_id,balance) VALUES(?,?,?)").run(guildC, userD, 50_000);
+  const insert = db.prepare("INSERT INTO economy_ledger(guild_id,user_id,delta,reason,created_at) VALUES(?,?,?,?,?)");
+  for (const reason of ["casino_blackjack_bet", "casino_mines_bet", "casino_crash_bet", "casino_plinko_bet"]) {
+    insert.run(guildC, userC, -250, reason, now - 1_000);
+  }
+  setCasinoDailyWagerLimit({ guildId: guildC, userId: userC, limit: 1_000, now });
+  setCasinoDailyWagerLimit({ guildId: guildC, userId: userD, limit: 1_000, now });
+  assert.throws(() => assertCasinoCanStart({ guildId: guildC, userId: userC, bet: 1, now }), /limite quotidienne/);
+  assertCasinoCanStart({ guildId: guildC, userId: userD, bet: 1_000, now });
+});
+
 test("daily wager limit can be removed without removing other controls", () => {
   setCasinoSelfExclusion({ guildId: guildA, userId: userB, durationMs: 24 * 60 * 60_000, now });
   setCasinoDailyWagerLimit({ guildId: guildA, userId: userB, limit: 5_000, now });

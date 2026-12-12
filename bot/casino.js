@@ -6,14 +6,18 @@ const MAX_BET = 1_000_000_000;
 const MAX_BALANCE = 1_000_000_000_000;
 const CASINO_BET_REASONS = Object.freeze([
   "casino_roulette_bet", "casino_slots_bet", "casino_coinflip_bet", "casino_dice_bet",
+  "casino_blackjack_bet", "casino_mines_bet", "casino_crash_bet", "casino_plinko_bet",
   "blackjack_bet", "roulette_bet", "coinflip_bet", "casino_grattage_bet", "casino_course_bet",
 ]);
 const RED_NUMBERS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
-const SLOT_SYMBOLS = Object.freeze([
+export const SLOT_SYMBOLS = Object.freeze([
   { symbol: "🍒", weight: 30 }, { symbol: "🍋", weight: 25 },
   { symbol: "🔔", weight: 18 }, { symbol: "⭐", weight: 14 },
   { symbol: "💎", weight: 9 }, { symbol: "7️⃣", weight: 4 },
 ]);
+/** Paire : 3/2 de la mise, arrondi à l'inférieur. Sur une mise paire le RTP exact est 94,142 % (×2 donnait 118,4729 %). */
+const PAIR_PAY_NUMERATOR = 3;
+const PAIR_PAY_DENOMINATOR = 2;
 const SLOT_TOTAL_WEIGHT = SLOT_SYMBOLS.reduce((sum, item) => sum + item.weight, 0);
 
 function validId(value) {
@@ -150,14 +154,17 @@ export function resolveSlotsOutcome({ bet, symbols }) {
   const [a, b, c] = symbols;
   let multiplier = 0;
   let label = "Aucune combinaison";
+  let payout = 0;
   if (a === b && b === c) {
     multiplier = ({ "7️⃣": 15, "💎": 10, "⭐": 7, "🔔": 5, "🍒": 4, "🍋": 3 })[a] ?? 0;
     label = multiplier ? `Triple ${a}` : label;
+    payout = bet * multiplier;
   } else if (a === b || a === c || b === c) {
-    multiplier = 2;
+    multiplier = PAIR_PAY_NUMERATOR / PAIR_PAY_DENOMINATOR;
     label = "Paire";
+    payout = Math.floor(bet * PAIR_PAY_NUMERATOR / PAIR_PAY_DENOMINATOR);
   }
-  return { symbols: [...symbols], multiplier, label, payout: bet * multiplier, won: multiplier > 0 };
+  return { symbols: [...symbols], multiplier, label, payout, won: payout > 0 };
 }
 
 export function resolveCasinoCoinflipOutcome({ bet, choice, result }) {
