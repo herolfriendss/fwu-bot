@@ -16,8 +16,8 @@ import { sendCentralLog, systemLogEmbed } from "./logs.js";
 import { fetchAllMembers } from "./member-cache.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { recordSanction } from "./shared/audit.js";
-import { loadRoleTiers } from "./shared/tiers.js";
 import { recordSysPlusAudit } from "./systems/sysplus/audit.js";
+import { tier0ExplicitDetailed } from "./tier0-shield.js";
 
 db.exec(`CREATE TABLE IF NOT EXISTS banword_rules (
   guild_id TEXT NOT NULL, pattern TEXT NOT NULL, action TEXT NOT NULL CHECK(action IN ('ban','kick')),
@@ -108,11 +108,24 @@ export function planBanword(members, { pattern, guildOwnerId, ownerId, botId, ti
   return { targets, protectedCount, bots };
 }
 
+export const BANWORD_UNVERIFIABLE = "Protections du palier 0 % invérifiables (base centrale injoignable, aucun instantané) : aucune sanction n'est appliquée. Réessaie quand la base répond.";
+
+/**
+ * Carte rôle → palier sûre pour une sanction : base, cache, ou instantané durable du palier 0.
+ * Base injoignable sans instantané → null : l'appelant n'applique AUCUNE sanction (fail-closed).
+ */
+export async function banwordTiers(guildId, { loadTier0 = tier0ExplicitDetailed } = {}) {
+  let result;
+  try { result = await loadTier0(guildId); } catch { return null; }
+  return result?.source === "none" || !result?.map ? null : result.map;
+}
+
 const canActFor = (action) => (member) => (action === "ban" ? member?.bannable : member?.kickable) !== false;
 
 async function planFor(guild, pattern, action) {
   const members = await fetchAllMembers(guild);
-  const tiers = await loadRoleTiers(guild.id).catch(() => new Map());
+  const tiers = await banwordTiers(guild.id);
+  if (!tiers) throw new Error(BANWORD_UNVERIFIABLE);
   return planBanword([...members.values()], {
     pattern, guildOwnerId: guild.ownerId, ownerId: parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID),
     botId: guild.client?.user?.id ?? null, tiers, canAct: canActFor(action),
@@ -173,6 +186,8 @@ export async function executeBanword({ targets, action, reason, onProgress = asy
 
 /** guildMemberAdd : un arrivant dont le nom contient un texte interdit est banni ou expulsé. */
 export async function enforceBanwordOnJoin(member, record = () => {}) {
+  // Le bouclier OWNER passe avant tout, même sans base.
+  if (member?.id && member.id === parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID)) return null;
   const guild = member?.guild;
   if (!guild || member.user?.bot) return null;
   const rules = listBanRules(guild.id);
@@ -181,7 +196,8 @@ export async function enforceBanwordOnJoin(member, record = () => {}) {
   if (!pattern) return null;
   const rule = rules.find((entry) => entry.pattern === pattern);
   const ownerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID);
-  const tiers = await loadRoleTiers(guild.id).catch(() => new Map());
+  const tiers = await banwordTiers(guild.id);
+  if (!tiers) { record("banword_join_unverified"); return null; }
   const plan = planBanword([member], { pattern, guildOwnerId: guild.ownerId, ownerId, botId: guild.client?.user?.id ?? null, tiers, canAct: canActFor(rule.action) });
   if (!plan.targets.length) return null;
   try {

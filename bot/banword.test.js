@@ -225,3 +225,73 @@ test("/banmot liste et retirer", async () => {
   assert.match(remove.replies[0].content, /retiré/);
   assert.equal(listBanRules("gi").length, 0);
 });
+
+// ---- Panne PostgreSQL : protections du palier 0 jamais perdues, sinon aucune sanction ----
+import { DatabaseSync } from "node:sqlite";
+import { banwordTiers } from "./banword.js";
+import { setTier0SnapshotDbForTests, tier0ExplicitDetailed } from "./tier0-shield.js";
+
+const CONFIGURED = { SHARED_DATABASE_URL_FWU: "postgres://configured.invalid/db" };
+const loader = (map, source) => async () => ({ map: new Map(map), source });
+const plain = member("40", { username: "spamplain" });
+const zeroMember = member("41", { username: "spamzero", roles: [TIER0_ROLE] });
+const ownerMember = member(OWNER, { username: "spamowner" });
+const planWith = (tiers) => planBanword([plain, zeroMember, ownerMember], { pattern: "spam", guildOwnerId: GUILD_OWNER, ownerId: OWNER, botId: BOT, tiers });
+
+test("paliers sûrs : base disponible → carte lue et instantané rafraîchi", async () => {
+  setTier0SnapshotDbForTests(new DatabaseSync(":memory:"));
+  const result = await tier0ExplicitDetailed("gs", { load: loader([[TIER0_ROLE, 0]], "db"), env: CONFIGURED });
+  assert.equal(result.source, "db");
+  const tiers = await banwordTiers("gs", { loadTier0: async () => result });
+  assert.deepEqual(planWith(tiers).targets.map((m) => m.id), ["40"], "seul le membre normal est visé");
+});
+
+test("paliers sûrs : base en panne avec cache → cache utilisé", async () => {
+  setTier0SnapshotDbForTests(new DatabaseSync(":memory:"));
+  const result = await tier0ExplicitDetailed("gs", { load: loader([[TIER0_ROLE, 0]], "cache"), env: CONFIGURED });
+  assert.equal(result.source, "cache");
+  assert.deepEqual(planWith(await banwordTiers("gs", { loadTier0: async () => result })).targets.map((m) => m.id), ["40"]);
+});
+
+test("paliers sûrs : base en panne sans cache → instantané SQLite du palier 0", async () => {
+  setTier0SnapshotDbForTests(new DatabaseSync(":memory:"));
+  await tier0ExplicitDetailed("gs", { load: loader([[TIER0_ROLE, 0]], "db"), env: CONFIGURED });
+  const result = await tier0ExplicitDetailed("gs", { load: async () => { throw new Error("ECONNREFUSED"); }, env: CONFIGURED });
+  assert.equal(result.source, "snapshot");
+  assert.deepEqual(planWith(await banwordTiers("gs", { loadTier0: async () => result })).targets.map((m) => m.id), ["40"]);
+});
+
+test("paliers sûrs : base en panne sans instantané → aucune sanction (fail-closed)", async () => {
+  setTier0SnapshotDbForTests(new DatabaseSync(":memory:"));
+  const result = await tier0ExplicitDetailed("gs", { load: loader([], "none"), env: CONFIGURED });
+  assert.equal(result.source, "none");
+  assert.equal(await banwordTiers("gs", { loadTier0: async () => result }), null);
+  assert.equal(await banwordTiers("gs", { loadTier0: async () => { throw new Error("boom"); } }), null);
+});
+
+test("paliers sûrs : aucune base configurée → aucune association possible, carte vide vérifiée", async () => {
+  setTier0SnapshotDbForTests(new DatabaseSync(":memory:"));
+  const result = await tier0ExplicitDetailed("gs", { load: loader([], "none"), env: {} });
+  assert.equal(result.source, "unconfigured");
+  assert.deepEqual(planWith(await banwordTiers("gs", { loadTier0: async () => result })).targets.map((m) => m.id), ["40", "41"], "sans base aucun rôle n'est palier 0, mais l'OWNER reste protégé");
+});
+
+test("paliers sûrs : reconnexion → la base refait foi (palier 0 retiré disparaît de l'instantané)", async () => {
+  setTier0SnapshotDbForTests(new DatabaseSync(":memory:"));
+  await tier0ExplicitDetailed("gs", { load: loader([[TIER0_ROLE, 0]], "db"), env: CONFIGURED });
+  assert.equal((await tier0ExplicitDetailed("gs", { load: loader([], "none"), env: CONFIGURED })).source, "snapshot");
+  const back = await tier0ExplicitDetailed("gs", { load: loader([[TIER0_ROLE, 10]], "db"), env: CONFIGURED });
+  assert.equal(back.source, "db");
+  assert.deepEqual(planWith(back.map).targets.map((m) => m.id).sort(), ["40", "41"]);
+  assert.equal((await tier0ExplicitDetailed("gs", { load: loader([], "none"), env: CONFIGURED })).source, "none");
+  setTier0SnapshotDbForTests(null);
+});
+
+test("arrivée : l'OWNER n'est jamais sanctionné, même si son nom contient le texte", async () => {
+  reset();
+  const guild = { id: "go", ownerId: GUILD_OWNER, client: { user: { id: BOT } } };
+  saveBanRule({ guildId: "go", pattern: "spam", action: "ban", actorId: OWNER });
+  const owner = member(OWNER, { username: "spamowner", guild });
+  assert.equal(await enforceBanwordOnJoin(owner), null);
+  assert.equal(owner.actions.length, 0);
+});

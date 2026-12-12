@@ -27,7 +27,7 @@ export const runtimeEventCodes = [
   // File persistante FWU CORE (bot/core-queue.js).
   "core_job_dead", "core_job_error",
   // /banmot : arrivant au nom interdit par l'OWNER (bot/banword.js).
-  "banword_join_applied", "banword_join_error",
+  "banword_join_applied", "banword_join_error", "banword_join_unverified",
   "ticket_reminder_sent", "ticket_followup_error", "lease_tick_error", "permission_check_error", "voice_access_expiry_error", "vps_health_error", "automation_schedule_error", "update_announce_error",
   // Rôles perso (bot/systems/sysplus/personal-role-panel.js).
   "personal_role_restored", "personal_role_restore_error", "personal_role_expired", "personal_role_expiry_error",
@@ -320,6 +320,7 @@ export const EVENT_LABELS: Record<typeof runtimeEventCodes[number], string> = {
   dmall_recovery_error: "Échec de reprise DM ALL",
   banword_join_applied: "Arrivant au nom interdit sanctionné (/banmot)",
   banword_join_error: "Échec de sanction d'un arrivant au nom interdit (/banmot)",
+  banword_join_unverified: "Arrivant au nom interdit non sanctionné : protections palier 0 invérifiables (base injoignable)",
   anti_move_snapshot_error: "Échec de lecture du journal d’audit (Anti-Move)",
   ticket_transcripts_purged: "Transcriptions de tickets expirées supprimées",
   ticket_transcript_purge_error: "Échec de purge des transcriptions",

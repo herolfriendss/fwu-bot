@@ -1,6 +1,7 @@
 // FWU V2 — GUARD : /piege, /raid, /scan, /panic et leurs formes à préfixe (+piege, +raid, +scan, +panic).
 // Administrateur Discord, propriétaire du serveur ou OWNER.
 import { addTrapChannel, isGuardAdmin, panic, raidConfig, removeTrapChannel, saveRaidSettings, scanGuild, setRaidMode, trapChannels } from "./raid-protection.js";
+import { tier0Explicit } from "../tier0-shield.js";
 import { addReadOnlyChannel, channelAuditSection, removeReadOnlyChannel } from "./channel-audit.js";
 
 export const RAID_COMMANDS = new Set(["piege", "raid", "scan", "panic"]);
@@ -37,7 +38,10 @@ async function purgeRaid(request) {
   const accountDays = Math.min(30, Math.max(0, request.purgeAccountDays ?? 7));
   const action = request.purgeAction === "expulsion" ? "expulsion" : "quarantaine";
   const ownerId = String(process.env.PND_OWNER_DISCORD_ID ?? "").trim();
-  const isProtected = (m) => m.id === guild.ownerId || m.id === ownerId || m.permissions?.has?.("ManageMessages") || m.permissions?.has?.("Administrator");
+  // Palier 0 % : jamais touché (base, cache, sinon instantané durable du bouclier).
+  const tier0 = await tier0Explicit(guild.id).catch(() => new Map());
+  const isTier0 = (m) => [...(m.roles?.cache?.keys?.() ?? [])].some((id) => tier0.get(id) === 0);
+  const isProtected = (m) => m.id === guild.ownerId || m.id === ownerId || isTier0(m) || m.permissions?.has?.("ManageMessages") || m.permissions?.has?.("Administrator");
   const members = [...(guild.members?.cache?.values?.() ?? [])];
   const targets = purgeCandidates(members, { minutes, accountDays, isProtected });
   if (!targets.length) return { visibility: "private", content: `Aucun compte de moins de ${accountDays} jour(s) arrivé dans les ${minutes} dernières minutes.` };

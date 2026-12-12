@@ -3,6 +3,11 @@
 Ce qui est mis en ligne, du plus récent au plus ancien. Le site (Render) se déploie seul à chaque push sur `main` ;
 les bots du VPS prennent la mise à jour avec `/maj lancer` ou la mise à jour automatique de 5 h.
 
+## 12/12/2026 (branche `claude/focused-rubin-suza87`, pas encore en ligne)
+- GUARD : `/banmot` ne bannit plus jamais un membre au palier 0 % pendant une panne de la base centrale (instantané du bouclier) ; base injoignable sans instantané = aucune sanction.
+- GUARD : le salon piège et `/raid purge` ne touchent plus le palier 0 %.
+- Tous les bots : `/aide commande:<nom>` affiche la fiche d'une commande accessible (description, accès, sous-commandes, exemple).
+
 ## 28/11/2026 (nuit)
 - Bot principal : `/ui [membre]`, fiche d'un membre (abonnement Invest +, pseudo, boost, salon vocal, dates, rôles, boutons Profil / Avatar / Bannière).
 - SUCK ME : panneau « Rôles personnels — Espace membres » (`/rolepanel espace`) : chaque membre gère son rôle perso en privé (nom et couleur, émoji d'icône, le donner ou le retirer à 10 amis au plus, protection qui annule les modifications et le lui rend). Création libre seulement pour les rôles choisis par le staff ; un rôle perso n'a jamais de permission Discord.

@@ -1,13 +1,13 @@
 // Mission 04 B-12 : couche des commandes slash (enregistrement, aide, commandes cœur et
 // enregistrées, panneau) extraite de bot/index.js sans changement de comportement.
 // Les valeurs propres au processus arrivent par ctx ; les fonctions sont rendues à index.js.
-import { familyHelpPath } from "../command-families.js";
+import { COMMAND_FAMILIES, familyHelpPath } from "../command-families.js";
 import { ACTIVE_BOT_PROFILE_IDS, BOT_PROFILES, PANEL_LAYOUTS, RETIRED_SLASH_COMMANDS, formatRelayLossLine, isBridgedPrefixCommand, slashCommandNamesForProfile, slashCommandOwner, slashRegistrationBody, slashRegistrationPlan, staffCommandsHidden } from "../bot-runtime.js";
 import { isFavorite as isPanelFavorite, listShortcuts, recordRecent, toggleFavorite } from "../command-panel-store.js";
 import { panelLayoutFor } from "../command-panel.js";
 import { CONTEXT_MENUS, contextMenuBody, contextMenusFor } from "../context-menus.js";
 import { commandsByBot, helpAudienceAllows, helpPayload, lockHelpChannel, memberHelpContext, publishHelpPanel } from "../features/help-panel.js";
-import { invocationOf, personalHelpPages, personalHelpPayload } from "../features/personal-help.js";
+import { commandDetailEmbed, familyDetailEmbed, invocationOf, personalHelpPages, personalHelpPayload, resolveHelpCommand } from "../features/personal-help.js";
 import { REPORT_CONTEXT_COMMAND, reportButtons } from "../guard/report-message.js";
 import { helpPublishRefusal } from "../help-publish-policy.js";
 import { logEvent } from "../log-events.js";
@@ -174,6 +174,25 @@ function memberHelpAccess(interaction) {
     return (!definition || panelCanSee(definition, member, userId)) && helpAudienceAllows(description ?? definition?.description, access);
   };
   return { member, userId, access, canSee };
+}
+
+/** /aide commande:<nom> : fiche d'une commande que ce membre peut voir ; sinon refus neutre (rien n'est révélé). */
+function commandDetailReply(interaction, asked) {
+  const unknown = { content: "ℹ️ Commande inconnue ou non accessible avec tes rôles actuels. `/aide` liste tes commandes." };
+  const scope = memberHelpAccess(interaction);
+  const definitions = new Map([...ctx.SLASH_COMMANDS, ...ctx.EXTRA_SLASH_COMMANDS].map((definition) => [definition.name, definition]));
+  const found = resolveHelpCommand(asked, definitions, COMMAND_FAMILIES);
+  if (!found) return unknown;
+  const visible = (name) => (scope ? scope.canSee(name) : panelCanSee(definitions.get(name) ?? {}, interaction.member, interaction.user?.id));
+  if (found.family) {
+    const members = found.family.members.filter((member) => definitions.has(member.legacy) && visible(member.legacy));
+    return members.length ? { embeds: [familyDetailEmbed(found.family, members)] } : unknown;
+  }
+  const definition = definitions.get(found.name);
+  if (!visible(found.name)) return unknown;
+  const bits = ctx.registeredMemberPermissions(definition, { hideStaff: staffCommandsHidden(process.env) });
+  const permissionText = bits && BigInt(bits) !== 0n ? "Permission Discord requise pour la voir dans la liste des commandes." : null;
+  return { embeds: [commandDetailEmbed(definition, { path: found.path, legacySub: found.legacySub, permissionText })] };
 }
 
 /** « =help » et « /aide » : seulement les commandes que ce membre peut utiliser (filtre d'affichage). */
@@ -351,6 +370,11 @@ async function handleCoreSlashInteraction(interaction) {
   }
 
   if (command === "aide") {
+    const asked = interaction.options?.getString?.("commande", false);
+    if (asked) {
+      await interaction.reply({ ...commandDetailReply(interaction, asked), ephemeral: true, allowedMentions: { parse: [] } });
+      return true;
+    }
     // Décision OWNER du 05/12 : fiche personnelle (rôle, quotas, commandes accessibles par bot).
     const pages = interaction.guild ? await personalHelpFor(interaction).catch(() => null) : null;
     if (pages) {
