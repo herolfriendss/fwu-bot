@@ -184,7 +184,13 @@ for (const name of readdirSync(dir).filter((f) => f.endsWith('.sqlite'))) {
 }
 NODE
 fi
-tar -czf "$BACKUP_DIR/pnd-v5-private-backup.tar.gz" "${BACKUP_ITEMS[@]}"
+# Les bots tournent pendant la sauvegarde : un fichier du dossier de données (journal -wal d'une
+# base SQLite) peut changer pendant la lecture. GNU tar sort alors avec le code 1 (« file changed as
+# we read it ») sans que l'archive soit invalide ; les copies cohérentes des bases sont faites
+# au-dessus par VACUUM INTO. Seul un code 2 ou plus (erreur réelle) arrête la mise à jour.
+TAR_RC=0
+tar --warning=no-file-changed -czf "$BACKUP_DIR/pnd-v5-private-backup.tar.gz" "${BACKUP_ITEMS[@]}" || TAR_RC=$?
+(( TAR_RC <= 1 )) || fail "Sauvegarde privée impossible (tar, code $TAR_RC) : rien n'a été installé."
 chmod 600 "$BACKUP_DIR/pnd-v5-private-backup.tar.gz"
 printf 'Sauvegarde privée créée : %s/pnd-v5-private-backup.tar.gz\n' "$BACKUP_DIR"
 
