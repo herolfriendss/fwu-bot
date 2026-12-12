@@ -84,6 +84,15 @@ test("29 février : prochaine année bissextile, pas un jour fictif entre le 28 
   assert.equal(c.upcomingBirthdayRank(29, 2, { year: 2028, month: 2, day: 29 }), 0);
 });
 
+test("29 février 2096 : le trou jusqu'en 2104 (2100 non bissextile) ne retombe pas au rang 0", () => {
+  const after = { year: 2096, month: 3, day: 1 };
+  const expected = Math.round((Date.UTC(2104, 1, 29) - Date.UTC(2096, 2, 1)) / 86_400_000);
+  assert.equal(c.upcomingBirthdayRank(29, 2, after), expected);
+  assert.ok(expected > 0);
+  assert.ok(c.upcomingBirthdayRank(29, 2, after) > c.upcomingBirthdayRank(28, 2, after));
+  assert.equal(c.upcomingBirthdayRank(29, 2, { year: 2100, month: 1, day: 1 }), Math.round((Date.UTC(2104, 1, 29) - Date.UTC(2100, 0, 1)) / 86_400_000));
+});
+
 test("reminders are delivered once, by DM when the channel is gone", async () => {
   db.prepare("INSERT INTO community_reminders(guild_id,channel_id,user_id,text,due_at,created_at) VALUES('g','gone','u','boire de l''eau',1,1)").run();
   const dms = [];

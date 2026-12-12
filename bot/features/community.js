@@ -410,10 +410,13 @@ function isLeapYear(year) {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 
-/** Prochaine date réelle (le 29 février n'existe pas hors année bissextile). */
+/**
+ * Prochaine date réelle (le 29 février n'existe pas hors année bissextile).
+ * Huit ans séparent le 29/02/2096 du 29/02/2104 (2100 n'est pas bissextile) : il faut regarder jusqu'à +8 ans.
+ */
 function nextBirthdayUtc(day, month, today) {
   const start = Date.UTC(today.year, today.month - 1, today.day);
-  for (let add = 0; add < 8; add++) {
+  for (let add = 0; add < 9; add++) {
     const year = today.year + add;
     if (month === 2 && day === 29 && !isLeapYear(year)) continue;
     const at = Date.UTC(year, month - 1, day);
