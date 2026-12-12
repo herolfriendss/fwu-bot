@@ -8,7 +8,7 @@ import { PermissionFlagsBits as P } from "discord.js";
 const directory = mkdtempSync(join(tmpdir(), "fwu-tag-"));
 process.env.HER_DB_PATH = join(directory, "runtime.sqlite");
 const GUILD = "100000000000000001";
-const { getServerTagRole, handleServerTagInteraction, syncServerTagRole, wearsServerTag } = await import("./server-tag-role.js");
+const { getServerTagRole, handleServerTagInteraction, membersForServerTagSweep, sweepServerTagRoles, syncServerTagRole, wearsServerTag } = await import("./server-tag-role.js");
 const { setRoleTiersForTests } = await import("./shared/tiers.js");
 const { db } = await import("./database.js");
 after(() => { db.close(); delete process.env.HER_DB_PATH; rmSync(directory, { recursive: true, force: true }); });
@@ -77,4 +77,66 @@ test("/tagserveur : réservé à l'OWNER, au propriétaire et aux admins ; etat 
   assert.equal(getServerTagRole(GUILD), null);
   assert.match((await call({ id: guild.ownerId, permissions: { has: () => false } }, "etat")).content, /Aucun rôle/);
   assert.match((await call(admin, "role")).content, /Choisis un rôle/);
+});
+
+test("balayage : le cache complet évite fetch ; un cache incomplet fetch ; un échec retombe sur le cache", async () => {
+  setRoleTiersForTests(GUILD, []);
+  const role = { id: "700000000000000009", position: 1, managed: false, permissions: 0n };
+  db.prepare("INSERT OR REPLACE INTO server_tag_roles(guild_id, role_id, configured_by, updated_at) VALUES(?,?,?,?)").run(GUILD, role.id, "x", 1);
+  const makeMember = (id, wears) => {
+    const roles = new Map(wears ? [] : [[role.id, role]]);
+    return {
+      id,
+      guild: null,
+      user: { id, bot: false, primaryGuild: wears ? { identityGuildId: GUILD, identityEnabled: true, tag: "PND" } : null },
+      roles: { cache: roles, add: async (r) => roles.set(r.id, r), remove: async (r) => roles.delete(r.id) },
+    };
+  };
+  const wearing = makeMember("300000000000000011", true);
+  const stale = makeMember("300000000000000012", false);
+  const members = new Map([[wearing.id, wearing], [stale.id, stale]]);
+  let fetches = 0;
+  const guild = {
+    id: GUILD,
+    memberCount: members.size,
+    roles: { cache: new Map([[role.id, role]]) },
+    members: {
+      cache: members,
+      me: { permissions: { has: (flag) => flag === P.ManageRoles }, roles: { highest: { position: 10 } } },
+      fetch: async () => { fetches += 1; return members; },
+    },
+  };
+  wearing.guild = guild;
+  stale.guild = guild;
+
+  assert.equal(fetches, 0);
+  const cached = await sweepServerTagRoles(guild);
+  assert.equal(fetches, 0, "cache complet : aucun fetch");
+  assert.deepEqual(cached, { added: 1, removed: 1 });
+  assert.equal(wearing.roles.cache.has(role.id), true);
+  assert.equal(stale.roles.cache.has(role.id), false);
+
+  const offline = makeMember("300000000000000013", true);
+  offline.guild = guild;
+  guild.memberCount = members.size + 1;
+  guild.members.fetch = async () => {
+    fetches += 1;
+    members.set(offline.id, offline);
+    guild.memberCount = members.size;
+    return members;
+  };
+  const filled = await sweepServerTagRoles(guild);
+  assert.equal(fetches, 1, "cache plus petit que memberCount : un fetch");
+  assert.equal(filled.added, 1);
+  assert.equal(offline.roles.cache.has(role.id), true);
+
+  guild.memberCount = members.size + 5;
+  guild.members.fetch = async () => { fetches += 1; throw new Error("rate limit"); };
+  const fallback = await sweepServerTagRoles(guild);
+  assert.equal(fetches, 2);
+  assert.deepEqual(fallback, { added: 0, removed: 0 }, "échec du fetch : on synchronise le cache déjà là");
+  assert.equal(await membersForServerTagSweep({
+    memberCount: 99,
+    members: { cache: members, fetch: async () => { throw new Error("down"); } },
+  }), members);
 });
