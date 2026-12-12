@@ -45,3 +45,43 @@ test("aucune commande réservée : message clair", () => {
   const pages = personalHelpPages(identity, []);
   assert.match(pages[0].fields.at(-1).value, /\/menu/);
 });
+
+// ---- /aide commande:<nom> ----
+import { commandDetailEmbed, familyDetailEmbed, resolveHelpCommand } from "./personal-help.js";
+import { COMMAND_FAMILIES } from "../command-families.js";
+
+const DEFS = new Map([
+  ["roleadd", { name: "roleadd", description: "Donne un rôle décoratif", usage: "/role add membre rôle", category: "SYS+", options: [{ type: 6, name: "membre", description: "Membre", required: true }, { type: 8, name: "role", description: "Rôle", required: true }] }],
+  ["roletemp", { name: "roletemp", description: "Rôles temporaires", usage: "/role temp add", category: "SYS+", options: [{ type: 1, name: "donner", description: "Donne un rôle temporaire", options: [{ type: 6, name: "membre", description: "Membre", required: true }] }, { type: 1, name: "liste", description: "Liste" }] }],
+  ["ping", { name: "ping", description: "Latence", usage: "/ping", category: "Général" }],
+]);
+
+test("/aide commande : chemins de famille, nom historique et préfixes résolus", () => {
+  assert.deepEqual(resolveHelpCommand("/role add", DEFS, COMMAND_FAMILIES), { name: "roleadd", legacySub: null, path: "/role add" });
+  assert.deepEqual(resolveHelpCommand("roleadd", DEFS, COMMAND_FAMILIES), { name: "roleadd", legacySub: null, path: "/role add" });
+  assert.deepEqual(resolveHelpCommand("role temp add", DEFS, COMMAND_FAMILIES), { name: "roletemp", legacySub: "donner", path: "/role temp add" });
+  assert.equal(resolveHelpCommand("role", DEFS, COMMAND_FAMILIES).family.root, "role");
+  assert.deepEqual(resolveHelpCommand("=ping", DEFS, COMMAND_FAMILIES), { name: "ping", legacySub: null, path: "/ping" });
+  assert.equal(resolveHelpCommand("inconnue", DEFS, COMMAND_FAMILIES), null);
+  assert.equal(resolveHelpCommand("   ", DEFS, COMMAND_FAMILIES), null);
+});
+
+test("/aide commande : fiche avec accès, options, sous-commande et exemple, bornée", () => {
+  const card = commandDetailEmbed(DEFS.get("roleadd"), { path: "/role add", permissionText: "Permission Discord requise" });
+  assert.equal(card.title, "📘 /role add");
+  assert.match(card.fields[0].value, /SYS\+[\s\S]*Permission Discord requise[\s\S]*revérifiés/);
+  assert.match(card.fields[1].value, /`membre` \(obligatoire\) · membre/);
+  assert.equal(card.fields.at(-1).value, "`/role add membre rôle`");
+  const temp = commandDetailEmbed(DEFS.get("roletemp"), { path: "/role temp add", legacySub: "donner" });
+  assert.equal(temp.description, "Donne un rôle temporaire");
+  assert.equal(temp.fields.at(-1).value, "`/role temp add membre`");
+  const many = commandDetailEmbed({ name: "x", description: "d".repeat(5000), category: "G", options: Array.from({ length: 40 }, (_, i) => ({ type: 1, name: `s${i}`, description: "z".repeat(60) })) }, { path: "/x" });
+  assert.ok(many.description.length <= 2000 && many.fields.every((f) => f.value.length <= 1024));
+});
+
+test("/aide commande : une famille ne montre que les sous-commandes visibles", () => {
+  const family = COMMAND_FAMILIES.find((f) => f.root === "role");
+  const card = familyDetailEmbed(family, family.members.filter((m) => m.legacy === "roleadd"));
+  assert.equal(card.fields[0].value, "`/role add`");
+  assert.equal(familyDetailEmbed(family, []).fields[0].value, "Aucune pour toi.");
+});

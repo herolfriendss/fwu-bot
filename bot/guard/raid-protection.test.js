@@ -22,10 +22,10 @@ const MEMBER_ROLE = "500000000000000002";
 const VIP = "500000000000000003";
 blr.setBlrConfig(GUILD_ID, { blrRoleId: BLR_ROLE, memberRoleId: MEMBER_ROLE });
 const { setRoleTiersForTests } = await import("../shared/tiers.js");
-setRoleTiersForTests(GUILD_ID, [["600000000000000001", 1]]);
+setRoleTiersForTests(GUILD_ID, [["600000000000000001", 1], ["600000000000000000", 0]]);
 
 function makeGuild() {
-  const roles = new Map([[GUILD_ID, { id: GUILD_ID, permissions: 0n }], [BLR_ROLE, { id: BLR_ROLE, permissions: 0n }], [MEMBER_ROLE, { id: MEMBER_ROLE, permissions: 0n }], [VIP, { id: VIP, permissions: 0n }], ["600000000000000001", { id: "600000000000000001", name: "Palier 1", permissions: 0n }]]);
+  const roles = new Map([[GUILD_ID, { id: GUILD_ID, permissions: 0n }], [BLR_ROLE, { id: BLR_ROLE, permissions: 0n }], [MEMBER_ROLE, { id: MEMBER_ROLE, permissions: 0n }], [VIP, { id: VIP, permissions: 0n }], ["600000000000000001", { id: "600000000000000001", name: "Palier 1", permissions: 0n }], ["600000000000000000", { id: "600000000000000000", name: "Rôle neutre", permissions: 0n }]]);
   const deleted = [];
   const channel = { id: "700000000000000001", type: ChannelType.GuildText, messages: { fetch: async () => new Map([["m1", { id: "m1", author: { id: "300000000000000003" }, createdTimestamp: Date.now() }]]) }, bulkDelete: async (ids) => { deleted.push(...ids); return { size: ids.length }; } };
   return { id: GUILD_ID, ownerId: "100000000000000002", roles: { cache: roles }, channels: { cache: new Map([[channel.id, channel]]) }, members: { me: { id: "bot" } }, client: { user: { id: "bot" } }, deleted, mfaLevel: 0, verificationLevel: 1, explicitContentFilter: 0 };
@@ -56,6 +56,9 @@ test("trap: a non-exempt writer becomes BLR, loses recent messages; staff, SYS+,
     assert.equal(R.isTrapExempt(exempt, settings, env), true);
     assert.equal(await R.springBlrTrap({ ...message, author: { id: exempt.id }, member: exempt }, settings, { env }), null);
   }
+  const tierZero = makeMember(guild, "300000000000000007", ["600000000000000000"]);
+  assert.equal(await R.springBlrTrap({ ...message, author: { id: tierZero.id }, member: tierZero }, settings, { env }), null, "palier 0 % : jamais de BLR automatique");
+  assert.equal(blr.isBlr(GUILD_ID, tierZero.id), false);
   assert.equal(await R.springBlrTrap({ ...message, author: { id: "x", bot: true } }, null, { env }), null);
   assert.equal(await R.springBlrTrap({ ...message, channelId: "other" }, null, { env }), null, "ordinary channels untouched");
 });

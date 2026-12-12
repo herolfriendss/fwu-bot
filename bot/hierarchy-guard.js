@@ -7,7 +7,8 @@
 // keep their own checks (bot rank, Discord permissions) on top.
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { SLASH_FOR_PREFIX } from "./prefix-to-slash.js";
-import { loadRoleTiers, loadRoleTiersStrict } from "./shared/tiers.js";
+import { loadRoleTiersStrict } from "./shared/tiers.js";
+import { tier0Explicit } from "./tier0-shield.js";
 
 /** "command[ group] sub" → option holding the targeted member. */
 export const HIERARCHY_TARGETS = Object.freeze({
@@ -151,12 +152,13 @@ const roleIdsOf = (member) => {
 /**
  * Palier 0 % de l'auteur et de la cible. Pour donner du pouvoir à l'auteur : lecture stricte de
  * la base (jamais un cache périmé ; base en panne = pas de palier 0). Pour protéger la cible :
- * lecture stricte, sinon la dernière carte connue (protéger en trop est sans danger).
+ * lecture stricte, sinon la dernière carte connue ou l'instantané durable du palier 0 (protéger
+ * en trop est sans danger).
  */
 export async function tier0Flags(guildId, actor, target) {
   let strict = null;
   try { strict = await loadRoleTiersStrict(guildId); } catch { strict = null; }
-  const lenient = strict ?? (await loadRoleTiers(guildId).catch(() => new Map()));
+  const lenient = strict ?? (await tier0Explicit(guildId).catch(() => new Map()));
   const isZero = (member, map) => Boolean(member && map) && roleIdsOf(member).some((id) => map.get(id) === 0);
   return { actorTier0: isZero(actor, strict), targetTier0: isZero(target, lenient) };
 }

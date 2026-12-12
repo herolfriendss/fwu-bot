@@ -1,5 +1,7 @@
 # FWU V2 : état global et plan de finalisation (11/12/2026)
 
+> **Mise à jour du 12/12** : voir `docs/FWU_AUDIT_CORRECTIONS_2026-12-12.md` — palier 0 % protégé pendant une panne PostgreSQL (`/banmot`, piège, `/raid purge`, hiérarchie), `/aide commande`, et constat : `main` n'a **aucune** protection effective (le ruleset « fwu » ne cible aucune branche). Lignes 4, 8 et 11 ci-dessous à lire avec ce document.
+
 Établi avant toute nouvelle modification, sur l'**état final simulé** : `main` (b87a2de) + #270 + `bun.lock` régénéré + #269 + #272, fusionnés dans un répertoire jetable (aucune fusion réelle).
 
 **Règle de lecture.** « Code présent » ne veut pas dire « fonctionne ». Aucun serveur Discord de test n'existe encore (§35). Aucun test n'a donc été fait sur un vrai Discord depuis ce dépôt. Le dernier relevé réel connu date du 05/12 (`FWU_RAPPORT_FINAL.md` : 9 bots connectés sur 11). Je n'ai accès ni au VPS ni à la production.

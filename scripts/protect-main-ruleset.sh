@@ -6,6 +6,18 @@ OWNER_GITHUB_USER_ID=350466955
 RULESET_NAME="FWU main protection"
 
 command -v gh >/dev/null 2>&1 || { echo "GitHub CLI (gh) est requis." >&2; exit 1; }
+
+# --check : lecture seule. Affiche les règles qui s'appliquent VRAIMENT à main (un ruleset dont
+# la condition `include` est vide est « actif » mais ne protège aucune branche : constat du 12/12).
+if [[ "${1:-}" == "--check" ]]; then
+  rules="$(gh api "repos/${REPO}/rules/branches/main" --jq '[.[].type] | join(",")')"
+  echo "Règles appliquées à main : ${rules:-aucune}"
+  missing=()
+  for rule in deletion non_fast_forward; do [[ ",${rules}," == *",${rule},"* ]] || missing+=("${rule}"); done
+  if (( ${#missing[@]} )); then echo "MANQUANT : ${missing[*]} — lancer ce script sans option (compte administrateur)." >&2; exit 2; fi
+  echo "OK : suppression et force-push interdits sur main."
+  exit 0
+fi
 gh auth status >/dev/null
 is_admin="$(gh api "repos/${REPO}" --jq '.permissions.admin')"
 [[ "${is_admin}" == "true" ]] || { echo "Le compte GitHub connecté doit être administrateur du dépôt." >&2; exit 1; }

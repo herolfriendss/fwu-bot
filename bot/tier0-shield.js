@@ -19,6 +19,7 @@
 import { AuditLogEvent } from "discord.js";
 import { runAsActor, ownerId } from "./owner-shield.js";
 import { db as defaultDb } from "./database.js";
+import { sharedDbConfigured, sharedDbInitialized } from "./shared/db.js";
 import { loadRoleTiersDetailed } from "./shared/tiers.js";
 
 const REVERT_MAX = 8;
@@ -96,21 +97,35 @@ export function onTier0Degraded(callback) {
 }
 
 /**
- * Associations rôle → palier pour le bouclier : base ou cache, sinon instantané durable.
- * `load` est injectable pour les tests.
+ * Comme tier0Explicit, en disant d'où vient la carte : "db", "cache", "snapshot" (instantané
+ * durable, base en panne), "unconfigured" (aucune base centrale : aucune association ne peut
+ * exister) ou "none" (base configurée mais injoignable, ni cache ni instantané : protections
+ * INVÉRIFIABLES). Une sanction automatique doit s'abstenir sur "none" (fail-closed).
  */
-export async function tier0Explicit(guildId, { load = loadRoleTiersDetailed } = {}) {
+export async function tier0ExplicitDetailed(guildId, { load = loadRoleTiersDetailed, env = process.env } = {}) {
   let result;
   try { result = await load(guildId); } catch { result = { map: new Map(), source: "none" }; }
   if (result.source === "db") {
     try { saveTier0Snapshot(guildId, result.map); } catch { /* l'instantané ne bloque jamais */ }
-    return result.map;
+    return { map: result.map, source: "db" };
   }
-  if (result.source === "cache") return result.map;
+  if (result.source === "cache") return { map: result.map, source: "cache" };
   let snapshot = new Map();
   try { snapshot = readTier0Snapshot(guildId); } catch { snapshot = new Map(); }
-  if (snapshot.size) { try { degradedNotice(guildId); } catch { /* ignore */ } }
-  return snapshot;
+  if (snapshot.size) {
+    try { degradedNotice(guildId); } catch { /* ignore */ }
+    return { map: snapshot, source: "snapshot" };
+  }
+  const configured = sharedDbConfigured(env) || sharedDbInitialized();
+  return { map: snapshot, source: configured ? "none" : "unconfigured" };
+}
+
+/**
+ * Associations rôle → palier pour le bouclier : base ou cache, sinon instantané durable.
+ * `load` est injectable pour les tests.
+ */
+export async function tier0Explicit(guildId, options = {}) {
+  return (await tier0ExplicitDetailed(guildId, options)).map;
 }
 
 /** Rôles 0 % portés par un membre (liste vide si aucun). */
