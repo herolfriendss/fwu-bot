@@ -97,3 +97,17 @@ test("bot installé mais arrêté : signalé (alerte au premier relevé), jamais
   assert.match(text.description, /pm2 restart fwu-arcade/);
   assert.doesNotMatch(text.description, /abc\.def/);
 });
+
+test("bot principal hors ligne : nommé « Bot principal », SUCK ME reprend, jamais le nom du produit", async () => {
+  const { discordBotLabel } = await import("./bot-runtime.js");
+  const label = discordBotLabel("fwu");
+  assert.equal(label, "Bot principal");
+  const down = describeFleetChange({ from: "online", to: "down" }, label, { pm2Name: "her-v5-bot", mainBot: true });
+  assert.match(down.title, /Bot principal hors ligne/);
+  assert.match(down.description, /SUCK ME reprend ses tâches automatiques/);
+  for (const to of ["down", "waiting", "stopped", "not_started", "online"]) {
+    const text = describeFleetChange({ from: "online", to }, label, { pm2Name: "her-v5-bot", mainBot: true });
+    assert.doesNotMatch(`${text.title} ${text.description}`, /FWU/i);
+  }
+  assert.match(describeFleetChange({ from: "online", to: "down" }, "GUARD").description, /Le bot principal reprend/);
+});
