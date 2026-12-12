@@ -406,16 +406,28 @@ export function parisDate(now = Date.now()) {
 }
 const validDate = (day, month) => month >= 1 && month <= 12 && day >= 1 && day <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
 
+function isLeapYear(year) {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+/** Prochaine date réelle (le 29 février n'existe pas hors année bissextile). */
+function nextBirthdayUtc(day, month, today) {
+  const start = Date.UTC(today.year, today.month - 1, today.day);
+  for (let add = 0; add < 8; add++) {
+    const year = today.year + add;
+    if (month === 2 && day === 29 && !isLeapYear(year)) continue;
+    const at = Date.UTC(year, month - 1, day);
+    if (at >= start) return at;
+  }
+  return start;
+}
+
 /**
- * Rang du prochain anniversaire (0 = aujourd'hui). Une date déjà passée ce mois-ci
- * compte pour l'année suivante, pas pour « dans quelques jours ».
+ * Jours jusqu'au prochain anniversaire (0 = aujourd'hui).
+ * Le 29 février hors année bissextile est le 29 février suivant, pas un jour fictif entre le 28 février et le 1er mars.
  */
 export function upcomingBirthdayRank(day, month, today) {
-  const index = (m, d) => m * 31 + d;
-  const todayIndex = index(today.month, today.day);
-  let when = index(month, day);
-  if (when < todayIndex) when += 12 * 31;
-  return when - todayIndex;
+  return Math.round((nextBirthdayUtc(day, month, today) - Date.UTC(today.year, today.month - 1, today.day)) / 86_400_000);
 }
 
 async function anniversaire(interaction, settings) {
@@ -492,7 +504,8 @@ export async function runBirthdays(guilds, now = Date.now()) {
 /** "1j2h30m", "45m", "2h", "90s" → milliseconds (1 minute to 365 days), or null. */
 export function parseDuration(text) {
   const clean = String(text ?? "").toLowerCase().replace(/\s+/g, "");
-  // « min » avant « m » : sinon « 10min » est lu comme 10 minutes plus le texte « in », et refusé.
+  // « min » est écrit avant « m » pour la lecture. Les deux veulent dire minute.
+  // L'ordre inverse acceptait déjà « 10min » : le motif revient en arrière jusqu'à « min ».
   if (!/^(\d+(j|d|h|min|m|s))+$/.test(clean)) return null;
   let ms = 0;
   for (const [, n, unit] of clean.matchAll(/(\d+)(j|d|h|min|m|s)/g)) {

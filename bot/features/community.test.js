@@ -44,18 +44,44 @@ test("voice XP needs two humans, not deafened", async () => {
 test("durations for reminders", () => {
   assert.equal(c.parseDuration("10m"), 600_000);
   assert.equal(c.parseDuration("10min"), 600_000);
+  assert.equal(c.parseDuration("10MIN"), 600_000);
+  assert.equal(c.parseDuration("10 min"), 600_000);
   assert.equal(c.parseDuration("1h30min"), 5_400_000);
+  assert.equal(c.parseDuration("1H 30MIN"), 5_400_000);
   assert.equal(c.parseDuration("1j2h"), 93_600_000);
+  assert.equal(c.parseDuration("365j"), 365 * 86_400_000);
+  assert.equal(c.parseDuration("365d"), 365 * 86_400_000);
+  assert.equal(c.parseDuration("366j"), null);
+  assert.equal(c.parseDuration("366d"), null);
+  assert.equal(c.parseDuration("0m"), null);
+  assert.equal(c.parseDuration("0min"), null);
+  assert.equal(c.parseDuration("-1m"), null);
+  assert.equal(c.parseDuration("-10min"), null);
   assert.equal(c.parseDuration("30s"), null, "minimum 1 minute");
   assert.equal(c.parseDuration("demain"), null);
+  assert.equal(c.parseDuration(""), null);
+  assert.equal(c.parseDuration("   "), null);
+  assert.equal(c.parseDuration("10mins"), null);
+  assert.equal(c.parseDuration("1w"), null);
 });
 
 test("prochains anniversaires : une date déjà passée ce mois-ci passe après les mois suivants", () => {
-  const today = { month: 3, day: 15 };
+  const today = { year: 2026, month: 3, day: 15 };
   assert.equal(c.upcomingBirthdayRank(15, 3, today), 0);
   assert.ok(c.upcomingBirthdayRank(20, 3, today) < c.upcomingBirthdayRank(1, 4, today));
   assert.ok(c.upcomingBirthdayRank(10, 3, today) > c.upcomingBirthdayRank(1, 4, today));
-  assert.ok(c.upcomingBirthdayRank(10, 12, { month: 12, day: 12 }) > c.upcomingBirthdayRank(1, 1, { month: 12, day: 12 }));
+  assert.ok(c.upcomingBirthdayRank(10, 12, { year: 2026, month: 12, day: 12 }) > c.upcomingBirthdayRank(1, 1, { year: 2026, month: 12, day: 12 }));
+});
+
+test("29 février : prochaine année bissextile, pas un jour fictif entre le 28 février et le 1er mars", () => {
+  const winter = { year: 2026, month: 1, day: 15 };
+  assert.ok(c.upcomingBirthdayRank(29, 2, winter) > c.upcomingBirthdayRank(28, 2, winter));
+  assert.ok(c.upcomingBirthdayRank(29, 2, winter) > c.upcomingBirthdayRank(1, 3, winter));
+  assert.ok(c.upcomingBirthdayRank(29, 2, winter) > c.upcomingBirthdayRank(1, 1, winter));
+  const leap = { year: 2028, month: 1, day: 15 };
+  assert.ok(c.upcomingBirthdayRank(28, 2, leap) < c.upcomingBirthdayRank(29, 2, leap));
+  assert.ok(c.upcomingBirthdayRank(29, 2, leap) < c.upcomingBirthdayRank(1, 3, leap));
+  assert.equal(c.upcomingBirthdayRank(29, 2, { year: 2028, month: 2, day: 29 }), 0);
 });
 
 test("reminders are delivered once, by DM when the channel is gone", async () => {
