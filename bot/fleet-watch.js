@@ -82,11 +82,13 @@ export function createFleetWatcher({ stableTicks = 3 } = {}) {
 }
 
 /** Embed text for one change. Never mentions the product name (Discord identity rule). */
-export function describeFleetChange({ to, from }, label, { pm2Name } = {}) {
+export function describeFleetChange({ to, from }, label, { pm2Name, mainBot = false } = {}) {
+  // Quand le bot principal tombe, c'est SUCK ME qui reprend ses tâches automatiques (et non lui-même).
+  const takeover = mainBot ? "SUCK ME reprend ses tâches automatiques" : "Le bot principal reprend ses tâches automatiques";
   const restart = pm2Name ? ` Après correction : \`pm2 restart ${pm2Name}\` (une seule fois).` : "";
   switch (to) {
     case "down":
-      return { title: `🔴 ${label} hors ligne`, description: `${label} ne répond plus depuis plus d'une minute. Le bot principal reprend ses tâches automatiques ; ses commandes sont indisponibles.`, color: 0xef4444, owner: false };
+      return { title: `🔴 ${label} hors ligne`, description: `${label} ne répond plus depuis plus d'une minute. ${takeover} ; ses commandes sont indisponibles.`, color: 0xef4444, owner: false };
     case "waiting":
       return { title: `⏳ ${label} en attente de connexion`, description: `${label} attend avant de se connecter à Discord (trop de redémarrages récents ou connexions du jour presque épuisées). Il repartira tout seul : ne pas le relancer à la main, chaque relance consomme une connexion.`, color: 0xf59e0b, owner: false };
     case "stopped":

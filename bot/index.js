@@ -304,8 +304,9 @@ async function watchFleet() {
   let changes;
   try { changes = fleetWatcher.update(fleetStates()); } catch { record("fleet_watch_error"); return; }
   for (const change of changes) {
-    const label = BOT_PROFILES[change.profile]?.label ?? change.profile;
-    const text = describeFleetChange(change, label, { pm2Name: change.profile === "fwu" ? "her-v5-bot" : `fwu-${change.profile}` });
+    // Nom affiché sur Discord : jamais le nom du produit (« Bot principal » pour le profil central).
+    const label = discordBotLabel(change.profile);
+    const text = describeFleetChange(change, label, { pm2Name: change.profile === "fwu" ? "her-v5-bot" : `fwu-${change.profile}`, mainBot: change.profile === "fwu" });
     if (!text) continue;
     record(FLEET_EVENT_CODES[change.to] ?? "fleet_watch_error");
     for (const guild of relayGuilds()) auditLog(guild, settings[guild.id], text.title, text.description, text.color);
