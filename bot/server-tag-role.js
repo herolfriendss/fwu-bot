@@ -49,11 +49,36 @@ export async function syncServerTagRole(member, { settings = null, roleId = unde
   return "removed";
 }
 
+/**
+ * Membres à réconcilier.
+ *
+ * Cache complet (`cache.size >= memberCount`) : on ne rappelle pas Discord.
+ * L'intent GuildMembers maintient ensuite arrivées, départs et rôles.
+ * Le gateway n'envoie pas les hors-ligne au-dessus de `large_threshold`
+ * (50 par défaut), donc au démarrage le cache est souvent incomplet : un
+ * `fetch()` le remplit, et les balayages suivants s'en passent.
+ * Si ce fetch échoue, on synchronise quand même qui est déjà en cache
+ * (un échec ne saute plus tout le balayage).
+ *
+ * Cas restant : un tag changé pendant une coupure, alors que le membre est
+ * déjà en cache. `user.primaryGuild` reste celui du dernier événement jusqu'au
+ * prochain `userUpdate` (ou jusqu'à ce que le cache redevienne incomplet).
+ * Les changements en direct passent déjà par `userUpdate` et `guildMemberAdd`.
+ */
+export async function membersForServerTagSweep(guild) {
+  const cache = guild?.members?.cache ?? null;
+  const count = Number(guild?.memberCount);
+  if (cache && Number.isFinite(count) && count > 0 && cache.size >= count) return cache;
+  const fetched = await guild?.members?.fetch?.().catch(() => null);
+  if (fetched?.values) return fetched;
+  return cache;
+}
+
 /** Balayage complet d'un serveur (au démarrage puis régulièrement). */
 export async function sweepServerTagRoles(guild, { settings = null } = {}) {
   const roleId = getServerTagRole(guild.id);
   if (!roleId) return { added: 0, removed: 0 };
-  const members = await guild.members.fetch().catch(() => null);
+  const members = await membersForServerTagSweep(guild);
   const counts = { added: 0, removed: 0 };
   for (const member of members?.values?.() ?? []) {
     const result = await syncServerTagRole(member, { settings, roleId }).catch(() => null);
