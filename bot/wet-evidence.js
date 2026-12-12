@@ -3,7 +3,7 @@
 // copié sur le serveur du bot (dossier de données, accès 600) et renvoyé, en privé, par
 // `/wet verifier`. Taille et types bornés ; seul le CDN Discord est téléchargé.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { db } from "./database.js";
 import { dataPath } from "./data-dir.js";
 
@@ -16,6 +16,23 @@ db.exec(`CREATE TABLE IF NOT EXISTS wet_evidence_files (
   case_id TEXT NOT NULL, file_name TEXT NOT NULL, stored_name TEXT NOT NULL,
   content_type TEXT NOT NULL, size INTEGER NOT NULL, added_by TEXT NOT NULL, added_at INTEGER NOT NULL
 )`);
+
+/** Pur : nom stocké en base, sans séparateur ni remontée de dossier. */
+export function safeStoredEvidenceName(name) {
+  const value = String(name ?? "");
+  if (value === "." || value === ".." || !/^[\w.-]{1,120}$/.test(value)) return null;
+  return value;
+}
+
+function evidenceFilePath(caseId, storedName) {
+  const safe = safeStoredEvidenceName(storedName);
+  if (!safe) return null;
+  const dir = resolve(caseDir(caseId));
+  const path = resolve(dir, safe);
+  const fromDir = relative(dir, path);
+  if (!fromDir || fromDir.startsWith("..") || fromDir.includes("/") || fromDir.includes("\\")) return null;
+  return path;
+}
 
 /** Pur : nom de fichier sûr (pas de chemin, caractères simples, 80 max). */
 export function safeEvidenceName(name) {
@@ -66,8 +83,8 @@ export function wetEvidenceAttachments(caseId, { max = 5, maxTotalBytes = 25 * 1
   const files = [];
   let total = 0;
   for (const row of listWetEvidence(caseId).slice(0, max)) {
-    const path = join(caseDir(caseId), row.stored_name);
-    if (!existsSync(path) || total + row.size > maxTotalBytes) continue;
+    const path = evidenceFilePath(caseId, row.stored_name);
+    if (!path || !existsSync(path) || total + row.size > maxTotalBytes) continue;
     files.push({ attachment: readFileSync(path), name: row.file_name });
     total += row.size;
   }

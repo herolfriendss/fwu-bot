@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ requireConsoleAccess: vi.fn(), discord: vi.fn(), read: vi.fn(), upsert: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => ({ validator: (validate: (input: unknown) => unknown) => ({ handler: (handler: (args: { data: unknown }) => unknown) => (args: { data: unknown }) => handler({ data: validate(args.data) }) }) }) }));
-vi.mock("@/lib/discord.server", () => ({ requireConsoleAccess: mocks.requireConsoleAccess, discord: mocks.discord }));
+vi.mock("@/lib/discord.server", () => ({ requireConsoleAccess: mocks.requireConsoleAccess, discord: mocks.discord, assertConsoleGuild: () => {} }));
 vi.mock("@/lib/bot-settings.server", () => ({ readBotSettings: mocks.read }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: () => ({ upsert: mocks.upsert }) } }));
 import { saveVoiceAdmin, getVoiceAdmin } from "@/lib/voice-admin.functions";

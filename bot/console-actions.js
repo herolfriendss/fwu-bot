@@ -18,6 +18,9 @@ export const CONSOLE_ACTION_PROFILES = Object.freeze({
   "member.tempban-lift": "guard",
   "member.unmenotte": "suckme",
   "member.undog": "suckme",
+  "guild.moderate": "fwu",
+  "guild.member-role": "fwu",
+  "guild.delete-role": "fwu",
 });
 
 /** Action → type de référence (console-refs.js) et commande Discord rejouée au nom de l'auteur. */
@@ -89,7 +92,50 @@ export const EXECUTORS = Object.freeze({
     await reportAdmin();
     return { status: "done", result: "Instantané renvoyé au site." };
   },
+  "guild.moderate": (ctx) => runGuildModerate(ctx),
+  "guild.member-role": (ctx) => runGuildMemberRole(ctx),
+  "guild.delete-role": (ctx) => runGuildDeleteRole(ctx),
 });
+
+const refused = (text) => ({ status: "refused", result: short(String(text ?? "").replace(/^⛔\s*/, "Refusé : ")) });
+const unavailable = { status: "failed", result: "Contrôles indisponibles." };
+
+/** Kick, ban, unban, timeout : hiérarchie (palier 0, position, OWNER) puis action Discord. */
+async function runGuildModerate({ guild, member, params, powers }) {
+  if (!powers?.hierarchy || !powers?.moderate) return unavailable;
+  if (!/^\d{17,20}$/.test(String(params.userId ?? ""))) return { status: "failed", result: "Membre invalide." };
+  // Unban vise souvent un absent : même exception que /ban. Kick et timeout exigent un membre présent.
+  const path = params.action === "ban" || params.action === "unban" ? "ban" : "kick";
+  const hierarchy = await powers.hierarchy(guild, member.id, params.userId, { path });
+  if (hierarchy) return refused(hierarchy);
+  return powers.moderate({ guild, member, params });
+}
+
+/** Donner ou retirer un rôle : roleGrantRefusal (BLR, paliers, SYS+/ADMIN+) puis hiérarchie. */
+async function runGuildMemberRole({ guild, member, params, settings, powers }) {
+  if (!powers?.hierarchy || !powers?.roleGrant || !powers?.fetchRole || !powers?.setRole) return unavailable;
+  const role = await powers.fetchRole(guild, params.roleId);
+  if (!role) return { status: "failed", result: "Rôle introuvable." };
+  const grant = await powers.roleGrant(guild, role, {
+    actorId: member.id, actorRoleIds: powers.roleIds?.(member) ?? [], settings, removal: params.add !== true, targetId: params.userId,
+  });
+  if (grant) return { status: "refused", result: short(grant) };
+  const hierarchy = await powers.hierarchy(guild, member.id, params.userId, { path: params.add ? "roleadd" : "removerole" });
+  if (hierarchy) return refused(hierarchy);
+  return powers.setRole({ guild, member, role, params });
+}
+
+/** Supprimer un rôle : mêmes rôles protégés qu'un retrait (paliers, SYS+, ADMIN+, WHITELIST). */
+async function runGuildDeleteRole({ guild, member, params, settings, powers }) {
+  if (!powers?.roleGrant || !powers?.fetchRole || !powers?.deleteRole) return unavailable;
+  const role = await powers.fetchRole(guild, params.roleId);
+  if (!role) return { status: "failed", result: "Rôle introuvable." };
+  const grant = await powers.roleGrant(guild, role, {
+    actorId: member.id, actorRoleIds: powers.roleIds?.(member) ?? [], settings, removal: true,
+  });
+  if (grant) return { status: "refused", result: short(grant) };
+  return powers.deleteRole({ guild, member, role, params });
+}
 
 class Mentions extends Map {
   first() { return this.values().next().value; }
@@ -139,7 +185,7 @@ export function verdict(content, fallback) {
 }
 
 /** Exécute un ordre. Ne lève jamais : un résultat part toujours vers le site. */
-export async function executeAction(action, { client, getSettings = () => ({}), env = process.env, guard = {}, reportAdmin = async () => {}, audit = () => {}, memberTools = null }) {
+export async function executeAction(action, { client, getSettings = () => ({}), env = process.env, guard = {}, reportAdmin = async () => {}, audit = () => {}, memberTools = null, powers = null }) {
   const run = EXECUTORS[action.action];
   if (!run) return { id: action.id, status: "failed", result: "Action inconnue de ce bot." };
   try {
@@ -147,7 +193,7 @@ export async function executeAction(action, { client, getSettings = () => ({}), 
     if (!guild) return { id: action.id, status: "failed", result: "Ce bot n'est pas sur ce serveur." };
     const member = action.action === "admin.refresh" ? null : await guild.members.fetch(action.requestedBy).catch(() => null);
     if (action.action !== "admin.refresh" && !member) return { id: action.id, status: "refused", result: "Refusé : ton compte Discord n'est pas sur ce serveur." };
-    const out = await run({ guild, member, params: action.params, settings: getSettings(guild.id), env, guard, reportAdmin, client, memberTools });
+    const out = await run({ guild, member, params: action.params, settings: getSettings(guild.id), env, guard, reportAdmin, client, memberTools, powers });
     // Trace dans les journaux Discord : qui a agi depuis le site, et ce qui s'est passé.
     if (action.action !== "admin.refresh") { try { audit(guild, action, out); } catch { /* journal facultatif */ } }
     return { id: action.id, status: out.status, result: short(out.result) };

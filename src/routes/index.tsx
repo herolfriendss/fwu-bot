@@ -96,6 +96,7 @@ function Dashboard() {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-semibold">{data.bot.username}</h1>
+            {!data.allowlistConfigured && <p className="text-xs text-destructive">Allowlist absente : définis FWU_ALLOWED_GUILD_IDS sur l'hôte du site.</p>}
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Panneau de contrôle
             </p>
