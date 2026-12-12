@@ -992,8 +992,36 @@ const nm=v=>v?esc(v):'<span class="muted">hors cache</span>';
 const until=t=>t?(Date.parse(t)>Date.now()?'jusqu’au '+new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'expiré'):'sans fin';
 const none=t=>`<div class="empty">${t}</div>`;
 const NOSHARED='Base centrale injoignable lors du dernier envoi : rien à afficher, rien d’inventé.';
+/* ---------- ordres vers les bots (décision 184) : le bot exécute au nom de l'auteur, avec ses droits Discord ---------- */
+const ORD={list:null,err:null,watch:null};
+const ORD_ST={pending:'En attente',delivered:'En cours',done:'Fait',refused:'Refusé',failed:'Échec',expired:'Expiré'};
+const ordBtn=(a,p,label,cls,confirm)=>`<div class="row" style="margin-top:12px"><button type="button" class="btn ${cls}" data-act="ord" data-a="${a}" data-p="${esc(JSON.stringify(p))}"${confirm?' data-confirm="1"':''}>${label}</button></div>`;
+async function ordLoad(){
+ try{const r=await fetch('/api/console/action',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Erreur '+r.status));ORD.list=j.actions;ORD.err=j.error||null}
+ catch(e){ORD.err=e.message||'Lecture impossible.'}
+ const el=$('#ordList');if(el)el.innerHTML=ordHTML();return ORD.list}
+function ordHTML(){
+ if(!ORD.list)return ORD.err?`<p class="nb">${esc(ORD.err)}</p>`:'<div class="empty">Chargement…</div>';
+ const l=ORD.list.filter(o=>o.action!=='admin.refresh').slice(0,8);
+ return l.length?l.map(o=>`<div class="tog"><div style="min-width:0"><b style="font-weight:500">${esc(o.label)}</b><small>${o.byOwner?'par l’OWNER':'par un co-gérant'} · ${ago(Date.parse(o.requestedAt))}${o.result?' · '+esc(o.result):''}</small></div><span class="tag ${o.status==='done'?'f':o.status==='pending'||o.status==='delivered'?'':'d'}">${ORD_ST[o.status]||esc(o.status)}</span></div>`).join('')
+  :'<div class="empty">Aucun ordre envoyé depuis le site pour l’instant.</div>'}
+async function sendOrder(action,params,btn){
+ const g=ADM();if(!g){toast('Pas encore d’instantané du serveur : réessaie dans un instant.',{err:1});return}
+ if(btn)btn.disabled=true;
+ try{const r=await fetch('/api/console/action',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Console-Action':'bot-action'},body:JSON.stringify({action,guildId:g.guildId,params})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){toast(j.error||('Erreur '+r.status),{err:1});if(btn)btn.disabled=false;return}
+  toast(action==='admin.refresh'?'Actualisation demandée : les sections se mettent à jour dans quelques secondes.':(j.message||'Ordre envoyé.'));ordWatch(j.id,action)}
+ catch(e){toast('Réseau indisponible.',{err:1});if(btn)btn.disabled=false}}
+function ordWatch(id,action){clearInterval(ORD.watch);let n=0;
+ ORD.watch=setInterval(async()=>{n++;const l=await ordLoad(),o=l&&l.find(x=>x.id===id);
+  if(o&&['done','refused','failed','expired'].includes(o.status)){clearInterval(ORD.watch);
+   if(action!=='admin.refresh'||o.status!=='done')toast(o.result||ORD_ST[o.status],o.status==='done'?{}:{err:1});
+   [3000,9000,16000,25000].forEach(t=>setTimeout(pull,t))}
+  else if(n>45)clearInterval(ORD.watch)},2500)}
 function admHead(a){const all=(L.data&&L.data.admin)||[];
- return `<div class="nb"><b>${a.stale?'Instantané ancien.':'Synchronisé avec le serveur.'}</b> ${esc(a.guildName||'Serveur')} · capturé ${ago(Date.parse(a.capturedAt))}, renvoyé toutes les 15 min. Lecture seule : les actions se font dans Discord.${a.sharedDb?'':' Base centrale injoignable lors de cet envoi : sanctions, quotas, paliers et embeds manquent.'}${all.length>1?` <select data-in="ag" aria-label="Serveur" style="width:auto;min-height:28px;margin-left:8px">${all.map((g,i)=>`<option value="${i}" ${i===admG?'selected':''}>${esc(g.guildName||'Serveur '+(i+1))}</option>`).join('')}</select>`:''}</div>`}
+ return `<div class="nb"><b>${a.stale?'Instantané ancien.':'Synchronisé avec le serveur.'}</b> ${esc(a.guildName||'Serveur')} · capturé ${ago(Date.parse(a.capturedAt))}, renvoyé toutes les 15 min et après chaque ordre envoyé d’ici. <button type="button" class="btn sm" data-act="ord" data-a="admin.refresh" style="margin-left:6px">Actualiser</button>${a.sharedDb?'':' Base centrale injoignable lors de cet envoi : sanctions, quotas, paliers et embeds manquent.'}${all.length>1?` <select data-in="ag" aria-label="Serveur" style="width:auto;min-height:28px;margin-left:8px">${all.map((g,i)=>`<option value="${i}" ${i===admG?'selected':''}>${esc(g.guildName||'Serveur '+(i+1))}</option>`).join('')}</select>`:''}</div>`}
 function admRecent(){const a=ADM(),m=a&&a.moderation;if(!m)return none(NOSHARED);
  const q=admQ.toLowerCase().trim();const rows=m.recent.filter(s=>!q||[s.member,s.moderator,s.label,ACT_L[s.action],'#'+s.caseNumber,s.bot].join(' ').toLowerCase().includes(q));
  const c=$('#arc');if(c)c.textContent=rows.length+' sur '+m.recent.length;
@@ -1021,10 +1049,12 @@ RL.vocal=a=>{const v=a.voice;return `<div class="grid">
  <div class="blk c5"><h3>Laisses <small>DOG</small></h3>${v.leashes.length?v.leashes.map(l=>`<div class="tog"><div><b>${nm(l.member)}</b><small>suit ${nm(l.owner)}</small></div></div>`).join(''):none('Aucune laisse en cours.')}
   <h3 style="margin:16px 0 6px">Menottes</h3>${v.menottes.length?v.menottes.map(m=>`<div class="tog"><div><b>${nm(m.member)}</b><small>par ${nm(m.owner)}</small></div><span class="muted">${until(m.expiresAt)}</span></div>`).join(''):none('Aucune menotte.')}</div>
  </div>`};
-RL.securite=a=>{const s=a.security,r=s.raid,n=s.antinuke;return `<div class="grid">
- <div class="blk c4"><h3>Verrouillage d’urgence</h3><div class="big">${s.lockdown.active?'Actif':'Inactif'}</div><p class="muted" style="margin-top:6px">${s.lockdown.active&&s.lockdown.since?'Depuis '+ago(Date.parse(s.lockdown.since)).replace('il y a ',''):'Se déclenche avec GUARD dans Discord.'}</p></div>
- <div class="blk c4"><h3>Mode raid</h3>${r?`<div class="big">${r.active?'Actif':'Veille'}</div><p class="muted" style="margin-top:6px">${r.active?(r.manual?'Activé à la main':'Déclenché automatiquement')+(r.since?' '+ago(Date.parse(r.since)):'')+(r.invitesClosed?' · invitations fermées':''):`Alerte au-delà de ${r.threshold} arrivées en ${r.windowSeconds} s, sortie après ${r.calmMinutes} min de calme.`}</p>`:none('Jamais configuré : réglages par défaut.')}</div>
- <div class="blk c4"><h3>Anti-nuke</h3>${n?`<div class="big">${n.enabled?'Actif':'Coupé'}</div><p class="muted" style="margin-top:6px">Plafond : ${n.threshold} actions destructrices en ${n.windowSeconds} s.</p>`:none('Jamais configuré.')}</div>
+RL.securite=a=>{const s=a.security,r=s.raid,n=s.antinuke,lk=s.lockdown.active,ra=!!(r&&r.active),nk=n?n.enabled:true;return `<div class="grid">
+ <div class="blk c4"><h3>Verrouillage d’urgence</h3><div class="big">${lk?'Actif':'Inactif'}</div><p class="muted" style="margin-top:6px">${lk&&s.lockdown.since?'Depuis '+ago(Date.parse(s.lockdown.since)).replace('il y a ',''):'Ferme l’écriture dans tous les salons textuels.'}</p>${ordBtn('security.lockdown',{on:!lk},lk?'Rouvrir le serveur':'Verrouiller le serveur',lk?'pri':'danger',true)}</div>
+ <div class="blk c4"><h3>Mode raid</h3>${r?`<div class="big">${r.active?'Actif':'Veille'}</div><p class="muted" style="margin-top:6px">${r.active?(r.manual?'Activé à la main':'Déclenché automatiquement')+(r.since?' '+ago(Date.parse(r.since)):'')+(r.invitesClosed?' · invitations fermées':''):`Alerte au-delà de ${r.threshold} arrivées en ${r.windowSeconds} s, sortie après ${r.calmMinutes} min de calme.`}</p>`:none('Jamais configuré : réglages par défaut.')}${ordBtn('security.raid',{on:!ra},ra?'Couper le mode raid':'Activer le mode raid',ra?'pri':'',false)}</div>
+ <div class="blk c4"><h3>Anti-nuke</h3>${n?`<div class="big">${n.enabled?'Actif':'Coupé'}</div><p class="muted" style="margin-top:6px">Plafond : ${n.threshold} actions destructrices en ${n.windowSeconds} s.</p>`:none('Jamais configuré : actif par défaut.')}${ordBtn('security.antinuke',{on:!nk},nk?'Couper l’anti-nuke':'Activer l’anti-nuke',nk?'danger':'pri',nk)}</div>
+ <div class="blk c6"><h3>Urgence</h3><p class="muted" style="margin-bottom:10px">Verrouille tout et active le mode raid d’un coup. Pour revenir : « Rouvrir le serveur » puis « Couper le mode raid ».</p>${ordBtn('security.panic',{},'Verrouillage d’urgence (panic)','danger',true)}</div>
+ <div class="blk c6"><h3>Derniers ordres envoyés d’ici <small>exécutés par GUARD avec tes droits Discord</small></h3><div id="ordList">${ordHTML()}</div></div>
  <div class="blk c6"><h3>Salons pièges <small>${s.traps.length}</small></h3>${s.traps.length?`<div class="row">${s.traps.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:none('Aucun salon piège.')}
   <div class="tog" style="margin-top:12px"><div><b>Membres en quarantaine</b><small>Rôles retirés par GUARD, rendus à la levée.</small></div><span class="big tabnum" style="font-size:28px">${s.quarantined}</span></div></div>
  <div class="blk c6"><h3>Bans temporaires <small>${s.tempbans.length} en cours</small></h3>${s.tempbans.length?s.tempbans.map(t=>`<div class="tog"><div><b>${nm(t.member)}</b></div><span class="muted">${until(t.expiresAt)}</span></div>`).join(''):none('Aucun ban temporaire en cours.')}</div>
@@ -1050,7 +1080,7 @@ function renderPanel(anim=true,keep=false){
  }
 }
 function afterRender(id){
- if(livePanel(id)){if(id==='moderation')admRecent();return}
+ if(livePanel(id)){if(id==='moderation')admRecent();if(id==='securite')ordLoad();return}
  if(id==='moderation'){$('#hlist').innerHTML=histHTML()}
  if(id==='vocal'){mvPrev()}
  if(id==='reglages'){const c=$('#cfg');if(c)c.value=cfgJSON()}
@@ -1180,6 +1210,7 @@ const A={
  'qg-task-toggle':el=>{el.disabled=true;qgPost({action:'task-toggle',id:el.dataset.id,done:el.dataset.done==='1'})},
  'qg-task-del':el=>{if(!confirm2(el))return;el.disabled=true;qgPost({action:'task-delete',id:el.dataset.id})},
  'qg-access-del':el=>{if(!confirm2(el))return;el.disabled=true;qgPost({action:'access-remove',discordId:el.dataset.id})},
+ 'ord':el=>{if(el.dataset.confirm&&!confirm2(el))return;let p={};try{p=JSON.parse(el.dataset.p||'{}')}catch(e){}sendOrder(el.dataset.a,p,el)},
  'copy-cmd':el=>{navigator.clipboard.writeText(el.dataset.cmd).then(()=>toast('Commande copiée.'),()=>toast('Copie refusée. Sélectionnez la commande et copiez-la à la main.',{err:1}))},
  'bot-open':el=>{S.bot=el.dataset.id;go('bots')},
  'bot-pick':el=>{S.bot=el.dataset.id;renderPanel(false)},
@@ -1235,7 +1266,7 @@ const IN={
 function mvPrev(){const s=$('#mvS'),t=$('#mvT'),o=$('#mvPrev');if(!s||!o)return;const a=S.voice[+s.value],b=S.voice[+t.value];o.textContent=s.value===t.value?'Choisissez deux salons différents.':a.m.length?`${a.m.length} membre${a.m.length>1?'s':''} de ${a.n} iront dans ${b.n}.`:`${a.n} est vide.`}
 
 /* En mode réel, seules les actions branchées au site partent ; le reste (aperçu local) est refusé, jamais simulé. */
-const LIVE_OK=new Set(['qg-task-toggle','qg-task-del','qg-access-del','au-decide','au-csv','restart-all','copy-cmd','bot-open','bot-pick','ack','restart','csv','tpl','emb-new','emb-edit','live']);
+const LIVE_OK=new Set(['ord','qg-task-toggle','qg-task-del','qg-access-del','au-decide','au-csv','restart-all','copy-cmd','bot-open','bot-pick','ack','restart','csv','tpl','emb-new','emb-edit','live']);
 const NOT_WIRED='Pas encore relié au bot : rien n’a été envoyé à Discord.';
 document.addEventListener('click',ev=>{
  const g=ev.target.closest('[data-go]');if(g){ev.preventDefault();go(g.dataset.go);return}

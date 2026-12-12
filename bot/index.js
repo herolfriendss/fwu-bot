@@ -180,6 +180,7 @@ import { expireDue as expireAuthorityExceptions } from "./authority.js";
 
 import { recoverAgentMissions } from "./core-agents.js";
 import { runAuthoritySync } from "./authority-sync.js";
+import { runConsoleActions } from "./console-actions.js";
 import { buildRuntimeReport } from "./runtime-report.js";
 import { interactionActorProof } from "./actor-proof.js";
 import { registerServerAuditEvents } from "./routers/server-audit-events.js";
@@ -339,6 +340,37 @@ setInterval(() => {
     .then((round) => { authorityResults = round.results; })
     .catch(() => record("core_job_error"));
 }, 60_000).unref?.();
+// Ordres de la console du site (décision 184) : toutes les 10 s, ce bot lit SES ordres et les exécute
+// au nom de l'auteur, avec ses droits Discord. PND_CONSOLE_ACTIONS=off coupe la fonction sur ce bot.
+const consoleActionState = { pending: [], seen: new Set() };
+let consoleGuardDeps = null;
+async function consoleGuardFns() {
+  if (consoleGuardDeps) return consoleGuardDeps;
+  const [shield, raid, raidCommands, nuke, incidents] = await Promise.all([
+    import("./guard/shield.js"), import("./guard/raid-protection.js"), import("./guard/raid-commands.js"),
+    import("./guard/anti-nuke.js"), import("./systems/sysplus/auto-incidents.js"),
+  ]);
+  consoleGuardDeps = {
+    isGuardAdmin: raid.isGuardAdmin, lockdownState: shield.lockdownState, startLockdown: shield.startLockdown, liftLockdown: shield.liftLockdown,
+    runRaidCommand: raidCommands.runRaidCommand, saveAntiNukeConfig: nuke.saveAntiNukeConfig,
+    recordIncident: ({ guildId, kind, detail }) => incidents.recordGuardIncident({ guildId, botId: client.user?.id, kind, detail }),
+    resolveIncident: ({ guildId, actorId, reopenedChannels }) => incidents.resolveGuardLockdownIncident({ guildId, botId: client.user?.id, actorId, reopenedChannels }),
+  };
+  return consoleGuardDeps;
+}
+const CONSOLE_STATUS_TEXT = { done: "fait", refused: "refusé", failed: "échec" };
+let consoleActionsBusy = false;
+setInterval(() => {
+  if (consoleActionsBusy || !client?.isReady?.() || process.env.PND_CONSOLE_ACTIONS === "off") return;
+  consoleActionsBusy = true;
+  void (async () => runConsoleActions({
+    apiUrl: botSyncBase(process.env), credential: BOT_SYNC_CREDENTIAL, profile: RUNTIME.profile,
+    guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), state: consoleActionState, client,
+    getSettings: (id) => settings[id] ?? {}, guard: RUNTIME.profile === "guard" ? await consoleGuardFns() : {}, reportAdmin,
+    audit: (guild, action, out) => auditLog(guild, settings[guild.id], "🖥️ Action depuis la console du site",
+      `Action : \`${action.action}\`\nPar : <@${action.requestedBy}> (\`${action.requestedBy}\`)\nRésultat : ${CONSOLE_STATUS_TEXT[out.status] ?? out.status}, ${String(out.result ?? "").slice(0, 200)}`, 0x6b7280),
+  }))().catch(() => {}).finally(() => { consoleActionsBusy = false; });
+}, 10_000).unref?.();
 // AUTHORITY: marks expired exceptions for the history (checks never depend on this job).
 if (IS_FWU) setInterval(() => { try { expireAuthorityExceptions(); } catch { record("core_job_error"); } }, 5 * 60_000).unref?.();
 if (!IS_FWU) {

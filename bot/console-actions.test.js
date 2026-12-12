@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { acceptableActions, executeAction, runConsoleActions, verdict } from "./console-actions.js";
+
+const OWNER = "111111111111111111";
+const GUILD = "222222222222222222";
+const OTHER = "333333333333333333";
+const env = { PND_OWNER_DISCORD_ID: OWNER };
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+function fakeGuild({ members = {}, ownerId = "999999999999999999" } = {}) {
+  const guild = { id: GUILD, ownerId, members: { fetch: async (uid) => { if (!members[uid]) throw new Error("unknown"); return { id: uid, guild, permissions: { has: () => members[uid].admin === true } }; } } };
+  return guild;
+}
+const clientWith = (guild) => ({ guilds: { cache: new Map([[guild.id, guild]]) } });
+function fakeGuard() {
+  const calls = [];
+  let locked = false;
+  return {
+    calls,
+    isGuardAdmin: (m, e) => m.id === e.PND_OWNER_DISCORD_ID || m.permissions.has(),
+    lockdownState: () => (locked ? { startedAt: 1 } : null),
+    startLockdown: async () => { locked = true; calls.push("lock"); return 4; },
+    liftLockdown: async () => { locked = false; calls.push("unlock"); return 4; },
+    runRaidCommand: async ({ member, sub }) => { calls.push(sub); return member.id === OWNER ? { content: "🚨 Mode raid activé.\nseuils" } : { content: "⛔ Réservé aux administrateurs." }; },
+    saveAntiNukeConfig: (g, patch) => calls.push(`nuke:${patch.enabled}`),
+  };
+}
+
+test("only well-formed orders for this profile and a served guild are accepted, once", () => {
+  const seen = new Set([id(9)]);
+  const list = [
+    { id: id(1), guildId: GUILD, action: "security.raid", params: { on: true }, requestedBy: OWNER },
+    { id: id(2), guildId: GUILD, action: "admin.refresh", params: {}, requestedBy: OWNER }, // other profile
+    { id: id(3), guildId: OTHER, action: "security.raid", params: {}, requestedBy: OWNER }, // guild not served
+    { id: id(4), guildId: GUILD, action: "security.nuke-everything", params: {}, requestedBy: OWNER },
+    { id: "nope", guildId: GUILD, action: "security.raid", params: {}, requestedBy: OWNER },
+    { id: id(5), guildId: GUILD, action: "security.raid", params: {}, requestedBy: "abc" },
+    { id: id(9), guildId: GUILD, action: "security.raid", params: {}, requestedBy: OWNER }, // already run
+  ];
+  assert.deepEqual(acceptableActions(list, { profile: "guard", guildIds: [GUILD], seen }).map((a) => a.id), [id(1)]);
+});
+
+test("the order runs as the author, with the author's Discord rights", async () => {
+  const guard = fakeGuard();
+  const guild = fakeGuild({ members: { [OWNER]: {}, "444444444444444444": { admin: false } } });
+  const ok = await executeAction({ id: id(1), guildId: GUILD, action: "security.raid", params: { on: true }, requestedBy: OWNER }, { client: clientWith(guild), env, guard });
+  assert.equal(ok.status, "done");
+  const refused = await executeAction({ id: id(2), guildId: GUILD, action: "security.raid", params: { on: true }, requestedBy: "444444444444444444" }, { client: clientWith(guild), env, guard });
+  assert.equal(refused.status, "refused");
+  const absent = await executeAction({ id: id(3), guildId: GUILD, action: "security.lockdown", params: { on: true }, requestedBy: "555555555555555555" }, { client: clientWith(guild), env, guard });
+  assert.equal(absent.status, "refused");
+  const lockByNonAdmin = await executeAction({ id: id(4), guildId: GUILD, action: "security.lockdown", params: { on: true }, requestedBy: "444444444444444444" }, { client: clientWith(guild), env, guard });
+  assert.equal(lockByNonAdmin.status, "refused");
+  assert.ok(!guard.calls.includes("lock"));
+});
+
+test("lockdown on and off, anti-nuke reserved to OWNER and guild owner", async () => {
+  const guard = fakeGuard();
+  const admin = "444444444444444444";
+  const guild = fakeGuild({ members: { [OWNER]: {}, [admin]: { admin: true } } });
+  const deps = { client: clientWith(guild), env, guard };
+  assert.equal((await executeAction({ id: id(1), guildId: GUILD, action: "security.lockdown", params: { on: true }, requestedBy: admin }, deps)).status, "done");
+  assert.match((await executeAction({ id: id(2), guildId: GUILD, action: "security.lockdown", params: { on: true }, requestedBy: admin }, deps)).result, /déjà/);
+  assert.equal((await executeAction({ id: id(3), guildId: GUILD, action: "security.lockdown", params: { on: false }, requestedBy: admin }, deps)).status, "done");
+  assert.equal((await executeAction({ id: id(4), guildId: GUILD, action: "security.antinuke", params: { on: false }, requestedBy: admin }, deps)).status, "refused");
+  assert.equal((await executeAction({ id: id(5), guildId: GUILD, action: "security.antinuke", params: { on: false }, requestedBy: OWNER }, deps)).status, "done");
+  assert.deepEqual(guard.calls, ["lock", "unlock", "nuke:false"]);
+});
+
+test("guard replies are turned into done / refused / failed without mentions", () => {
+  assert.deepEqual(verdict("⛔ Réservé à <@123456789012345678>.", "x"), { status: "refused", result: "Refusé : Réservé à ." });
+  assert.equal(verdict("❌ Boom", "x").status, "failed");
+  assert.deepEqual(verdict("✅ Mode raid coupé.\ndétails", "x"), { status: "done", result: "Mode raid coupé." });
+});
+
+test("a round fetches, runs once, reports results and keeps them if the site is down", async () => {
+  const guard = fakeGuard();
+  const guild = fakeGuild({ members: { [OWNER]: {} } });
+  const posts = [];
+  let second = true;
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    posts.push(body);
+    if (body.want) return { ok: true, json: async () => ({ actions: [{ id: id(1), guildId: GUILD, action: "security.panic", params: {}, requestedBy: OWNER }] }) };
+    return second ? { ok: false, status: 503 } : { ok: true, json: async () => ({}) };
+  };
+  const state = { pending: [], seen: new Set() };
+  const base = { apiUrl: "https://site.test/", credential: "guard.x", profile: "guard", guildIds: [GUILD], state, fetchImpl, client: clientWith(guild), env, guard };
+  assert.equal((await runConsoleActions(base)).executed, 1);
+  assert.equal(state.pending.length, 1); // result kept for the next round
+  second = false;
+  assert.equal((await runConsoleActions(base)).executed, 0); // same order again: never run twice
+  assert.equal(posts[2].results.length, 1); // pending result delivered on the next round
+  assert.equal(guard.calls.filter((c) => c === "panic").length, 1);
+});

@@ -18,6 +18,7 @@ import { Route as InstallationRouteImport } from './routes/installation'
 import { Route as StatutRouteImport } from './routes/statut'
 import { Route as ApiIncidentRouteImport } from './routes/api/incident'
 import { Route as ServeurGuildIdRouteImport } from './routes/serveur.$guildId'
+import { Route as ApiConsoleActionRouteImport } from './routes/api/console/action'
 import { Route as ApiConsoleAuthorityRouteImport } from './routes/api/console/authority'
 import { Route as ApiConsoleQgRouteImport } from './routes/api/console/qg'
 import { Route as ApiConsoleRestartRouteImport } from './routes/api/console/restart'
@@ -27,6 +28,7 @@ import { Route as ApiPublicAdminSnapshotRouteImport } from './routes/api/public/
 import { Route as ApiPublicAuthoritySyncRouteImport } from './routes/api/public/authority-sync'
 import { Route as ApiPublicBotStatusRouteImport } from './routes/api/public/bot-status'
 import { Route as ApiPublicBotSyncRouteImport } from './routes/api/public/bot-sync'
+import { Route as ApiPublicConsoleActionsRouteImport } from './routes/api/public/console-actions'
 import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord-interactions'
 import { Route as ApiPublicEconomySnapshotRouteImport } from './routes/api/public/economy-snapshot'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
@@ -80,6 +82,11 @@ const ServeurGuildIdRoute = ServeurGuildIdRouteImport.update({
   path: '/serveur/$guildId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiConsoleActionRoute = ApiConsoleActionRouteImport.update({
+  id: '/api/console/action',
+  path: '/api/console/action',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiConsoleAuthorityRoute = ApiConsoleAuthorityRouteImport.update({
   id: '/api/console/authority',
   path: '/api/console/authority',
@@ -124,6 +131,11 @@ const ApiPublicBotStatusRoute = ApiPublicBotStatusRouteImport.update({
 const ApiPublicBotSyncRoute = ApiPublicBotSyncRouteImport.update({
   id: '/api/public/bot-sync',
   path: '/api/public/bot-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicConsoleActionsRoute = ApiPublicConsoleActionsRouteImport.update({
+  id: '/api/public/console-actions',
+  path: '/api/public/console-actions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicDiscordInteractionsRoute =
@@ -175,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/statut': typeof StatutRoute
   '/api/incident': typeof ApiIncidentRoute
   '/serveur/$guildId': typeof ServeurGuildIdRoute
+  '/api/console/action': typeof ApiConsoleActionRoute
   '/api/console/authority': typeof ApiConsoleAuthorityRoute
   '/api/console/qg': typeof ApiConsoleQgRoute
   '/api/console/restart': typeof ApiConsoleRestartRoute
@@ -184,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/api/public/authority-sync': typeof ApiPublicAuthoritySyncRoute
   '/api/public/bot-status': typeof ApiPublicBotStatusRoute
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
+  '/api/public/console-actions': typeof ApiPublicConsoleActionsRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -202,6 +216,7 @@ export interface FileRoutesByTo {
   '/statut': typeof StatutRoute
   '/api/incident': typeof ApiIncidentRoute
   '/serveur/$guildId': typeof ServeurGuildIdRoute
+  '/api/console/action': typeof ApiConsoleActionRoute
   '/api/console/authority': typeof ApiConsoleAuthorityRoute
   '/api/console/qg': typeof ApiConsoleQgRoute
   '/api/console/restart': typeof ApiConsoleRestartRoute
@@ -211,6 +226,7 @@ export interface FileRoutesByTo {
   '/api/public/authority-sync': typeof ApiPublicAuthoritySyncRoute
   '/api/public/bot-status': typeof ApiPublicBotStatusRoute
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
+  '/api/public/console-actions': typeof ApiPublicConsoleActionsRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -230,6 +246,7 @@ export interface FileRoutesById {
   '/statut': typeof StatutRoute
   '/api/incident': typeof ApiIncidentRoute
   '/serveur/$guildId': typeof ServeurGuildIdRoute
+  '/api/console/action': typeof ApiConsoleActionRoute
   '/api/console/authority': typeof ApiConsoleAuthorityRoute
   '/api/console/qg': typeof ApiConsoleQgRoute
   '/api/console/restart': typeof ApiConsoleRestartRoute
@@ -239,6 +256,7 @@ export interface FileRoutesById {
   '/api/public/authority-sync': typeof ApiPublicAuthoritySyncRoute
   '/api/public/bot-status': typeof ApiPublicBotStatusRoute
   '/api/public/bot-sync': typeof ApiPublicBotSyncRoute
+  '/api/public/console-actions': typeof ApiPublicConsoleActionsRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/economy-snapshot': typeof ApiPublicEconomySnapshotRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -259,6 +277,7 @@ export interface FileRouteTypes {
     | '/statut'
     | '/api/incident'
     | '/serveur/$guildId'
+    | '/api/console/action'
     | '/api/console/authority'
     | '/api/console/qg'
     | '/api/console/restart'
@@ -268,6 +287,7 @@ export interface FileRouteTypes {
     | '/api/public/authority-sync'
     | '/api/public/bot-status'
     | '/api/public/bot-sync'
+    | '/api/public/console-actions'
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
     | '/api/public/version'
@@ -286,6 +306,7 @@ export interface FileRouteTypes {
     | '/statut'
     | '/api/incident'
     | '/serveur/$guildId'
+    | '/api/console/action'
     | '/api/console/authority'
     | '/api/console/qg'
     | '/api/console/restart'
@@ -295,6 +316,7 @@ export interface FileRouteTypes {
     | '/api/public/authority-sync'
     | '/api/public/bot-status'
     | '/api/public/bot-sync'
+    | '/api/public/console-actions'
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
     | '/api/public/version'
@@ -313,6 +335,7 @@ export interface FileRouteTypes {
     | '/statut'
     | '/api/incident'
     | '/serveur/$guildId'
+    | '/api/console/action'
     | '/api/console/authority'
     | '/api/console/qg'
     | '/api/console/restart'
@@ -322,6 +345,7 @@ export interface FileRouteTypes {
     | '/api/public/authority-sync'
     | '/api/public/bot-status'
     | '/api/public/bot-sync'
+    | '/api/public/console-actions'
     | '/api/public/discord-interactions'
     | '/api/public/economy-snapshot'
     | '/api/public/version'
@@ -341,6 +365,7 @@ export interface RootRouteChildren {
   StatutRoute: typeof StatutRoute
   ApiIncidentRoute: typeof ApiIncidentRoute
   ServeurGuildIdRoute: typeof ServeurGuildIdRoute
+  ApiConsoleActionRoute: typeof ApiConsoleActionRoute
   ApiConsoleAuthorityRoute: typeof ApiConsoleAuthorityRoute
   ApiConsoleQgRoute: typeof ApiConsoleQgRoute
   ApiConsoleRestartRoute: typeof ApiConsoleRestartRoute
@@ -350,6 +375,7 @@ export interface RootRouteChildren {
   ApiPublicAuthoritySyncRoute: typeof ApiPublicAuthoritySyncRoute
   ApiPublicBotStatusRoute: typeof ApiPublicBotStatusRoute
   ApiPublicBotSyncRoute: typeof ApiPublicBotSyncRoute
+  ApiPublicConsoleActionsRoute: typeof ApiPublicConsoleActionsRoute
   ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
   ApiPublicEconomySnapshotRoute: typeof ApiPublicEconomySnapshotRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
@@ -424,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeurGuildIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/console/action': {
+      id: '/api/console/action'
+      path: '/api/console/action'
+      fullPath: '/api/console/action'
+      preLoaderRoute: typeof ApiConsoleActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/console/authority': {
       id: '/api/console/authority'
       path: '/api/console/authority'
@@ -485,6 +518,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/bot-sync'
       fullPath: '/api/public/bot-sync'
       preLoaderRoute: typeof ApiPublicBotSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/console-actions': {
+      id: '/api/public/console-actions'
+      path: '/api/public/console-actions'
+      fullPath: '/api/public/console-actions'
+      preLoaderRoute: typeof ApiPublicConsoleActionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/discord-interactions': {
@@ -549,6 +589,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatutRoute: StatutRoute,
   ApiIncidentRoute: ApiIncidentRoute,
   ServeurGuildIdRoute: ServeurGuildIdRoute,
+  ApiConsoleActionRoute: ApiConsoleActionRoute,
   ApiConsoleAuthorityRoute: ApiConsoleAuthorityRoute,
   ApiConsoleQgRoute: ApiConsoleQgRoute,
   ApiConsoleRestartRoute: ApiConsoleRestartRoute,
@@ -558,6 +599,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAuthoritySyncRoute: ApiPublicAuthoritySyncRoute,
   ApiPublicBotStatusRoute: ApiPublicBotStatusRoute,
   ApiPublicBotSyncRoute: ApiPublicBotSyncRoute,
+  ApiPublicConsoleActionsRoute: ApiPublicConsoleActionsRoute,
   ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
   ApiPublicEconomySnapshotRoute: ApiPublicEconomySnapshotRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
