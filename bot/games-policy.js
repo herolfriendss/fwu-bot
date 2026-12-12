@@ -92,16 +92,83 @@ export function drawGiveawayWinners(entries, count = 1, random = Math.random) {
   return users.slice(0, Math.min(wanted, users.length));
 }
 
-/** Accepte une date ISO ou JJ/MM/AAAA HH:mm (heure locale du serveur). */
+function isLeapYear(year) {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+function daysInMonth(year, month) {
+  if (month === 2) return isLeapYear(year) ? 29 : 28;
+  return [31, 0, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
+}
+
+/** Jour, mois et heure réellement possibles (1900 et 2100 ne sont pas bissextiles, 2000 l'est). */
+function calendarPartsOk(year, month, day, hour, minute, second) {
+  if (month < 1 || month > 12 || day < 1 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return false;
+  return day <= daysInMonth(year, month);
+}
+
+// YYYY-MM-DD, avec heure facultative : THH:mm[:ss][.fraction][Z|±hh:mm]
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/i;
+const MONTH_NAME = /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\b/i;
+const MONTH_NUMBER = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+function monthFromName(word) {
+  return MONTH_NUMBER[word.toLowerCase().slice(0, 3)] ?? null;
+}
+
+function finish(date, now) {
+  const time = date.getTime();
+  if (!Number.isFinite(time) || time < now - 60_000) return null;
+  return time;
+}
+
+/**
+ * Accepte une date ISO ou JJ/MM/AAAA HH:mm (heure locale du serveur).
+ * Une date impossible (31/02, 31 avril, 24:00, « Feb 31 ») est refusée :
+ * Date() la décalerait au mois ou au jour suivant.
+ */
 export function parseEventDate(raw, now = Date.now()) {
   const text = String(raw ?? "").trim();
   if (!text) return null;
   const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/.exec(text);
-  const date = french
-    ? new Date(Number(french[3]), Number(french[2]) - 1, Number(french[1]), Number(french[4] ?? 20), Number(french[5] ?? 0), 0, 0)
-    : new Date(text);
-  const time = date.getTime();
-  if (!Number.isFinite(time)) return null;
-  if (time < now - 60_000) return null;
-  return time;
+  if (french) {
+    const day = Number(french[1]);
+    const month = Number(french[2]);
+    const year = Number(french[3]);
+    const hour = french[4] === undefined ? 20 : Number(french[4]);
+    const minute = french[5] === undefined ? 0 : Number(french[5]);
+    if (!calendarPartsOk(year, month, day, hour, minute, 0)) return null;
+    // Heure locale : une heure sautée (passage à l'heure d'été) ne retombe pas sur l'heure suivante.
+    const date = new Date(year, month - 1, day, hour, minute, 0, 0);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day || date.getHours() !== hour || date.getMinutes() !== minute) return null;
+    return finish(date, now);
+  }
+  const iso = ISO_DATE.exec(text);
+  if (iso) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]);
+    const day = Number(iso[3]);
+    const hour = iso[4] === undefined ? 0 : Number(iso[4]);
+    const minute = iso[5] === undefined ? 0 : Number(iso[5]);
+    const second = iso[6] === undefined ? 0 : Number(iso[6]);
+    if (!calendarPartsOk(year, month, day, hour, minute, second)) return null;
+    const date = new Date(text);
+    return finish(date, now);
+  }
+  const named = text.match(MONTH_NAME);
+  const date = new Date(text);
+  if (!Number.isFinite(date.getTime())) return null;
+  if (named) {
+    const month = monthFromName(named[1]);
+    const before = text.slice(0, named.index).match(/(\d{1,2})\s*$/);
+    const after = text.slice(named.index + named[0].length).match(/^\s+(\d{1,2})\b/);
+    const day = before ? Number(before[1]) : after ? Number(after[1]) : null;
+    const year = Number(text.match(/\b(\d{4})\b/)?.[1]);
+    if (day != null && Number.isInteger(year) && !calendarPartsOk(year, month, day, 0, 0, 0)) return null;
+    // Le résultat doit redonner le mois et le jour écrits (Feb 31 ne devient pas mars).
+    if (date.getMonth() + 1 !== month) return null;
+    if (day != null && date.getDate() !== day) return null;
+    if (Number.isInteger(year) && date.getFullYear() !== year) return null;
+  }
+  return finish(date, now);
 }
