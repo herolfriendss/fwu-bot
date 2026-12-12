@@ -2,10 +2,11 @@
 // Sans « appliquer », simple aperçu. Avec : crée les rôles de lecture, les catégories
 // isolées (personne ne voit sauf les rôles prévus et le bot) et les salons manquants,
 // replace les salons mal rangés et resynchronise leurs permissions.
-// Ne supprime jamais rien : les anciens salons hors liste sont seulement signalés.
+// Ne supprime rien, sauf MZ sur demande explicite (supprimer-mz, décision 186) : les anciens salons
+// hors liste sont seulement signalés.
 import { ChannelType, PermissionFlagsBits } from "discord.js";
 import { activeSourceGuildIds } from "./logs-config.js";
-import { allLogChannels, hasIsolatedLogPermissions, isLogWriterBotRole, logRolesForCategory, logRolesForSource, logSourceForGuild } from "./logs-hub.js";
+import { allLogChannels, hasIsolatedLogPermissions, isLogWriterBotRole, logRolesForCategory, logRolesForSource, logSourceForGuild, MZ_LOG_ROLES } from "./logs-hub.js";
 
 const REASON = "Serveur de logs : configuration demandée par l'OWNER";
 const BOT_ALLOW = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory];
@@ -133,7 +134,45 @@ export async function syncLogsHub(hub, { apply = false, writer = null, writers =
   return report;
 }
 
-export function formatHubReport(report, { apply, ready = null }) {
+/**
+ * Retrait de MZ du serveur de logs (décision 186, demande de l'OWNER du 12/12) : catégories
+ * « MZ… », leurs salons, les salons « mz-… » et les rôles de lecture MZ. MZ est désactivé : rien
+ * n'y écrit. Refusé si une source MZ est active. Aperçu sans `apply`. Seule suppression permise ici.
+ */
+export async function removeMzFromHub(hub, { apply = false, mzActive = false } = {}) {
+  const report = { categories: [], channels: [], roles: [], failed: [] };
+  if (mzActive) throw new Error("La source MZ est active : retrait refusé. Désactive-la d'abord.");
+  const isMzCategory = (c) => c.type === ChannelType.GuildCategory && /^mz(\b|\s|—|-)/i.test(String(c.name).trim());
+  const categories = [...hub.channels.cache.values()].filter(isMzCategory);
+  const categoryIds = new Set(categories.map((c) => c.id));
+  const channels = [...hub.channels.cache.values()].filter((c) => c.type !== ChannelType.GuildCategory
+    && (categoryIds.has(c.parentId) || /^mz-/i.test(String(c.name))));
+  const mzRoleNames = new Set(MZ_LOG_ROLES.map((r) => r.name));
+  const roles = [...hub.roles.cache.values()].filter((r) => mzRoleNames.has(r.name) && !r.managed);
+  const remove = async (item, list, label) => {
+    list.push(label);
+    if (!apply) return;
+    try { await item.delete("Serveur de logs : retrait de MZ demandé par l'OWNER"); } catch { report.failed.push(label); }
+  };
+  for (const c of channels) await remove(c, report.channels, c.name);
+  for (const c of categories) await remove(c, report.categories, c.name);
+  for (const r of roles) await remove(r, report.roles, r.name);
+  return report;
+}
+
+export function formatMzReport(report, { apply }) {
+  const list = (items) => (items.length ? items.map((name) => `\`${name}\``).join(", ") : "aucun");
+  const verb = apply ? "supprimés" : "à supprimer";
+  const lines = [
+    `🧹 **MZ dans le serveur de logs** : catégories ${verb} : ${list(report.categories)}`,
+    `Salons ${verb} : ${list(report.channels)}`,
+    `Rôles ${verb} : ${list(report.roles)}`,
+  ];
+  if (report.failed.length) lines.push(`⚠️ Suppression refusée par Discord pour : ${list(report.failed)} (vérifie « Gérer les salons » et « Gérer les rôles »).`);
+  return lines.join("\n");
+}
+
+export function formatHubReport(report, { apply, ready = null, writers = null }) {
   const list = (items) => (items.length ? items.map((name) => `\`${name}\``).join(", ") : "aucun");
   const verb = apply ? "" : " (à faire)";
   const lines = [
@@ -145,6 +184,7 @@ export function formatHubReport(report, { apply, ready = null }) {
     `Salons replacés${verb} : ${list(report.channelsMoved)}`,
     `Salons resynchronisés${verb} : ${list(report.channelsSynced)}`,
   ];
+  if (writers?.length) lines.push(`Bots qui écrivent les journaux (accès par leur rôle géré) : ${list(writers)}`);
   if (report.strays.length) lines.push(`Anciens salons gardés tels quels (supprime-les à la main si besoin) : ${list(report.strays)}`);
   for (const warning of report.warnings) lines.push(`⚠️ ${warning}`);
   if (ready != null) lines.push(ready ? "🟢 Tous les salons obligatoires sont prêts : les journaux arrivent." : "🟠 Des salons obligatoires manquent encore : relance avec `appliquer:true`.");

@@ -3766,6 +3766,7 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
       sub("statut", "Hub, serveurs sources, logs en attente et logs perdus"),
       sub("configurer", "OWNER : crée ou répare les catégories, salons et rôles du serveur de logs", [
         opt(5, "appliquer", "Oui : applique ; sinon simple aperçu"),
+        opt(5, "supprimer-mz", "Oui : retire la catégorie MZ, ses salons et ses rôles (avec appliquer)"),
       ]),
       sub("rechercher", "Cherche dans la copie en base des journaux", [
         opt(6, "membre", "Membre concerné (acteur ou cible)"),

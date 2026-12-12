@@ -1006,7 +1006,7 @@ Staff : journaux typés (recherche, chronologie) ; OWNER : configuration du hub
 Catégorie : Administration & sécurité · Utilisation : `/logs statut · configurer · rechercher · chronologie · hub · source-ajouter · source-activer · source-retirer · alertes · conservation · resume`
 
 - `/logs statut` — Hub, serveurs sources, logs en attente et logs perdus · préfixe `=logs statut`
-- `/logs configurer` — OWNER : crée ou répare les catégories, salons et rôles du serveur de logs · préfixe `=logs configurer`<br>`appliquer` (oui/non, facultatif) — Oui : applique ; sinon simple aperçu
+- `/logs configurer` — OWNER : crée ou répare les catégories, salons et rôles du serveur de logs · préfixe `=logs configurer`<br>`appliquer` (oui/non, facultatif) — Oui : applique ; sinon simple aperçu<br>`supprimer-mz` (oui/non, facultatif) — Oui : retire la catégorie MZ, ses salons et ses rôles (avec appliquer)
 - `/logs rechercher` — Cherche dans la copie en base des journaux · préfixe `=logs rechercher`<br>`membre` (membre, facultatif) — Membre concerné (acteur ou cible)<br>`action` (texte, facultatif, 40 caractères max) — Code d'action (ban, warn, blr_set…)<br>`periode` (texte, facultatif, 10 caractères max) — Période : 1h, 7j, 30j…
 - `/logs chronologie` — Chronologie d'un membre · préfixe `=logs chronologie`<br>`membre` (membre, obligatoire) — Membre
 - `/logs hub` — OWNER : serveur qui reçoit les journaux · préfixe `=logs hub`<br>`serveur` (texte, obligatoire, 20 caractères max) — ID du serveur hub
