@@ -97,6 +97,10 @@ export function payloadLeaks(text) {
   return BOT_TOKEN.test(value) || /\/api\/webhooks\//i.test(value);
 }
 
+function textContains(haystack, needle) {
+  return Boolean(needle) && String(haystack).split(String(needle)).length > 1;
+}
+
 export function signBody(secret, rawBody) {
   return `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`;
 }
@@ -468,7 +472,7 @@ export function createVigieForwarder({
       done();
       return;
     }
-    if (!config || payloadLeaks(raw) || raw.includes(config.secret) || raw.includes(config.url)) {
+    if (!config || payloadLeaks(raw) || textContains(raw, config.secret) || textContains(raw, config.url)) {
       done();
       return;
     }

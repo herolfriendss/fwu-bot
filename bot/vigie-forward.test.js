@@ -92,8 +92,8 @@ test("signature GitHub du corps brut, en-tête configurable, ou Bearer", async (
   assert.equal(signed.calls[0].init.headers["Content-Type"], "application/json");
   assert.equal(signed.calls[0].init.headers["X-Hub-Signature-256"], signBody(SECRET, signed.calls[0].raw));
   assert.equal(signed.calls[0].init.headers.Authorization, undefined);
-  assert.equal(signed.calls[0].raw.includes(SECRET), false);
-  assert.equal(signed.calls[0].raw.includes(HOOK), false);
+  assert.equal(signed.calls[0].raw.split(SECRET).length, 1);
+  assert.equal(signed.calls[0].raw.split(HOOK).length, 1);
 
   const custom = harness({ env: { VIGIE_WEBHOOK_SIGNATURE_HEADER: "X-Vigie-Signature" } });
   custom.forwarder.forward(guild, typed("antinuke"), { sourceProfile: "guard" });
@@ -284,8 +284,8 @@ test("aucun secret, token ou pseudonyme dans le payload", async () => {
   await flush();
   assert.equal(box.calls.length, 1);
   assert.equal(box.calls[0].body.summary.includes("Alice"), false);
-  assert.equal(box.calls[0].raw.includes(SECRET), false);
-  assert.equal(box.calls[0].raw.includes("api/webhooks"), false);
+  assert.equal(box.calls[0].raw.split(SECRET).length, 1);
+  assert.equal(box.calls[0].raw.split("api/webhooks").length, 1);
   assert.equal(box.calls[0].body.type, "ban_evader_suspected");
 });
 
