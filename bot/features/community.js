@@ -406,6 +406,33 @@ export function parisDate(now = Date.now()) {
 }
 const validDate = (day, month) => month >= 1 && month <= 12 && day >= 1 && day <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
 
+function isLeapYear(year) {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+/**
+ * Prochaine date réelle (le 29 février n'existe pas hors année bissextile).
+ * Huit ans séparent le 29/02/2096 du 29/02/2104 (2100 n'est pas bissextile) : il faut regarder jusqu'à +8 ans.
+ */
+function nextBirthdayUtc(day, month, today) {
+  const start = Date.UTC(today.year, today.month - 1, today.day);
+  for (let add = 0; add < 9; add++) {
+    const year = today.year + add;
+    if (month === 2 && day === 29 && !isLeapYear(year)) continue;
+    const at = Date.UTC(year, month - 1, day);
+    if (at >= start) return at;
+  }
+  return start;
+}
+
+/**
+ * Jours jusqu'au prochain anniversaire (0 = aujourd'hui).
+ * Le 29 février hors année bissextile est le 29 février suivant, pas un jour fictif entre le 28 février et le 1er mars.
+ */
+export function upcomingBirthdayRank(day, month, today) {
+  return Math.round((nextBirthdayUtc(day, month, today) - Date.UTC(today.year, today.month - 1, today.day)) / 86_400_000);
+}
+
 async function anniversaire(interaction, settings) {
   const sub = interaction.options.getSubcommand();
   const guild = interaction.guild;
@@ -420,7 +447,7 @@ async function anniversaire(interaction, settings) {
   if (sub === "liste") {
     const today = parisDate();
     const rows = db.prepare("SELECT user_id, day, month FROM community_birthdays WHERE guild_id=?").all(guild.id)
-      .map((r) => ({ ...r, rank: ((r.month - today.month + 12) % 12) * 31 + (r.day - today.day + 31) % 31 })).sort((a, b) => a.rank - b.rank).slice(0, 15);
+      .map((r) => ({ ...r, rank: upcomingBirthdayRank(r.day, r.month, today) })).sort((a, b) => a.rank - b.rank).slice(0, 15);
     return { public: true, content: `🎂 **Prochains anniversaires**\n${rows.map((r) => `• <@${r.user_id}> — ${String(r.day).padStart(2, "0")}/${String(r.month).padStart(2, "0")}`).join("\n") || "Aucun anniversaire enregistré."}` };
   }
   if (sub === "config") {
@@ -480,7 +507,9 @@ export async function runBirthdays(guilds, now = Date.now()) {
 /** "1j2h30m", "45m", "2h", "90s" → milliseconds (1 minute to 365 days), or null. */
 export function parseDuration(text) {
   const clean = String(text ?? "").toLowerCase().replace(/\s+/g, "");
-  if (!/^(\d+(j|d|h|m|min|s))+$/.test(clean)) return null;
+  // « min » est écrit avant « m » pour la lecture. Les deux veulent dire minute.
+  // L'ordre inverse acceptait déjà « 10min » : le motif revient en arrière jusqu'à « min ».
+  if (!/^(\d+(j|d|h|min|m|s))+$/.test(clean)) return null;
   let ms = 0;
   for (const [, n, unit] of clean.matchAll(/(\d+)(j|d|h|min|m|s)/g)) {
     ms += Number(n) * ({ j: 86_400_000, d: 86_400_000, h: 3_600_000, min: 60_000, m: 60_000, s: 1000 }[unit]);

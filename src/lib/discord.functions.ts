@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireConsoleAccess, discord, snowflake, cache } from "./discord.server";
+import { requireConsoleAccess, discord, snowflake, cache, assertConsoleChannel, assertConsoleGuild, consoleViewer } from "./discord.server";
+import { consoleAllowlistConfigured, dashboardAllowedMentions, isConsoleGuildAllowed } from "./console-discord-guard";
 import { readRuntimeStatus } from "./bot-status.server";
 
 // Dashboard owner authentication is exclusively Discord OAuth2 (identify + PKCE).
@@ -23,13 +24,16 @@ export type Message = {
 
 export const getOverview = createServerFn({ method: "GET" }).handler(async () => {
   await requireConsoleAccess();
+  const viewer = await consoleViewer();
   const [bot, runtime] = await Promise.all([
     discord<BotUser>("users/@me"),
     readRuntimeStatus(),
   ]);
   return {
     bot: { id: bot.id, username: bot.username, avatar: bot.avatar },
-    guilds: (runtime?.guilds ?? []).map((g) => ({
+    viewerRole: viewer?.role ?? "coadmin",
+    allowlistConfigured: consoleAllowlistConfigured(),
+    guilds: (runtime?.guilds ?? []).filter((g) => isConsoleGuildAllowed(g.id)).map((g) => ({
       id: g.id,
       name: g.name,
       icon: g.icon,
@@ -41,6 +45,7 @@ export const getChannels = createServerFn({ method: "GET" })
   .validator((d: { guildId: string }) => ({ guildId: snowflake(d.guildId) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    assertConsoleGuild(data.guildId);
     const chans = await discord<Channel[]>(`guilds/${data.guildId}/channels`);
     return chans
       .filter((c) => c.type === 0 || c.type === 5)
@@ -52,6 +57,7 @@ export const getMessages = createServerFn({ method: "GET" })
   .validator((d: { channelId: string }) => ({ channelId: snowflake(d.channelId) }))
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    await assertConsoleChannel(data.channelId);
     const msgs = await discord<Message[]>(`channels/${data.channelId}/messages?limit=30`);
     return msgs.map((m) => ({
       id: m.id,
@@ -69,9 +75,13 @@ export const sendMessage = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
+    await assertConsoleChannel(data.channelId);
     const m = await discord<Message>(`channels/${data.channelId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ content: data.content }),
+      body: JSON.stringify({
+        content: data.content,
+        allowed_mentions: dashboardAllowedMentions(data.content),
+      }),
     });
     cache.delete(`channels/${data.channelId}/messages?limit=30`);
     return { id: m.id };

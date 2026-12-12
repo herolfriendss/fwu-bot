@@ -11,6 +11,7 @@ const {
   jackpotAmount, jackpotInfo, awardJackpot, contributeJackpot, JACKPOT_SEED,
   vipTierFor, vipStatus, cashbackDue, claimCashback, walletBalance, casinoLeaderboard,
 } = await import("./store.js");
+const { jackpotAwardAmount, JACKPOT_MAX_MULTIPLIER } = await import("./jackpot-policy.js");
 
 const GUILD = "100000000000000001";
 const ALICE = "200000000000000001";
@@ -84,11 +85,37 @@ test("every stake feeds the jackpot, and winning it empties and reseeds the pot"
   assert.equal(jackpotAmount(guild), JACKPOT_SEED + 1000);
 
   db.prepare("INSERT INTO wallets(guild_id,user_id,balance,bank) VALUES(?,?,0,0)").run(guild, ALICE);
-  const won = awardJackpot({ guildId: guild, userId: ALICE });
+  const won = awardJackpot({ guildId: guild, userId: ALICE, bet: 100_000 });
   assert.equal(won, JACKPOT_SEED + 1000);
   assert.equal(walletBalance(guild, ALICE), won);
   assert.equal(jackpotAmount(guild), JACKPOT_SEED);
   assert.equal(jackpotInfo(guild).lastWinner, ALICE);
+});
+
+test("a 1 PND stake wins at most 500 and leaves the rest of the seed", () => {
+  const guild = "100000000000000006";
+  db.prepare("INSERT INTO wallets(guild_id,user_id,balance,bank) VALUES(?,?,0,0)").run(guild, ALICE);
+  assert.equal(jackpotAwardAmount(JACKPOT_SEED, 1), JACKPOT_MAX_MULTIPLIER);
+  assert.equal(jackpotAwardAmount(JACKPOT_SEED, 19), 9_500);
+  assert.equal(jackpotAwardAmount(JACKPOT_SEED, 20), JACKPOT_SEED);
+  assert.equal(jackpotAwardAmount(1_000_000, 100), 50_000);
+  const won = awardJackpot({ guildId: guild, userId: ALICE, bet: 1 });
+  assert.equal(won, JACKPOT_MAX_MULTIPLIER);
+  assert.equal(walletBalance(guild, ALICE), JACKPOT_MAX_MULTIPLIER);
+  assert.equal(jackpotAmount(guild), JACKPOT_SEED - JACKPOT_MAX_MULTIPLIER);
+  assert.equal(jackpotInfo(guild).lastWinAmount, JACKPOT_MAX_MULTIPLIER);
+  assert.equal(awardJackpot({ guildId: guild, userId: ALICE, bet: 0 }), 0);
+  assert.equal(walletBalance(guild, ALICE), JACKPOT_MAX_MULTIPLIER);
+  assert.equal(jackpotAmount(guild), JACKPOT_SEED - JACKPOT_MAX_MULTIPLIER);
+});
+
+test("a stake of 20 takes the whole seed and reseeds the pot", () => {
+  const guild = "100000000000000007";
+  db.prepare("INSERT INTO wallets(guild_id,user_id,balance,bank) VALUES(?,?,0,0)").run(guild, BOB);
+  const won = awardJackpot({ guildId: guild, userId: BOB, bet: 20 });
+  assert.equal(won, JACKPOT_SEED);
+  assert.equal(jackpotAmount(guild), JACKPOT_SEED);
+  assert.equal(walletBalance(guild, BOB), JACKPOT_SEED);
 });
 
 test("the VIP ladder climbs with the lifetime wagered amount", () => {

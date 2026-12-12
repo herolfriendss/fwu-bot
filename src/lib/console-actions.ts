@@ -5,6 +5,7 @@ import type { BotProfileId } from "./bot-profiles";
 // Le bot revérifie tout (auteur sur le serveur, droits Discord) : cette liste dit seulement QUI exécute.
 
 const memberRef = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+const snowflake = z.string().regex(/^\d{17,20}$/);
 
 export const CONSOLE_ACTIONS = {
   "security.lockdown": { profile: "guard", label: (p: Params) => (p.on ? "Verrouiller le serveur" : "Rouvrir le serveur"), params: z.object({ on: z.boolean() }).strict() },
@@ -17,9 +18,14 @@ export const CONSOLE_ACTIONS = {
   "member.tempban-lift": { profile: "guard", label: () => "Lever un ban temporaire", params: z.object({ ref: memberRef }).strict() },
   "member.unmenotte": { profile: "suckme", label: () => "Retirer des menottes", params: z.object({ ref: memberRef }).strict() },
   "member.undog": { profile: "suckme", label: () => "Retirer une laisse", params: z.object({ ref: memberRef }).strict() },
+  // Modération et rôles du tableau de bord : le bot FWU les exécute et revérifie
+  // hiérarchie, palier 0, BLR et rôles protégés (mêmes fonctions que les commandes).
+  "guild.moderate": { profile: "fwu", label: (p: Params) => `Modération (${p.action ?? "membre"})`, params: z.object({ userId: snowflake, action: z.enum(["kick", "ban", "unban", "timeout", "untimeout"]), minutes: z.number().int().min(1).max(40320).optional(), reason: z.string().max(400).optional() }).strict() },
+  "guild.member-role": { profile: "fwu", label: (p: Params) => (p.add ? "Donner un rôle" : "Retirer un rôle"), params: z.object({ userId: snowflake, roleId: snowflake, add: z.boolean() }).strict() },
+  "guild.delete-role": { profile: "fwu", label: () => "Supprimer un rôle", params: z.object({ roleId: snowflake }).strict() },
 } as const satisfies Record<string, { profile: BotProfileId; label: (p: Params) => string; params: z.ZodType }>;
 
-type Params = { on?: boolean; ref?: string; restore?: boolean };
+type Params = { on?: boolean; ref?: string; restore?: boolean; userId?: string; roleId?: string; add?: boolean; action?: string; minutes?: number; reason?: string };
 export type ConsoleActionName = keyof typeof CONSOLE_ACTIONS;
 export const CONSOLE_ACTION_NAMES = Object.keys(CONSOLE_ACTIONS) as ConsoleActionName[];
 

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createShoe, handValue, shuffle } from "./cards.js";
 import { blackjackActions, blackjackAct, blackjackDealerPlay, blackjackSettle, newBlackjackGame } from "./blackjack.js";
 import { parseRouletteBets, resolveRouletteSpin, rouletteBet, pocketColor } from "./roulette.js";
-import { resolveSlots, spinSlots, WILD, SCATTER, LINE_COUNT } from "./slots.js";
+import { resolveSlots, spinSlots, WILD, SCATTER, LINE_COUNT, SLOT_REEL } from "./slots.js";
+import { JACKPOT_MAX_MULTIPLIER } from "./jackpot-policy.js";
 
 const fixedRng = (n) => n - 1;
 const game = (over = {}) => ({
@@ -172,6 +173,36 @@ test("a losing grid returns nothing", () => {
   const result = resolveSlots({ bet: 100, grid: [["🍒", "🍋", "🍉"], ["🍋", "🍉", "🍒"], ["🍒", "🍋", "🍉"]] });
   assert.equal(result.payout, 0);
   assert.equal(result.won, false);
+});
+
+test("slash slots jackpot probability is exact and the 500× cap stays under 27 RTP points", () => {
+  const jackpotWeight = SLOT_REEL.filter((item) => item.symbol === "7️⃣" || item.symbol === WILD)
+    .reduce((sum, item) => sum + item.weight, 0);
+  const total = SLOT_REEL.reduce((sum, item) => sum + item.weight, 0);
+  const otherWeight = total - jackpotWeight;
+  let hits = 0n;
+  const outcomes = BigInt(total) ** 9n;
+  for (let mask = 0; mask < 512; mask += 1) {
+    const grid = [[], [], []];
+    let jackpotCells = 0;
+    for (let col = 0; col < 3; col += 1) {
+      for (let row = 0; row < 3; row += 1) {
+        const jackpotCell = (mask >> (col * 3 + row)) & 1;
+        grid[col][row] = jackpotCell ? "7️⃣" : "🍒";
+        jackpotCells += jackpotCell;
+      }
+    }
+    if (!resolveSlots({ bet: 100, grid }).jackpotWon) continue;
+    hits += BigInt(jackpotWeight) ** BigInt(jackpotCells) * BigInt(otherWeight) ** BigInt(9 - jackpotCells);
+  }
+  assert.equal(hits, 834887853515625n);
+  assert.equal(outcomes, 1551328215978515625n);
+  assert.equal(JACKPOT_MAX_MULTIPLIER, 500);
+  // Mise 1 contre la graine de 10 000 : le jackpot seul rendait plus que la mise.
+  assert.ok(hits * 10_000n > outcomes);
+  // 500 × la mise : rendement ajouté = 500 × hits/outcomes, entre 26,90 % et 26,91 %.
+  assert.ok(hits * 500n * 10_000n > outcomes * 2690n);
+  assert.ok(hits * 500n * 10_000n < outcomes * 2691n);
 });
 
 test("a spun grid has three columns of three known symbols", () => {
