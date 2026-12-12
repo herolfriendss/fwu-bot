@@ -9,6 +9,7 @@ import "./guard/tempban.js";
 import "./systems/sysplus/whitelist-temporary.js";
 import { ADMIN_LIMITS, buildAdminSnapshot, loadSharedAdmin, shapeShared } from "./admin-snapshot.js";
 import { nameResolver } from "./admin-snapshot-shape.js";
+import { consoleRef } from "./console-refs.js";
 
 const G = "100000000000000951";
 const OTHER = "100000000000000952";
@@ -80,15 +81,17 @@ test("base locale : BLR, sécurité, vocal et whitelist du seul serveur demandé
   const snap = buildAdminSnapshot(G, guild, SHARED, { now: NOW, leashes: [{ memberId: NEO, ownerId: MOD }] });
   assert.equal(snap.sharedDb, true);
   assert.equal(snap.blr.length, 1);
-  assert.deepEqual(snap.blr[0], { member: "vex", actor: "Nox", since: new Date(NOW - 3_600_000).toISOString(), expiresAt: null, savedRoles: 2, caseNumber: null });
+  assert.deepEqual(snap.blr[0], { member: "vex", actor: "Nox", since: new Date(NOW - 3_600_000).toISOString(), expiresAt: null, savedRoles: 2, caseNumber: null, ref: consoleRef(G, "blr", VEX) });
   assert.equal(snap.security.raid.active, true);
   assert.equal(snap.security.raid.threshold, 12);
   assert.deepEqual(snap.security.traps, ["piège"]);
   assert.equal(snap.security.lockdown.active, false);
-  assert.deepEqual(snap.security.tempbans, [{ member: "neo", expiresAt: new Date(NOW + 3_600_000).toISOString() }]);
+  assert.deepEqual(snap.security.tempbans, [{ member: "neo", expiresAt: new Date(NOW + 3_600_000).toISOString(), ref: consoleRef(G, "tempban", NEO) }]);
   assert.deepEqual(snap.voice.channels, [{ name: "Salon 1", members: 3, private: false }]);
   assert.equal(snap.voice.connected, 3);
-  assert.deepEqual(snap.voice.leashes, [{ member: "neo", owner: "Nox" }]);
+  assert.deepEqual(snap.voice.leashes, [{ member: "neo", owner: "Nox", ref: consoleRef(G, "leash", NEO) }]);
+  // Références opaques (décision 185) : différentes par type, jamais l'identifiant.
+  assert.notEqual(snap.blr[0].ref, consoleRef(G, "tempban", VEX));
   assert.deepEqual(snap.roles.whitelist, [{ member: "neo", expiresAt: new Date(NOW + 86_400_000).toISOString() }]);
   const json = JSON.stringify(snap);
   assert.doesNotMatch(json, /raison privée|autre serveur/, "jamais de raison");

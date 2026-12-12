@@ -4,15 +4,22 @@ import type { BotProfileId } from "./bot-profiles";
 // Ordres de la console vers les bots (décision 184) : liste fermée, partagée par la route, le serveur et les tests.
 // Le bot revérifie tout (auteur sur le serveur, droits Discord) : cette liste dit seulement QUI exécute.
 
+const memberRef = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+
 export const CONSOLE_ACTIONS = {
   "security.lockdown": { profile: "guard", label: (p: Params) => (p.on ? "Verrouiller le serveur" : "Rouvrir le serveur"), params: z.object({ on: z.boolean() }).strict() },
   "security.raid": { profile: "guard", label: (p: Params) => (p.on ? "Activer le mode raid" : "Couper le mode raid"), params: z.object({ on: z.boolean() }).strict() },
   "security.panic": { profile: "guard", label: () => "Verrouillage d'urgence", params: z.object({}).strict() },
   "security.antinuke": { profile: "guard", label: (p: Params) => (p.on ? "Activer l'anti-nuke" : "Couper l'anti-nuke"), params: z.object({ on: z.boolean() }).strict() },
   "admin.refresh": { profile: "fwu", label: () => "Actualiser les sections", params: z.object({}).strict() },
+  // Lot 2 (décision 185) : un membre visé par sa référence opaque (jamais un identifiant Discord).
+  "member.blr-lift": { profile: "suckme", label: (p: Params) => (p.restore ? "Lever un BLR (rôles rendus)" : "Lever un BLR"), params: z.object({ ref: memberRef, restore: z.boolean() }).strict() },
+  "member.tempban-lift": { profile: "guard", label: () => "Lever un ban temporaire", params: z.object({ ref: memberRef }).strict() },
+  "member.unmenotte": { profile: "suckme", label: () => "Retirer des menottes", params: z.object({ ref: memberRef }).strict() },
+  "member.undog": { profile: "suckme", label: () => "Retirer une laisse", params: z.object({ ref: memberRef }).strict() },
 } as const satisfies Record<string, { profile: BotProfileId; label: (p: Params) => string; params: z.ZodType }>;
 
-type Params = { on?: boolean };
+type Params = { on?: boolean; ref?: string; restore?: boolean };
 export type ConsoleActionName = keyof typeof CONSOLE_ACTIONS;
 export const CONSOLE_ACTION_NAMES = Object.keys(CONSOLE_ACTIONS) as ConsoleActionName[];
 

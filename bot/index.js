@@ -358,6 +358,37 @@ async function consoleGuardFns() {
   };
   return consoleGuardDeps;
 }
+// Lot 2 (décision 185) : actions sur un membre, rejouées comme la commande Discord de l'auteur.
+let consoleMemberTools = null;
+async function consoleMemberFns() {
+  if (consoleMemberTools) return consoleMemberTools;
+  const [refs, blr, blrCommands, tempban, guardCommands, voice, dog, shield] = await Promise.all([
+    import("./console-refs.js"), import("./blr.js"), import("./blr-commands.js"), import("./guard/tempban.js"),
+    import("./guard-commands.js"), import("./voice-commands.js"), import("./dog-commands.js"), import("./owner-shield.js"),
+  ]);
+  const { db: sqlite } = await import("./database.js");
+  const menotteIds = (guildId) => {
+    try { return sqlite.prepare("SELECT member_id FROM voice_menottes WHERE guild_id=?").all(guildId).map((r) => r.member_id); } catch { return []; }
+  };
+  consoleMemberTools = {
+    candidates: async (kind, guildId) => {
+      if (kind === "blr") return blr.listActiveBlr(guildId).map((r) => r.userId);
+      if (kind === "tempban") return tempban.listTempbans(guildId).map((r) => r.userId ?? r.user_id);
+      if (kind === "menotte") return menotteIds(guildId);
+      if (kind === "leash") return (await dog.listLeashes(guildId).catch(() => [])).map((l) => l.memberId);
+      return [];
+    },
+    resolve: (guildId, kind, ref, ids) => refs.resolveConsoleRef(guildId, kind, ref, ids),
+    handlers: {
+      blr: (message, s) => blrCommands.handleBlrMessage(message, s),
+      guard: (message, s) => guardCommands.handleGuardPrefixCommand(message, s, { bot: RUNTIME.profile, record, audit: (title, description, color) => auditLog(message.guild, s, title, description, color) }),
+      voice: (message, s) => voice.handleVoiceMessage(message, s),
+      dog: (message, s) => dog.handleDogCommand(message, s),
+    },
+    runAs: (actorId, fn) => shield.runAsActor(actorId, fn),
+  };
+  return consoleMemberTools;
+}
 const CONSOLE_STATUS_TEXT = { done: "fait", refused: "refusé", failed: "échec" };
 let consoleActionsBusy = false;
 setInterval(() => {
@@ -367,6 +398,7 @@ setInterval(() => {
     apiUrl: botSyncBase(process.env), credential: BOT_SYNC_CREDENTIAL, profile: RUNTIME.profile,
     guildIds: ALLOWED_GUILDS.filter((id) => !isLogsHub(id)), state: consoleActionState, client,
     getSettings: (id) => settings[id] ?? {}, guard: RUNTIME.profile === "guard" ? await consoleGuardFns() : {}, reportAdmin,
+    memberTools: RUNTIME.profile === "guard" || RUNTIME.profile === "suckme" ? await consoleMemberFns() : null,
     audit: (guild, action, out) => auditLog(guild, settings[guild.id], "🖥️ Action depuis la console du site",
       `Action : \`${action.action}\`\nPar : <@${action.requestedBy}> (\`${action.requestedBy}\`)\nRésultat : ${CONSOLE_STATUS_TEXT[out.status] ?? out.status}, ${String(out.result ?? "").slice(0, 200)}`, 0x6b7280),
   }))().catch(() => {}).finally(() => { consoleActionsBusy = false; });

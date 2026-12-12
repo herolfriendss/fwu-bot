@@ -39,7 +39,7 @@ const local = {
 async function botModule() {
   // @ts-expect-error -- module JS du bot, sans déclarations de types (contrat testé à l'exécution).
   const mod = await import("../../bot/admin-snapshot-shape.js");
-  return { buildAdminSnapshot: (id: string, g: unknown, sh: unknown, o: { now: number; leashes?: unknown[] }) => mod.assembleAdminSnapshot(id, g, sh, sh === null ? {} : local, o.now) };
+  return { buildAdminSnapshot: (id: string, g: unknown, sh: unknown, o: { now: number; leashes?: unknown[]; refFor?: unknown }) => mod.assembleAdminSnapshot(id, g, sh, sh === null ? {} : local, o.now, o.refFor ?? null) };
 }
 
 describe("contrat de l'instantané d'administration", () => {
@@ -49,6 +49,17 @@ describe("contrat de l'instantané d'administration", () => {
     const parsed = adminReportSchema.safeParse({ snapshots: [full] });
     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
     expect(adminSnapshotSchema.safeParse(buildAdminSnapshot(G, guild, null, { now: NOW })).success).toBe(true);
+  });
+
+  it("les références opaques des lignes (décision 185) passent le schéma, un identifiant Discord non", async () => {
+    const { buildAdminSnapshot } = await botModule();
+    const withRefs = buildAdminSnapshot(G, guild, shared, { now: NOW, refFor: (_g: string, kind: string) => `${kind}`.padEnd(22, "x").slice(0, 22) });
+    expect(withRefs.blr[0].ref).toBe("blrxxxxxxxxxxxxxxxxxxx");
+    expect(withRefs.security.tempbans[0].ref).toBeDefined();
+    expect(withRefs.voice.menottes[0].ref).toBeDefined();
+    expect(adminSnapshotSchema.safeParse(withRefs).success).toBe(true);
+    const leaked = buildAdminSnapshot(G, guild, shared, { now: NOW, refFor: (_g: string, _k: string, id: string) => id });
+    expect(adminSnapshotSchema.safeParse(leaked).success).toBe(false);
   });
 
   it("refuse un identifiant Discord dans un nom, un champ inconnu (raison) et une action hors liste", async () => {

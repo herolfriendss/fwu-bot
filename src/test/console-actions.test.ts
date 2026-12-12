@@ -17,6 +17,17 @@ describe("console actions", () => {
     expect(parseConsoleAction({ action: "security.raid", guildId: G, params: { on: true }, requestedBy: "1" })).toBeNull();
   });
 
+  it("targets a member only through an opaque reference, never a Discord ID", () => {
+    const ref = "vQH9p_BDCBEiNFifOmH9Eg";
+    expect(parseConsoleAction({ action: "member.blr-lift", guildId: G, params: { ref, restore: false } })).toMatchObject({ profile: "suckme" });
+    expect(parseConsoleAction({ action: "member.tempban-lift", guildId: G, params: { ref } })).toMatchObject({ profile: "guard" });
+    expect(parseConsoleAction({ action: "member.undog", guildId: G, params: { ref } })).toMatchObject({ profile: "suckme" });
+    expect(parseConsoleAction({ action: "member.unmenotte", guildId: G, params: { ref } })).toMatchObject({ profile: "suckme" });
+    expect(parseConsoleAction({ action: "member.undog", guildId: G, params: { ref: "666666666666666666" } })).toBeNull();
+    expect(parseConsoleAction({ action: "member.undog", guildId: G, params: { ref, userId: "666666666666666666" } })).toBeNull();
+    expect(parseConsoleAction({ action: "member.blr-lift", guildId: G, params: { ref } })).toBeNull();
+  });
+
   it("routes every action to the same bot on the site and in the bot", () => {
     const site = Object.fromEntries(Object.entries(CONSOLE_ACTIONS).map(([k, v]) => [k, v.profile]));
     expect(site).toEqual({ ...CONSOLE_ACTION_PROFILES });

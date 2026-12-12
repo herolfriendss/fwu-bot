@@ -11,6 +11,8 @@ const at = z.string().datetime();
 /** Un nom affiché ne doit jamais transporter d'identifiant Discord. */
 const noId = <T extends z.ZodTypeAny>(schema: T) => schema.refine((v) => v === null || !/\d{17,20}/.test(String(v)), "identifiant interdit");
 const label = (max: number) => noId(name(max));
+/** Référence opaque d'une ligne (HMAC calculé sur le VPS, décision 185) : jamais un identifiant Discord. */
+const ref = z.string().regex(/^[A-Za-z0-9_-]{22}$/).optional();
 
 export const ADMIN_SANCTION_ACTIONS = ["tempmute", "unmute", "warn", "kick", "ban", "unban", "blacklist"] as const;
 export const ADMIN_TIERS = [0, 1, 5, 10, 50, 70, 80, 100] as const;
@@ -46,7 +48,7 @@ const securitySchema = z.object({
   lockdown: z.object({ active: z.boolean(), since: at.nullable() }).strict(),
   traps: z.array(noId(z.string().min(1).max(100))).max(20),
   quarantined: n(1_000_000),
-  tempbans: z.array(z.object({ member: label(80), expiresAt: at.nullable() }).strict()).max(40),
+  tempbans: z.array(z.object({ member: label(80), expiresAt: at.nullable(), ref }).strict()).max(40),
 }).strict();
 
 export const adminSnapshotSchema = z.object({
@@ -56,7 +58,7 @@ export const adminSnapshotSchema = z.object({
   sharedDb: z.boolean(),
   moderation: moderationSchema.nullable(),
   blr: z.array(z.object({
-    member: label(80), actor: label(80), since: at.nullable(), expiresAt: at.nullable(), savedRoles: n(1_000), caseNumber: n(1_000_000_000).nullable(),
+    member: label(80), actor: label(80), since: at.nullable(), expiresAt: at.nullable(), savedRoles: n(1_000), caseNumber: n(1_000_000_000).nullable(), ref,
   }).strict()).max(50).nullable(),
   roles: z.object({
     tiers: z.array(z.object({ tier: z.number().int().refine((t) => (ADMIN_TIERS as readonly number[]).includes(t)), role: noId(z.string().min(1).max(100)) }).strict()).max(30).nullable(),
@@ -67,8 +69,8 @@ export const adminSnapshotSchema = z.object({
     channels: z.array(z.object({ name: noId(z.string().min(1).max(100)), members: n(100_000), private: z.boolean() }).strict()).max(40),
     connected: n(1_000_000),
     privateChannels: n(100_000),
-    leashes: z.array(z.object({ member: label(80), owner: label(80) }).strict()).max(40),
-    menottes: z.array(z.object({ member: label(80), owner: label(80), expiresAt: at.nullable() }).strict()).max(40),
+    leashes: z.array(z.object({ member: label(80), owner: label(80), ref }).strict()).max(40),
+    menottes: z.array(z.object({ member: label(80), owner: label(80), expiresAt: at.nullable(), ref }).strict()).max(40),
   }).strict(),
   security: securitySchema,
   embeds: z.array(z.object({
