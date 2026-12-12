@@ -97,9 +97,19 @@ export function parseEventDate(raw, now = Date.now()) {
   const text = String(raw ?? "").trim();
   if (!text) return null;
   const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/.exec(text);
-  const date = french
-    ? new Date(Number(french[3]), Number(french[2]) - 1, Number(french[1]), Number(french[4] ?? 20), Number(french[5] ?? 0), 0, 0)
-    : new Date(text);
+  let date;
+  if (french) {
+    const day = Number(french[1]);
+    const month = Number(french[2]);
+    const year = Number(french[3]);
+    const hour = french[4] === undefined ? 20 : Number(french[4]);
+    const minute = french[5] === undefined ? 0 : Number(french[5]);
+    // Date() décale 31/02 ou 25:00 vers le mois ou le jour suivant : on refuse ces dates.
+    date = new Date(year, month - 1, day, hour, minute, 0, 0);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day || date.getHours() !== hour || date.getMinutes() !== minute) return null;
+  } else {
+    date = new Date(text);
+  }
   const time = date.getTime();
   if (!Number.isFinite(time)) return null;
   if (time < now - 60_000) return null;
