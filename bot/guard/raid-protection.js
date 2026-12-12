@@ -12,6 +12,7 @@ import { logEvent } from "../log-events.js";
 import { privilegedPermissionNames } from "../role-grant-guard.js";
 import { canManageBlr, setBlr, liftBlr } from "../blr-commands.js";
 import { isBlr } from "../blr.js";
+import { isTier0Protected } from "../tier0-shield.js";
 import { lockdownState, startLockdown } from "./shield.js";
 import { nightRaidThreshold } from "./night-mode.js";
 
@@ -82,6 +83,8 @@ export async function springBlrTrap(message, settings = null, { env = process.en
   if (!trapChannels(guild.id).includes(message.channelId)) return null;
   const member = message.member ?? await guild.members.fetch(message.author.id).catch(() => null);
   if (!member || isTrapExempt(member, settings, env)) return null;
+  // Palier 0 % : jamais de BLR automatique (instantané durable si la base est en panne).
+  if (await isTier0Protected(member, env).catch(() => false)) return null;
   await message.delete().catch(() => {});
   const purged = await purgeRecentMessages(guild, member.id);
   const bot = guild.members?.me ?? { id: guild.client?.user?.id ?? "0" };
