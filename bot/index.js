@@ -94,6 +94,8 @@ import { previewGuildAutomationRules, buildAutomationEventFromMember } from "./a
 import { trackVoiceStateUpdate } from "./voice-audit.js";
 import { captureGuildInviteSnapshot } from "./invite-attribution.js";
 import { addCentralLogObserver, setCentralLogRelay, systemLogEmbed, sendCentralLog } from "./logs.js";
+import { forwardToVigie } from "./vigie-forward.js";
+import { logSecurityEvent } from "./security-event-log.js";
 import { BOT_PROFILES, ACTIVE_BOT_PROFILE_IDS, discordBotLabel, listDomainLeases, botsConfigPath, LEASE_RENEW_MS, createDomainGate, enqueueRelayedLog, loadBotPrefixes, resolveBotRuntime, slashCommandOwner, currentHostedProfiles, FLEET_HOSTS, botSyncBase } from "./bot-runtime.js";
 
 
@@ -482,9 +484,10 @@ if (!IS_FWU) {
     guildId: guild.id, sourceProfile: RUNTIME.profile, embed, fallbackChannelIds, components, allowedUserIds, category, mentionRoleIds,
   }));
 } else {
-  addCentralLogObserver((guild, embed) => {
+  addCentralLogObserver((guild, embed, meta) => {
     if (!guild?.id || isLogsHub(guild.id)) return;
     try { recordResumeEvent(guild.id, embed); } catch { /* RESUME never blocks a log */ }
+    try { forwardToVigie(guild, embed, meta); } catch { /* Vigie ne bloque jamais un journal */ }
   });
 }
 for (const signal of ["SIGINT", "SIGTERM"]) {
@@ -753,11 +756,44 @@ function auditSlashUsage(interaction, category) {
 }
 
 // Nobody can touch the OWNER, whatever the path (commands, panels, jobs, automatic protections).
-installOwnerShield({ report: () => record("owner_shield_blocked") });
+installOwnerShield({
+  report: (action, meta) => {
+    record("owner_shield_blocked");
+    if (!meta?.owner || !meta.guild?.id) return;
+    const actionText = String(action ?? "action").replace(/\s+/g, " ").slice(0, 80);
+    void logSecurityEvent(meta.guild, settings[meta.guild.id] ?? null, {
+      category: "security",
+      action: "owner_shield_blocked",
+      severity: "critical",
+      actorId: meta.actorId,
+      targetId: meta.targetId,
+      title: "OWNER protégé : action bloquée",
+      details: `Tentative bloquée (${actionText}). Aucune modification n'a été appliquée.`,
+      bot: RUNTIME.profile,
+    });
+  },
+});
 // Thème noir et blanc : embeds en niveaux de gris, boutons colorés en gris, pour tout message sortant.
 installMonochromeTheme();
 // BLR : aucun chemin du bot ne peut donner un rôle au-dessus du rôle membre à un membre BLR.
-installBlrShield({ report: () => record("blr_blocked") });
+installBlrShield({
+  report: (info) => {
+    record("blr_blocked");
+    const guildId = info?.guildId ? String(info.guildId) : "";
+    if (!/^\d{5,25}$/.test(guildId)) return;
+    const guild = client.guilds?.cache?.get?.(guildId) ?? { id: guildId };
+    void logSecurityEvent(guild, settings[guildId] ?? null, {
+      category: "security",
+      action: "blr_blocked",
+      severity: "critical",
+      actorId: info?.actorId ?? null,
+      targetId: info?.userId ?? null,
+      title: "BLR : attribution de rôle bloquée",
+      details: "Un rôle au-dessus du rôle membre a été refusé pour un membre sous BLR. Aucun rôle n'a été ajouté.",
+      bot: RUNTIME.profile,
+    });
+  },
+});
 // Refus : bouton « En savoir plus » vers le guide des permissions (/pourquoi).
 enableLearnMore((path) => `${LEARN_MORE_PREFIX}${String(path ?? "").slice(0, 80)}`);
 const guardReport = (guild, { title, description, color }) => sendCentralLog(guild, settings[guild.id], systemLogEmbed({ category: "security", title, description, color }));
