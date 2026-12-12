@@ -137,7 +137,7 @@ const manageChannels = "16"; // MANAGE_CHANNELS
 
 const DECLARED_SLASH_COMMANDS: SlashCommandDef[] = [
   // ── Général ────────────────────────────────────────────────────────────────
-  { name: "aide", description: "Affiche la liste des commandes du bot", usage: "/aide", category: "Général" },
+  { name: "aide", description: "Affiche la liste des commandes du bot", usage: "/aide [commande]", category: "Général", options: [opt(3, "commande", "Détail d'une commande (ex. : role add)", { max_length: 60 })] },
   {
     name: "aide-publier",
     description: "Publie ou actualise le panneau d'aide public dans un salon",
