@@ -191,6 +191,8 @@ import { createSlashLayer } from "./routers/slash-layer.js";
 import { registerGuardEvents } from "./routers/guard-events.js";
 import { registerMemberEvents } from "./routers/member-events.js";
 import { createQuotaReportGate, quotaSummary, sanctionSummary } from "./shared/quota-summary.js";
+import { formatBackupLine, readBackupStatus } from "./backup-status.js";
+import { noteWeeklyEvent, runWeeklyOwnerReport } from "./weekly-owner-report.js";
 import { filterInactiveSourceGuilds, isLogsHub, lastLogsHubFailure, repeatedErrorDetails } from "./logs-hub.js";
 
 // Convert legacy ephemeral/fetchReply options once at the interaction boundary.
@@ -318,6 +320,33 @@ async function watchFleet() {
   }
 }
 if (FLEET_WATCHED.length) setInterval(() => { void watchFleet().catch(() => record("fleet_watch_error")); }, 30_000).unref?.();
+// Rapport hebdomadaire OWNER (bot/weekly-owner-report.js) : MP le lundi, bot principal seulement.
+async function weeklyOwnerReport() {
+  if (!IS_FWU || !client?.isReady?.()) return;
+  const ownerId = String(process.env.PND_OWNER_DISCORD_ID ?? "").trim();
+  if (!/^\d{17,20}$/.test(ownerId)) return;
+  const result = await runWeeklyOwnerReport({
+    collect: async () => {
+      const guilds = relayGuilds();
+      const sanctions = await Promise.all(guilds.map((guild) => sanctionSummary(guild.id).catch(() => null)));
+      let fleet = null;
+      try { fleet = FLEET_WATCHED.length ? fleetStates() : null; } catch { fleet = null; }
+      let backupLine = null;
+      try { backupLine = formatBackupLine(readBackupStatus()); } catch { backupLine = null; }
+      return {
+        fleet, labels: Object.fromEntries(FLEET_WATCHED.map((profile) => [profile, discordBotLabel(profile)])), backupLine,
+        guilds: guilds.map((guild, index) => ({ name: String(guild.name ?? "Serveur").slice(0, 60), members: Number.isFinite(guild.memberCount) ? guild.memberCount : null, sanctions: sanctions[index] })),
+      };
+    },
+    sendToOwner: async (embed) => {
+      const owner = await client.users.fetch(ownerId).catch(() => null);
+      return Boolean(await owner?.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null));
+    },
+  });
+  if (result?.sent) record("weekly_owner_report_sent");
+  else if (result && !result.baseline) record("weekly_owner_report_error");
+}
+if (IS_FWU) setInterval(() => { void weeklyOwnerReport().catch(() => record("weekly_owner_report_error")); }, 60 * 60_000).unref?.();
 
 // FWU CORE 2.2 (bot/core-queue.js): each bot runs the jobs addressed to its own profile, for the
 // servers it serves. Jobs wait while the bot is down and run when it comes back. Modules register
@@ -496,6 +525,7 @@ let reporting = false;
 function record(code) {
   events.push({ at: new Date().toISOString(), code });
   if (events.length > 50) events.shift();
+  if (IS_FWU) noteWeeklyEvent(code); // rapport hebdomadaire OWNER : codes fixes comptés, rien d'autre
   // No raw errors, tokens, message content or member data in reports.
   console.log(`[bot] ${code}`);
   // V2 : une erreur qui se répète (5 en 5 min) part en alerte dans le salon d'alertes.
