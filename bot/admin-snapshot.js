@@ -7,6 +7,7 @@
 import { db } from "./database.js";
 import { sharedQuery } from "./shared/db.js";
 import { ADMIN_LIMITS, assembleAdminSnapshot } from "./admin-snapshot-shape.js";
+import { consoleRef } from "./console-refs.js";
 
 export { ADMIN_LIMITS, SANCTION_ACTIONS, shapeShared } from "./admin-snapshot-shape.js";
 
@@ -58,6 +59,6 @@ export async function loadSharedAdmin(guildId, query = sharedQuery) {
 }
 
 /** Instantané d'un serveur. `leashes` : [{ memberId, ownerId }] du fichier DOG. */
-export function buildAdminSnapshot(guildId, guild, shared, { leashes = [], now = Date.now() } = {}) {
-  return assembleAdminSnapshot(guildId, guild, shared, readLocalAdmin(guildId, now, leashes), now);
+export function buildAdminSnapshot(guildId, guild, shared, { leashes = [], now = Date.now(), refFor = consoleRef } = {}) {
+  return assembleAdminSnapshot(guildId, guild, shared, readLocalAdmin(guildId, now, leashes), now, refFor);
 }

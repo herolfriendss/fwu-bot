@@ -79,7 +79,9 @@ export function shapeShared(shared, names) {
 }
 
 /** Pur : lignes SQLite locales (BLR, sécurité, vocal, whitelist) mises en forme. `local` null-safe. */
-export function shapeLocal(local, guild, names) {
+export function shapeLocal(local, guild, names, refFor = null) {
+  // Référence opaque (décision 185) : le site renvoie la référence, le bot retrouve la ligne. Jamais l'ID.
+  const r = (kind, userId) => (refFor && userId ? { ref: refFor(kind, String(userId)) } : {});
   const raid = local.raid, nuke = local.antinuke;
   const priv = new Set(local.privateChannels ?? []);
   const channels = [...(guild?.channels?.cache?.values?.() ?? [])]
@@ -95,14 +97,15 @@ export function shapeLocal(local, guild, names) {
       expiresAt: iso(row.expires_at),
       savedRoles: int((safeJson(row.saved_roles, []) ?? []).length, 1_000),
       caseNumber: row.case_number == null ? null : int(row.case_number),
+      ...r("blr", row.user_id),
     })),
     whitelist: (local.whitelist ?? []).slice(0, ADMIN_LIMITS.whitelist).map((row) => ({ member: names.member(row.user_id), expiresAt: iso(row.expires_at) })),
     voice: {
       channels,
       connected: channels.reduce((sum, c) => sum + c.members, 0),
       privateChannels: int(priv.size, 100_000),
-      leashes: (local.leashes ?? []).slice(0, ADMIN_LIMITS.leashes).map((l) => ({ member: names.member(l.memberId), owner: names.member(l.ownerId) })),
-      menottes: (local.menottes ?? []).slice(0, ADMIN_LIMITS.menottes).map((m) => ({ member: names.member(m.member_id), owner: names.member(m.owner_id), expiresAt: iso(m.expires_at) })),
+      leashes: (local.leashes ?? []).slice(0, ADMIN_LIMITS.leashes).map((l) => ({ member: names.member(l.memberId), owner: names.member(l.ownerId), ...r("leash", l.memberId) })),
+      menottes: (local.menottes ?? []).slice(0, ADMIN_LIMITS.menottes).map((m) => ({ member: names.member(m.member_id), owner: names.member(m.owner_id), expiresAt: iso(m.expires_at), ...r("menotte", m.member_id) })),
     },
     security: {
       raid: raid ? {
@@ -113,16 +116,16 @@ export function shapeLocal(local, guild, names) {
       lockdown: local.lockdown ? { active: true, since: iso(local.lockdown.started_at) } : { active: false, since: null },
       traps: (local.traps ?? []).slice(0, ADMIN_LIMITS.traps).map((row) => names.channel(row.channel_id) ?? "salon supprimé"),
       quarantined: int(local.quarantined, 1_000_000),
-      tempbans: (local.tempbans ?? []).slice(0, ADMIN_LIMITS.tempbans).map((row) => ({ member: names.member(row.user_id), expiresAt: iso(row.expires_at) })),
+      tempbans: (local.tempbans ?? []).slice(0, ADMIN_LIMITS.tempbans).map((row) => ({ member: names.member(row.user_id), expiresAt: iso(row.expires_at), ...r("tempban", row.user_id) })),
     },
   };
 }
 
 /** Pur : instantané complet d'un serveur. `shared` null = base centrale injoignable. */
-export function assembleAdminSnapshot(guildId, guild, shared, local, now = Date.now()) {
+export function assembleAdminSnapshot(guildId, guild, shared, local, now = Date.now(), refFor = null) {
   const names = nameResolver(guild);
   const s = shapeShared(shared, names);
-  const l = shapeLocal(local ?? {}, guild, names);
+  const l = shapeLocal(local ?? {}, guild, names, refFor ? (kind, userId) => refFor(guildId, kind, userId) : null);
   return {
     guildId,
     guildName: text(guild?.name, 100),

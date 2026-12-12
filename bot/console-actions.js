@@ -13,6 +13,19 @@ export const CONSOLE_ACTION_PROFILES = Object.freeze({
   "security.panic": "guard",
   "security.antinuke": "guard",
   "admin.refresh": "fwu",
+  // Lot 2 (décision 185) : actions sur un membre, visé par une référence opaque.
+  "member.blr-lift": "suckme",
+  "member.tempban-lift": "guard",
+  "member.unmenotte": "suckme",
+  "member.undog": "suckme",
+});
+
+/** Action → type de référence (console-refs.js) et commande Discord rejouée au nom de l'auteur. */
+export const MEMBER_ACTIONS = Object.freeze({
+  "member.blr-lift": { kind: "blr", handler: "blr", content: (id, p) => `=blr lever <@${id}> ${p.restore ? "oui" : "non"}`, mention: true },
+  "member.tempban-lift": { kind: "tempban", handler: "guard", content: (id) => `=unban ${id} Levée depuis la console du site`, mention: false },
+  "member.unmenotte": { kind: "menotte", handler: "voice", content: (id) => `=unmenotte <@${id}>`, mention: true },
+  "member.undog": { kind: "leash", handler: "dog", content: (id) => `=undog <@${id}>`, mention: true },
 });
 
 const SNOWFLAKE = /^\d{17,20}$/;
@@ -71,22 +84,62 @@ export const EXECUTORS = Object.freeze({
     guard.saveAntiNukeConfig(guild.id, { enabled: params.on }, member.id);
     return { status: "done", result: params.on ? "Anti-nuke activé." : "Anti-nuke coupé." };
   },
+  ...Object.fromEntries(Object.entries(MEMBER_ACTIONS).map(([name, spec]) => [name, (ctx) => runMemberAction(spec, ctx)])),
   async "admin.refresh"({ reportAdmin }) {
     await reportAdmin();
     return { status: "done", result: "Instantané renvoyé au site." };
   },
 });
 
+class Mentions extends Map {
+  first() { return this.values().next().value; }
+}
+const replyText = (payload) => {
+  if (typeof payload === "string") return payload;
+  const embed = payload?.embeds?.[0];
+  const data = embed?.data ?? embed ?? {};
+  return [payload?.content, data.title, data.description].filter(Boolean).join("\n");
+};
+
+/**
+ * Rejoue la commande Discord existante (=blr lever, =unban, =unmenotte, =undog) au nom de l'auteur :
+ * mêmes paliers, quotas, gardes de hiérarchie et journaux que s'il l'avait tapée. La réponse du bot
+ * devient le résultat. `ctx.memberTools` = { candidates(kind, guildId), resolve(guildId, kind, ref, ids),
+ * handlers: { blr, guard, voice, dog }(message, settings), runAs(actorId, fn) }.
+ */
+async function runMemberAction(spec, { guild, member, params, settings, memberTools, client }) {
+  if (!memberTools) return { status: "failed", result: "Ce bot ne porte pas cette action." };
+  const ids = await memberTools.candidates(spec.kind, guild.id);
+  const targetId = memberTools.resolve(guild.id, spec.kind, params.ref, ids);
+  if (!targetId) return { status: "failed", result: "Ligne introuvable : elle a déjà changé. Actualise la page." };
+  const target = spec.mention ? await guild.members.fetch({ user: targetId, force: true }).catch(() => null) : null;
+  const replies = [];
+  const collect = async (payload) => { replies.push(replyText(payload)); return { edit: collect, delete: async () => {} }; };
+  const users = new Mentions(target?.user ? [[target.id, target.user]] : []);
+  const members = new Mentions(target ? [[target.id, target]] : []);
+  const message = {
+    id: `console-${Date.now()}`, guild, member, author: member.user ?? { id: member.id, send: collect }, client,
+    content: spec.content(targetId, params),
+    channel: { id: null, send: collect, sendTyping: async () => {}, isTextBased: () => false },
+    mentions: { users, members, roles: new Mentions(), channels: new Mentions(), everyone: false, has: (id) => users.has(id) },
+    reply: collect, react: async () => {}, delete: async () => {}, fromConsole: true,
+  };
+  const handler = memberTools.handlers[spec.handler];
+  const handled = await memberTools.runAs(member.id, () => handler(message, settings));
+  if (!handled) return { status: "failed", result: "Le bot n'a pas reconnu la commande." };
+  return verdict(replies.find(Boolean) ?? "", "Fait.");
+}
+
 /** Pur : traduit la réponse texte d'une commande GUARD (⛔ = refus, ❌ = échec). */
 export function verdict(content, fallback) {
   const text = short(String(content ?? "").split("\n")[0].replace(/<[@#][!&]?\d+>/g, "").replace(/`/g, ""));
   if (text.startsWith("⛔")) return { status: "refused", result: text.replace(/^⛔\s*/, "Refusé : ") };
-  if (text.startsWith("❌") || text.startsWith("⚠️")) return { status: "failed", result: text.replace(/^(❌|⚠️)\s*/, "") };
+  if (text.startsWith("❌") || text.startsWith("⚠️") || text.startsWith("ℹ️")) return { status: "failed", result: text.replace(/^(❌|⚠️|ℹ️)\s*/, "") };
   return { status: "done", result: short(text.replace(/^\S*\s*/, "")) || fallback };
 }
 
 /** Exécute un ordre. Ne lève jamais : un résultat part toujours vers le site. */
-export async function executeAction(action, { client, getSettings = () => ({}), env = process.env, guard = {}, reportAdmin = async () => {}, audit = () => {} }) {
+export async function executeAction(action, { client, getSettings = () => ({}), env = process.env, guard = {}, reportAdmin = async () => {}, audit = () => {}, memberTools = null }) {
   const run = EXECUTORS[action.action];
   if (!run) return { id: action.id, status: "failed", result: "Action inconnue de ce bot." };
   try {
@@ -94,7 +147,7 @@ export async function executeAction(action, { client, getSettings = () => ({}), 
     if (!guild) return { id: action.id, status: "failed", result: "Ce bot n'est pas sur ce serveur." };
     const member = action.action === "admin.refresh" ? null : await guild.members.fetch(action.requestedBy).catch(() => null);
     if (action.action !== "admin.refresh" && !member) return { id: action.id, status: "refused", result: "Refusé : ton compte Discord n'est pas sur ce serveur." };
-    const out = await run({ guild, member, params: action.params, settings: getSettings(guild.id), env, guard, reportAdmin, client });
+    const out = await run({ guild, member, params: action.params, settings: getSettings(guild.id), env, guard, reportAdmin, client, memberTools });
     // Trace dans les journaux Discord : qui a agi depuis le site, et ce qui s'est passé.
     if (action.action !== "admin.refresh") { try { audit(guild, action, out); } catch { /* journal facultatif */ } }
     return { id: action.id, status: out.status, result: short(out.result) };

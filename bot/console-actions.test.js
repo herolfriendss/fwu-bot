@@ -9,7 +9,7 @@ const env = { PND_OWNER_DISCORD_ID: OWNER };
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 function fakeGuild({ members = {}, ownerId = "999999999999999999" } = {}) {
-  const guild = { id: GUILD, ownerId, members: { fetch: async (uid) => { if (!members[uid]) throw new Error("unknown"); return { id: uid, guild, permissions: { has: () => members[uid].admin === true } }; } } };
+  const guild = { id: GUILD, ownerId, members: { fetch: async (arg) => { const uid = typeof arg === "object" ? arg.user : arg; if (!members[uid]) throw new Error("unknown"); return { id: uid, guild, user: { id: uid }, permissions: { has: () => members[uid].admin === true } }; } } };
   return guild;
 }
 const clientWith = (guild) => ({ guilds: { cache: new Map([[guild.id, guild]]) } });
@@ -93,4 +93,26 @@ test("a round fetches, runs once, reports results and keeps them if the site is 
   assert.equal((await runConsoleActions(base)).executed, 0); // same order again: never run twice
   assert.equal(posts[2].results.length, 1); // pending result delivered on the next round
   assert.equal(guard.calls.filter((c) => c === "panic").length, 1);
+});
+
+test("member actions replay the Discord command as the author, on the row the reference points to", async () => {
+  const target = "666666666666666666";
+  const guild = fakeGuild({ members: { [OWNER]: {}, [target]: {} } });
+  const seen = [];
+  const memberTools = {
+    candidates: async (kind) => (kind === "blr" ? [target] : []),
+    resolve: (_g, kind, ref, ids) => (ref === "r".repeat(22) && kind === "blr" ? ids[0] ?? null : null),
+    handlers: { blr: async (message) => { seen.push({ content: message.content, author: message.author.id, mention: message.mentions.members.first()?.id }); await message.reply({ content: `✅ <@${target}> n'est plus BLR.` }); return true; } },
+    runAs: async (actorId, fn) => { seen.push({ actor: actorId }); return fn(); },
+  };
+  const deps = { client: clientWith(guild), env, memberTools };
+  const ok = await executeAction({ id: id(1), guildId: GUILD, action: "member.blr-lift", params: { ref: "r".repeat(22), restore: true }, requestedBy: OWNER }, deps);
+  assert.deepEqual(ok, { id: id(1), status: "done", result: "n'est plus BLR." });
+  assert.deepEqual(seen, [{ actor: OWNER }, { content: `=blr lever <@${target}> oui`, author: OWNER, mention: target }]);
+  const gone = await executeAction({ id: id(2), guildId: GUILD, action: "member.blr-lift", params: { ref: "x".repeat(22), restore: false }, requestedBy: OWNER }, deps);
+  assert.equal(gone.status, "failed");
+  assert.match(gone.result, /introuvable/);
+  const refused = await executeAction({ id: id(3), guildId: GUILD, action: "member.blr-lift", params: { ref: "r".repeat(22), restore: false }, requestedBy: OWNER },
+    { ...deps, memberTools: { ...memberTools, handlers: { blr: async (m) => { await m.reply("⛔ Seuls l'OWNER et les paliers 0 % et 1 % peuvent lever un BLR."); return true; } } } });
+  assert.equal(refused.status, "refused");
 });
