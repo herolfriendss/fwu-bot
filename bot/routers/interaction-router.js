@@ -4,6 +4,7 @@
 import { familyInteractionFacade } from "../command-families.js";
 import { handleAutomationInteraction } from "../automation.js";
 import { handleBlacklistInteraction } from "../blacklist.js";
+import { handleBanwordInteraction } from "../banword.js";
 import { handleBlrInteraction } from "../blr-commands.js";
 import { BOT_PROFILES, discordBotLabel, slashCommandOwner } from "../bot-runtime.js";
 import { handleCasinoInteraction } from "../casino/commands.js";
@@ -325,6 +326,7 @@ client.on("interactionCreate", (rawInteraction) => {
     if (await handleUndogAllInteraction(interaction, ctx.settings[interaction.guildId])) return;
     if (await handleWetInteraction(interaction, ctx.settings[interaction.guildId], [...client.guilds.cache.values()].filter((guild) => guildAllowed(guild.id, ctx.ALLOWED_GUILDS) && !isLogsHub(guild.id)))) { ctx.auditSlashUsage(interaction, "WET"); return; }
     if (await handleBlacklistInteraction(interaction, ctx.settings[interaction.guildId])) return;
+    if (await handleBanwordInteraction(interaction, ctx.settings[interaction.guildId])) return;
     if (await handleWelcomeConfigInteraction(interaction, ctx.settings[interaction.guildId])) { ctx.auditSlashUsage(interaction, "Accueil"); return; }
     if (await handleAltInteraction(interaction)) { ctx.auditSlashUsage(interaction, "Doubles comptes"); return; }
     if (await handleGuardInteraction(interaction, ctx.settings[interaction.guildId], { report: ctx.guardReport })) { ctx.auditSlashUsage(interaction, "GUARD"); return; }

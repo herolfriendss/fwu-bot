@@ -149,6 +149,7 @@ describe("bot wiring", () => {
       read("bot/embeds.js"),
       read("bot/resume.js"),
       read("bot/blacklist.js"),
+      read("bot/banword.js"),
       read("bot/live-commands.js"),
       read("bot/dmall.js"),
       read("bot/dog-commands.js"),

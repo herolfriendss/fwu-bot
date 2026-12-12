@@ -318,7 +318,7 @@ Catégorie : Administration & sécurité · Utilisation : `/wl add|temp|remove|l
 
 Protection du serveur, sécurité et prévention des abus
 
-27 commandes.
+28 commandes.
 
 ### /antinuke
 
@@ -355,6 +355,15 @@ Catégorie : Modération · Utilisation : `/ban membre raison preuve|capture`
 - `raison` (texte, obligatoire, 300 caractères max) — Raison
 - `preuve` (texte, facultatif, 300 caractères max) — Lien du message ou description précise (preuve obligatoire)
 - `capture` (fichier, facultatif) — Capture d'écran de la preuve
+
+### /banmot
+
+OWNER : bannit ou expulse les comptes dont le nom contient un texte  
+Catégorie : SYS+ · Utilisation : `/banmot ajouter texte action · retirer texte · liste`
+
+- `/banmot ajouter` — Aperçu puis action sur les membres actuels ; les arrivants sont contrôlés ensuite · préfixe `+banmot ajouter`<br>`texte` (texte, obligatoire, 40 caractères max) — Texte cherché dans le nom (majuscules et accents ignorés)<br>`action` (texte, obligatoire, choix : Bannir, Expulser) — Bannir ou expulser
+- `/banmot retirer` — Retire un texte : les arrivants ne sont plus contrôlés dessus · préfixe `+banmot retirer`<br>`texte` (texte, obligatoire, 40 caractères max) — Texte à retirer
+- `/banmot liste` — Affiche les textes interdits dans les noms · préfixe `+banmot liste`
 
 ### /bl
 

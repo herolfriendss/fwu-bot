@@ -2561,6 +2561,24 @@ export const EXTRA_SLASH_COMMANDS: SlashCommandDef[] = [
     ],
   },
   {
+    name: "banmot",
+    description: "OWNER : bannit ou expulse les comptes dont le nom contient un texte",
+    usage: "/banmot ajouter texte action · retirer texte · liste",
+    category: "SYS+",
+    dmPermission: false,
+    requiresBotProcess: true,
+    options: [
+      sub("ajouter", "Aperçu puis action sur les membres actuels ; les arrivants sont contrôlés ensuite", [
+        opt(3, "texte", "Texte cherché dans le nom (majuscules et accents ignorés)", { required: true, min_length: 3, max_length: 40 }),
+        opt(3, "action", "Bannir ou expulser", { required: true, choices: [{ name: "Bannir", value: "ban" }, { name: "Expulser", value: "kick" }] }),
+      ]),
+      sub("retirer", "Retire un texte : les arrivants ne sont plus contrôlés dessus", [
+        opt(3, "texte", "Texte à retirer", { required: true, max_length: 40 }),
+      ]),
+      sub("liste", "Affiche les textes interdits dans les noms"),
+    ],
+  },
+  {
     name: "dmall",
     description: "Propriétaire : envoie un message privé à tous les membres (aperçu et confirmation)",
     usage: "/dmall message:<texte> [role:@rôle]",
