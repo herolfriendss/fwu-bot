@@ -1,6 +1,7 @@
 // Bot Discord 24h/24 — à lancer sur ton VPS. Les réglages viennent du site (onglet « Bot 24h/24 »).
 
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, Partials, PermissionFlagsBits } from "discord.js";
+import { discordCacheOptions } from "./discord-cache.js";
 
 
 
@@ -724,6 +725,7 @@ const automod = createAutomod({ report: guardReport, record: (code) => record(co
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildInvites, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildWebhooks, GatewayIntentBits.DirectMessages, GatewayIntentBits.AutoModerationExecution, GatewayIntentBits.GuildIntegrations],
   partials: [Partials.Channel, Partials.Message, Partials.Reaction],
+  ...discordCacheOptions(),
 });
 
 let activityReporting = false;
