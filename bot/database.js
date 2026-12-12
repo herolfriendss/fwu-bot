@@ -10,13 +10,14 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 import { DATA_DIR as dataDir } from "./data-dir.js";
+import { cachePreparedStatements } from "./sqlite-statement-cache.js";
 
 // HER_DB_PATH lets integration tests use a disposable database. Production
 // keeps the documented bot/data/economy.sqlite location.
 const dbPath = process.env["HER_DB_PATH"] || join(dataDir, "economy.sqlite");
 mkdirSync(dirname(dbPath), { recursive: true, mode: 0o700 });
 
-export const db = new DatabaseSync(dbPath);
+export const db = cachePreparedStatements(new DatabaseSync(dbPath));
 
 // Several FWU bots share this file: wait for a concurrent writer instead of
 // failing with SQLITE_BUSY. Must be set before the first write below.
