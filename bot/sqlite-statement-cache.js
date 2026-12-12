@@ -11,6 +11,11 @@
 
 const caches = new WeakMap();
 
+// Some SQL is built at run time (IN lists of variable length, column names): the
+// number of distinct texts is bounded in practice but not by construction. Keep the
+// most recently used statements only.
+export const STATEMENT_CACHE_MAX = 500;
+
 function trackIterate(slot, inner) {
   slot.busy += 1;
   let released = false;
@@ -56,7 +61,7 @@ function expose(slot) {
 }
 
 /** Cache prepare() on this connection. A second call does not wrap it again. */
-export function cachePreparedStatements(database) {
+export function cachePreparedStatements(database, { max = STATEMENT_CACHE_MAX } = {}) {
   if (!database || typeof database.prepare !== "function" || typeof database.close !== "function") {
     throw new TypeError("cachePreparedStatements attend une connexion SQLite.");
   }
@@ -74,10 +79,14 @@ export function cachePreparedStatements(database) {
     }
     const key = String(sql);
     let slot = slots.get(key);
-    if (!slot) {
+    if (slot) {
+      slots.delete(key); // le plus récemment utilisé passe en dernier
+      slots.set(key, slot);
+    } else {
       slot = { stmt: originalPrepare(sql), busy: 0, proxy: null };
       slot.proxy = expose(slot);
       slots.set(key, slot);
+      if (slots.size > max) slots.delete(slots.keys().next().value); // un itérateur en cours garde sa référence
     }
     if (slot.busy > 0) return originalPrepare(sql);
     return slot.proxy;

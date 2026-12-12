@@ -76,3 +76,19 @@ test("la base du bot met en cache ses prepare", async () => {
   assert.equal(db.prepare("PRAGMA journal_mode"), pragma);
   assert.equal(String(pragma.get().journal_mode).toLowerCase(), "wal");
 });
+
+test("cache borné : les statements les moins récemment utilisés sont oubliés", () => {
+  const database = cachePreparedStatements(new DatabaseSync(":memory:"), { max: 3 });
+  const first = database.prepare("SELECT 1");
+  database.prepare("SELECT 2");
+  database.prepare("SELECT 3");
+  assert.equal(database.prepare("SELECT 1"), first, "un accès rafraîchit l'entrée");
+  database.prepare("SELECT 4"); // évince SELECT 2, le plus ancien
+  assert.equal(database.prepare("SELECT 1"), first);
+  const again = database.prepare("SELECT 2");
+  assert.equal(again.get()["2"], 2, "recompilé et utilisable");
+  for (let i = 0; i < 50; i += 1) database.prepare(`SELECT ${i} AS n`).get();
+  assert.equal(database.prepare("SELECT 49 AS n").get().n, 49);
+  assert.notEqual(database.prepare("SELECT 1"), first, "évincé après 50 autres requêtes");
+  database.close();
+});
