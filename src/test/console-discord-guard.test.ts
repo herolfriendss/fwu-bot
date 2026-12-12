@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  CONSOLE_ALLOWLIST_MISSING,
   MZ_SOURCE_GUILD_ID,
+  PRIVILEGED_PERMISSION_NAMES,
   accessRoleIds,
+  consoleAllowlistConfigured,
   dashboardAllowedMentions,
   isConsoleGuildAllowed,
   memberHoldsProtectedRole,
@@ -26,17 +29,26 @@ describe("console Discord guild scope", () => {
     expect(isConsoleGuildAllowed(MZ_SOURCE_GUILD_ID, env)).toBe(false);
     expect(isConsoleGuildAllowed(MZ_SOURCE_GUILD_ID, { ...env, PND_MZ_ENABLED: "true" })).toBe(true);
     expect(isConsoleGuildAllowed(MZ_SOURCE_GUILD_ID, { ...env, PND_MZ_ENABLED: "false" })).toBe(false);
+    expect(consoleAllowlistConfigured({})).toBe(false);
+    expect(consoleAllowlistConfigured(env)).toBe(true);
+    expect(CONSOLE_ALLOWLIST_MISSING).toContain("FWU_ALLOWED_GUILD_IDS");
   });
 });
 
 describe("dashboard mentions", () => {
-  it("lets only the owner ping everyone, here or a role", () => {
-    expect(dashboardAllowedMentions("bonjour @everyone", false)).toEqual({ parse: [] });
-    expect(dashboardAllowedMentions("bonjour @here", false)).toEqual({ parse: [] });
-    expect(dashboardAllowedMentions("bonjour @everyone", true)).toEqual({ parse: ["everyone"] });
-    expect(dashboardAllowedMentions("<@&1562643485981544559> prêt", false)).toEqual({ parse: [] });
-    expect(dashboardAllowedMentions("<@&1562643485981544559> prêt", true)).toEqual({ parse: ["roles"] });
-    expect(dashboardAllowedMentions("salut <@123456789012345678>", false)).toEqual({ parse: ["users"] });
+  it("mentions only explicit users, never everyone, here or roles", () => {
+    expect(dashboardAllowedMentions("bonjour @everyone")).toEqual({ parse: [] });
+    expect(dashboardAllowedMentions("bonjour @here")).toEqual({ parse: [] });
+    expect(dashboardAllowedMentions("<@&1562643485981544559> prêt")).toEqual({ parse: [] });
+    expect(dashboardAllowedMentions("salut <@123456789012345678>")).toEqual({ parse: ["users"] });
+  });
+});
+
+describe("privileged permissions stay aligned with the bot guard", () => {
+  it("lists the same permission names as role-grant-guard.js", () => {
+    const source = readFileSync("bot/role-grant-guard.js", "utf8");
+    const names = [...source.matchAll(/\["([A-Za-z]+)", P\./g)].map((match) => match[1]);
+    expect(names).toEqual([...PRIVILEGED_PERMISSION_NAMES]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { discord, requireConsoleAccess, snowflake, cache, assertConsoleChannel, assertConsoleGuild, consoleViewer, configuredPndOwners, isOwner } from "@/lib/discord.server";
-import { accessRoleIds, dashboardAllowedMentions, memberHoldsProtectedRole, roleGrantBlocked } from "@/lib/console-discord-guard";
+import { discord, requireConsoleAccess, snowflake, cache, assertConsoleChannel, assertConsoleGuild, consoleViewer, isOwner } from "@/lib/discord.server";
+import { dashboardAllowedMentions } from "@/lib/console-discord-guard";
 
 const str = (v: unknown, max: number, min = 0) => {
   const s = String(v ?? "").trim();
@@ -22,42 +22,16 @@ const write = async <T,>(path: string, method: string, body?: unknown, reason?: 
   return r;
 }
 
-async function protectedRoleIds(guildId: string) {
-  try {
-    const { readBotSettings } = await import("./bot-settings.server");
-    return accessRoleIds(await readBotSettings(guildId));
-  } catch {
-    throw new Error("Impossible de vérifier les rôles protégés.");
-  }
-}
-
-/** Un co-gérant ne donne, ne retire ni ne supprime un rôle SYS+, ADMIN+, WHITELIST ou à permission sensible. */
-async function assertCoAdminMayTouchRole(guildId: string, roleId: string) {
-  if (await isOwner()) return;
-  if (roleId === guildId) throw new Error("Ce rôle ne peut pas être modifié.");
-  const access = await protectedRoleIds(guildId);
-  const roles = await discord<{ id: string; permissions: string }[]>(`guilds/${guildId}/roles`);
-  const role = roles.find((item) => item.id === roleId);
-  if (!role || roleGrantBlocked(role.id, role.permissions, access)) {
-    throw new Error("Seul l'OWNER peut modifier un rôle protégé.");
-  }
-}
-
-/** Le jeton du bot ne sert pas à toucher l'OWNER, le propriétaire Discord, ni (pour un co-gérant) un membre déjà protégé. */
-async function assertModerationTarget(guildId: string, userId: string, action: string) {
-  if (configuredPndOwners().includes(userId)) throw new Error("Ce membre est protégé.");
-  const guild = await discord<{ owner_id?: string }>(`guilds/${guildId}`);
-  if (guild.owner_id === userId) throw new Error("Ce membre est protégé.");
-  if (await isOwner() || action === "unban") return;
-  const access = await protectedRoleIds(guildId);
-  const [member, roles] = await Promise.all([
-    discord<{ roles?: string[] }>(`guilds/${guildId}/members/${userId}`),
-    discord<{ id: string; permissions: string }[]>(`guilds/${guildId}/roles`),
-  ]);
-  const roleIds = Array.isArray(member.roles) ? member.roles : [];
-  if (memberHoldsProtectedRole(roleIds, roles, access)) {
-    throw new Error("Seul l'OWNER peut agir sur un membre protégé.");
-  }
+/** Le bot FWU exécute l'ordre et revérifie hiérarchie, paliers, BLR et rôles protégés. */
+async function applyThroughBot(guildId: string, action: "guild.moderate" | "guild.member-role" | "guild.delete-role", params: Record<string, unknown>) {
+  const viewer = await consoleViewer();
+  if (!viewer) throw new Error("Session expirée : reconnectez-vous.");
+  const { queueConsoleAction, waitForConsoleAction } = await import("./console-actions.server");
+  const queued = await queueConsoleAction(viewer, { action, guildId, params, profile: "fwu" });
+  if (!queued.ok) throw new Error(queued.error);
+  const done = await waitForConsoleAction(queued.id);
+  if (done.status !== "done") throw new Error(done.result || "Action refusée.");
+  return { ok: true as const };
 }
 
 /* ---------- Profil ---------- */
@@ -180,9 +154,7 @@ export const deleteRole = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
     assertConsoleGuild(data.guildId);
-    await assertCoAdminMayTouchRole(data.guildId, data.roleId);
-    await write(`guilds/${data.guildId}/roles/${data.roleId}`, "DELETE");
-    return { ok: true };
+    return applyThroughBot(data.guildId, "guild.delete-role", { roleId: data.roleId });
   });
 
 export const setMemberRole = createServerFn({ method: "POST" })
@@ -191,9 +163,7 @@ export const setMemberRole = createServerFn({ method: "POST" })
     await requireConsoleAccess();
     assertConsoleGuild(data.guildId);
     if (data.roleId === data.guildId) throw new Error("Ce rôle ne peut pas être modifié.");
-    await assertCoAdminMayTouchRole(data.guildId, data.roleId);
-    await write(`guilds/${data.guildId}/members/${data.userId}/roles/${data.roleId}`, data.add ? "PUT" : "DELETE");
-    return { ok: true };
+    return applyThroughBot(data.guildId, "guild.member-role", { userId: data.userId, roleId: data.roleId, add: data.add });
   });
 
 /* ---------- Modération ---------- */
@@ -206,17 +176,9 @@ export const moderateMember = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
     assertConsoleGuild(data.guildId);
-    await assertModerationTarget(data.guildId, data.userId, data.action);
-    const base = `guilds/${data.guildId}`;
-    const r = data.reason || undefined;
-    if (data.action === "kick") await write(`${base}/members/${data.userId}`, "DELETE", undefined, r);
-    if (data.action === "ban") await write(`${base}/bans/${data.userId}`, "PUT", {}, r);
-    if (data.action === "unban") await write(`${base}/bans/${data.userId}`, "DELETE", undefined, r);
-    if (data.action === "timeout" || data.action === "untimeout") {
-      const until = data.action === "timeout" ? new Date(Date.now() + data.minutes * 60_000).toISOString() : null;
-      await write(`${base}/members/${data.userId}`, "PATCH", { communication_disabled_until: until }, r);
-    }
-    return { ok: true };
+    return applyThroughBot(data.guildId, "guild.moderate", {
+      userId: data.userId, action: data.action, minutes: data.minutes, ...(data.reason ? { reason: data.reason } : {}),
+    });
   });
 
 export const getBans = createServerFn({ method: "GET" })
@@ -295,11 +257,10 @@ export const sendAnnouncement = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireConsoleAccess();
     await assertConsoleChannel(data.channelId);
-    const viewer = await consoleViewer();
     const hasEmbed = data.title || data.description || data.imageUrl;
     await write(`channels/${data.channelId}/messages`, "POST", {
       content: data.content || undefined,
-      allowed_mentions: dashboardAllowedMentions(data.content, viewer?.role === "owner"),
+      allowed_mentions: dashboardAllowedMentions(data.content),
       embeds: hasEmbed ? [{
         title: data.title || undefined, description: data.description || undefined, color: data.color,
         footer: data.footer ? { text: data.footer } : undefined, image: data.imageUrl ? { url: data.imageUrl } : undefined,

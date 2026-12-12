@@ -56,11 +56,9 @@ describe("diagnostic", () => {
     expect(text).not.toContain("x".repeat(32));
   });
 
-  it("ne rappelle pas Discord si seul l'hôte change", async () => {
+  it("ne rappelle pas Discord si seul l'hôte change et que le contrôle a réussi", async () => {
     resetOAuthDiagnosticCache();
-    const fetchMock = vi.fn(async (url: string) => url.includes("/rpc")
-      ? new Response(JSON.stringify({ name: "Console" }), { status: 200 })
-      : new Response(JSON.stringify({ error: "invalid_client" }), { status: 401 }));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ name: "Console" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const env = {
       DISCORD_CLIENT_ID: "123456789012345678", DISCORD_CLIENT_SECRET: "tres-secret-valeur",
@@ -68,10 +66,34 @@ describe("diagnostic", () => {
       PND_OWNER_DISCORD_ID: "987654321098765432", SESSION_SECRET: "x".repeat(40),
     };
     await runOAuthDiagnostic("site.example", env, 1_000);
+    const calls = fetchMock.mock.calls.length;
     const second = formatOAuthDiagnostic(await runOAuthDiagnostic("autre.example", env, 1_000));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.length).toBe(calls);
     expect(second).toContain("autre.example");
     expect(second).not.toContain("tres-secret-valeur");
+  });
+
+  it("ne garde pas un échec Discord et déduplique les appels simultanés", async () => {
+    resetOAuthDiagnosticCache();
+    let calls = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      calls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return url.includes("/rpc")
+        ? new Response(JSON.stringify({ name: "Console" }), { status: 200 })
+        : new Response(JSON.stringify({ error: "invalid_client" }), { status: 401 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const env = {
+      DISCORD_CLIENT_ID: "123456789012345678", DISCORD_CLIENT_SECRET: "tres-secret-valeur",
+      DISCORD_OAUTH_REDIRECT_URI: "https://site.example/api/auth/discord/callback",
+      PND_OWNER_DISCORD_ID: "987654321098765432", SESSION_SECRET: "x".repeat(40),
+    };
+    await Promise.all([runOAuthDiagnostic("site.example", env, 5_000), runOAuthDiagnostic("site.example", env, 5_000)]);
+    const afterParallel = calls;
+    expect(afterParallel).toBe(2);
+    await runOAuthDiagnostic("site.example", env, 5_000);
+    expect(calls).toBe(afterParallel + 2);
   });
 });
 

@@ -116,3 +116,43 @@ test("member actions replay the Discord command as the author, on the row the re
     { ...deps, memberTools: { ...memberTools, handlers: { blr: async (m) => { await m.reply("⛔ Seuls l'OWNER et les paliers 0 % et 1 % peuvent lever un BLR."); return true; } } } });
   assert.equal(refused.status, "refused");
 });
+
+test("guild moderation and roles go through hierarchy and roleGrant before any Discord change", async () => {
+  const target = "555555555555555555";
+  const above = "444444444444444444";
+  const roleId = "666666666666666666";
+  const guild = fakeGuild({ members: { [OWNER]: { admin: true } } });
+  const calls = [];
+  const powers = {
+    hierarchy: async (_guild, actor, userId, opts) => {
+      calls.push(["hierarchy", actor, userId, opts.path]);
+      return userId === above ? "⛔ Tu ne peux agir que sur un membre dont le rôle le plus élevé est en dessous du tien." : null;
+    },
+    roleGrant: async (_guild, role, opts) => {
+      calls.push(["grant", role.id, opts.removal === true, opts.targetId ?? null]);
+      return role.id === "777777777777777777" ? "Ce rôle donne le palier 0 % : seul l'OWNER peut le donner." : null;
+    },
+    fetchRole: async (_guild, id) => ({ id }),
+    roleIds: () => ["r1"],
+    moderate: async () => { calls.push(["moderate"]); return { status: "done", result: "Membre expulsé." }; },
+    setRole: async () => { calls.push(["setRole"]); return { status: "done", result: "Rôle ajouté." }; },
+    deleteRole: async () => { calls.push(["deleteRole"]); return { status: "done", result: "Rôle supprimé." }; },
+  };
+  const deps = { client: clientWith(guild), env, powers };
+  const kick = await executeAction({ id: id(30), guildId: GUILD, action: "guild.moderate", params: { userId: target, action: "kick" }, requestedBy: OWNER }, deps);
+  assert.equal(kick.status, "done");
+  const unban = await executeAction({ id: id(31), guildId: GUILD, action: "guild.moderate", params: { userId: above, action: "unban" }, requestedBy: OWNER }, deps);
+  assert.equal(unban.status, "refused");
+  assert.match(unban.result, /en dessous/);
+  const granted = await executeAction({ id: id(32), guildId: GUILD, action: "guild.member-role", params: { userId: target, roleId, add: true }, requestedBy: OWNER }, deps);
+  assert.equal(granted.status, "done");
+  const blocked = await executeAction({ id: id(33), guildId: GUILD, action: "guild.delete-role", params: { roleId: "777777777777777777" }, requestedBy: OWNER }, deps);
+  assert.equal(blocked.status, "refused");
+  assert.match(blocked.result, /palier 0/);
+  assert.deepEqual(calls.map((call) => call[0]), ["hierarchy", "moderate", "hierarchy", "grant", "hierarchy", "setRole", "grant"]);
+  assert.equal(calls[1][0], "moderate");
+  assert.equal(calls[2][3], "ban");
+  const blind = await executeAction({ id: id(34), guildId: GUILD, action: "guild.moderate", params: { userId: target, action: "kick" }, requestedBy: OWNER }, { client: clientWith(guild), env });
+  assert.equal(blind.status, "failed");
+  assert.match(blind.result, /Contrôles indisponibles/);
+});

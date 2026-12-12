@@ -34,6 +34,20 @@ export async function queueConsoleAction(viewer: ConsoleViewer, input: { action:
   return { ok: true, id: (data as { id: string }).id };
 }
 
+/** Attend le résultat d'un ordre (le bot le lit environ toutes les 10 s). */
+export async function waitForConsoleAction(id: string, timeoutMs = 25_000): Promise<{ status: string; result: string | null }> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const { data } = await table().select("status,result").eq("id", id).maybeSingle();
+    const row = data as { status?: string; result?: string | null } | null;
+    if (row?.status && row.status !== "pending" && row.status !== "delivered") {
+      return { status: row.status, result: row.result ?? null };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return { status: "failed", result: "Le bot n'a pas répondu à temps. Réessaie dans un instant." };
+}
+
 async function expireOld() {
   const now = Date.now();
   await table().update({ status: "expired", done_at: new Date(now).toISOString(), result: "Le bot n'a pas lu l'ordre à temps." } as never).eq("status", "pending").lt("requested_at", new Date(now - ACTION_TTL_MS).toISOString());

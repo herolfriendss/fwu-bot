@@ -7,6 +7,7 @@ import { safeOAuthDetail } from "./oauth-errors";
 
 export type OAuthCheck = { label: string; ok: boolean; detail: string };
 let remoteCache: { at: number; fingerprint: string; checks: OAuthCheck[] } | null = null;
+const remoteInflight = new Map<string, Promise<OAuthCheck[]>>();
 const TTL_MS = 5 * 60_000;
 
 /** Hôte réellement demandé. N'accepte pas X-Forwarded-Host : le client peut le forger. */
@@ -20,6 +21,7 @@ export function diagnosticRequestHost(requestUrl: string, hostHeader: string | n
 
 export function resetOAuthDiagnosticCache() {
   remoteCache = null;
+  remoteInflight.clear();
 }
 export const CALLBACK_PATH = "/api/auth/discord/callback";
 
@@ -77,16 +79,31 @@ function credentialFingerprint(clientId: string, clientSecret: string) {
   return createHash("sha256").update(`${clientId}\n${clientSecret}`).digest("hex").slice(0, 16);
 }
 
+async function loadRemoteChecks(clientId: string, clientSecret: string): Promise<OAuthCheck[]> {
+  const idOk = /^\d{17,20}$/.test(clientId);
+  const checks: OAuthCheck[] = [];
+  if (idOk) checks.push(await checkApplication(clientId));
+  if (idOk && clientSecret) checks.push(await checkCredentials(clientId, clientSecret));
+  return checks;
+}
+
 async function cachedRemoteChecks(clientId: string, clientSecret: string, now: number): Promise<OAuthCheck[]> {
   const idOk = /^\d{17,20}$/.test(clientId);
   if (!idOk && !clientSecret) return [];
   const fingerprint = credentialFingerprint(clientId, clientSecret);
   if (remoteCache && remoteCache.fingerprint === fingerprint && now - remoteCache.at < TTL_MS) return remoteCache.checks;
-  const checks: OAuthCheck[] = [];
-  if (idOk) checks.push(await checkApplication(clientId));
-  if (idOk && clientSecret) checks.push(await checkCredentials(clientId, clientSecret));
-  remoteCache = { at: now, fingerprint, checks };
-  return checks;
+  const pending = remoteInflight.get(fingerprint);
+  if (pending) return pending;
+  const job = loadRemoteChecks(clientId, clientSecret).then((checks) => {
+    if (checks.every((check) => check.ok)) remoteCache = { at: now, fingerprint, checks };
+    return checks;
+  });
+  remoteInflight.set(fingerprint, job);
+  try {
+    return await job;
+  } finally {
+    remoteInflight.delete(fingerprint);
+  }
 }
 
 export async function runOAuthDiagnostic(host: string | null, env: Record<string, string | undefined> = process.env, now = Date.now()): Promise<OAuthCheck[]> {
@@ -114,6 +131,6 @@ export function formatOAuthDiagnostic(checks: OAuthCheck[]): string {
     "",
     ...checks.map((check) => `${check.ok ? "OK " : "KO "} ${check.label} : ${check.detail}`),
     "",
-    "Aucun secret n'est affiché ici. Résultat gardé 5 minutes.",
+    "Aucun secret n'est affiché ici. Un contrôle Discord réussi est gardé 5 minutes ; un échec est revérifié tout de suite.",
   ].join("\n");
 }

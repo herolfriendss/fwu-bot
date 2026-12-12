@@ -27,9 +27,9 @@ async function verifyGuildModuleSettingsActor(guildId: string, actorId: string):
   // Authorization must reflect the current guild owner, membership and role grants.
   invalidateGuildModuleAuthorizationCache(guildId, actorId, invalidateCache);
   const [guild, member, roles] = await Promise.all([
-    discord<{ id: string; owner_id: string }>(`guilds/${guildId}`),
-    discord<{ roles?: string[] }>(`guilds/${guildId}/members/${actorId}`),
-    discord<{ id: string; permissions: string }[]>(`guilds/${guildId}/roles`),
+    discord<{ id: string; owner_id: string }>(`guilds/${guildId}`, { discordCache: "no-store" }),
+    discord<{ roles?: string[] }>(`guilds/${guildId}/members/${actorId}`, { discordCache: "no-store" }),
+    discord<{ id: string; permissions: string }[]>(`guilds/${guildId}/roles`, { discordCache: "no-store" }),
   ]);
   return canConfigureGuildModuleSettings({
     guildId,

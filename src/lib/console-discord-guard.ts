@@ -6,7 +6,7 @@ import { isAllowedDiscordGuild } from "./discord-guild-access";
 /** Même identifiant que la source MZ réservée dans bot/logs-config.js. */
 export const MZ_SOURCE_GUILD_ID = "1505904703563894814";
 
-const PRIVILEGED_PERMISSIONS: ReadonlyArray<readonly [string, bigint]> = [
+const PRIVILEGED_PERMISSIONS = [
   ["Administrator", 1n << 3n],
   ["ManageGuild", 1n << 5n],
   ["ManageRoles", 1n << 28n],
@@ -25,12 +25,24 @@ const PRIVILEGED_PERMISSIONS: ReadonlyArray<readonly [string, bigint]> = [
   ["MuteMembers", 1n << 22n],
   ["DeafenMembers", 1n << 23n],
   ["ViewAuditLog", 1n << 7n],
-];
+] as const;
+
+export const PRIVILEGED_PERMISSION_NAMES = PRIVILEGED_PERMISSIONS.map(([name]) => name);
 
 type AccessSettings = {
   sysPlus?: { roleId?: string | null; whitelistRoleId?: string | null };
   adminPlus?: { roleId?: string | null };
 };
+
+const SNOWFLAKE = /^\d{5,25}$/;
+
+/** Vrai seulement si l'hôte du site a une allowlist explicite. Vide = la console ne sert aucun serveur. */
+export function consoleAllowlistConfigured(env: Record<string, string | undefined> = process.env): boolean {
+  const configured = env["FWU_ALLOWED_GUILD_IDS"] ?? env["V4_ALLOWED_GUILD_IDS"];
+  return typeof configured === "string" && configured.split(/[\s,;]+/).some((id) => SNOWFLAKE.test(id.trim()));
+}
+
+export const CONSOLE_ALLOWLIST_MISSING = "Allowlist absente sur l'hôte du site : définis FWU_ALLOWED_GUILD_IDS (les mêmes identifiants de serveurs que le bot). Sans elle, la console ne peut agir sur aucun serveur.";
 
 /** Allowlist explicite, et MZ reste éteint tant que PND_MZ_ENABLED n'est pas "true". */
 export function isConsoleGuildAllowed(
@@ -48,13 +60,8 @@ export function isConsoleGuildAllowed(
  * ne partent que si l'OWNER les a écrits lui-même. Un co-gérant ne peut pas
  * s'en servir pour ping via le jeton du bot.
  */
-export function dashboardAllowedMentions(content: string, owner: boolean): { parse: Array<"users" | "roles" | "everyone"> } {
-  const text = String(content ?? "");
-  const parse: Array<"users" | "roles" | "everyone"> = [];
-  if (/<@!?\d{5,25}>/.test(text)) parse.push("users");
-  if (owner && /<@&\d{5,25}>/.test(text)) parse.push("roles");
-  if (owner && /@(everyone|here)\b/.test(text)) parse.push("everyone");
-  return { parse };
+export function dashboardAllowedMentions(content: string): { parse: Array<"users"> } {
+  return /<@!?\d{5,25}>/.test(String(content ?? "")) ? { parse: ["users"] } : { parse: [] };
 }
 
 /** Permission illisible = protégée (échec fermé). */
