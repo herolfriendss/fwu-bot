@@ -5,6 +5,7 @@
 // tout envoi à Discord. Les opérations du module BLR (runBlrInternal) passent.
 import { GuildMemberManager, GuildMemberRoleManager } from "discord.js";
 import { BLR_REFUSAL, getBlrConfig, isBlr, isBlrInternal, roleAllowedForBlr } from "./blr.js";
+import { currentActorId } from "./owner-shield.js";
 
 export class BlrShieldError extends Error {
   constructor(message = BLR_REFUSAL) {
@@ -49,7 +50,7 @@ export function installBlrShield({ report = () => {} } = {}) {
     try {
       assertBlrAllows(guild, userId, roles, { currentRoleIds });
     } catch (error) {
-      try { onBlocked({ guildId: guild?.id, userId }); } catch { /* le signalement ne débloque rien */ }
+      try { onBlocked({ guildId: guild?.id, userId, actorId: currentActorId() }); } catch { /* le signalement ne débloque rien */ }
       throw error;
     }
   };

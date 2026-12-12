@@ -35,7 +35,8 @@ import { handleTokenLeak, springBlrTrap } from "../guard/raid-protection.js";
 import { checkHoneypotMessage } from "../guard/shield-commands.js";
 import { handleGuardianReviewMessage, recordGuardianMessageRisk } from "../guardian-risk.js";
 import { guildAllowed } from "../guild-guard.js";
-import { checkPrefixHierarchy } from "../hierarchy-guard.js";
+import { checkPrefixHierarchy, prefixTargetId } from "../hierarchy-guard.js";
+import { logSecurityEvent } from "../security-event-log.js";
 import { handleLiveMessage } from "../live-commands.js";
 import { handleLogsMessage } from "../logs-commands.js";
 import { isLogsHub } from "../logs-hub.js";
@@ -144,6 +145,16 @@ async function handleMessageCreate(msg) {
     const hierarchyRefusal = await checkPrefixHierarchy(msg, prefixed.canonical).catch(() => "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.");
     if (hierarchyRefusal) {
       ctx.record("hierarchy_refused");
+      void logSecurityEvent(msg.guild, ctx.settings?.[msg.guild.id] ?? null, {
+        category: "security",
+        action: "hierarchy_refused",
+        severity: "warning",
+        actorId: msg.author?.id,
+        targetId: prefixTargetId(prefixed.canonical),
+        title: "Hiérarchie : action refusée",
+        details: "La commande a été refusée avant toute action : la cible est protégée par la hiérarchie, ou la hiérarchie n'a pas pu être lue.",
+        bot: ctx.RUNTIME.profile,
+      });
       await msg.reply({ content: hierarchyRefusal, allowedMentions: { parse: [] } }).catch(() => {});
       return;
     }

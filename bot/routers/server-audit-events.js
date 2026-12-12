@@ -1,7 +1,9 @@
 // Écouteurs du journal d'audit du serveur (salons, rôles, bans, fils, messages modifiés, serveur).
 // Extraits de bot/index.js sans changement de comportement (mission 04, B-12) : même ordre
 // d'enregistrement (appelé à l'endroit exact où se trouvait le bloc), mêmes conditions.
+import { AuditLogEvent } from "discord.js";
 import { guildAllowed } from "../guild-guard.js";
+import { logSecurityEvent } from "../security-event-log.js";
 import { isLogsHub } from "../logs-hub.js";
 import { labelPermissions, newlyGrantedDangerous, newlyRiskyOverwrites } from "../acl-risk.js";
 import { forgetGuildTempVoices, forgetTempVoice } from "../voice-v2.js";
@@ -20,6 +22,19 @@ import { rememberEdited } from "../features/snipe.js";
  * ctx : { serves(domain), ALLOWED_GUILDS, IS_FWU, settingsFor(guildId), auditLog(guild, settings, title, text, color?),
  *         record(code), tickDomainLease(), ghostPing(before, after) }
  */
+async function recentExecutor(guild, type, targetId) {
+  try {
+    const logs = await guild?.fetchAuditLogs?.({ type, limit: 5 });
+    const entries = typeof logs?.entries?.values === "function" ? [...logs.entries.values()] : [];
+    const now = Date.now();
+    const entry = entries.find((item) => (!targetId || item?.target?.id === targetId) && now - Number(item?.createdTimestamp ?? 0) < 20_000);
+    const id = entry?.executor?.id ?? entry?.executorId ?? null;
+    return /^\d{17,20}$/.test(String(id ?? "")) ? String(id) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function registerServerAuditEvents(client, { serves, ALLOWED_GUILDS, IS_FWU, settingsFor, auditLog, record, tickDomainLease, ghostPing }) {
   const serializeChannelOverwrites = (channel) => [...(channel.permissionOverwrites?.cache?.values?.() ?? [])]
     .map((o) => ({ id: o.id, type: o.type, allow: o.allow?.bitfield ?? 0n, deny: o.deny?.bitfield ?? 0n }));
@@ -39,7 +54,23 @@ export function registerServerAuditEvents(client, { serves, ALLOWED_GUILDS, IS_F
     auditLog(newChannel.guild, settingsFor(newChannel.guild.id), "🔐 Permissions d’un salon modifiées", `Salon : <#${newChannel.id}>\nOverwrites : **${before.length}** → **${after.length}**`);
     for (const risk of newlyRiskyOverwrites(before, after, newChannel.guild.id)) {
       record("acl_risk_detected");
-      auditLog(newChannel.guild, settingsFor(newChannel.guild.id), "🚨 ACL risquée sur un salon", `Salon : <#${newChannel.id}>\nBénéficiaire : ${risk.everyone ? "@everyone" : `<@${risk.id}>`}\nNouvelles autorisations : **${labelPermissions(risk.added)}**\nAucune correction automatique : vérification humaine requise.`, 0xdc2626);
+      const beneficiary = risk.everyone ? "@everyone" : `<@${risk.id}>`;
+      const base = `Salon : <#${newChannel.id}>\nBénéficiaire : ${beneficiary}\nNouvelles autorisations : **${labelPermissions(risk.added)}**\nAucune correction automatique : vérification humaine requise.`;
+      void (async () => {
+        const actorId = await recentExecutor(newChannel.guild, AuditLogEvent.ChannelOverwriteUpdate, newChannel.id);
+        const description = actorId ? `${base}\nAuteur : <@${actorId}>` : base;
+        auditLog(newChannel.guild, settingsFor(newChannel.guild.id), "🚨 ACL risquée sur un salon", description, 0xdc2626);
+        await logSecurityEvent(newChannel.guild, settingsFor(newChannel.guild.id), {
+          category: "permissions",
+          action: "acl_risky_overwrite",
+          severity: risk.everyone ? "critical" : "warning",
+          actorId,
+          targetId: risk.everyone ? null : risk.id,
+          title: "ACL risquée sur un salon",
+          details: description.slice(0, 500),
+          bot: "fwu",
+        });
+      })().catch(() => {});
     }
   });
   client.on("channelDelete", (channel) => {
@@ -68,7 +99,22 @@ export function registerServerAuditEvents(client, { serves, ALLOWED_GUILDS, IS_F
     const granted = newlyGrantedDangerous(oldRole.permissions.bitfield, newRole.permissions.bitfield);
     if (granted.length) {
       record("acl_risk_detected");
-      auditLog(newRole.guild, settingsFor(newRole.guild.id), "🚨 Permission dangereuse accordée", `Rôle : ${newRole.id === newRole.guild.id ? "@everyone" : `<@&${newRole.id}>`}\nMembres concernés : **${newRole.id === newRole.guild.id ? newRole.guild.memberCount : newRole.members?.size ?? "?"}**\nNouvelles permissions : **${labelPermissions(granted)}**\nAucune correction automatique : vérification humaine requise.`, 0xdc2626);
+      const everyone = newRole.id === newRole.guild.id;
+      const base = `Rôle : ${everyone ? "@everyone" : `<@&${newRole.id}>`}\nMembres concernés : **${everyone ? newRole.guild.memberCount : newRole.members?.size ?? "?"}**\nNouvelles permissions : **${labelPermissions(granted)}**\nAucune correction automatique : vérification humaine requise.`;
+      void (async () => {
+        const actorId = await recentExecutor(newRole.guild, AuditLogEvent.RoleUpdate, newRole.id);
+        const description = actorId ? `${base}\nAuteur : <@${actorId}>` : base;
+        auditLog(newRole.guild, settingsFor(newRole.guild.id), "🚨 Permission dangereuse accordée", description, 0xdc2626);
+        await logSecurityEvent(newRole.guild, settingsFor(newRole.guild.id), {
+          category: "permissions",
+          action: "dangerous_permission",
+          severity: everyone || granted.includes("Administrator") ? "critical" : "warning",
+          actorId,
+          title: "Permission dangereuse accordée",
+          details: description.slice(0, 500),
+          bot: "fwu",
+        });
+      })().catch(() => {});
     }
     auditLog(newRole.guild, settingsFor(newRole.guild.id), "✏️ Rôle modifié", `Rôle : <@&${newRole.id}>\nNom : **${oldRole.name}** → **${newRole.name}**\nPermissions ou affichage modifiés : ${oldRole.permissions.bitfield !== newRole.permissions.bitfield || oldRole.hoist !== newRole.hoist || oldRole.mentionable !== newRole.mentionable ? "oui" : "non"}`);
   });
@@ -110,7 +156,23 @@ export function registerServerAuditEvents(client, { serves, ALLOWED_GUILDS, IS_F
     if (oldGuild.ownerId !== newGuild.ownerId) changes.push(`Propriété transférée : <@${oldGuild.ownerId}> → <@${newGuild.ownerId}>`);
     if (oldGuild.icon !== newGuild.icon) changes.push("Icône modifiée");
     if (!changes.length) return;
-    auditLog(newGuild, settingsFor(newGuild.id), "⚙️ Serveur modifié", changes.join("\n"), oldGuild.ownerId !== newGuild.ownerId ? 0xdc2626 : 0xe21d2f);
+    const ownerChanged = oldGuild.ownerId !== newGuild.ownerId;
+    const mfaOff = oldGuild.mfaLevel !== newGuild.mfaLevel && Number(newGuild.mfaLevel) === 0 && Number(oldGuild.mfaLevel) > 0;
+    const verificationDown = Number(newGuild.verificationLevel) < Number(oldGuild.verificationLevel);
+    const color = ownerChanged ? 0xdc2626 : 0xe21d2f;
+    if (!ownerChanged && !mfaOff && !verificationDown) {
+      auditLog(newGuild, settingsFor(newGuild.id), "⚙️ Serveur modifié", changes.join("\n"), color);
+      return;
+    }
+    void (async () => {
+      const actorId = await recentExecutor(newGuild, AuditLogEvent.GuildUpdate, newGuild.id);
+      const description = changes.join("\n") + (actorId ? `\nAuteur : <@${actorId}>` : "");
+      auditLog(newGuild, settingsFor(newGuild.id), "⚙️ Serveur modifié", description, color);
+      const settings = settingsFor(newGuild.id);
+      if (ownerChanged) await logSecurityEvent(newGuild, settings, { category: "security", action: "guild_owner_changed", severity: "critical", actorId, targetId: newGuild.ownerId, title: "Propriété du serveur transférée", details: description.slice(0, 500), bot: "fwu" });
+      if (mfaOff) await logSecurityEvent(newGuild, settings, { category: "security", action: "guild_mfa_disabled", severity: "critical", actorId, title: "Double authentification de modération désactivée", details: description.slice(0, 500), bot: "fwu" });
+      if (verificationDown) await logSecurityEvent(newGuild, settings, { category: "security", action: "guild_verification_lowered", severity: "critical", actorId, title: "Niveau de vérification abaissé", details: description.slice(0, 500), bot: "fwu" });
+    })().catch(() => {});
   });
   client.on("threadCreate", (thread, newlyCreated) => {
     if (!serves("fwu") || !newlyCreated || !thread.guild || !guildAllowed(thread.guild.id, ALLOWED_GUILDS) || isLogsHub(thread.guild.id)) return;
