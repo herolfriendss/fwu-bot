@@ -2,6 +2,7 @@ import { useOwnerSession, type SessionCookieConfig } from "./owner-session.serve
 import { redirect } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import { isCoAdmin } from "./console-access.server";
+import { isConsoleGuildAllowed } from "./console-discord-guard";
 import type { ConsoleRole, ConsoleViewer } from "./console-qg";
 
 export type GateSession = {
@@ -174,6 +175,20 @@ export const snowflake = (v: unknown) => {
   if (typeof v !== "string" || !/^\d{5,25}$/.test(v)) throw new Error("Invalid id");
   return v;
 };
+
+/** La console ne parle qu'aux serveurs de l'allowlist (MZ reste éteint sans opt-in). */
+export function assertConsoleGuild(guildId: string) {
+  if (!isConsoleGuildAllowed(guildId)) throw new Error("Ce serveur n'est pas autorisé.");
+}
+
+/** Refuse un salon sans serveur, ou hors allowlist. */
+export async function assertConsoleChannel(channelId: string) {
+  const channel = await discord<{ guild_id?: string }>(`channels/${channelId}`);
+  if (!channel?.guild_id || !isConsoleGuildAllowed(channel.guild_id)) {
+    throw new Error("Ce salon n'appartient pas à un serveur autorisé.");
+  }
+  return channel.guild_id;
+}
 
 export async function discordWrite(path: string, method: string, body?: unknown): Promise<void> {
   await discord(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

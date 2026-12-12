@@ -724,6 +724,8 @@ const automod = createAutomod({ report: guardReport, record: (code) => record(co
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildInvites, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildWebhooks, GatewayIntentBits.DirectMessages, GatewayIntentBits.AutoModerationExecution, GatewayIntentBits.GuildIntegrations],
   partials: [Partials.Channel, Partials.Message, Partials.Reaction],
+  // Verrouille le défaut discord.js : users et rôles seulement, jamais @everyone / @here.
+  allowedMentions: { parse: ["users", "roles"], repliedUser: true },
 });
 
 let activityReporting = false;

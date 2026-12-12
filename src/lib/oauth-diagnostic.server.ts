@@ -1,11 +1,26 @@
 // Diagnostic public de la connexion Discord du site : uniquement des états (configuré ou non,
 // adresse de retour cohérente, application trouvée, identifiants acceptés par Discord).
-// Aucun secret ni identifiant de membre n'est renvoyé. Résultat gardé 5 minutes.
+// Aucun secret ni identifiant de membre n'est renvoyé. Les appels Discord sont mis en cache
+// 5 minutes pour tout le processus : l'hôte annoncé par le client ne peut pas les relancer.
+import { createHash } from "node:crypto";
 import { safeOAuthDetail } from "./oauth-errors";
 
 export type OAuthCheck = { label: string; ok: boolean; detail: string };
-let cached: { at: number; host: string; checks: OAuthCheck[] } | null = null;
+let remoteCache: { at: number; fingerprint: string; checks: OAuthCheck[] } | null = null;
 const TTL_MS = 5 * 60_000;
+
+/** Hôte réellement demandé. N'accepte pas X-Forwarded-Host : le client peut le forger. */
+export function diagnosticRequestHost(requestUrl: string, hostHeader: string | null): string | null {
+  let host: string | null;
+  try { host = new URL(requestUrl).host; } catch { host = null; }
+  if (!host || /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host)) host = hostHeader?.split(",")[0]?.trim() || null;
+  if (!host || !/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return null;
+  return host.toLowerCase();
+}
+
+export function resetOAuthDiagnosticCache() {
+  remoteCache = null;
+}
 export const CALLBACK_PATH = "/api/auth/discord/callback";
 
 /** Pur : contrôle de l'adresse de retour par rapport à l'hôte réellement servi. */
@@ -58,8 +73,23 @@ async function checkCredentials(clientId: string, clientSecret: string): Promise
   }
 }
 
+function credentialFingerprint(clientId: string, clientSecret: string) {
+  return createHash("sha256").update(`${clientId}\n${clientSecret}`).digest("hex").slice(0, 16);
+}
+
+async function cachedRemoteChecks(clientId: string, clientSecret: string, now: number): Promise<OAuthCheck[]> {
+  const idOk = /^\d{17,20}$/.test(clientId);
+  if (!idOk && !clientSecret) return [];
+  const fingerprint = credentialFingerprint(clientId, clientSecret);
+  if (remoteCache && remoteCache.fingerprint === fingerprint && now - remoteCache.at < TTL_MS) return remoteCache.checks;
+  const checks: OAuthCheck[] = [];
+  if (idOk) checks.push(await checkApplication(clientId));
+  if (idOk && clientSecret) checks.push(await checkCredentials(clientId, clientSecret));
+  remoteCache = { at: now, fingerprint, checks };
+  return checks;
+}
+
 export async function runOAuthDiagnostic(host: string | null, env: Record<string, string | undefined> = process.env, now = Date.now()): Promise<OAuthCheck[]> {
-  if (cached && cached.host === (host ?? "") && now - cached.at < TTL_MS) return cached.checks;
   const clientId = env["DISCORD_CLIENT_ID"]?.trim() ?? "";
   const clientSecret = env["DISCORD_CLIENT_SECRET"]?.trim() ?? "";
   const owner = env["PND_OWNER_DISCORD_ID"]?.trim() ?? "";
@@ -71,10 +101,8 @@ export async function runOAuthDiagnostic(host: string | null, env: Record<string
     checkRedirectUri(env["DISCORD_OAUTH_REDIRECT_URI"]?.trim(), host),
     { label: "Compte OWNER (PND_OWNER_DISCORD_ID)", ok: /^\d{5,25}$/.test(owner), detail: /^\d{5,25}$/.test(owner) ? "configuré" : "absent ou invalide sur Render" },
     { label: "SESSION_SECRET", ok: sessionSecret.length >= 32, detail: sessionSecret.length >= 32 ? "présent" : "absent ou trop court (32 caractères minimum)" },
+    ...await cachedRemoteChecks(clientId, clientSecret, now),
   ];
-  if (idOk) checks.push(await checkApplication(clientId));
-  if (idOk && clientSecret) checks.push(await checkCredentials(clientId, clientSecret));
-  cached = { at: now, host: host ?? "", checks };
   return checks;
 }
 
