@@ -406,6 +406,18 @@ export function parisDate(now = Date.now()) {
 }
 const validDate = (day, month) => month >= 1 && month <= 12 && day >= 1 && day <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
 
+/**
+ * Rang du prochain anniversaire (0 = aujourd'hui). Une date déjà passée ce mois-ci
+ * compte pour l'année suivante, pas pour « dans quelques jours ».
+ */
+export function upcomingBirthdayRank(day, month, today) {
+  const index = (m, d) => m * 31 + d;
+  const todayIndex = index(today.month, today.day);
+  let when = index(month, day);
+  if (when < todayIndex) when += 12 * 31;
+  return when - todayIndex;
+}
+
 async function anniversaire(interaction, settings) {
   const sub = interaction.options.getSubcommand();
   const guild = interaction.guild;
@@ -420,7 +432,7 @@ async function anniversaire(interaction, settings) {
   if (sub === "liste") {
     const today = parisDate();
     const rows = db.prepare("SELECT user_id, day, month FROM community_birthdays WHERE guild_id=?").all(guild.id)
-      .map((r) => ({ ...r, rank: ((r.month - today.month + 12) % 12) * 31 + (r.day - today.day + 31) % 31 })).sort((a, b) => a.rank - b.rank).slice(0, 15);
+      .map((r) => ({ ...r, rank: upcomingBirthdayRank(r.day, r.month, today) })).sort((a, b) => a.rank - b.rank).slice(0, 15);
     return { public: true, content: `🎂 **Prochains anniversaires**\n${rows.map((r) => `• <@${r.user_id}> — ${String(r.day).padStart(2, "0")}/${String(r.month).padStart(2, "0")}`).join("\n") || "Aucun anniversaire enregistré."}` };
   }
   if (sub === "config") {
@@ -480,7 +492,8 @@ export async function runBirthdays(guilds, now = Date.now()) {
 /** "1j2h30m", "45m", "2h", "90s" → milliseconds (1 minute to 365 days), or null. */
 export function parseDuration(text) {
   const clean = String(text ?? "").toLowerCase().replace(/\s+/g, "");
-  if (!/^(\d+(j|d|h|m|min|s))+$/.test(clean)) return null;
+  // « min » avant « m » : sinon « 10min » est lu comme 10 minutes plus le texte « in », et refusé.
+  if (!/^(\d+(j|d|h|min|m|s))+$/.test(clean)) return null;
   let ms = 0;
   for (const [, n, unit] of clean.matchAll(/(\d+)(j|d|h|min|m|s)/g)) {
     ms += Number(n) * ({ j: 86_400_000, d: 86_400_000, h: 3_600_000, min: 60_000, m: 60_000, s: 1000 }[unit]);

@@ -43,9 +43,19 @@ test("voice XP needs two humans, not deafened", async () => {
 
 test("durations for reminders", () => {
   assert.equal(c.parseDuration("10m"), 600_000);
+  assert.equal(c.parseDuration("10min"), 600_000);
+  assert.equal(c.parseDuration("1h30min"), 5_400_000);
   assert.equal(c.parseDuration("1j2h"), 93_600_000);
   assert.equal(c.parseDuration("30s"), null, "minimum 1 minute");
   assert.equal(c.parseDuration("demain"), null);
+});
+
+test("prochains anniversaires : une date déjà passée ce mois-ci passe après les mois suivants", () => {
+  const today = { month: 3, day: 15 };
+  assert.equal(c.upcomingBirthdayRank(15, 3, today), 0);
+  assert.ok(c.upcomingBirthdayRank(20, 3, today) < c.upcomingBirthdayRank(1, 4, today));
+  assert.ok(c.upcomingBirthdayRank(10, 3, today) > c.upcomingBirthdayRank(1, 4, today));
+  assert.ok(c.upcomingBirthdayRank(10, 12, { month: 12, day: 12 }) > c.upcomingBirthdayRank(1, 1, { month: 12, day: 12 }));
 });
 
 test("reminders are delivered once, by DM when the channel is gone", async () => {
