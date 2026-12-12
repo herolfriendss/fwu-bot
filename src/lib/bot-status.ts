@@ -26,6 +26,8 @@ export const runtimeEventCodes = [
   "gateway_wait_restarts", "gateway_wait_reserve", "guild_not_allowed", "logs_hub_refused", "fleet_bot_down", "fleet_bot_waiting", "fleet_bot_stopped", "fleet_bot_not_started", "fleet_bot_online", "fleet_watch_error",
   // File persistante FWU CORE (bot/core-queue.js).
   "core_job_dead", "core_job_error",
+  // /banmot : arrivant au nom interdit par l'OWNER (bot/banword.js).
+  "banword_join_applied", "banword_join_error",
   "ticket_reminder_sent", "ticket_followup_error", "lease_tick_error", "permission_check_error", "voice_access_expiry_error", "vps_health_error", "automation_schedule_error", "update_announce_error",
   // Rôles perso (bot/systems/sysplus/personal-role-panel.js).
   "personal_role_restored", "personal_role_restore_error", "personal_role_expired", "personal_role_expiry_error",
@@ -314,6 +316,8 @@ export const EVENT_LABELS: Record<typeof runtimeEventCodes[number], string> = {
   rankall_recovery_error: "Échec de reprise rankall",
   dmall_interrupted_jobs_marked: "DM ALL interrompu marqué",
   dmall_recovery_error: "Échec de reprise DM ALL",
+  banword_join_applied: "Arrivant au nom interdit sanctionné (/banmot)",
+  banword_join_error: "Échec de sanction d'un arrivant au nom interdit (/banmot)",
   anti_move_snapshot_error: "Échec de lecture du journal d’audit (Anti-Move)",
   ticket_transcripts_purged: "Transcriptions de tickets expirées supprimées",
   ticket_transcript_purge_error: "Échec de purge des transcriptions",

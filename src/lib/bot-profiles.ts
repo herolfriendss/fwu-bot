@@ -149,7 +149,7 @@ export const PANEL_LAYOUTS: Partial<Record<BotProfileId, PanelLayout>> = Object.
   guard: {
     shortcuts: ["bl", "unbl", "wet", "ban", "kick", "tempban", "clear", "lock", "unlock"],
     categories: [
-      { id: "sanctions", label: "Sanctions", emoji: "🔨", description: "Expulser, bannir, blacklist, WET, quarantaine", commands: ["kick", "ban", "tempban", "bl", "unbl", "blacklist", "wet", "unwet", "quarantaine"] },
+      { id: "sanctions", label: "Sanctions", emoji: "🔨", description: "Expulser, bannir, blacklist, WET, quarantaine", commands: ["kick", "ban", "tempban", "bl", "unbl", "blacklist", "banmot", "wet", "unwet", "quarantaine"] },
       { id: "dossiers", label: "Dossiers et vérification", emoji: "🗂️", description: "Casier, doubles comptes, vérification des membres", commands: ["casier", "doublecompte", "verify"] },
       { id: "salons", label: "Salons", emoji: "💬", description: "Purge, nettoyage, mode lent, verrouillage, médias", commands: ["purge", "clear", "slowmode", "lock", "unlock", "medias"] },
       { id: "protection", label: "Protection du serveur", emoji: "🛡️", description: "GuildGuard, anti-nuke, automod, raid, panique, nuit, audit", commands: ["guildguard", "antinuke", "automod", "bouclier", "piege", "raid", "panic", "nuit", "scan"] },
@@ -275,7 +275,7 @@ export const SLASH_COMMAND_OWNERS: Record<BotProfileId, readonly string[]> = {
     "agents",
   ],
   guard: [
-    "guildguard", "kick", "ban", "tempban", "bl", "unbl", "blacklist", "wet", "unwet", "purge", "clear", "slowmode", "lock", "unlock", "verify",
+    "guildguard", "kick", "ban", "tempban", "bl", "unbl", "blacklist", "banmot", "wet", "unwet", "purge", "clear", "slowmode", "lock", "unlock", "verify",
     "antinuke", "automod", "casier", "quarantaine", "bouclier",
     // V2 (26/11) : anti-raid
     "piege", "raid", "scan", "panic",

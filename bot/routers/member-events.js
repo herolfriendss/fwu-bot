@@ -4,6 +4,7 @@ import { recordAnalyticsMetric } from "../analytics-buffer.js";
 import { buildAutomationEventFromMember, previewGuildAutomationRules } from "../automation-rules-runtime.js";
 import { handleAutomationJoin } from "../automation.js";
 import { enforceBlacklistOnJoin, isBlacklisted } from "../blacklist.js";
+import { enforceBanwordOnJoin } from "../banword.js";
 import { handleBlrMemberAdd, handleBlrMemberUpdate } from "../blr-commands.js";
 import { enforceLeashNickname } from "../dog-commands.js";
 import { handleCountingDelete, handleStarboardReaction } from "../features/animation-commands.js";
@@ -106,6 +107,14 @@ client.on("guildMemberAdd", async (member) => {
     return;
   }
   if (!allDomains && !ctx.serves("guard") && isBlacklisted(member.guild.id, member.id)) return;
+  // /banmot (décision 187) : nom contenant un texte interdit par l'OWNER → banni ou expulsé à l'arrivée.
+  if (ctx.serves("guard")) {
+    const banword = await enforceBanwordOnJoin(member, ctx.record).catch(() => null);
+    if (banword) {
+      ctx.auditLog(member.guild, s, `🚫 /banmot — arrivant ${banword.action === "ban" ? "banni" : "expulsé"}`, `Compte : <@${member.id}>\nID : \`${member.id}\`\nTexte interdit : « ${banword.pattern} »`, 0xef4444);
+      return;
+    }
+  }
   if (ctx.serves("fwu")) recordAnalyticsMetric(member.guild.id, "joins");
   if (ctx.serves("suckme")) {
     void previewGuildAutomationRules(member.guild, "member_join", `${member.id}:${member.joinedTimestamp ?? Date.now()}`, buildAutomationEventFromMember(member), client, ctx.record);
