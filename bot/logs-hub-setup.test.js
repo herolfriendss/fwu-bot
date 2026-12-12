@@ -78,3 +78,35 @@ test("sans « Gérer les salons » ni « Gérer les rôles » : refus clair, rie
   assert.equal(hub.calls.length, 0);
   assert.deepEqual(missingHubPermissions(null), ["Gérer les salons", "Gérer les rôles"]);
 });
+
+test("supprimer-mz : retire les catégories MZ, leurs salons, les salons mz- et les rôles MZ, rien d'autre (décision 186)", async () => {
+  const deleted = [];
+  const item = (props) => ({ ...props, delete: async () => { deleted.push(props.name); } });
+  const mzCat = item({ id: "c1", name: "MZ — MODERATION", type: ChannelType.GuildCategory });
+  const oldMz = item({ id: "c2", name: "MZ", type: ChannelType.GuildCategory });
+  const pndCat = item({ id: "c3", name: "MODERATION", type: ChannelType.GuildCategory });
+  const channels = [
+    mzCat, oldMz, pndCat,
+    item({ id: "t1", name: "mz-logs-sanctions", type: ChannelType.GuildText, parentId: "c1" }),
+    item({ id: "t2", name: "notes", type: ChannelType.GuildText, parentId: "c2" }),
+    item({ id: "t3", name: "logs-sanctions", type: ChannelType.GuildText, parentId: "c3" }),
+    item({ id: "t4", name: "mz-logs-bot", type: ChannelType.GuildText, parentId: null }),
+  ];
+  const roles = [item({ id: "r1", name: "MZ Logs Modération", managed: false }), item({ id: "r2", name: "Logs Modération", managed: false })];
+  const hub = { channels: { cache: new Map(channels.map((c) => [c.id, c])) }, roles: { cache: new Map(roles.map((r) => [r.id, r])) } };
+  const { MZ_LOG_ROLES } = await import("./logs-hub.js");
+  roles[0].name = MZ_LOG_ROLES[0].name;
+  const { removeMzFromHub, formatMzReport } = await import("./logs-hub-setup.js");
+
+  const preview = await removeMzFromHub(hub, { apply: false });
+  assert.deepEqual(deleted, []);
+  assert.deepEqual(preview.categories.sort(), ["MZ", "MZ — MODERATION"]);
+  assert.deepEqual(preview.channels.sort(), ["mz-logs-bot", "mz-logs-sanctions", "notes"]);
+  assert.deepEqual(preview.roles, [MZ_LOG_ROLES[0].name]);
+
+  await removeMzFromHub(hub, { apply: true });
+  assert.ok(!deleted.includes("logs-sanctions") && !deleted.includes("MODERATION") && !deleted.includes("Logs Modération"));
+  assert.equal(deleted.length, 6);
+  assert.match(formatMzReport(preview, { apply: false }), /à supprimer/);
+  await assert.rejects(() => removeMzFromHub(hub, { apply: true, mzActive: true }), /active/);
+});

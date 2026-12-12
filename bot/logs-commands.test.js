@@ -85,3 +85,22 @@ test("scénario B : un membre non OWNER reçoit un refus immédiat, sans aucune 
   assert.match(refusal.content, /réservée à l'OWNER/);
   assert.equal(calls.length, 0);
 });
+
+test("/logs configurer donne l'accès à PRIME et au bot qui lance la commande, par leur rôle géré (décision 186)", async () => {
+  const { logWritersFor } = await import("./logs-commands.js");
+  const SELF = "700000000000000001", PRIME = "700000000000000002";
+  const member = (id) => ({ id, user: { username: id === SELF ? "suckme" : "prime" } });
+  const roles = (withPrime) => new Map([["m1", { managed: true, tags: { botId: SELF } }], ...(withPrime ? [["m2", { managed: true, tags: { botId: PRIME } }]] : [])]);
+  const hub = (withPrime, present = true) => ({ id: "800000000000000001", members: { fetch: async ({ user }) => (user === PRIME && !present ? null : member(user)) }, roles: { cache: { find: (fn) => [...roles(withPrime).values()].find(fn) } } });
+  const client = { user: { id: SELF } };
+  const both = await logWritersFor(hub(true), client, {}, () => ({ fwu: PRIME }));
+  assert.deepEqual(both.writers.map((m) => m.id), [SELF, PRIME]);
+  assert.deepEqual(both.warnings, []);
+  const noRole = await logWritersFor(hub(false), client, {}, () => ({ fwu: PRIME }));
+  assert.deepEqual(noRole.writers.map((m) => m.id), [SELF]);
+  assert.match(noRole.warnings[0], /rôle géré/);
+  const absent = await logWritersFor(hub(true, false), client, {}, () => ({ fwu: PRIME }));
+  assert.match(absent.warnings[0], /PRIME.*invite/);
+  const alone = await logWritersFor(hub(false), client, {}, () => ({}));
+  assert.deepEqual(alone.writers.map((m) => m.id), [SELF]);
+});

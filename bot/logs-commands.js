@@ -10,7 +10,9 @@ import {
 import { formatRelayLossLine, pendingRelayedLogs } from "./bot-runtime.js";
 import { parseDurationToSeconds } from "./shared/sanctions.js";
 import { inspectLogsHub } from "./logs-hub.js";
-import { formatHubReport, syncLogsHub } from "./logs-hub-setup.js";
+import { formatHubReport, formatMzReport, managedBotRole, removeMzFromHub, syncLogsHub } from "./logs-hub-setup.js";
+import { inviteLink, WRITER_PERMISSIONS } from "./logs-installer.js";
+import { db } from "./database.js";
 
 const OWNER_SUBS = new Set(["hub", "source-ajouter", "source-activer", "source-retirer", "alertes", "conservation", "resume"]);
 
@@ -121,6 +123,35 @@ export async function handleLogsInteraction(interaction, settings) {
   return true;
 }
 
+/**
+ * Bots qui écrivent dans le serveur de logs : ce bot et PRIME (profil fwu, relais des journaux des
+ * bots dédiés), trouvés par l'annuaire des bots (fwu_bot_identities). Chacun doit avoir son rôle géré.
+ */
+export async function logWritersFor(hub, client, env = process.env, identities = botIdentities) {
+  const ids = [...new Set([client?.user?.id, identities().fwu].filter((id) => /^\d{17,20}$/.test(String(id ?? ""))))];
+  const writers = [];
+  const warnings = [];
+  for (const id of ids) {
+    const member = await hub.members.fetch({ user: id }).catch(() => null);
+    if (!member) {
+      warnings.push(`Le bot ${id === client?.user?.id ? "qui lance la commande" : "principal (PRIME)"} n'est pas sur le serveur de logs : invite-le avec ${inviteLink(id, hub.id, WRITER_PERMISSIONS.bits)}`);
+      continue;
+    }
+    if (ids.length > 1 && !managedBotRole(hub, id)) {
+      warnings.push(`${member.user?.username ?? id} n'a pas de rôle géré sur le serveur de logs (invité sans permissions) : exclus-le puis réinvite-le avec ${inviteLink(id, hub.id, WRITER_PERMISSIONS.bits)}`);
+      continue;
+    }
+    writers.push(member);
+  }
+  return { writers, warnings };
+}
+
+function botIdentities() {
+  try {
+    return Object.fromEntries(db.prepare("SELECT profile, user_id FROM fwu_bot_identities").all().map((row) => [row.profile, row.user_id]));
+  } catch { return {}; }
+}
+
 /** /logs configurer : OWNER uniquement ; aperçu par défaut, création/réparation avec appliquer. */
 export async function runHubSetup(interaction, { env = process.env } = {}) {
   const priv = (content) => ({ content, allowedMentions: { parse: [] } });
@@ -129,11 +160,26 @@ export async function runHubSetup(interaction, { env = process.env } = {}) {
   const hub = interaction.client?.guilds?.cache?.get?.(hubId);
   if (!hub) return priv(`❌ Ce bot n'est pas dans le serveur de logs (\`${hubId}\`). Invite-le avec les permissions « Gérer les salons » et « Gérer les rôles », ou change le serveur avec \`/logs hub\`.`);
   const apply = interaction.options?.getBoolean?.("appliquer", false) === true;
+  const removeMz = interaction.options?.getBoolean?.("supprimer-mz", false) === true;
   try {
-    const report = await syncLogsHub(hub, { apply });
+    const parts = [];
+    if (removeMz) {
+      const mzActive = logSources(env).some((source) => source.slug === "mz" && source.enabled);
+      parts.push(formatMzReport(await removeMzFromHub(hub, { apply, mzActive }), { apply }));
+      if (apply) await hub.channels.fetch().catch(() => {});
+    }
+    // Décision 186 : tous les bots qui écrivent (PRIME, qui relaie les journaux, et ce bot) reçoivent
+    // l'accès par leur rôle géré. Avant, seul le bot qui lançait la commande était ajouté : PRIME
+    // ne voyait plus les salons et chaque journal finissait en « salon introuvable ».
+    const plan = await logWritersFor(hub, interaction.client, env);
+    const report = await syncLogsHub(hub, plan.writers.length > 1 ? { apply, writers: plan.writers } : { apply });
+    report.warnings.push(...plan.warnings);
     let ready = null;
-    if (apply) { try { ready = inspectLogsHub(hub).ready; } catch { ready = false; } }
-    return priv(formatHubReport(report, { apply, ready }));
+    if (apply) {
+      try { ready = (plan.writers.length ? plan.writers : [hub.members.me]).every((member) => inspectLogsHub(hub, { botMember: member }).ready); } catch { ready = false; }
+    }
+    parts.push(formatHubReport(report, { apply, ready, writers: plan.writers.map((m) => m.user?.username ?? m.id) }));
+    return priv(parts.join("\n\n").slice(0, 1990));
   } catch (error) {
     return priv(`❌ ${error instanceof Error ? error.message : "Configuration impossible."}`);
   }
