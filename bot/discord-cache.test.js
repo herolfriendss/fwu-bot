@@ -31,10 +31,12 @@ test("messages stay cached long enough for /snipe and ghost-ping; members are no
   const emojis = cacheFor("GuildEmojiManager");
   assert.equal(emojis.maxSize, undefined, "emoji theme reads the emoji cache by name");
 
+  // Le tribunal MALUS compte message.reactions.cache après un fetch : ce cache doit garder les réactions.
   const reactions = cacheFor("ReactionManager");
-  assert.equal(reactions.maxSize, 0);
-  reactions.set("star", { count: 1 });
-  assert.equal(reactions.size, 0);
+  reactions.set("✅", { count: 3 });
+  assert.equal(reactions.size, 1, "tribunal votes need the message reaction cache");
+  const reactionUsers = cacheFor("ReactionUserManager");
+  assert.equal(reactionUsers.maxSize, 0);
   const presences = cacheFor("PresenceManager");
   assert.equal(presences.maxSize, 0);
   const bans = cacheFor("GuildBanManager");

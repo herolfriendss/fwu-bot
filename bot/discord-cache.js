@@ -12,7 +12,9 @@
 // There is no member sweeper. Emojis stay cached too: replies look them up by
 // name locally. Voice states stay cached: voice tools iterate them.
 //
-// Reactions and presences are not kept. Starboard and verification already
+// Message reactions stay at the library default: the MALUS tribunal re-fetches its vote
+// message and counts message.reactions.cache (a 0-size cache would always read 0 votes).
+// Reaction users and presences are not kept. Starboard and verification already
 // fetch a partial reaction. No GuildPresences intent is set, so a presence
 // cache would only grow if that intent were added later. Ban lists are fetched
 // into a separate bounded snapshot; the manager cache does not retain them.
@@ -34,7 +36,6 @@ export function discordCacheOptions() {
       MessageManager: MESSAGE_CACHE_LIMIT,
       // DMs are not sniped (no guild). A short cache is enough for whatever DM the bot handles.
       DMMessageManager: 50,
-      ReactionManager: 0,
       ReactionUserManager: 0,
       PresenceManager: 0,
       GuildBanManager: 0,
