@@ -157,3 +157,21 @@ test("bannissement d'un membre protégé : débanni aussitôt ; expulsion : sign
   assert.equal(await handleTier0Kick(w.member(PROTECTED, ["zero"]), w), true);
   assert.ok(w.logs.some((l) => /expulsion/.test(l) && l.includes(ATTACKER)));
 });
+
+test("décision 182 : micro coupé par l'OWNER sur un palier 0 % → la coupure est remise et reste", async () => {
+  const w = world({ auditEntries: [muteEntry(OWNER)] });
+  const m = w.member(PROTECTED, ["zero"]);
+  const first = await handleTier0VoiceState(w.voice(m, {}), w.voice(m, { serverMute: true }), w);
+  assert.equal(first.reverted, 1);
+  assert.deepEqual(w.calls.filter((c) => c.startsWith("mute")), ["mute:false", "mute:true"], "annulé puis remis pour l'OWNER");
+  assert.ok(w.logs.some((l) => /par l'OWNER conservé/.test(l)));
+  // L'événement Discord de la remise (coupure faite par le bot) n'est pas annulé.
+  const again = await handleTier0VoiceState(w.voice(m, {}), w.voice(m, { serverMute: true }), w);
+  assert.equal(again.reverted, 0);
+  assert.deepEqual(w.calls.filter((c) => c.startsWith("mute")), ["mute:false", "mute:true"]);
+  // Une coupure suivante par un autre membre est de nouveau annulée.
+  const w2 = world({ auditEntries: [muteEntry(ATTACKER)] });
+  const m2 = w2.member(PROTECTED, ["zero"]);
+  await handleTier0VoiceState(w2.voice(m2, {}), w2.voice(m2, { serverMute: true }), w2);
+  assert.deepEqual(w2.calls.filter((c) => c.startsWith("mute")), ["mute:false"]);
+});

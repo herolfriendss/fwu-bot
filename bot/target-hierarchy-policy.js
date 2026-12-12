@@ -17,6 +17,7 @@ export const HIERARCHY_CODES = Object.freeze({
   UNREADABLE: "unreadable_hierarchy",
   BOT_BELOW_TARGET: "bot_below_target",
   TARGET_NOT_LOWER: "target_not_lower",
+  TARGET_TIER0: "target_tier0",
 });
 
 const REASONS = Object.freeze({
@@ -29,6 +30,8 @@ const REASONS = Object.freeze({
     "Hiérarchie des rôles illisible : action refusée par sécurité.",
   [HIERARCHY_CODES.BOT_BELOW_TARGET]:
     "Je ne peux pas modifier ce membre : son rôle atteint ou dépasse le rôle le plus élevé du bot.",
+  [HIERARCHY_CODES.TARGET_TIER0]:
+    "Ce membre est au palier 0 % : seul l'OWNER peut agir sur lui.",
   [HIERARCHY_CODES.TARGET_NOT_LOWER]:
     "Tu ne peux agir que sur un membre dont le rôle le plus élevé est inférieur au tien.",
 });
@@ -50,6 +53,9 @@ export function evaluateTargetHierarchy({
   pndOwnerId = null,
   enforceActorRank = true,
   allowSelf = false,
+  // Décision 183 : palier 0 % (association explicite) au-dessus de tous sauf l'OWNER.
+  actorTier0 = false,
+  targetTier0 = false,
 }) {
   if (!target?.id) return refuse(HIERARCHY_CODES.TARGET_MISSING);
   if (!allowSelf && actor?.id && target.id === actor.id)
@@ -68,7 +74,9 @@ export function evaluateTargetHierarchy({
   if (targetPosition >= botPosition)
     return refuse(HIERARCHY_CODES.BOT_BELOW_TARGET);
 
-  if (enforceActorRank && !(guildOwnerId && actor?.id === guildOwnerId) && !(pndOwnerId && actor?.id === pndOwnerId)) {
+  const fullAccess = (guildOwnerId && actor?.id === guildOwnerId) || (pndOwnerId && actor?.id === pndOwnerId);
+  if (enforceActorRank && targetTier0 && !fullAccess) return refuse(HIERARCHY_CODES.TARGET_TIER0);
+  if (enforceActorRank && !fullAccess && !actorTier0) {
     const actorPosition = position(actor);
     if (actorPosition === null) return refuse(HIERARCHY_CODES.UNREADABLE);
     if (targetPosition >= actorPosition)

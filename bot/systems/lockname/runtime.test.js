@@ -76,3 +76,24 @@ test("regression: /lockname proteger protects (it used to run 'remove'), retirer
   await handleLocknameInteraction(interaction("retirer"), {});
   assert.equal(isProtected(), false);
 });
+
+test("décision 99 : un membre SYS+ (rôle configuré) utilise /lockname ; un membre ordinaire est refusé", async () => {
+  const SYS_ROLE = "860000000000000500";
+  const sys = { ...member("860000000000000011", 40), roles: { highest: { position: 40 }, cache: new Map([[SYS_ROLE, {}]]) } };
+  const plain = member("860000000000000012", 40);
+  const people = new Map([[sys.id, sys], [plain.id, plain], [target.id, target]]);
+  const localGuild = { ...guild, members: { fetch: async ({ user }) => people.get(user) ?? null, fetchMe: async () => bot } };
+  const settings = { [g]: { sysPlus: { roleId: SYS_ROLE } } };
+  const run = async (userId, sub) => {
+    const call = { ...interaction(sub), guild: localGuild, user: { id: userId } };
+    await handleLocknameInteraction(call, settings);
+    return call.log;
+  };
+  const refused = await run(plain.id, "proteger");
+  assert.match(JSON.stringify(refused), /réservé aux membres SYS\+/);
+  assert.equal(isProtected(), false);
+  const log = await run(sys.id, "proteger");
+  assert.equal(isProtected(), true, JSON.stringify(log));
+  await run(sys.id, "retirer");
+  assert.equal(isProtected(), false);
+});

@@ -187,3 +187,27 @@ test("audit §13 (décision 168) : durée de rôle perso, levée de malus et ret
     assert.equal(await checkInteractionHierarchy(interaction(sub, isRolepanel, OWNER), { pndOwnerId: OWNER }), HIERARCHY_MESSAGES.owner, `${sub} sur l'OWNER`);
   }
 });
+
+test("décision 183 : le palier 0 % est au-dessus de tous sauf l'OWNER, quelle que soit la place des rôles", async () => {
+  const d = (extra) => decideHierarchy({ ...base, actorId: "2", targetId: "3", ...extra });
+  assert.equal(d({ actorPosition: 1, targetPosition: 99, actorTier0: true }), null, "0 % avec un rôle placé plus bas agit quand même");
+  assert.equal(d({ actorPosition: 99, targetPosition: 1, targetTier0: true }), HIERARCHY_MESSAGES.tier0, "personne d'autre ne vise un 0 %");
+  assert.equal(d({ actorPosition: 99, targetPosition: 1, actorTier0: true, targetTier0: true }), HIERARCHY_MESSAGES.tier0, "entre deux 0 % : refus");
+  assert.equal(decideHierarchy({ ...base, actorId: OWNER, targetId: "3", actorPosition: 1, targetPosition: 99, targetTier0: true }), null, "l'OWNER passe");
+  assert.equal(decideHierarchy({ ...base, actorId: "2", targetId: OWNER, actorPosition: 99, targetPosition: 1, actorTier0: true }), HIERARCHY_MESSAGES.owner, "un 0 % ne vise jamais l'OWNER");
+
+  // Intégration : association explicite par ID (/quota palier), jamais par nom de rôle.
+  const { setRoleTiersForTests, forgetTierCache } = await import("./shared/tiers.js");
+  const { checkTargetHierarchy } = await import("./hierarchy-guard.js");
+  const gid = "900000000000000001";
+  setRoleTiersForTests(gid, [["zero", 0]]);
+  const mk = (id, position, roles = []) => ({ id, roles: { highest: { position }, cache: new Map(roles.map((r) => [r, { id: r, name: r === "fake" ? "0%" : r }])) } });
+  const people = new Map([["2", mk("2", 1, ["zero"])], ["3", mk("3", 50)], ["4", mk("4", 99, ["fake"])], ["5", mk("5", 1, ["zero"])]]);
+  const guild = { id: gid, ownerId: GUILD_OWNER, members: { fetch: async ({ user }) => people.get(user) } };
+  const opts = { pndOwnerId: OWNER };
+  assert.equal(await checkTargetHierarchy(guild, "2", "3", opts), null, "0 % (rôle bas) agit sur un rôle haut");
+  assert.equal(await checkTargetHierarchy(guild, "3", "2", opts), HIERARCHY_MESSAGES.tier0);
+  assert.equal(await checkTargetHierarchy(guild, "4", "2", opts), HIERARCHY_MESSAGES.tier0, "un rôle nommé « 0% » ne donne rien");
+  assert.equal(await checkTargetHierarchy(guild, "2", "5", opts), HIERARCHY_MESSAGES.tier0);
+  forgetTierCache(gid);
+});

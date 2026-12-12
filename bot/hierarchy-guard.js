@@ -7,6 +7,7 @@
 // keep their own checks (bot rank, Discord permissions) on top.
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { SLASH_FOR_PREFIX } from "./prefix-to-slash.js";
+import { loadRoleTiers, loadRoleTiersStrict } from "./shared/tiers.js";
 
 /** "command[ group] sub" → option holding the targeted member. */
 export const HIERARCHY_TARGETS = Object.freeze({
@@ -74,6 +75,7 @@ export const HIERARCHY_MESSAGES = Object.freeze({
   owner: "⛔ Cette personne est l'OWNER : personne d'autre ne peut agir sur elle.",
   guildOwner: "⛔ Le propriétaire du serveur ne peut pas être visé.",
   notLower: "⛔ Tu ne peux agir que sur un membre dont le rôle le plus élevé est en dessous du tien.",
+  tier0: "⛔ Ce membre est au palier 0 % : seul l'OWNER peut agir sur lui.",
   targetMissing: "⛔ Ce membre n'est pas présent sur le serveur : cette commande exige un membre présent.",
   unreadable: "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.",
 });
@@ -105,11 +107,16 @@ export function hasFullAccess(actorId, { guildOwnerId = null, pndOwnerId = parse
  * on the server (targetPosition null, e.g. a ban by ID) has no rank to compare.
  * Self-targeting is left to each command (some allow it, some refuse it).
  */
-export function decideHierarchy({ actorId, targetId, actorPosition, targetPosition, guildOwnerId = null, pndOwnerId = null }) {
+export function decideHierarchy({ actorId, targetId, actorPosition, targetPosition, guildOwnerId = null, pndOwnerId = null, actorTier0 = false, targetTier0 = false }) {
   if (!targetId || targetId === actorId) return null;
   if (pndOwnerId && targetId === pndOwnerId) return HIERARCHY_MESSAGES.owner;
   if (guildOwnerId && targetId === guildOwnerId && actorId !== pndOwnerId) return HIERARCHY_MESSAGES.guildOwner;
   if (hasFullAccess(actorId, { guildOwnerId, pndOwnerId })) return null;
+  // Décision 183 : le palier 0 % (association explicite /quota palier, jamais un nom de rôle) est
+  // au-dessus de tout le monde sauf l'OWNER, quelle que soit la place des rôles dans Discord.
+  // Entre deux paliers 0 %, aucun n'est au-dessus de l'autre.
+  if (targetTier0) return HIERARCHY_MESSAGES.tier0;
+  if (actorTier0) return null;
   if (targetPosition === null || targetPosition === undefined) return null;
   if (!Number.isFinite(actorPosition) || !Number.isFinite(targetPosition)) return HIERARCHY_MESSAGES.unreadable;
   return targetPosition < actorPosition ? null : HIERARCHY_MESSAGES.notLower;
@@ -135,6 +142,25 @@ export async function readMemberState(guild, userId) {
   }
 }
 
+const roleIdsOf = (member) => {
+  const cache = member?.roles?.cache;
+  if (!cache) return [];
+  return typeof cache.keys === "function" ? [...cache.keys()] : [];
+};
+
+/**
+ * Palier 0 % de l'auteur et de la cible. Pour donner du pouvoir à l'auteur : lecture stricte de
+ * la base (jamais un cache périmé ; base en panne = pas de palier 0). Pour protéger la cible :
+ * lecture stricte, sinon la dernière carte connue (protéger en trop est sans danger).
+ */
+export async function tier0Flags(guildId, actor, target) {
+  let strict = null;
+  try { strict = await loadRoleTiersStrict(guildId); } catch { strict = null; }
+  const lenient = strict ?? (await loadRoleTiers(guildId).catch(() => new Map()));
+  const isZero = (member, map) => Boolean(member && map) && roleIdsOf(member).some((id) => map.get(id) === 0);
+  return { actorTier0: isZero(actor, strict), targetTier0: isZero(target, lenient) };
+}
+
 /** Shared core: refusal text for `actorId` acting on `targetId` in `guild`, or null. */
 export async function checkTargetHierarchy(guild, actorId, targetId, { pndOwnerId = parsePndOwnerId(process.env.PND_OWNER_DISCORD_ID), path = null } = {}) {
   if (!guild || !targetId) return null;
@@ -154,13 +180,16 @@ export async function checkTargetHierarchy(guild, actorId, targetId, { pndOwnerI
   if (targetState.state === "absent" && !ABSENT_TARGET_ALLOWED_PATHS.has(path)) {
     const protectedTarget = decideHierarchy({
       actorId, targetId, actorPosition: position(actor), targetPosition: null,
+      actorTier0: (await tier0Flags(guild.id, actor, null)).actorTier0,
       guildOwnerId: guild.ownerId, pndOwnerId,
     });
     return protectedTarget ?? HIERARCHY_MESSAGES.targetMissing;
   }
+  const tier0 = await tier0Flags(guild.id, actor, targetState.state === "member" ? targetState.member : null);
   return decideHierarchy({
     actorId,
     targetId,
+    ...tier0,
     actorPosition: position(actor),
     // An absent target is allowed only for explicit ID-based ban/blacklist operations.
     targetPosition: targetState.state === "absent" ? null : position(targetState.member),

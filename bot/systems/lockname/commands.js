@@ -4,6 +4,7 @@ import { db } from "../../database.js";
 import { sendCentralLog, systemLogEmbed } from "../../logs.js";
 import { recordSysPlusAudit } from "../sysplus/audit.js";
 import { canUseAdminPlusScope, getAdminPlusScope } from "../sysplus/admin-plus-scopes.js";
+import { isSysPlus } from "../sysplus/permissions.js";
 import { getAdminPlusRoleId } from "../sysplus/role-config.js";
 import { isMemberDogged } from "../../dog-commands.js";
 import { canProtectNickname, protectedNicknameRestore } from "./policy.js";
@@ -27,7 +28,9 @@ async function requireOperator(guild, actorId, rawSettings) {
   const actor = await guild.members.fetch({ user: actorId, force: true });
   const sysRoleId = settings.sysPlus?.roleId ?? null;
   const adminRoleId = settings.adminPlus?.roleId ?? getAdminPlusRoleId(guild.id);
-  if (!canUseAdminPlusScope(actor, sysRoleId, adminRoleId, "lockname", getAdminPlusScope(guild.id, "lockname"))) throw new Error("LOCKNAME est réservé aux membres SYS+ et aux ADMIN+ autorisés sur ce module.");
+  // Décision 99 : LOCKNAME est un outil SYS+ (rôle configuré par ID) ; ADMIN+ seulement si le module lui est ouvert.
+  const allowed = isSysPlus(actor, sysRoleId) || canUseAdminPlusScope(actor, sysRoleId, adminRoleId, "lockname", getAdminPlusScope(guild.id, "lockname"));
+  if (!allowed) throw new Error("LOCKNAME est réservé aux membres SYS+ et aux ADMIN+ autorisés sur ce module.");
   if (!actor.permissions.has(PermissionFlagsBits.ManageNicknames)) {
     throw new Error("Tu dois aussi posséder la permission Discord « Gérer les pseudos ».");
   }

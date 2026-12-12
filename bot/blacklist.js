@@ -7,6 +7,7 @@
 // Removing someone from the blacklist also lifts their Discord ban (owner
 // decision, 23/11/2026).
 import { db } from "./database.js";
+import { tier0Flags } from "./hierarchy-guard.js";
 import { sendCentralLog, systemLogEmbed } from "./logs.js";
 import { parsePndOwnerId } from "./pnd-owner-policy.js";
 import { recordSysPlusAudit } from "./systems/sysplus/audit.js";
@@ -75,7 +76,7 @@ export async function addToBlacklist({ guild, actor, userId, reason = "", now = 
   }
   if (target) {
     const bot = await guild.members.fetchMe();
-    const decision = evaluateTargetHierarchy({ actor, target, bot, guildOwnerId: guild.ownerId, pndOwnerId, enforceActorRank: actor.id !== pndOwnerId });
+    const decision = evaluateTargetHierarchy({ actor, target, bot, guildOwnerId: guild.ownerId, pndOwnerId, enforceActorRank: actor.id !== pndOwnerId, ...(await tier0Flags(guild.id, actor, target)) });
     if (!decision.allowed) throw new Error(decision.reason);
   }
   const already = isBlacklisted(guild.id, userId);
