@@ -69,6 +69,7 @@ import { handleGuildGuardInteraction } from "../guild-guard-commands.js";
 import { guildAllowed } from "../guild-guard.js";
 import { HELP_ASK_PREFIX, handleHelpAskInteraction, handleHelpAssistantInteraction } from "../help-assistant.js";
 import { checkInteractionHierarchy } from "../hierarchy-guard.js";
+import { interactionTargetId, logSecurityEvent } from "../security-event-log.js";
 import { gateInteraction, refuseGatedInteraction } from "../interaction-gate.js";
 import { reportInteractionFailure } from "../interaction-reply.js";
 import { armSlowCommandWatchdog } from "../interaction-watchdog.js";
@@ -285,6 +286,16 @@ client.on("interactionCreate", (rawInteraction) => {
     const hierarchyRefusal = await checkInteractionHierarchy(interaction).catch(() => "⛔ Hiérarchie des rôles illisible : action refusée par sécurité.");
     if (hierarchyRefusal) {
       ctx.record("hierarchy_refused");
+      void logSecurityEvent(interaction.guild, ctx.settings?.[interaction.guildId] ?? null, {
+        category: "security",
+        action: "hierarchy_refused",
+        severity: "warning",
+        actorId: interaction.user?.id,
+        targetId: interactionTargetId(interaction),
+        title: "Hiérarchie : action refusée",
+        details: "La commande a été refusée avant toute action : la cible est protégée par la hiérarchie, ou la hiérarchie n'a pas pu être lue.",
+        bot: ctx.RUNTIME.profile,
+      });
       await interaction.reply({ content: hierarchyRefusal, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});
       return;
     }

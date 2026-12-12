@@ -51,9 +51,23 @@ function shielded(targetId) {
   return Boolean(owner) && targetId === owner && context.getStore()?.actorId !== owner;
 }
 
-function block(action, message) {
-  try { onBlocked(action); } catch { /* reporting must never unblock */ }
+function block(action, message, meta) {
+  try { onBlocked(action, meta); } catch { /* reporting must never unblock */ }
   throw new OwnerShieldError(action, message);
+}
+
+/** Signalement d'une tentative contre l'OWNER. Le refus, lui, ne change pas. */
+function blockOwner(action, guild, targetId, message = OWNER_SHIELD_MESSAGE) {
+  block(action, message, {
+    owner: true,
+    guild: guild ?? null,
+    targetId: targetId ?? null,
+    actorId: context.getStore()?.actorId ?? null,
+  });
+}
+
+export function currentActorId() {
+  return context.getStore()?.actorId ?? null;
 }
 
 /**
@@ -209,7 +223,7 @@ export function installOwnerShield({ report = () => {} } = {}) {
         current = member ? new Set(member.roles.cache.keys()) : null;
       }
       const harms = harmfulMemberEdit(options, current);
-      if (harms.length) block(harms.join(", "));
+      if (harms.length) blockOwner(harms.join(", "), this.guild, id);
     } else if (context.getStore()?.actorId) {
       let current = null;
       if (options.roles) {
@@ -227,7 +241,7 @@ export function installOwnerShield({ report = () => {} } = {}) {
   const kick = GuildMemberManager.prototype.kick;
   GuildMemberManager.prototype.kick = async function (user, reason) {
     const id = resolveUserId(this, user);
-    if (shielded(id)) block("expulsion");
+    if (shielded(id)) blockOwner("expulsion", this.guild, id);
     await enforceRank(this.guild, id, "expulsion");
     return kick.call(this, user, reason);
   };
@@ -235,7 +249,7 @@ export function installOwnerShield({ report = () => {} } = {}) {
   const ban = GuildBanManager.prototype.create;
   GuildBanManager.prototype.create = async function (user, options) {
     const id = resolveUserId(this, user);
-    if (shielded(id)) block("bannissement");
+    if (shielded(id)) blockOwner("bannissement", this.guild, id);
     // Discord autorise le bannissement par ID d'un utilisateur qui n'est pas membre.
     // Seul ce cas 404 confirmé peut donc contourner la comparaison de rôles.
     await enforceRank(this.guild, id, "bannissement", { allowMissingTarget: true });
@@ -244,7 +258,7 @@ export function installOwnerShield({ report = () => {} } = {}) {
 
   const removeRole = GuildMemberRoleManager.prototype.remove;
   GuildMemberRoleManager.prototype.remove = async function (roles, reason) {
-    if (shielded(this.member?.id)) block("retrait de rôle");
+    if (shielded(this.member?.id)) blockOwner("retrait de rôle", this.guild ?? this.member?.guild, this.member?.id);
     await enforceRank(this.guild ?? this.member?.guild, this.member?.id, "retrait de rôle");
     return removeRole.call(this, roles, reason);
   };
@@ -262,10 +276,10 @@ export function installOwnerShield({ report = () => {} } = {}) {
       try {
         protectedRoleIds = await ownerRoleIdsForGuild(guild);
       } catch {
-        block("impossible de vérifier les rôles de l'OWNER avant une modification de permissions", HIERARCHY_UNREADABLE_MESSAGE);
+        blockOwner("impossible de vérifier les rôles de l'OWNER avant une modification de permissions", guild, configuredOwner, HIERARCHY_UNREADABLE_MESSAGE);
       }
       if (overwritesHarmOwner([{ id, deny: deniedPermissions }], configuredOwner, protectedRoleIds)) {
-        block("permission refusée sur un rôle ou un salon de l'OWNER");
+        blockOwner("permission refusée sur un rôle ou un salon de l'OWNER", guild, configuredOwner);
       }
     }
     return upsert.call(this, userOrRole, options, overwriteOptions, existing);
@@ -278,9 +292,9 @@ export function installOwnerShield({ report = () => {} } = {}) {
     if (protectedOwner && options.permissionOverwrites) {
       let protectedRoleIds;
       try { protectedRoleIds = await ownerRoleIdsForGuild(this.guild); }
-      catch { block("impossible de vérifier les rôles de l'OWNER avant la création du salon", HIERARCHY_UNREADABLE_MESSAGE); }
+      catch { blockOwner("impossible de vérifier les rôles de l'OWNER avant la création du salon", this.guild, protectedOwner, HIERARCHY_UNREADABLE_MESSAGE); }
       if (overwritesHarmOwner(options.permissionOverwrites, protectedOwner, protectedRoleIds)) {
-        block("salon qui exclut l'OWNER par un refus direct ou hérité");
+        blockOwner("salon qui exclut l'OWNER par un refus direct ou hérité", this.guild, protectedOwner);
       }
     }
     return createChannel.call(this, options);
@@ -293,9 +307,9 @@ export function installOwnerShield({ report = () => {} } = {}) {
       const guild = target?.guild ?? this.guild;
       let protectedRoleIds;
       try { protectedRoleIds = await ownerRoleIdsForGuild(guild); }
-      catch { block("impossible de vérifier les rôles de l'OWNER avant la modification du salon", HIERARCHY_UNREADABLE_MESSAGE); }
+      catch { blockOwner("impossible de vérifier les rôles de l'OWNER avant la modification du salon", guild, protectedOwner, HIERARCHY_UNREADABLE_MESSAGE); }
       if (overwritesHarmOwner(options.permissionOverwrites, protectedOwner, protectedRoleIds)) {
-        block("permission refusée sur un salon de l'OWNER par un refus direct ou hérité");
+        blockOwner("permission refusée sur un salon de l'OWNER par un refus direct ou hérité", guild, protectedOwner);
       }
     }
     return editChannel.call(this, channel, options);

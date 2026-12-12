@@ -303,7 +303,7 @@ client.once("clientReady", () => {
           const guild = client.guilds.cache.get(item.guildId);
           if (!guild) { countLostRelayedLogs("serveur_absent"); continue; }
           // Un nouvel essai ne repasse pas par RESUME : il l'a déjà enregistré au premier.
-          const delivered = await sendCentralLog(guild, item.hubOnly ? null : ctx.settings[guild.id], item.embed, item.hubOnly ? [] : item.fallbackChannelIds, item.components, item.allowedUserIds, { skipObservers: item.attempts > 0 || item.hubOnly === true, archived: true, noQueue: true, category: item.category ?? null, mentionRoleIds: item.mentionRoleIds ?? [] }).catch(() => false);
+          const delivered = await sendCentralLog(guild, item.hubOnly ? null : ctx.settings[guild.id], item.embed, item.hubOnly ? [] : item.fallbackChannelIds, item.components, item.allowedUserIds, { skipObservers: item.attempts > 0 || item.hubOnly === true, archived: true, noQueue: true, category: item.category ?? null, mentionRoleIds: item.mentionRoleIds ?? [], sourceProfile: item.sourceProfile ?? null }).catch(() => false);
           if (!delivered) {
             ctx.record("central_log_error"); requeueRelayedLog(item);
             const why = lastLogsHubFailure();

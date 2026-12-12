@@ -40,7 +40,7 @@ export function addCentralLogObserver(observer) {
  * `archived` (copie en base déjà faite), `noQueue` (pas de remise en file : nouvel essai du
  * relais), `mentionRoleIds` (staff de garde prévenu pour une alerte grave).
  */
-export async function sendCentralLog(guild, settings, embed, fallbackChannelIds = [], components = [], allowedUserIds = [], { skipObservers = false, category = null, archived = false, noQueue = false, mentionRoleIds = [] } = {}) {
+export async function sendCentralLog(guild, settings, embed, fallbackChannelIds = [], components = [], allowedUserIds = [], { skipObservers = false, category = null, archived = false, noQueue = false, mentionRoleIds = [], sourceProfile = null } = {}) {
   if (!guild || !embed) return false;
   const hubModule = await import("./logs-hub.js").catch(() => null);
   const explicit = category ?? embed?.logCategory ?? null;
@@ -62,8 +62,10 @@ export async function sendCentralLog(guild, settings, embed, fallbackChannelIds 
   }
   // Log texts point to slash commands (the "=" commands were abandoned).
   embed = slashifyEmbedForLog(embed);
+  const observerEmbed = typeof embed?.toJSON === "function" ? embed.toJSON() : embed;
+  const observerMeta = { category: resolvedCategory, sourceProfile: sourceProfile ?? null };
   for (const observer of skipObservers ? [] : centralLogObservers) {
-    try { observer(guild, typeof embed?.toJSON === "function" ? embed.toJSON() : embed); } catch { /* never block a log */ }
+    try { observer(guild, observerEmbed, observerMeta); } catch { /* never block a log */ }
   }
   let delivered = false;
   let hubDelivered = false;

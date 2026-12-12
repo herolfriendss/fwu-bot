@@ -187,11 +187,38 @@ function actorAllowed(actorId, memberId, botId) {
   return Boolean(actorId) && (actorId === memberId || actorId === owner || actorId === botId);
 }
 
+const TIER0_TYPED = [
+  { when: (title) => title === "annulation suspendue", action: "tier0_loop_stopped", severity: "critical" },
+  { when: (title) => title.endsWith("impossible à annuler"), action: "tier0_revert_failed", severity: "critical" },
+  { when: (title) => title === "expulsion", action: "tier0_kick", severity: "critical" },
+  { when: (title) => title.endsWith(" annulé"), action: "tier0_reverted", severity: "warning" },
+];
+
+function snowflakeIn(line) {
+  return String(line ?? "").match(/<@!?(\d{17,20})>/)?.[1] ?? null;
+}
+
 /** audit(guild, titre, description, couleur) : même forme que auditLog d'index.js. */
 async function report(guild, audit, title, lines, color = 0xdc2626) {
+  const kept = lines.filter(Boolean);
   try {
-    await audit(guild, `🛡️ Rôle 0 % — ${title}`, lines.filter(Boolean).join("\n"), color);
+    await audit(guild, `🛡️ Rôle 0 % — ${title}`, kept.join("\n"), color);
   } catch { /* un journal ne bloque jamais une protection */ }
+  const mapped = TIER0_TYPED.find((row) => row.when(title));
+  if (!mapped) return;
+  try {
+    const { logSecurityEvent } = await import("./security-event-log.js");
+    await logSecurityEvent(guild, null, {
+      category: "security",
+      action: mapped.action,
+      severity: mapped.severity,
+      actorId: snowflakeIn(kept.find((line) => /Auteur|par </.test(line))),
+      targetId: snowflakeIn(kept.find((line) => /Membre protégé/.test(line))),
+      title: `Rôle 0 % — ${title}`,
+      details: kept.join("\n").slice(0, 500),
+      bot: "suckme",
+    });
+  } catch { /* le journal typé ne change pas la protection */ }
 }
 
 // Coupures de l'OWNER remises par le bot : l'événement Discord qui suit ne doit pas être annulé.
